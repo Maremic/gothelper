@@ -1,0 +1,56 @@
+Gothelper
+Copyright 2026 Gothelper contributors
+https://github.com/Maremic/gothelper
+
+Gothelper is the product; Abyssa is its default character (skin) in the official build.
+
+The source code is licensed under the Apache License, Version 2.0 (see LICENSE).
+Bundled third-party works keep their own licences, listed below.
+
+----------------------------------------------------------------------
+Third-party works
+----------------------------------------------------------------------
+
+xterm.js 6.0.0, @xterm/addon-fit 0.11.0, @xterm/addon-unicode11 0.9.0,
+@xterm/addon-webgl 0.19.0
+  Files:    windows/terminal/xterm.js, addon-fit.js, addon-unicode11.js,
+            addon-webgl.js, xterm.css
+  Licence:  MIT, full text in windows/terminal/LICENSE-xterm.txt
+  Copyright (c) 2017-2019, The xterm.js authors
+  Copyright (c) 2014-2016, SourceLair Private Company
+  Copyright (c) 2012-2013, Christopher Jeffrey
+
+"Witch Flight" silhouette by Lorc, from Game-icons.net
+  Source:   https://game-icons.net/1x1/lorc/witch-flight.html
+  Licence:  Creative Commons Attribution 3.0 Unported
+            https://creativecommons.org/licenses/by/3.0/
+  Changes:  converted to WPF path geometry and tinted (window curse effect).
+
+----------------------------------------------------------------------
+Project artwork
+----------------------------------------------------------------------
+
+Free artwork in this repository: the skins skins/kostlivec/ (skeleton) and
+skins/technicka/ (technical mode), the decorations windows/shelf.png,
+curios.png, gauge-*.png, karta-ramec.png, pult-*.png, terminal-corner.png,
+session-scroll.png, the application icon windows/gothelper.ico (made from
+gauge-1.png) and wallpapers/kostlivec/ are original works of the Gothelper
+contributors (Maremic), made largely with generative AI tools. They are
+licensed under the Creative Commons Attribution 4.0 International licence
+(CC BY 4.0):
+  https://creativecommons.org/licenses/by/4.0/
+Attribution: "Gothelper contributors (Maremic), https://github.com/Maremic/gothelper".
+CC BY 4.0 applies to the extent copyright subsists in these images.
+Per-file details: ASSETS.md and windows/ART-CREDITS.txt.
+
+Premium artwork (the character Abyssa, her icon and wallpapers, and the
+premium skins carodej, carodejnice, nekromant, rytir, sweet-daymares with
+their wallpapers) is not part of this repository. It ships only in the
+official build under the Gothelper Premium Art License (LICENSE-ART.md).
+"Gothelper" and "Abyssa" are names of the project and its character; the
+Apache License 2.0 does not grant permission to use them (section 6).
+
+The first versions of the knight, skeleton, necromancer and wizard skins
+were cut from CC0 1.0 asset packs by LuizMelo (https://luizmelo.itch.io/:
+Medieval Warrior Pack, Monsters Creatures Fantasy, Evil Wizard 3, Wizard Pack).
+All of those poses were later redrawn; the packs remain an inspiration only.

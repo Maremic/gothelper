@@ -1,0 +1,55 @@
+# English
+# Překlad karet konektoru: český text<TAB>anglický text (popis u t() v connect.py). Klíč s * = začátek textu.
+nástroj	tool
+Spustit příkaz v terminálu	Run a command in the terminal
+Příkaz: {0}	Command: {0}
+Vytvořit nebo přepsat soubor {0}	Create or overwrite file {0}
+Upravit soubor {0}	Edit file {0}
+Složka: {0}	Folder: {0}
+Přečíst webovou stránku {0}	Read web page {0}
+Použít nástroj {0} ze služby {1}	Use tool {0} from {1}
+Použít {0}	Use {0}
+• mění soubor; jde vrátit přes git	• changes a file; can be undone with git
+⚠ soubor je mimo git – předchozí verze se nedá vrátit z historie	⚠ the file is outside git – the previous version cannot be restored from history
+✓ jen čte stránku	✓ only reads the page
+⚠ může něco odeslat nebo změnit mimo tento počítač	⚠ may send or change something outside this computer
+✓ podle názvu jen čte	✓ only reads, judging by its name
+• z nástroje nic rizikového nepoznám	• I can't spot anything risky in this tool
+• z příkazu nic rizikového nepoznám	• I can't spot anything risky in this command
+✓ jen čte, nic nemění	✓ only reads, changes nothing
+⚠ maže soubory nebo složky – smazané se z koše nevrátí	⚠ deletes files or folders – they can't be restored from the bin
+⚠ přepíše historii na GitHubu (force push) – cizí práce se může ztratit	⚠ rewrites history on GitHub (force push) – others' work may be lost
+⚠ odešle změny na GitHub do hlavní větve – kde je automatické nasazení, jde to hned na web	⚠ pushes to the main branch on GitHub – with automatic deployment it goes live right away
+• odešle změny na GitHub (uvidí je ostatní)	• pushes changes to GitHub (others will see them)
+⚠ může zahodit neuložené změny v souborech	⚠ may discard unsaved changes in files
+• přepisuje nebo spojuje historii větve	• rewrites or merges branch history
+• uloží změny do historie (jde vrátit)	• saves changes to history (can be undone)
+⚠ pracuje na jiném počítači (serveru) – tam se nic nevrací samo	⚠ works on another computer (server) – nothing is undone there by itself
+⚠ mění databázi	⚠ changes the database
+⚠ běží s právy správce počítače	⚠ runs with administrator rights
+⚠ posílá data na internet	⚠ sends data to the internet
+• stahuje něco z internetu	• downloads something from the internet
+• instaluje balíčky z internetu	• installs packages from the internet
+⚠ mění něco na GitHubu (PR, issue)	⚠ changes something on GitHub (PR, issue)
+• sahá do Windows	• touches Windows
+• vypíná nebo restartuje běžící programy	• stops or restarts running programs
+• mění nebo vytváří soubory	• changes or creates files
+# -- konkrétní kroky (začátek textu, za ním název souboru, větve…)
+• přepne pracovní složku na větev *	• switches the working folder to branch *
+• přepíše celý soubor *	• overwrites the whole file *
+• připíše text na konec souboru *	• appends text to the end of file *
+• připíše výstup do souboru *	• appends output to file *
+• ukončí běžící program *	• stops running program *
+• uloží commit*	• saves commit*
+• uloží změny do historie*	• saves changes to history*
+• upraví text přímo v souboru *	• edits text directly in file *
+• vytvoří (prázdný) soubor *	• creates (empty) file *
+• vytvoří složku *	• creates folder *
+• založí pracovní kopii repa ve složce *	• creates a working copy of the repo in folder *
+• zapíše výstup do souboru *	• writes output to file *
+• zastaví Claude session na pozadí *	• stops background Claude session *
+⚠ smaže *	⚠ deletes *
+• Povolit vždy přidá: *	• Always allow adds: *
+⚠ vždy se ptát: *	⚠ always ask: *
+Účet {0} je odhlášený. V nabídce Nový Claude zvol „Přihlásit znovu“, nebo přepni na jiný účet.	Account {0} is signed out. In the New Claude menu choose “Sign in again”, or switch to another account.
+Abyssa: tuhle session jsi převzal jinde, po obnově limitu proto sama nepokračuje. Chceš-li pokračovat tady, napiš jí.	Abyssa: you took this session over elsewhere, so it does not continue by itself after the limit reset. To continue here, send it a message.

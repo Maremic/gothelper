@@ -1,0 +1,10 @@
+# Co Claude právě dělá (ClaudeActivity.cs ActivityText)
+přemýšlí	thinking
+čte	reading
+píše kód	writing code
+spouští příkaz	running a command
+pushuje	pushing
+hledá na webu	searching the web
+pouští pomocníka	starting a helper
+používá nástroj	using a tool
+čeká na tebe	waiting for you

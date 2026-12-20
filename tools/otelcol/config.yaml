@@ -1,0 +1,27 @@
+# Místní sběrač telemetrie Claude Code: přijímá OTLP jen z localhostu (127.0.0.1) a ukládá do
+# ~/.gothelper/otel/*.jsonl pro `connect.py analytika` (Přehled dne → Telemetrie). Nic neposílá ven.
+# Prompty a odpovědi Claude Code bez OTEL_LOG_USER_PROMPTS neposílá (jsou <REDACTED>). Instalace: README.md vedle.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 127.0.0.1:4317 }
+      http: { endpoint: 127.0.0.1:4318 }
+processors:
+  batch: {}
+exporters:
+  file/metrics:
+    path: ${env:HOME}/.gothelper/otel/metrics.jsonl
+    rotation: { max_megabytes: 50, max_days: 30, max_backups: 10 }
+  file/logs:
+    path: ${env:HOME}/.gothelper/otel/logs.jsonl
+    rotation: { max_megabytes: 50, max_days: 30, max_backups: 10 }
+  file/traces:
+    path: ${env:HOME}/.gothelper/otel/traces.jsonl
+    rotation: { max_megabytes: 50, max_days: 30, max_backups: 10 }
+service:
+  telemetry:
+    metrics: { level: none }
+  pipelines:
+    metrics: { receivers: [otlp], processors: [batch], exporters: [file/metrics] }
+    logs:    { receivers: [otlp], processors: [batch], exporters: [file/logs] }
+    traces:  { receivers: [otlp], processors: [batch], exporters: [file/traces] }

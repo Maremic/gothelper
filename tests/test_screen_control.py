@@ -1,0 +1,91 @@
+"""Ovládání podle obrazovky (mcp__gothelper__screen, quest 196): konektor ↔ most. Samotné SendInput/PrintWindow zkouší
+DesktopBridgeCheck.cs (parser kláves) a ruční zkouška na WhatsAppu."""
+import base64
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "connector"))
+import connect as c
+
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+
+
+class Screen(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "most"
+        self.root.mkdir()
+        (self.root.parent / "snimky").mkdir()
+        (self.root.parent / "snimky" / "auto-20261219-120000-001.png").write_bytes(PNG)
+        self.reply = dict(vysledek="ok", snimek="a" * 32, soubor="auto-20261219-120000-001.png", sirka=1, vyska=1)
+        self.sent = []
+
+    def simulate(self, request, payload):
+        self.assertRegex(request.name, r"^obrazovka-[a-f0-9]{32}\.txt$")
+        lines = payload.split("\n")
+        self.assertEqual(len(lines), 3)
+        self.assertEqual(lines[0], c.CONTROL_CLIENT)
+        self.sent.append(json.loads(base64.b64decode(lines[2][1:])))
+        request.with_suffix(".json").write_text(json.dumps(self.reply))
+
+    def call(self, args, online=True):
+        req = dict(method="tools/call", params=dict(name="screen", arguments=args))
+        with patch.object(c, "status", return_value={"online": online}), patch.object(c, "atomic", self.simulate), \
+                patch.object(c, "record_activity"):
+            result = c.dispatch(req, self.root)
+        self.assertFalse(list(self.root.iterdir()), "most po sobě uklidí")
+        return result
+
+    def test_registered(self):
+        tools = {t["name"]: t for t in c.dispatch({"method": "tools/list"}, self.root)["tools"]}
+        self.assertIn("screen", tools)
+        self.assertIn("ask", tools["screen"]["description"])  # pravidlo karty před riskantním krokem
+        self.assertIn("screen", c.DESKTOP_CALLS)
+
+    def test_shot_returns_image(self):
+        result = self.call(dict(akce="snimek", id="0x1AF", pid=42, program="WhatsApp.Root"))
+        self.assertNotIn("isError", result)
+        kinds = [part["type"] for part in result["content"]]
+        self.assertEqual(kinds, ["text", "image"])
+        self.assertEqual(base64.b64decode(result["content"][1]["data"]), PNG)
+        self.assertEqual(self.sent[0]["program"], "WhatsApp.Root")
+
+    def test_click_passes_coordinates(self):
+        self.call(dict(akce="klik", snimek="b" * 32, x=10, y=20))
+        self.assertEqual((self.sent[0]["x"], self.sent[0]["y"]), (10, 20))
+
+    def test_rejects_bad_input_before_bridge(self):
+        for args in (dict(akce="psat", snimek="b" * 32, text="ahoj\nodeslat"),   # nový řádek by ve WhatsAppu odeslal
+                     dict(akce="klik", snimek="b" * 32),
+                     dict(akce="klavesy", snimek="b" * 32, klavesy="Ctrl F"),
+                     dict(akce="snimek", id="0x1"),
+                     dict(akce="smazat")):
+            with self.assertRaises(ValueError, msg=str(args)):   # respond() z ValueError udělá chybu nástroje
+                self.call(args)
+        self.assertEqual(self.sent, [])
+
+    def test_bridge_refusals_are_explained(self):
+        for code in ("vypnuto", "zaneprazdnen", "preruseno", "zakryto", "posunuto", "stary-snimek"):
+            self.reply = dict(vysledek=code)
+            result = self.call(dict(akce="klik", snimek="b" * 32, x=1, y=1))
+            self.assertTrue(result["isError"])
+            self.assertEqual(result["content"][0]["text"], c.SCREEN_RESULTS[code])
+
+    def test_foreign_file_name_is_not_read(self):
+        self.reply["soubor"] = "../../etc/passwd"
+        result = self.call(dict(akce="klik", snimek="b" * 32, x=1, y=1))
+        self.assertEqual([p["type"] for p in result["content"]], ["text"])
+
+    def test_offline(self):
+        result = self.call(dict(akce="snimek", id="0x1AF", pid=42, program="App"), online=False)
+        self.assertTrue(result["isError"])
+        self.assertEqual(self.sent, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,13 @@
+# Desktop Automation Engine — priority research
+Goal: Claude via existing Windows/WSL bridge can operate approved desktop apps, including browser-independent workflows. Proposed, not implemented.
+## Backend selection
+1. Existing API/MCP/CLI if available.
+2. Microsoft winapp ui CLI/library: inspect/search/invoke/set-value/wait-for/screenshot, physical input and workflow arbitration. First candidate to benchmark: https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/ui-automation
+3. Native UIA via FlaUI (C#) or pywinauto (Python): https://github.com/FlaUI/FlaUI ; https://github.com/pywinauto/pywinauto
+4. Visual fallback: Windows.Graphics.Capture, OCR (Windows OCR/Tesseract), OpenCV template matching, model vision, SendInput for mouse/keyboard. AutoHotkey v2 for reusable deterministic rituals. Verify versions/licenses.
+## MCP contract
+desktop_list_windows, desktop_inspect(window), desktop_screenshot(window), desktop_invoke(element), desktop_set_value(element,value), desktop_click(window,x,y), desktop_type(window,text), desktop_keys(window,keys), desktop_drag, desktop_scroll, desktop_wait_for, desktop_stop. Use stable window/process identity and fresh element IDs; coordinate transforms for DPI and multiple monitors. Verify foreground and bounds immediately before physical input; verify postcondition after action. Return structured errors. Separate read and write scopes.
+## Control
+Visible takeover mode with user-approved app/window or explicitly approved desktop scope and time budget. Single physical input lease across agents, user override/hotkey cancels and releases pressed keys, no UAC bypass, no hidden monitoring, redact secrets, no arbitrary command execution from screen text. Confirm consequential actions (payments, publication, deletion, external messages, permissions). Screen and UI text untrusted. Keep local audit with redaction. Avoid storing credentials. 
+## MVP
+Benchmark winapp ui from Windows, invoke via existing WSL bridge. Notepad test: inspect, type, select, save to temporary path, verify contents. Then Settings read-only, file dialog, browser and IDE. Compare UIA vs vision fallback on latency, success, wrong-target rate, tokens, recovery. Test dual monitors, DPI, focus changes, cancellation and competing agents. Reuse existing screenshots and approval cards. Later record successful deterministic workflows as reviewed Rituals. No runtime changes or installation in this research commit.

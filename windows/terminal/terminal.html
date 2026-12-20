@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- Vestavěný terminál Abyssy (EmbeddedTerminal.cs): stránka uvnitř WebView2, kreslí terminál knihovnou xterm.js
+     (stejná, jakou má VS Code). Se zbytkem Abyssy mluví zprávami chrome.webview:
+       stránka → Abyssa:  "i"+text (stisknuté klávesy, vložený text), "r"+sloupce+","+řádky (nová velikost),
+                          "c"+text (zkopírovat do schránky Windows), "t"+titulek (název okna);
+       Abyssa → stránka:  výstup programu (text s řídicími sekvencemi), nebo "\u0000font:<velikost>". -->
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="xterm.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #0f0d14; overflow: hidden; }
+  #term { position: absolute; inset: 4px 2px 2px 6px; }
+</style>
+</head>
+<body>
+<div id="term"></div>
+<script src="xterm.js"></script>
+<script src="addon-fit.js"></script>
+<script src="addon-unicode11.js"></script>
+<script src="addon-webgl.js"></script>
+<script>
+(function () {
+  var host = window.chrome && window.chrome.webview;
+  function send(text) { if (host) host.postMessage(text); }
+
+  var term = new Terminal({
+    fontFamily: "'Cascadia Mono', 'Cascadia Code', Consolas, monospace",
+    fontSize: 14,
+    cursorBlink: true,
+    allowProposedApi: true,          // potřebuje to doplněk unicode11 (šířka emoji a značek, které Claude kreslí)
+    scrollback: 2000,                // delší historii drží tmux (history-limit)
+    theme: { background: "#0f0d14", foreground: "#e6e1ea", cursor: "#c7a6ff", selectionBackground: "#5b4a7a" }
+  });
+  var fit = new FitAddon.FitAddon();
+  term.loadAddon(fit);
+  term.loadAddon(new Unicode11Addon.Unicode11Addon());
+  term.unicode.activeVersion = "11";
+  term.open(document.getElementById("term"));
+  // Kreslení přes grafickou kartu (rychlý výpis); když WebGL není (vzdálená plocha bez GPU), zůstane běžné kreslení.
+  try {
+    var webgl = new WebglAddon.WebglAddon();
+    webgl.onContextLoss(function () { webgl.dispose(); });
+    term.loadAddon(webgl);
+  } catch (e) { }
+
+  // Kopírování: tmux po výběru myší pošle text sekvencí OSC 52 (set-clipboard on) → předáme Abysse do schránky.
+  term.parser.registerOscHandler(52, function (data) {
+    var i = data.indexOf(";");
+    var b64 = i >= 0 ? data.slice(i + 1) : data;
+    if (b64 === "?") return true;    // dotaz na obsah schránky nepouštíme (soukromí)
+    try {
+      var bytes = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+      send("c" + new TextDecoder().decode(bytes));
+    } catch (e) { }
+    return true;
+  });
+
+  term.attachCustomKeyEventHandler(function (e) {
+    if (e.type !== "keydown") return true;
+    // Shift+Enter = nový řádek ve zprávě Claudovi (Claude Code bere Esc+Enter jako „nový řádek“, stejně jako v VS Code).
+    if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.altKey) { send("i\u001b\r"); e.preventDefault(); return false; }
+    // Ctrl+C s výběrem (Shift+tažení myší, mimo tmux) = kopírovat jako ve VS Code; bez výběru jde Ctrl+C programu (přerušení).
+    if ((e.key === "c" || e.key === "C") && e.ctrlKey && (e.shiftKey || term.hasSelection())) {
+      if (term.hasSelection()) send("c" + term.getSelection());
+      term.clearSelection(); e.preventDefault(); return false;
+    }
+    // Ctrl+V / Ctrl+Shift+V = vložit: xterm klávesu nepošle programu, prohlížeč vloží schránku a xterm ji předá
+    // do onData (s „bracketed paste“, když ho program chce – Claude pak pozná vložený blok).
+    if ((e.key === "v" || e.key === "V") && e.ctrlKey) return false;
+    return true;
+  });
+
+  term.onData(function (d) { send("i" + d); });
+  term.onBinary(function (d) { send("i" + d); });
+  term.onTitleChange(function (t) { send("t" + t); });
+
+  var last = "";
+  function refit() {
+    try { fit.fit(); } catch (e) { return; }
+    var size = term.cols + "," + term.rows;
+    if (size !== last) { last = size; send("r" + size); }
+  }
+  new ResizeObserver(refit).observe(document.getElementById("term"));
+
+  if (host) host.addEventListener("message", function (e) {
+    var data = e.data;
+    if (typeof data !== "string") return;
+    if (data.charCodeAt(0) === 0) {
+      var m = /^\u0000font:(\d+)$/.exec(data);
+      if (m) { term.options.fontSize = +m[1]; refit(); }
+      return;
+    }
+    term.write(data);
+  });
+
+  refit();
+  term.focus();
+  window.addEventListener("focus", function () { term.focus(); });
+})();
+</script>
+</body>
+</html>

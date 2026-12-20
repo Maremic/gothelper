@@ -1,0 +1,12 @@
+# Academy — daily developer research
+Proposed, not implemented. Build on existing Toolbox, session monitor, worktree coordinator, error monitoring and local technology catalog. Local-first, open-source/free preferred. Context from user-approved task, changed paths, manifests, diagnostics and session metadata; never send proprietary code externally without approval. 
+1. Problem classifier: FTS5/BM25 over curated catalog, optional local embeddings, one suggestion per relevant task, cooldown and feedback. Explain discipline, baseline, tool, small experiment and caveats.
+2. Dependency intelligence: parse composer/npm/Python manifests, OSV-Scanner, Dependabot or Renovate, official release notes, distinguish security updates from optional novelty. No auto-upgrade.
+3. Code intelligence: tree-sitter, ripgrep, LSP, Semgrep CE, PHPStan/Larastan, Ruff, language-specific tests; verify licenses. Contextual suggestions grounded in diagnostics, not generic AI review.
+4. Experiment runner: isolated worktree, explicit permission, resource/time budget, baseline and candidate benchmark, reproducible command, artifact and rollback. pytest/Pest, hyperfine, Playwright, k6, profiling tools. No production credentials.
+5. Agent orchestration: DAG dependencies, critical path, bounded concurrency, deduplication, cancellation, retries, event log, OpenTelemetry, local SQLite. Keep existing coordinator as baseline; evaluate Temporal only if warranted.
+6. Desktop bridge: Windows UI Automation, FlaUI, scoped read/write, explicit consent, audit, emergency stop. 
+7. Knowledge retention: local SQLite FTS5, source URL/version/date, status, spaced repetition optional, learned/ignored/tested feedback. Review official docs on demand; no arbitrary remote execution. 
+8. Research radar: official changelogs and release feeds, curated weekly digest with relevance and migration cost; no hype-based updates. 
+9. Visual analytics: ECharts/Cytoscape, local session timelines, dependency graph, benchmark comparisons. 
+Acceptance: useful suggestion rate, duplicate rate, latency, resource overhead, verified experiment outcomes; not employee productivity scores. Start with catalog retrieval and manual experiment cards. All tools candidates, licenses/version compatibility pending. No new runtime features in this document.

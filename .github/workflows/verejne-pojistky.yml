@@ -1,0 +1,79 @@
+# Pojistky veřejného repa (docs/verejne-pojistky.md): u každého PR a pushe projde, co přibylo, jestli v tom není
+#   1. tajemství (gitleaks s .gitleaks.toml) – ve všech commitech PR/pushe, ne jen v posledním,
+#   2. osobní údaje (tools/private_check.py) – ve všech souborech a ve zprávách a změnách těch commitů.
+# Soukromý seznam jmen a firem je v GitHub secretu PRIVATE_PATTERNS (Settings → Secrets and variables → Actions).
+# Bez něj (třeba PR z cizího forku, kam GitHub secrety nedává) kontrola projde s upozorněním a hlídá jen obecné vzory.
+name: Public repo safeguards
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # celá historie: rozmezí commitů PR/pushe musí být k dispozici
+          persist-credentials: false
+
+      # Rozmezí commitů, které tenhle běh kontroluje. U PR: od základu PR po jeho poslední commit. U pushe: od stavu
+      # před pushem; nová větev nebo přepsaná historie → od místa, kde se větev oddělila od hlavní; hlavní větev bez
+      # předchozího stavu → celá historie.
+      - name: Commit range
+        id: range
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            range="$PR_BASE..$PR_HEAD"
+          elif [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..HEAD"
+          else
+            base=$(git merge-base "origin/$DEFAULT_BRANCH" HEAD 2>/dev/null || true)
+            if [ -n "$base" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then range="$base..HEAD"; else range="HEAD"; fi
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+          echo "Kontroluji commity: $range"
+
+      - name: Install gitleaks
+        run: |
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$file"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $file\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -   # stažený soubor je opravdu ten vydaný
+          tar -xzf "$file" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Secrets (gitleaks)
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: |
+          if [ "$RANGE" = HEAD ]; then opts=""; else opts="--log-opts=$RANGE"; fi
+          gitleaks git --no-banner --redact --verbose --config .gitleaks.toml $opts .
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Personal data – files
+        env:
+          PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
+        run: python tools/private_check.py
+
+      - name: Personal data – commits
+        env:
+          PRIVATE_PATTERNS: ${{ secrets.PRIVATE_PATTERNS }}
+          RANGE: ${{ steps.range.outputs.range }}
+        run: python tools/private_check.py --commits "$RANGE"

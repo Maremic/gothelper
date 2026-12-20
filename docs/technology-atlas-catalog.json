@@ -1,0 +1,1760 @@
+{
+  "version": 3,
+  "updated": "2026-12-10",
+  "scope": "Generic research candidates; selected internal code reviewed in authorized context, no proprietary code or production data included. Prefer open-source/free; verify licenses and versions before adoption. Czech fields (aliases_cs, body_cs, limits, not_worth_when, alternatives) are initial notes from the 2026-12-10 review, not benchmarks; trust them only as far as the entry status says.",
+  "schema": {
+    "required": [
+      "id",
+      "name",
+      "tools",
+      "pillar",
+      "aliases_cs",
+      "body_cs",
+      "trigger",
+      "applications",
+      "validation",
+      "status",
+      "checked_at",
+      "licenses",
+      "cost",
+      "limits",
+      "not_worth_when",
+      "alternatives",
+      "in_code",
+      "source"
+    ],
+    "statuses": {
+      "discovered": "Nalezeno, nic neověřeno – jen tip k prozkoumání.",
+      "docs_checked": "Přečtená veřejná dokumentace; nic nenainstalováno ani nezměřeno.",
+      "prototyped": "Vyzkoušeno v pokusu (worktree), bez porovnání s výchozím stavem.",
+      "evaluated": "Změřeno proti výchozímu stavu; výsledek zapsán.",
+      "retained": "Přijato a používá se.",
+      "rejected": "Vyzkoušeno nebo posouzeno a odmítnuto; důvod zapsat, ať se nenavrhuje znovu.",
+      "archived": "Už neaktuální (nahrazeno, opuštěno)."
+    },
+    "pillars": [
+      "Command Center",
+      "Academy / Grimoire",
+      "Workshop",
+      "Creative Studio",
+      "Watchtower",
+      "Project & Business",
+      "Familiar"
+    ],
+    "pillars_source": "docs/abyssa-operating-system-vision.md",
+    "field_guide": "docs/technology-atlas-field-guide.md",
+    "app_labels": {
+      "eshop": "E-shop (příklad)",
+      "gothelper": "Abyssa",
+      "art": "Umělecký web (příklad)"
+    }
+  },
+  "entries": [
+    {
+      "id": "OPT-01",
+      "name": "Constraint programming / CP-SAT",
+      "tools": "OR-Tools",
+      "pillar": "Command Center",
+      "aliases_cs": [
+        "rozvrh směn",
+        "plánování",
+        "přiřazení úkolů",
+        "omezení",
+        "solver",
+        "optimalizace"
+      ],
+      "body_cs": "Najde rozvrh nebo přiřazení, které splní všechna tvrdá pravidla (směny, kapacity, termíny) a zároveň je co nejlepší podle zvoleného cíle.",
+      "trigger": "Many hard constraints, shifts, assignments",
+      "applications": {
+        "eshop": "Staffing by skills, breaks, deadlines and capacity",
+        "gothelper": "Agent allocation under account and dependency limits",
+        "art": "Constrained procedural layouts"
+      },
+      "validation": "Compare feasible schedules, objective and solver gap",
+      "status": "docs_checked",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "OR-Tools",
+          "license": "Apache-2.0",
+          "source": "https://github.com/google/or-tools"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Neumí pravidla, která nejdou zapsat jako omezení; u velkých úloh může najít jen přibližné řešení v časovém limitu.",
+      "not_worth_when": "Pár lidí nebo úkolů a pravidla se dají projít ručně či jednoduchým pravidlem.",
+      "alternatives": [
+        "ruční pravidla / greedy",
+        "MiniZinc",
+        "Timefold"
+      ],
+      "in_code": "Nic; workery rozděluje koordinátor ručně (connector/skills/koordinator).",
+      "source": "https://developers.google.com/optimization/cp"
+    },
+    {
+      "id": "OPT-02",
+      "name": "Discrete event simulation",
+      "tools": "SimPy",
+      "pillar": "Command Center",
+      "aliases_cs": [
+        "simulace",
+        "fronta",
+        "úzké hrdlo",
+        "čekání",
+        "digitální dvojče",
+        "kapacita"
+      ],
+      "body_cs": "Na počítači přehraje provoz (příchody, obsluha, fronty) a ukáže, kde se tvoří úzká hrdla, ještě než se něco změní naostro.",
+      "trigger": "Queues, variable service times, bottlenecks",
+      "applications": {
+        "eshop": "Expedition and intake digital twin",
+        "gothelper": "Agent queue and desktop resource contention",
+        "art": "Simulated observatory"
+      },
+      "validation": "Compare throughput, p90 wait and utilization",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "SimPy",
+          "license": "MIT",
+          "source": "https://simpy.readthedocs.io/en/latest/about/license.html"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Výsledek je jen tak dobrý jako vstupní předpoklady o časech; neoptimalizuje sám, jen porovnává varianty.",
+      "not_worth_when": "Proces je stabilní a stačí průměry nebo Littleův zákon (OPS-03).",
+      "alternatives": [
+        "OPS-03 teorie front",
+        "tabulkový model",
+        "Salabim"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://simpy.readthedocs.io/"
+    },
+    {
+      "id": "OPT-03",
+      "name": "Routing and batching",
+      "tools": "OR-Tools routing",
+      "pillar": "Workshop",
+      "aliases_cs": [
+        "trasa",
+        "vychystávání",
+        "dávkování",
+        "sběr",
+        "pochůzky",
+        "sklad"
+      ],
+      "body_cs": "Seskupí položky do dávek a seřadí je tak, aby se nachodilo co nejméně a stihly se termíny.",
+      "trigger": "Repeated walking or collection routes",
+      "applications": {
+        "eshop": "Picking batches and warehouse travel",
+        "gothelper": "Group desktop tasks by context",
+        "art": "Spatial navigation"
+      },
+      "validation": "Compare distance and deadline misses",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "OR-Tools",
+          "license": "Apache-2.0",
+          "source": "https://github.com/google/or-tools"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Potřebuje vzdálenosti nebo mapu skladu; při častých změnách pořadí je přínos menší.",
+      "not_worth_when": "Malý sklad nebo málo položek na objednávku.",
+      "alternatives": [
+        "řazení podle polohy regálu",
+        "greedy nejbližší soused"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://developers.google.com/optimization/routing"
+    },
+    {
+      "id": "OPS-01",
+      "name": "Process mining",
+      "tools": "PM4Py",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "procesy",
+        "tok objednávek",
+        "log událostí",
+        "průběh práce",
+        "opakované postupy"
+      ],
+      "body_cs": "Z logu událostí (případ, krok, čas) poskládá skutečný průběh procesu a ukáže varianty, smyčky a čekání.",
+      "trigger": "Event logs with case IDs and timestamps",
+      "applications": {
+        "eshop": "Discover actual order and intake flows",
+        "gothelper": "Discover repeated agent workflows",
+        "art": "Explore archive paths with consent"
+      },
+      "validation": "Compare variants and rework",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "PM4Py",
+          "license": "AGPL-3.0",
+          "source": "https://github.com/process-intelligence-solutions/pm4py"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence). Pozor: AGPL-3.0 omezuje šíření upraveného kódu.",
+      "limits": "Potřebuje stabilní ID případu a časy kroků; neví, co se dělo mimo log.",
+      "not_worth_when": "Proces má pár kroků a je vidět i bez analýzy.",
+      "alternatives": [
+        "DuckDB dotazy nad logem (DATA-01)",
+        "Celonis (placené)"
+      ],
+      "in_code": "Kroky session se zapisují do prehled/<den>.tsv (connector/connect.py); process mining nad nimi není.",
+      "source": "https://pm4py.fit.fraunhofer.de/"
+    },
+    {
+      "id": "OPS-02",
+      "name": "Statistical process control",
+      "tools": "EWMA, CUSUM, control charts",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "regulační diagram",
+        "výkyvy",
+        "zpomalení",
+        "odchylka",
+        "statistika rychlosti",
+        "hlídání trendu"
+      ],
+      "body_cs": "Statistické regulační diagramy (EWMA, CUSUM) rozliší běžné kolísání od skutečné změny, třeba zpomalení práce nebo zaseknutí.",
+      "trigger": "Noisy speed metrics or sudden changes",
+      "applications": {
+        "eshop": "Warehouse speed analysis: compare like tasks, quality and uncertainty",
+        "gothelper": "Detect session stalls and regressions",
+        "art": "Signal anomaly studies"
+      },
+      "validation": "False alarm rate, quality-adjusted throughput",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [],
+      "cost": "Metoda – bez licence a ceny; náklad je jen čas na zavedení.",
+      "limits": "Předpokládá srovnatelné úkoly; při míchání různě těžké práce hlásí falešné poplachy.",
+      "not_worth_when": "Málo dat (desítky měření) nebo jednorázová akce.",
+      "alternatives": [
+        "pevný práh",
+        "klouzavý průměr",
+        "DATA-05 drift"
+      ],
+      "in_code": "windows/Health.cs hlásí „stojí“ podle pevného prahu minut (nastavení zaseknuti), bez statistiky.",
+      "source": "https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc3.htm"
+    },
+    {
+      "id": "OPS-03",
+      "name": "Queueing theory",
+      "tools": "Little's law, Erlang models",
+      "pillar": "Command Center",
+      "aliases_cs": [
+        "fronta",
+        "průběžná doba",
+        "rozpracovanost",
+        "nedodělky",
+        "kapacita",
+        "souběžnost"
+      ],
+      "body_cs": "Littleův zákon: rozpracované = příchody × doba průběhu. Rychle ukáže, kolik souběžné práce systém unese a jak dlouho se bude čekat.",
+      "trigger": "Backlog and lead time",
+      "applications": {
+        "eshop": "Capacity and dispatch promises",
+        "gothelper": "Agent concurrency and backpressure",
+        "art": "Signal queues"
+      },
+      "validation": "Validate steady-state assumptions",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [],
+      "cost": "Metoda – bez licence a ceny; náklad je jen čas na zavedení.",
+      "limits": "Platí pro průměry v ustáleném stavu; neřekne nic o špičkách a rozptylu.",
+      "not_worth_when": "Krátkodobé výkyvy nebo jednotlivé zakázky.",
+      "alternatives": [
+        "OPT-02 simulace",
+        "měření p90 doby"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://en.wikipedia.org/wiki/Little%27s_law"
+    },
+    {
+      "id": "DATA-01",
+      "name": "Columnar analytics",
+      "tools": "DuckDB / Polars",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "analytika",
+        "velké exporty",
+        "pomalé SQL",
+        "statistika session",
+        "sloupcová databáze"
+      ],
+      "body_cs": "Lokální sloupcové databáze rychle spočítají souhrny nad velkými soubory (CSV, Parquet) bez serveru.",
+      "trigger": "Large exports or slow analytical SQL",
+      "applications": {
+        "eshop": "Margin, inventory and operational analysis",
+        "gothelper": "Local session analytics",
+        "art": "Archive exploration"
+      },
+      "validation": "Benchmark against existing SQL",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "DuckDB",
+          "license": "MIT",
+          "source": "https://github.com/duckdb/duckdb"
+        },
+        {
+          "tool": "Polars",
+          "license": "MIT",
+          "source": "https://github.com/pola-rs/polars"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Nejsou na souběžné zápisy z více procesů ani jako transakční úložiště aplikace.",
+      "not_worth_when": "Data se vejdou do tabulky a stačí jednoduchý dotaz.",
+      "alternatives": [
+        "SQLite",
+        "pandas"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://duckdb.org/docs/stable/"
+    },
+    {
+      "id": "DATA-02",
+      "name": "Probabilistic entity resolution",
+      "tools": "Splink",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "duplicity",
+        "párování záznamů",
+        "slučování",
+        "shoda vydání",
+        "deduplikace"
+      ],
+      "body_cs": "Pravděpodobnostní párování najde duplicitní záznamy i bez spolehlivého ID a ke každé dvojici dá míru jistoty.",
+      "trigger": "Duplicate records without reliable IDs",
+      "applications": {
+        "eshop": "Book edition matching beyond ISBN",
+        "gothelper": "Deduplicate knowledge entries",
+        "art": "Source deduplication"
+      },
+      "validation": "Precision/recall on labeled pairs",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Splink",
+          "license": "MIT",
+          "source": "https://github.com/moj-analytical-services/splink"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Potřebuje ruční kontrolu nejistých dvojic a dobře zvolená porovnávací pole.",
+      "not_worth_when": "Existuje spolehlivý klíč (ISBN, EAN) nebo jde o stovky záznamů.",
+      "alternatives": [
+        "přesná shoda + RapidFuzz",
+        "ruční kontrola"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://splink.readthedocs.io/"
+    },
+    {
+      "id": "DATA-03",
+      "name": "Forecasting and quantiles",
+      "tools": "statsmodels / LightGBM",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "předpověď",
+        "poptávka",
+        "odhad doby",
+        "interval spolehlivosti",
+        "kvantily"
+      ],
+      "body_cs": "Předpověď s rozpětím (např. 10.–90. percentil) místo jednoho čísla, aby plán počítal s nejistotou.",
+      "trigger": "Variable demand and uncertain duration",
+      "applications": {
+        "eshop": "Workload and dispatch prediction intervals",
+        "gothelper": "Agent duration estimates",
+        "art": "Observation series"
+      },
+      "validation": "Rolling time split, calibration, MAE",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "statsmodels",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/statsmodels/statsmodels"
+        },
+        {
+          "tool": "LightGBM",
+          "license": "MIT",
+          "source": "https://github.com/lightgbm-org/LightGBM"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Potřebuje historii; na zlomy (nový produkt, změna procesu) reaguje pozdě.",
+      "not_worth_when": "Krátká historie nebo stačí hrubý odhad.",
+      "alternatives": [
+        "medián a percentily z historie",
+        "naivní sezónní model"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://www.statsmodels.org/stable/generated/statsmodels.regression.quantile_regression.QuantReg.html"
+    },
+    {
+      "id": "DATA-04",
+      "name": "Survival analysis",
+      "tools": "lifelines",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "doba do prodeje",
+        "stárnutí zásob",
+        "neprodané",
+        "doba dokončení",
+        "přežití"
+      ],
+      "body_cs": "Analýza přežití správně počítá i s položkami, které se ještě neprodaly (cenzurovaná data), takže odhad doby do prodeje není zkreslený.",
+      "trigger": "Unsold items or incomplete durations",
+      "applications": {
+        "eshop": "Time to sale and stock aging with censoring",
+        "gothelper": "Time to completion or abandonment",
+        "art": "Persistence of simulated signals"
+      },
+      "validation": "Calibration and censored validation",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "lifelines",
+          "license": "MIT",
+          "source": "https://github.com/CamDavidsonPilon/lifelines"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Nevysvětlí příčinu; s malým počtem událostí jsou odhady široké.",
+      "not_worth_when": "Skoro všechny položky už událost mají (prodáno, dokončeno).",
+      "alternatives": [
+        "průměr jen z prodaných (zkreslený)",
+        "statsmodels"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://lifelines.readthedocs.io/"
+    },
+    {
+      "id": "DATA-05",
+      "name": "Data/model drift",
+      "tools": "Evidently",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "drift",
+        "změna dat",
+        "kvalita modelu",
+        "monitoring modelu"
+      ],
+      "body_cs": "Hlídá, jestli se vstupní data nebo kvalita modelu v čase nemění, aby se včas poznalo, že model přestal sedět.",
+      "trigger": "Changing input distributions or model quality",
+      "applications": {
+        "eshop": "Monitor pricing and demand models",
+        "gothelper": "Monitor agent recommendation quality",
+        "art": "Compare experimental distributions"
+      },
+      "validation": "Drift is not proof of failure; validate outcomes",
+      "status": "docs_checked",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Evidently",
+          "license": "Apache-2.0",
+          "source": "https://github.com/evidentlyai/evidently"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Upozorní na změnu, ale neřekne, jestli vadí; potřebuje referenční období.",
+      "not_worth_when": "Žádný model v provozu nebo se přetrénovává pokaždé.",
+      "alternatives": [
+        "OPS-02 regulační diagramy",
+        "ruční porovnání histogramů"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://github.com/evidentlyai/evidently"
+    },
+    {
+      "id": "COM-01",
+      "name": "Contribution margin and inventory economics",
+      "tools": "ABC/XYZ, GMROI, marginal cost",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "marže",
+        "zásoby",
+        "ABC analýza",
+        "příspěvek na úhradu",
+        "náklady skladu",
+        "ziskovost"
+      ],
+      "body_cs": "Seřadí sortiment podle skutečného příspěvku po odečtení nákladů na manipulaci a sklad (ABC/XYZ, GMROI), ne jen podle tržeb.",
+      "trigger": "Revenue rises without profit or space is scarce",
+      "applications": {
+        "eshop": "Rank inventory policies by net contribution after handling and storage",
+        "gothelper": "Prioritize work by benefit and cost",
+        "art": "Resource allocation experiments"
+      },
+      "validation": "Margin per item and constrained resource, not revenue alone",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [],
+      "cost": "Metoda – bez licence a ceny; náklad je jen čas na zavedení.",
+      "limits": "Bez spolehlivých nákladů na položku je výsledek jen odhad.",
+      "not_worth_when": "Náklady se nedají přiřadit k položkám.",
+      "alternatives": [
+        "tržby po kategoriích",
+        "DATA-01 analytika"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://en.wikipedia.org/wiki/Gross_margin_return_on_inventory_investment",
+      "source_note": "Obecný zdroj k metodě; odborný přímý zdroj zatím chybí."
+    },
+    {
+      "id": "COM-02",
+      "name": "Price elasticity and markdown optimization",
+      "tools": "Regression, constrained optimization",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "sleva",
+        "cenová elasticita",
+        "výprodej",
+        "staré zásoby",
+        "cenotvorba"
+      ],
+      "body_cs": "Odhadne, jak cena ovlivní prodej, a navrhne plán slev, který udrží marži a zároveň uvolní staré zásoby.",
+      "trigger": "Old stock or price changes",
+      "applications": {
+        "eshop": "Test discount schedules with margin and sell-through constraints",
+        "gothelper": "Not primary",
+        "art": "Economic simulations"
+      },
+      "validation": "Randomized or credible causal comparison; avoid naive correlation",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "statsmodels",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/statsmodels/statsmodels"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Potřebuje cenové změny v historii; u unikátních kusů (použité knihy, sběratelské zboží) je dat málo.",
+      "not_worth_when": "Každý kus je unikát nebo se cena skoro nemění.",
+      "alternatives": [
+        "pravidlo stáří → sleva",
+        "COM-05 test"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://www.statsmodels.org/stable/regression.html"
+    },
+    {
+      "id": "COM-03",
+      "name": "Recommendation systems",
+      "tools": "implicit / LightFM",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "doporučování",
+        "podobné knihy",
+        "související",
+        "zákazníci také koupili",
+        "doporučení nástrojů"
+      ],
+      "body_cs": "Z nákupů a prohlížení doporučí související položky (kolaborativní filtrování).",
+      "trigger": "Sparse customer-item interactions",
+      "applications": {
+        "eshop": "Related books, author discovery, complementary baskets",
+        "gothelper": "Recommend tools from local context",
+        "art": "Related research trails"
+      },
+      "validation": "Temporal holdout, coverage, diversity, margin and returns",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "implicit",
+          "license": "MIT",
+          "source": "https://github.com/benfred/implicit"
+        },
+        {
+          "tool": "LightFM",
+          "license": "Apache-2.0",
+          "source": "https://github.com/lyst/lightfm",
+          "note": "Poslední změna v repu 2024-07 – málo udržované."
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Studený start: nové položky a zákazníci bez historie nedostanou dobré návrhy.",
+      "not_worth_when": "Málo interakcí; lépe poslouží pravidla (stejný autor, kategorie).",
+      "alternatives": [
+        "COM-06 košíková analýza",
+        "obsahová podobnost"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://benfred.github.io/implicit/"
+    },
+    {
+      "id": "COM-04",
+      "name": "Hybrid retrieval",
+      "tools": "BM25, embeddings, RRF, reranking",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "vyhledávání",
+        "fulltext",
+        "synonyma",
+        "našeptávač",
+        "relevance",
+        "hybridní hledání"
+      ],
+      "body_cs": "Spojí přesné hledání slov (BM25) s významovým (embeddingy) a výsledky sloučí (RRF), takže najde přesný titul i synonymum.",
+      "trigger": "Search misses synonyms or exact titles",
+      "applications": {
+        "eshop": "Catalog search with ISBN/exact-match priority",
+        "gothelper": "Local knowledge retrieval",
+        "art": "Archive search"
+      },
+      "validation": "NDCG, exact-title recall, latency",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Elasticsearch",
+          "license": null,
+          "source": "https://github.com/elastic/elasticsearch",
+          "note": "GitHub licenci neurčil (NOASSERTION); před použitím přečíst soubor LICENSE. Je-li RRF v placené úrovni, neověřeno."
+        }
+      ],
+      "cost": "Elasticsearch: licence a cena RRF neověřeny. Metody BM25/RRF samy jsou bez licence.",
+      "limits": "Embeddingy potřebují model a přepočet; ladění relevance vyžaduje testovací dotazy.",
+      "not_worth_when": "Malý katalog, kde stačí fulltext s aliasy.",
+      "alternatives": [
+        "SQLite FTS5 (AG-05)",
+        "Meilisearch",
+        "Typesense"
+      ],
+      "in_code": "windows/Toolbox.cs hledá podřetězcem bez diakritiky (Fold), bez řazení podle relevance.",
+      "source": "https://www.elastic.co/guide/en/elasticsearch/reference/current/rrf.html"
+    },
+    {
+      "id": "COM-05",
+      "name": "Experimentation and causal inference",
+      "tools": "A/B tests, CUPED, DoWhy",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "A/B test",
+        "experiment",
+        "dopad změny",
+        "kauzalita",
+        "měření účinku"
+      ],
+      "body_cs": "Poctivě změří, jestli změna (cena, vzhled, doporučení) opravdu pomohla, a oddělí její vliv od náhody a sezóny.",
+      "trigger": "Unclear effect of changes",
+      "applications": {
+        "eshop": "Test checkout, recommendations, presentation and pricing",
+        "gothelper": "Compare assistant interventions",
+        "art": "Voluntary experience studies"
+      },
+      "validation": "Predefine outcome, sample size, guardrails; no peeking",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "DoWhy",
+          "license": "MIT",
+          "source": "https://github.com/py-why/dowhy"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Potřebuje dost návštěv nebo objednávek; malý provoz dá neprůkazné výsledky.",
+      "not_worth_when": "Málo provozu nebo změna je zjevně nutná (oprava chyby).",
+      "alternatives": [
+        "před/po s kontrolní skupinou",
+        "CUPED v SQL"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://www.pywhy.org/dowhy/"
+    },
+    {
+      "id": "COM-06",
+      "name": "Basket analysis",
+      "tools": "FP-growth / mlxtend",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "košík",
+        "kupováno spolu",
+        "balíčky",
+        "asociační pravidla",
+        "související kategorie"
+      ],
+      "body_cs": "Najde položky a kategorie, které se často kupují spolu (FP-growth), jako podklad pro balíčky a odkazy.",
+      "trigger": "Co-purchased items",
+      "applications": {
+        "eshop": "Bundles and related categories",
+        "gothelper": "Common tool sequences",
+        "art": "Co-occurring concepts"
+      },
+      "validation": "Lift, support, temporal validation",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "mlxtend",
+          "license": null,
+          "source": "https://github.com/rasbt/mlxtend",
+          "note": "GitHub licenci neurčil (NOASSERTION); před použitím přečíst soubor LICENSE."
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Ukazuje souvislost, ne příčinu; vzácné kombinace zahltí výsledky.",
+      "not_worth_when": "Objednávky mají většinou jednu položku.",
+      "alternatives": [
+        "COM-03 doporučování",
+        "SQL počítání dvojic"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://rasbt.github.io/mlxtend/"
+    },
+    {
+      "id": "COM-07",
+      "name": "Web performance and accessibility",
+      "tools": "Lighthouse, Web Vitals, axe-core",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "rychlost webu",
+        "přístupnost",
+        "Core Web Vitals",
+        "pokladna",
+        "měření výkonu"
+      ],
+      "body_cs": "Změří rychlost a přístupnost stránek (LCP, INP, CLS, axe) a ukáže, co brzdí nákup.",
+      "trigger": "Slow pages or checkout friction",
+      "applications": {
+        "eshop": "Measure LCP, INP, CLS and conversion",
+        "gothelper": "Accessible desktop surfaces",
+        "art": "Keep experimental visuals usable"
+      },
+      "validation": "Field metrics and accessibility tests",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Lighthouse",
+          "license": "Apache-2.0",
+          "source": "https://github.com/GoogleChrome/lighthouse"
+        },
+        {
+          "tool": "web-vitals",
+          "license": "Apache-2.0",
+          "source": "https://github.com/GoogleChrome/web-vitals"
+        },
+        {
+          "tool": "axe-core",
+          "license": "MPL-2.0",
+          "source": "https://github.com/dequelabs/axe-core"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Laboratorní měření se liší od reálných uživatelů; automatika najde jen část chyb přístupnosti.",
+      "not_worth_when": "Web má minimum návštěv nebo jde o interní nástroj.",
+      "alternatives": [
+        "PageSpeed Insights",
+        "ruční kontrola klávesnicí"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://web.dev/vitals/"
+    },
+    {
+      "id": "AG-01",
+      "name": "Desktop semantic automation",
+      "tools": "Windows UI Automation",
+      "pillar": "Workshop",
+      "aliases_cs": [
+        "ovládání oken",
+        "UI Automation",
+        "čtení obrazovky",
+        "automatizace plochy"
+      ],
+      "body_cs": "Windows UI Automation čte a ovládá prvky oken podle významu (tlačítko, text), ne podle souřadnic.",
+      "trigger": "Need to inspect or control windows",
+      "applications": {
+        "eshop": "Test internal tools",
+        "gothelper": "Permission-scoped semantic desktop control",
+        "art": "Not primary"
+      },
+      "validation": "Selector reliability, confirmation and emergency stop",
+      "status": "docs_checked",
+      "checked_at": "2026-12-10",
+      "licenses": [],
+      "cost": "Součást Windows – bez licence a ceny.",
+      "limits": "Aplikace bez přístupnostního stromu (hry, některé Electron/Canvas) neumí.",
+      "not_worth_when": "Existuje API nebo CLI dané aplikace.",
+      "alternatives": [
+        "AG-07 hybridní ovládání",
+        "API aplikace"
+      ],
+      "in_code": "windows/TerminalText.cs čte text terminálu přes UI Automation (AutomationElement).",
+      "source": "https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-uiautomationoverview"
+    },
+    {
+      "id": "AG-02",
+      "name": "Durable workflows",
+      "tools": "Temporal / state machines",
+      "pillar": "Command Center",
+      "aliases_cs": [
+        "dlouhé úlohy",
+        "opakování po chybě",
+        "stavový automat",
+        "odolné workflow",
+        "checkpoint"
+      ],
+      "body_cs": "Dlouhé úlohy se ukládají po krocích, takže po pádu nebo restartu pokračují tam, kde skončily.",
+      "trigger": "Long jobs, retries, crashes",
+      "applications": {
+        "eshop": "Feed and dispatch jobs",
+        "gothelper": "Agent orchestration with checkpoints",
+        "art": "Long-running imports"
+      },
+      "validation": "Idempotency, recovery and cancellation tests",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Temporal",
+          "license": "MIT",
+          "source": "https://github.com/temporalio/temporal"
+        }
+      ],
+      "cost": "Server zdarma (MIT); Temporal Cloud je placený – cena neověřena.",
+      "limits": "Vyžaduje běžící server a deterministický kód workflow; na malé úlohy je těžkopádný.",
+      "not_worth_when": "Úlohy trvají minuty a dají se bezpečně spustit znovu.",
+      "alternatives": [
+        "stavový automat v SQLite",
+        "fronta s opakováním"
+      ],
+      "in_code": "Nic z Temporalu; navázání session řeší předávka a řetězy ~/.gothelper/retezy (mcp__gothelper__continue, tests/retez_check.py).",
+      "source": "https://docs.temporal.io/"
+    },
+    {
+      "id": "AG-03",
+      "name": "Tracing",
+      "tools": "OpenTelemetry",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "trasování",
+        "latence",
+        "kde to vázne",
+        "telemetrie",
+        "doba nástrojů"
+      ],
+      "body_cs": "Trasování zaznamená, kolik času strávil každý krok napříč komponentami, a ukáže, kde to vázne.",
+      "trigger": "Unknown latency across components",
+      "applications": {
+        "eshop": "Trace order and job lifecycle",
+        "gothelper": "Agent spans, tool latency, retries",
+        "art": "Renderer diagnostics"
+      },
+      "validation": "Trace completeness and overhead",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "OpenTelemetry",
+          "license": "Apache-2.0",
+          "source": "https://github.com/open-telemetry/opentelemetry-specification"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Potřebuje úložiště a prohlížeč tras; instrumentace přidává práci.",
+      "not_worth_when": "Jediný proces, kde stačí log s časy.",
+      "alternatives": [
+        "log událostí s časy",
+        "DATA-01 analytika logu"
+      ],
+      "in_code": "Jen přehled dne prehled/<den>.tsv (connector/connect.py), bez trasování.",
+      "source": "https://opentelemetry.io/docs/"
+    },
+    {
+      "id": "AG-04",
+      "name": "Dependency scheduling",
+      "tools": "DAG, topological sort, critical path",
+      "pillar": "Command Center",
+      "aliases_cs": [
+        "závislosti",
+        "pořadí úkolů",
+        "kritická cesta",
+        "graf úkolů",
+        "souběh workerů"
+      ],
+      "body_cs": "Úkoly a jejich závislosti jako graf: topologické řazení dá pořadí, kritická cesta ukáže, co zdržuje konec.",
+      "trigger": "Tasks depend on other tasks",
+      "applications": {
+        "eshop": "Job sequencing",
+        "gothelper": "Worktree workers and agent dependencies",
+        "art": "Research pipeline"
+      },
+      "validation": "Makespan, cycle detection, failure propagation",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "NetworkX",
+          "license": null,
+          "source": "https://github.com/networkx/networkx",
+          "note": "GitHub licenci neurčil (NOASSERTION); před použitím přečíst soubor LICENSE."
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Neřeší kapacitu lidí a strojů (to OPT-01); graf musí někdo udržovat.",
+      "not_worth_when": "Pár nezávislých úkolů.",
+      "alternatives": [
+        "ruční pořadí",
+        "graphlib ze standardní knihovny Pythonu"
+      ],
+      "in_code": "Nic; koordinátor (connector/skills/koordinator) nemá graf závislostí.",
+      "source": "https://networkx.org/documentation/stable/"
+    },
+    {
+      "id": "AG-05",
+      "name": "Contextual technology discovery",
+      "tools": "SQLite FTS5, embeddings, hybrid ranking",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "hledání v atlasu",
+        "doporučení techniky",
+        "znalosti",
+        "fulltext",
+        "rada",
+        "katalog"
+      ],
+      "body_cs": "Lokální fulltext (SQLite FTS5) najde k zadání vhodné záznamy atlasu, i česky a bez diakritiky.",
+      "trigger": "Repeated tasks or unfamiliar problem patterns",
+      "applications": {
+        "eshop": "Suggest applicable methods to developers",
+        "gothelper": "Match local task descriptions to atlas entries",
+        "art": "Discover related experiments"
+      },
+      "validation": "Precision of suggestions, dismissals, privacy",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "SQLite",
+          "license": "Public domain",
+          "source": "https://www.sqlite.org/copyright.html"
+        }
+      ],
+      "cost": "Zdarma (public domain), součást Pythonu.",
+      "limits": "Hledá slova, ne význam; bez českých aliasů nenajde anglické záznamy.",
+      "not_worth_when": "Katalog má jednotky záznamů.",
+      "alternatives": [
+        "COM-04 hybridní hledání",
+        "embeddingy (sqlite-vec)"
+      ],
+      "in_code": "Nic; windows/Toolbox.cs hledá podřetězcem (Fold). Plán K3 v docs/atlas-plan-academy.md (větev atlas-plan-academy).",
+      "source": "https://www.sqlite.org/fts5.html"
+    },
+    {
+      "id": "AG-06",
+      "name": "Resource isolation",
+      "tools": "Windows Job Objects, cgroups",
+      "pillar": "Command Center",
+      "aliases_cs": [
+        "izolace",
+        "limit paměti",
+        "zabití procesů",
+        "uklid potomků",
+        "cgroups"
+      ],
+      "body_cs": "Omezí paměť a CPU skupiny procesů a při ukončení uklidí i potomky (Job Objects ve Windows, cgroups v Linuxu).",
+      "trigger": "Runaway subprocesses or memory pressure",
+      "applications": {
+        "eshop": "Isolate batch jobs",
+        "gothelper": "Limit agent processes and clean up children",
+        "art": "Isolate experiment builds"
+      },
+      "validation": "Resource limits and cleanup",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [],
+      "cost": "Součást Windows a Linuxu – bez licence a ceny.",
+      "limits": "Job Objects nevidí procesy ve WSL (běží ve VM); tam je potřeba cgroups (systemd-run --user).",
+      "not_worth_when": "Procesy jsou krátké a uklidí se samy.",
+      "alternatives": [
+        "Process.Kill s časovým limitem",
+        "systemd-run --user"
+      ],
+      "in_code": "Jen Process.Kill po timeoutu (např. windows/Continue.cs, windows/ProdSsh.cs); Job Objects ani cgroups nejsou.",
+      "source": "https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects"
+    },
+    {
+      "id": "VIS-01",
+      "name": "GPU spatial typography",
+      "tools": "Three.js / Troika",
+      "pillar": "Creative Studio",
+      "aliases_cs": [
+        "3D text",
+        "prostorová typografie",
+        "WebGL",
+        "efekt písma"
+      ],
+      "body_cs": "Vykreslí text v 3D scéně ostře a rychle na GPU.",
+      "trigger": "Text needs spatial presentation",
+      "applications": {
+        "eshop": "Optional collectible presentation",
+        "gothelper": "Ambient UI",
+        "art": "Thought Chamber"
+      },
+      "validation": "FPS, legibility, fallback",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Three.js",
+          "license": "MIT",
+          "source": "https://github.com/mrdoob/three.js"
+        },
+        {
+          "tool": "Troika",
+          "license": "MIT",
+          "source": "https://github.com/protectwise/troika"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Webová technologie; do WPF aplikace jen přes WebView.",
+      "not_worth_when": "Běžné UI, kde stačí 2D text.",
+      "alternatives": [
+        "CSS 3D transformace",
+        "WPF 3D"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://protectwise.github.io/troika/troika-three-text/"
+    },
+    {
+      "id": "VIS-02",
+      "name": "Graph visualization",
+      "tools": "D3-force / Cytoscape.js / Sigma.js",
+      "pillar": "Creative Studio",
+      "aliases_cs": [
+        "graf vztahů",
+        "síť",
+        "vizualizace závislostí",
+        "uzly a hrany"
+      ],
+      "body_cs": "Zobrazí vztahy (knihy–autoři, agenti–závislosti) jako interaktivní síť.",
+      "trigger": "Relationships hidden in tables",
+      "applications": {
+        "eshop": "Book and edition networks",
+        "gothelper": "Agent dependency graph",
+        "art": "Semantic constellations"
+      },
+      "validation": "Graph readability and scale",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "D3",
+          "license": "ISC",
+          "source": "https://github.com/d3/d3"
+        },
+        {
+          "tool": "Cytoscape.js",
+          "license": "MIT",
+          "source": "https://github.com/cytoscape/cytoscape.js"
+        },
+        {
+          "tool": "Sigma.js",
+          "license": "MIT",
+          "source": "https://github.com/jacomyal/sigma.js"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Velké sítě jsou nepřehledné; rozložení se při každém běhu liší.",
+      "not_worth_when": "Vztahů je málo nebo stačí tabulka.",
+      "alternatives": [
+        "tabulka s odkazy",
+        "Graphviz"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://d3js.org/d3-force"
+    },
+    {
+      "id": "VIS-03",
+      "name": "Generative feedback and shaders",
+      "tools": "Hydra / GLSL / WebGPU",
+      "pillar": "Creative Studio",
+      "aliases_cs": [
+        "shader",
+        "generativní grafika",
+        "vizuální experiment",
+        "efekty"
+      ],
+      "body_cs": "Živé generativní efekty na GPU (shadery) pro vizuální experimenty a podklady.",
+      "trigger": "Procedural visual experiments",
+      "applications": {
+        "eshop": "Marketing assets offline",
+        "gothelper": "Organic desktop effects",
+        "art": "Residual memory and patina"
+      },
+      "validation": "GPU budget and reduced motion",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Hydra",
+          "license": "AGPL-3.0",
+          "source": "https://github.com/hydra-synth/hydra"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence). Hydra je AGPL-3.0.",
+      "limits": "Náročné na GPU; výsledky se špatně přenášejí do WPF.",
+      "not_worth_when": "Statický obrázek nebo hotový asset.",
+      "alternatives": [
+        "předrenderované video",
+        "WPF efekty"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://hydra.ojack.xyz/"
+    },
+    {
+      "id": "VIS-04",
+      "name": "Spatial captures and models",
+      "tools": "glTF / Gaussian splatting / SuperSplat",
+      "pillar": "Creative Studio",
+      "aliases_cs": [
+        "3D model",
+        "sken objektu",
+        "gaussovské splaty",
+        "prohlížení předmětu"
+      ],
+      "body_cs": "Prohlížení reálných předmětů a prostorů jako 3D modelu nebo splat scény.",
+      "trigger": "Need to explore real objects or spaces",
+      "applications": {
+        "eshop": "Collectible models",
+        "gothelper": "Spatial desktop experiments",
+        "art": "Liminal spaces"
+      },
+      "validation": "Asset size, provenance and device compatibility",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "glTF",
+          "license": null,
+          "source": "https://github.com/KhronosGroup/glTF",
+          "note": "GitHub licenci neurčil (NOASSERTION); před použitím přečíst soubor LICENSE."
+        },
+        {
+          "tool": "SuperSplat",
+          "license": "MIT",
+          "source": "https://github.com/playcanvas/supersplat"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Pořízení skenu je pracné; soubory jsou velké.",
+      "not_worth_when": "Stačí fotografie z několika stran.",
+      "alternatives": [
+        "galerie fotek",
+        "VIS-05 deep zoom"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://superspl.at/"
+    },
+    {
+      "id": "VIS-05",
+      "name": "Deep zoom",
+      "tools": "OpenSeadragon",
+      "pillar": "Creative Studio",
+      "aliases_cs": [
+        "přiblížení",
+        "velký obrázek",
+        "detail",
+        "deep zoom",
+        "stav knihy"
+      ],
+      "body_cs": "Plynulé přibližování velkých obrázků po dlaždicích (grafiky, detail poškození knihy).",
+      "trigger": "Large images with fine detail",
+      "applications": {
+        "eshop": "Historical prints and book condition",
+        "gothelper": "Screenshot inspection",
+        "art": "Archival photographs"
+      },
+      "validation": "Tile loading and detail visibility",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "OpenSeadragon",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/openseadragon/openseadragon"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Obrázky je nutné předem rozřezat na dlaždice.",
+      "not_worth_when": "Obrázky malé rozlišení.",
+      "alternatives": [
+        "obyčejná lupa",
+        "odkaz na plné rozlišení"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://openseadragon.github.io/"
+    },
+    {
+      "id": "VIS-06",
+      "name": "Emergent systems",
+      "tools": "DLA, Gray-Scott, cellular automata, boids",
+      "pillar": "Familiar",
+      "aliases_cs": [
+        "emergentní vzory",
+        "buněčné automaty",
+        "hejna",
+        "organický efekt",
+        "procedurální"
+      ],
+      "body_cs": "Jednoduchá lokální pravidla (buněčné automaty, hejna, reakce–difuze) vytvářejí živé organické vzory.",
+      "trigger": "Local rules generate global patterns",
+      "applications": {
+        "eshop": "Procedural visual assets",
+        "gothelper": "Ambient corruption",
+        "art": "Living projections"
+      },
+      "validation": "Reproducibility and performance",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [],
+      "cost": "Metoda – bez licence a ceny; náklad je jen čas na zavedení.",
+      "limits": "Těžko se ladí do předem daného vzhledu; může zatěžovat CPU.",
+      "not_worth_when": "Stačí ručně kreslený nebo předrenderovaný efekt.",
+      "alternatives": [
+        "VIS-03 shadery",
+        "předrenderovaná animace"
+      ],
+      "in_code": "windows/EdgeTentacles.cs má efekt „poškozeného systému“ (posun kanálů), bez emergentních pravidel.",
+      "source": "https://natureofcode.com/",
+      "source_note": "Kniha The Nature of Code, ne software."
+    },
+    {
+      "id": "OPS-04",
+      "name": "Sessionization",
+      "tools": "SQL LAG, window functions, DuckDB",
+      "pillar": "Watchtower",
+      "aliases_cs": [
+        "délka session",
+        "intervaly mezi kroky",
+        "seskupení událostí",
+        "sessionizace",
+        "doba práce"
+      ],
+      "body_cs": "Rozdělí proud událostí na sezení podle mezer v čase (SQL LAG a okna), aby šlo měřit délku práce.",
+      "trigger": "Event timestamps and mixed activities",
+      "applications": {
+        "eshop": "Warehouse speed analysis: cache identity, N-1 intervals, stable event IDs, midnight and late corrections",
+        "gothelper": "Agent session durations"
+      },
+      "validation": "Compare batch/single parity and synthetic edge cases",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "DuckDB",
+          "license": "MIT",
+          "source": "https://github.com/duckdb/duckdb"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Mezera v logu neznamená nečinnost; práce mimo log se nezapíše.",
+      "not_worth_when": "Události už nesou ID session.",
+      "alternatives": [
+        "SQLite okenní funkce",
+        "Python itertools"
+      ],
+      "in_code": "windows/DayOverview.cs seskupuje přehled dne podle session z prehled/<den>.tsv.",
+      "source": "https://duckdb.org/docs/stable/sql/functions/window_functions",
+      "caution": "Do not equate unobserved work with inactivity"
+    },
+    {
+      "id": "OPT-04",
+      "name": "Uncertain bin packing",
+      "tools": "OR-Tools, greedy first fit",
+      "pillar": "Workshop",
+      "aliases_cs": [
+        "balení",
+        "přihrádky vozíku",
+        "bin packing",
+        "rozměry",
+        "rozdělení do krabic"
+      ],
+      "body_cs": "Rozdělí položky do přihrádek nebo krabic podle rozměrů, i když jsou rozměry jen přibližné.",
+      "trigger": "Cart compartments and uncertain dimensions",
+      "applications": {
+        "eshop": "Compare priority-first fit to snapshot solver with atomic commit",
+        "gothelper": "Resource packing"
+      },
+      "validation": "Overflow, exact fit, concurrency, deadlines and runtime",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "OR-Tools",
+          "license": "Apache-2.0",
+          "source": "https://github.com/google/or-tools"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Nejisté rozměry vyžadují rezervu; řešič neví o křehkosti a pořadí.",
+      "not_worth_when": "Málo položek nebo velké přihrádky.",
+      "alternatives": [
+        "greedy first fit podle priority"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://developers.google.com/optimization/pack/bin_packing",
+      "caution": "Greedy fallback; preserve order integrity"
+    },
+    {
+      "id": "DATA-06",
+      "name": "Pagination extraction and quantile regression",
+      "tools": "Lark, Pandera, statsmodels, scikit-learn",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "stránkování",
+        "počet stran",
+        "tloušťka knihy",
+        "parsování údajů",
+        "kvantilová regrese"
+      ],
+      "body_cs": "Nejdřív strojově rozebere zápis rozsahu (stránky, svazky), pak z něj odhadne fyzickou tloušťku s rozpětím.",
+      "trigger": "Messy pagination and uncertain thickness",
+      "applications": {
+        "eshop": "Separate parsing from physical model; verify cover units and inclusive volume ranges",
+        "gothelper": "Extract structured metadata"
+      },
+      "validation": "Measured edition holdout, MAE and underestimation calibration",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Lark",
+          "license": "MIT",
+          "source": "https://github.com/lark-parser/lark"
+        },
+        {
+          "tool": "Pandera",
+          "license": "MIT",
+          "source": "https://github.com/unionai-oss/pandera"
+        },
+        {
+          "tool": "statsmodels",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/statsmodels/statsmodels"
+        },
+        {
+          "tool": "scikit-learn",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/scikit-learn/scikit-learn"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Neobvyklé zápisy parser nezachytí; horní kvantily nelze prostě sčítat.",
+      "not_worth_when": "Rozměry jsou změřené.",
+      "alternatives": [
+        "regulární výrazy + tabulka průměrů"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://www.statsmodels.org/stable/generated/statsmodels.regression.quantile_regression.QuantReg.html",
+      "caution": "Do not sum upper quantiles blindly"
+    },
+    {
+      "id": "OPS-05",
+      "name": "Work measurement and earned standard hours",
+      "tools": "statsmodels, PyMC, robust regression",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "náročnost úkolu",
+        "normohodiny",
+        "výkon práce",
+        "odhad pracnosti"
+      ],
+      "body_cs": "Odhadne náročnost typů úkolů zvlášť od lidí, kteří je dělají, aby se plánovalo podle práce, ne podle osob.",
+      "trigger": "Mixed task difficulty and flexible shifts",
+      "applications": {
+        "eshop": "Estimate task complexity separately from worker forecast and compensation",
+        "gothelper": "Estimate task effort, not employee ranking"
+      },
+      "validation": "Shadow comparison, quality, coverage and uncertainty",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "statsmodels",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/statsmodels/statsmodels"
+        },
+        {
+          "tool": "PyMC",
+          "license": null,
+          "source": "https://github.com/pymc-devs/pymc",
+          "note": "GitHub licenci neurčil (NOASSERTION); před použitím přečíst soubor LICENSE."
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Snadno sklouzne k hodnocení lidí; potřebuje lidskou kontrolu a citlivá data.",
+      "not_worth_when": "Úkoly jsou podobné nebo je jich málo.",
+      "alternatives": [
+        "medián doby podle typu úkolu"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://www.pymc.io/projects/docs/en/stable/learn.html",
+      "caution": "No automatic personal pay target escalation; human review"
+    },
+    {
+      "id": "OPS-06",
+      "name": "ITSM and problem management",
+      "tools": "BM25, TF-IDF, HDBSCAN, DuckDB",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "opakované chyby",
+        "příbuzné hlášení",
+        "problem management",
+        "podobné dotazy",
+        "znalostní báze"
+      ],
+      "body_cs": "Najde podobná hlášení a dotazy (BM25, shlukování), propojí je s příčinou a návodem.",
+      "trigger": "Repeated issue reports and chat questions",
+      "applications": {
+        "eshop": "Link incidents, root causes, tasks and guides with permissions",
+        "gothelper": "Retrieve related resolved issues"
+      },
+      "validation": "Duplicate precision, recurrence and resolution time",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "HDBSCAN",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/scikit-learn-contrib/hdbscan"
+        },
+        {
+          "tool": "scikit-learn",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/scikit-learn/scikit-learn"
+        },
+        {
+          "tool": "DuckDB",
+          "license": "MIT",
+          "source": "https://github.com/duckdb/duckdb"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Shluky je nutné kontrolovat ručně; soukromé chaty vyžadují řízení přístupu.",
+      "not_worth_when": "Hlášení je málo a pamatují se.",
+      "alternatives": [
+        "fulltext nad úkoly",
+        "ruční štítky"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://scikit-learn.org/stable/modules/clustering.html",
+      "caution": "Human review, private chat access controls"
+    },
+    {
+      "id": "OPS-07",
+      "name": "Financial reconciliation",
+      "tools": "RapidFuzz, OR-Tools, rules engine",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "párování plateb",
+        "nespárované platby",
+        "rekonciliace",
+        "účetní výjimky"
+      ],
+      "body_cs": "Spáruje platby s doklady: nejdřív přesně, pak podobností textu a částky, zbytek jako výjimky pro člověka.",
+      "trigger": "Unmatched payments and multiple sources",
+      "applications": {
+        "eshop": "Exact match then fuzzy candidates and constrained assignment; exception center",
+        "gothelper": "Match local records"
+      },
+      "validation": "False matches, conservation, idempotency",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "RapidFuzz",
+          "license": "MIT",
+          "source": "https://github.com/rapidfuzz/RapidFuzz"
+        },
+        {
+          "tool": "OR-Tools",
+          "license": "Apache-2.0",
+          "source": "https://github.com/google/or-tools"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Nejednoznačné dvojice nesmí jít automaticky do účetnictví.",
+      "not_worth_when": "Platby nesou spolehlivý variabilní symbol.",
+      "alternatives": [
+        "přesná shoda VS + ruční zbytek"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://github.com/rapidfuzz/RapidFuzz",
+      "caution": "No ambiguous automatic posting"
+    },
+    {
+      "id": "UX-01",
+      "name": "Information architecture and findability",
+      "tools": "MiniSearch, Fuse.js, tree testing",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "najít funkci",
+        "menu",
+        "navigace",
+        "aliasy",
+        "vyhledávání v aplikaci"
+      ],
+      "body_cs": "Uživatel najde funkci hledáním přes aliasy a úkoly místo procházení menu.",
+      "trigger": "Users cannot find functions despite menu redesign",
+      "applications": {
+        "eshop": "Extend existing registry with aliases, tasks, contextual links and stable navigation",
+        "gothelper": "Search tools and rituals"
+      },
+      "validation": "Task completion, time to find, zero results",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "MiniSearch",
+          "license": "MIT",
+          "source": "https://github.com/lucaong/minisearch",
+          "note": "Poslední změna v repu 2025-09."
+        },
+        {
+          "tool": "Fuse.js",
+          "license": "Apache-2.0",
+          "source": "https://github.com/krisk/Fuse"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Hledání neřeší oprávnění; aliasy je nutné udržovat.",
+      "not_worth_when": "Funkcí je pár a menu je přehledné.",
+      "alternatives": [
+        "AG-05 FTS5",
+        "tree testing navigace"
+      ],
+      "in_code": "windows/Toolbox.cs hledá v návodech podřetězcem bez diakritiky (Fold).",
+      "source": "https://github.com/lucaong/minisearch",
+      "caution": "Permissions enforced separately; avoid moving menus"
+    },
+    {
+      "id": "UX-02",
+      "name": "Design governance",
+      "tools": "Storybook, axe-core, Playwright, Style Dictionary",
+      "pillar": "Familiar",
+      "aliases_cs": [
+        "konzistence vzhledu",
+        "design systém",
+        "vizuální regrese",
+        "přístupnost UI"
+      ],
+      "body_cs": "Katalog komponent a automatické kontroly hlídají jednotný vzhled a přístupnost.",
+      "trigger": "Growing UI inconsistency",
+      "applications": {
+        "eshop": "CI checks registry coverage, accessibility and visual regressions",
+        "gothelper": "Consistent assistant panels"
+      },
+      "validation": "Regression fixtures and accessibility checks",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Storybook",
+          "license": "MIT",
+          "source": "https://github.com/storybookjs/storybook"
+        },
+        {
+          "tool": "axe-core",
+          "license": "MPL-2.0",
+          "source": "https://github.com/dequelabs/axe-core"
+        },
+        {
+          "tool": "Playwright",
+          "license": "Apache-2.0",
+          "source": "https://github.com/microsoft/playwright"
+        },
+        {
+          "tool": "Style Dictionary",
+          "license": "Apache-2.0",
+          "source": "https://github.com/style-dictionary/style-dictionary"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Snímkové testy dělají šum; webové nástroje se na WPF nehodí přímo.",
+      "not_worth_when": "Malé UI s jedním autorem.",
+      "alternatives": [
+        "ruční kontrolní seznam",
+        "sdílené styly"
+      ],
+      "in_code": "Kontroly skinů a barev v tests/SkinCheck.cs a tests/TintCheck.cs; katalog komponent není.",
+      "source": "https://storybook.js.org/",
+      "caution": "Avoid snapshot noise and unnecessary redesign"
+    },
+    {
+      "id": "COM-08",
+      "name": "Semantic SEO and link graph",
+      "tools": "Scrapy, NetworkX, Search Console",
+      "pillar": "Project & Business",
+      "aliases_cs": [
+        "SEO",
+        "struktura webu",
+        "kanonické URL",
+        "sitemap",
+        "osiřelé stránky",
+        "interní odkazy"
+      ],
+      "body_cs": "Prolezením webu najde kanonické chyby, osiřelé a příliš hluboké stránky a navrhne užitečné vnitřní odkazy.",
+      "trigger": "Large catalog and faceted URLs",
+      "applications": {
+        "eshop": "Audit canonical, sitemap, orphan pages, depth and useful entity links",
+        "gothelper": "Knowledge graph navigation"
+      },
+      "validation": "Crawl sample, index coverage and matched page cohorts",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "Scrapy",
+          "license": "BSD-3-Clause",
+          "source": "https://github.com/scrapy/scrapy"
+        },
+        {
+          "tool": "NetworkX",
+          "license": null,
+          "source": "https://github.com/networkx/networkx",
+          "note": "GitHub licenci neurčil (NOASSERTION); před použitím přečíst soubor LICENSE."
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence). Search Console je zdarma.",
+      "limits": "Interní PageRank není Google; neplatí za obsah.",
+      "not_worth_when": "Malý web nebo bez organické návštěvnosti.",
+      "alternatives": [
+        "Screaming Frog (placené)",
+        "Search Console přehledy"
+      ],
+      "in_code": "Nic nenalezeno (grep windows/, connector/, tests/ 2026-12-10).",
+      "source": "https://developers.google.com/search/docs/specialty/ecommerce/help-google-understand-your-ecommerce-site-structure",
+      "caution": "Internal PageRank is not Google ranking; no mass filler"
+    },
+    {
+      "id": "AG-07",
+      "name": "Hybrid desktop computer use",
+      "tools": "winapp ui, FlaUI, SendInput, OpenCV",
+      "pillar": "Workshop",
+      "aliases_cs": [
+        "ovládání počítače",
+        "klikání",
+        "computer use",
+        "rozpoznání obrazu",
+        "simulace kláves"
+      ],
+      "body_cs": "Když API nestačí: nejdřív UI Automation, pak rozpoznání obrazu a nakonec simulované klávesy a myš.",
+      "trigger": "API cannot complete desktop task",
+      "applications": {
+        "eshop": "Approved internal UI testing",
+        "gothelper": "Possession mode: API first, UIA then vision and physical input"
+      },
+      "validation": "Notepad fixture, DPI, focus, cancellation and latency",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "winapp CLI",
+          "license": "MIT",
+          "source": "https://github.com/microsoft/winappCli"
+        },
+        {
+          "tool": "FlaUI",
+          "license": "MIT",
+          "source": "https://github.com/FlaUI/FlaUI"
+        },
+        {
+          "tool": "OpenCV",
+          "license": "Apache-2.0",
+          "source": "https://github.com/opencv/opencv"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Křehké při změně vzhledu; jedno sdílené ovládání vyžaduje zámek a nouzové zastavení.",
+      "not_worth_when": "Existuje API nebo CLI.",
+      "alternatives": [
+        "AG-01 UI Automation",
+        "API aplikace"
+      ],
+      "in_code": "windows/Continue.cs posílá klávesy přes SendInput; windows/TerminalText.cs čte UI Automation.",
+      "source": "https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/ui-automation",
+      "caution": "Single input lease, emergency stop, consequential action confirmation",
+      "reference": "docs/academy-daily-development.md"
+    },
+    {
+      "id": "AG-08",
+      "name": "Developer experiment laboratory",
+      "tools": "hyperfine, tree-sitter, OSV-Scanner, Playwright",
+      "pillar": "Academy / Grimoire",
+      "aliases_cs": [
+        "benchmark",
+        "porovnání nástrojů",
+        "měření rychlosti",
+        "zranitelnosti",
+        "zastaralé závislosti",
+        "pokus"
+      ],
+      "body_cs": "Laboratoř: změří kandidáta proti výchozímu stavu v oddělené worktree a hlídá zranitelné závislosti.",
+      "trigger": "Need to compare tools or avoid stale dependencies",
+      "applications": {
+        "eshop": "Reproducible algorithm benchmarks",
+        "gothelper": "Isolated worktree, baseline, research radar and feedback"
+      },
+      "validation": "Correctness, runtime, memory and reproducibility",
+      "status": "discovered",
+      "checked_at": "2026-12-10",
+      "licenses": [
+        {
+          "tool": "hyperfine",
+          "license": "Apache-2.0",
+          "source": "https://github.com/sharkdp/hyperfine"
+        },
+        {
+          "tool": "tree-sitter",
+          "license": "MIT",
+          "source": "https://github.com/tree-sitter/tree-sitter"
+        },
+        {
+          "tool": "OSV-Scanner",
+          "license": "Apache-2.0",
+          "source": "https://github.com/google/osv-scanner"
+        },
+        {
+          "tool": "Playwright",
+          "license": "Apache-2.0",
+          "source": "https://github.com/microsoft/playwright"
+        }
+      ],
+      "cost": "Zdarma (open source, viz licence).",
+      "limits": "Měření na sdíleném stroji kolísá; offline DB zranitelností stárne.",
+      "not_worth_when": "Jednorázová změna bez alternativy.",
+      "alternatives": [
+        "ruční time",
+        "Dependabot (auto-PR – nechceme)"
+      ],
+      "in_code": "Koordinátor pouští workery ve worktree (connector/skills/koordinator); měření ani radar nejsou.",
+      "source": "https://github.com/sharkdp/hyperfine",
+      "caution": "No auto upgrades or production credentials",
+      "reference": "docs/academy-daily-development.md"
+    }
+  ]
+}

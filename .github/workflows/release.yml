@@ -1,0 +1,72 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'tools/package_abyssa.py'
+      - 'tools/premium_art.py'
+      - 'tests/test_pilot.py'
+      - 'START-HERE.md'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p "test_*.py"
+      - run: python tests/base_check.py
+  zip:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Sestavit Abyssa.exe
+        working-directory: windows
+        shell: cmd
+        run: Spustit.cmd /build
+      - name: Sestavit a ověřit ZIP
+        shell: pwsh
+        run: |
+          $label = if ($env:GITHUB_EVENT_NAME -eq 'push') { $env:GITHUB_REF_NAME } else { "pilot-" + (git rev-parse --short HEAD) }
+          python tools/package_abyssa.py "$label"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "ZIP=Gothelper-$label.zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: abyssa-zip
+          if-no-files-found: error
+          path: |
+            ${{ env.ZIP }}
+            ${{ env.ZIP }}.sha256
+  publish:
+    needs: zip
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: abyssa-zip
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check "Gothelper-$GITHUB_REF_NAME.zip.sha256"
+          gh release create "$GITHUB_REF_NAME" "Gothelper-$GITHUB_REF_NAME.zip" "Gothelper-$GITHUB_REF_NAME.zip.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Gothelper $GITHUB_REF_NAME" --generate-notes

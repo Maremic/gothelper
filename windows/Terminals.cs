@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Forms=System.Windows.Forms;
+
+// Claude terminals as part of the work: every window where a Claude prompt was sent counts as a work window
+// (so Abyssa does not curse you for looking at it), gets a thin frame in Abyssa's colours with the session name,
+// and the scroll of the session she sits on is highlighted. "Nový Claude" opens a fresh session in a recent folder.
+partial class Abyssa {
+    readonly Dictionary<IntPtr,TerminalFrame> terminalFrames=new Dictionary<IntPtr,TerminalFrame>();
+    readonly string recentFoldersPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","claude-slozky.txt");
+    readonly string framesOffPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","ramecky-off");
+    bool framesEnabled=true;
+    // Frame size from the menu (tenký / střední / výrazný), remembered in ramecek-velikost.txt. Default: střední.
+    static readonly string[] FrameSizeNames={"tenký","střední","výrazný"};
+    readonly string frameSizePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","ramecek-velikost.txt");
+    int frameSize=-1;
+    int FrameSize {
+        get {
+            if(frameSize<0) {
+                frameSize=1;
+                try { if(File.Exists(frameSizePath)) { int i=Array.IndexOf(FrameSizeNames,File.ReadAllText(frameSizePath).Trim());if(i>=0) frameSize=i; } }
+                catch(IOException) {} catch(UnauthorizedAccessException) {}
+            }
+            return frameSize;
+        }
+    }
+    void SetFrameSize(int size) {
+        frameSize=size;
+        try { File.WriteAllText(frameSizePath,FrameSizeNames[size]); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        // Frames are rebuilt in the new size on the next frame.
+        foreach(var frame in terminalFrames.Values) frame.Close();
+        terminalFrames.Clear();
+    }
+    void FillFrameSizeMenu(Forms.ToolStripMenuItem menu) {
+        menu.DropDownItems.Clear();
+        for(int i=0;i<FrameSizeNames.Length;i++) {
+            int size=i;
+            var item=new Forms.ToolStripMenuItem(FrameSizeNames[i]) { Checked=FrameSize==i };
+            item.Click+=delegate { SetFrameSize(size); };
+            menu.DropDownItems.Add(item);
+        }
+    }
+    BitmapSource cornerArt,cornerViolet;
+    static SolidColorBrush Frozen(Color color) { var brush=new SolidColorBrush(color);brush.Freeze();return brush; }
+    double nextFrames;
+
+    // Called from PollBridge: windows of Claude sessions are always work windows.
+    void EnsureTerminalWork() {
+        foreach(var pair in sessionHosts) if(sessions.ContainsKey(pair.Key) && IsWindow(pair.Value) && !work.ContainsKey(pair.Value)) work[pair.Value]=Owner(pair.Value);
+    }
+    // Work windows (window + program) survive a restart of Abyssa, like the Claude windows.
+    readonly string workPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pracovni-okna.txt");
+    string workSaved;
+    int LoadWork() {
+        try {
+            foreach(string line in File.ReadAllLines(workPath)) {
+                string[] parts=line.Split('\t');
+                long handle;uint pid;
+                if(parts.Length!=2 || !long.TryParse(parts[0],out handle) || !uint.TryParse(parts[1],out pid)) continue;
+                var h=new IntPtr(handle);
+                if(IsWindow(h) && Owner(h)==pid && !work.ContainsKey(h)) work.Add(h,pid);
+            }
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        workSaved=null;
+        return work.Count;
+    }
+    void SaveWork() {
+        string text=string.Join("\n",work.Select(p => p.Key.ToInt64()+"\t"+p.Value));
+        if(text==workSaved) return;
+        workSaved=text;
+        try { File.WriteAllText(workPath,text); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    // Claude Code puts the session name into the terminal title ("✳ Pokračování podle předávky"); Windows Terminal shows
+    // the title of the active tab as the window title. Every 3 s: a session without a window gets the one Abyssa opened
+    // for it (WindowSpread.cs ClaimFreshTerminal), and every session whose name exactly one terminal window shows now
+    // belongs to that window – also when it had another one (uživatel 4. 12. 2026: „Ukázat“ opened a window with
+    // a different session, because the window used to be taken from whatever was in front when a prompt arrived).
+    // A session in a tab that is not active keeps its window: its name is not on screen, so nothing proves otherwise.
+    double nextTitleSearch;
+    void FindHostsByTitle() {
+        if(Now<nextTitleSearch) return;
+        nextTitleSearch=Now+3;
+        foreach(var s in sessions.Values.Where(s => !sessionHosts.ContainsKey(s.Key)).ToList()) {
+            IntPtr fresh=ClaimFreshTerminal(s.Key);
+            if(fresh!=IntPtr.Zero) sessionHosts[s.Key]=fresh;
+        }
+        if(!sessions.Values.Any(s => NameOf(s).Length>=6)) return;
+        var shownIn=new Dictionary<string,List<IntPtr>>();
+        EnumWindows(delegate(IntPtr h,IntPtr data) {
+            if(!IsWindowVisible(h) || Owner(h)==ownPid) return true;
+            var s=SessionShownIn(WindowTitle(h));
+            if(s!=null) { List<IntPtr> list;if(!shownIn.TryGetValue(s.Key,out list)) shownIn[s.Key]=list=new List<IntPtr>();list.Add(h); }
+            return true;
+        },IntPtr.Zero);
+        foreach(var pair in shownIn) {
+            IntPtr host;
+            if(pair.Value.Count!=1 || (sessionHosts.TryGetValue(pair.Key,out host) && host==pair.Value[0])) continue;
+            var h=pair.Value[0];
+            // A session without a window takes any window showing its name (as before); moving a session that already
+            // has one needs a terminal, so a browser tab or a document with the same words cannot steal it.
+            if(Eligible(h) && (!sessionHosts.ContainsKey(pair.Key) || IsTerminalExe(ExeOf(h)))) sessionHosts[pair.Key]=h;
+        }
+    }
+    static string WindowTitle(IntPtr h) { var text=new System.Text.StringBuilder(512);GetWindowText(h,text,text.Capacity);return text.ToString(); }
+    // Name of the session as Claude Code shows it in the title (first 30 characters are enough and survive shortening).
+    static string NameOf(SessionInfo s) { string t=(s.Title??"").Trim();return t.Length>30?t.Substring(0,30):t; }
+    // The session whose name a window title shows, or null. Short names (under 6 characters) prove nothing; when one name
+    // is the start of another, the longer one wins; two sessions with the same name = nobody (can't tell them apart).
+    SessionInfo SessionShownIn(string windowTitle) {
+        if(string.IsNullOrEmpty(windowTitle)) return null;
+        var hits=sessions.Values.Where(s => NameOf(s).Length>=6 && windowTitle.IndexOf(NameOf(s),StringComparison.CurrentCultureIgnoreCase)>=0)
+            .OrderByDescending(s => NameOf(s).Length).Take(2).ToList();
+        if(hits.Count==0) return null;
+        if(hits.Count==2 && NameOf(hits[0]).Length==NameOf(hits[1]).Length) return null;
+        return hits[0];
+    }
+    // Recent folders for "Nový Claude" (distribution and path per line, newest first, at most 8).
+    void RememberFolder(string distro,string cwd) {
+        if(string.IsNullOrEmpty(distro) || string.IsNullOrEmpty(cwd)) return;
+        string line=distro+"\t"+cwd;
+        var lines=RecentFolders();
+        if(lines.Count>0 && lines[0]==line) return;
+        lines.Remove(line);lines.Insert(0,line);
+        try { File.WriteAllLines(recentFoldersPath,lines.Take(8)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    List<string> RecentFolders() {
+        try { return File.ReadAllLines(recentFoldersPath).Where(l => l.Contains("\t")).ToList(); }
+        catch(IOException) { return new List<string>(); } catch(UnauthorizedAccessException) { return new List<string>(); }
+    }
+    void FillNewClaudeMenu(Forms.ToolStripMenuItem menu) {
+        menu.DropDownItems.Clear();
+        // Folders of sessions running right now come first, then the remembered ones.
+        var lines=sessions.Values.Where(i => !string.IsNullOrEmpty(i.Distro) && !string.IsNullOrEmpty(i.Cwd)).Select(i => i.Distro+"\t"+i.Cwd)
+            .Concat(RecentFolders()).Distinct().Take(10).ToList();
+        foreach(string line in lines) {
+            string[] parts=line.Split('\t');
+            string distro=parts[0],cwd=parts[1];
+            menu.DropDownItems.Add(cwd,null,delegate { OpenClaude(distro,cwd,Path.GetFileName(cwd.TrimEnd('/')),null); });
+        }
+        if(menu.DropDownItems.Count>0) menu.DropDownItems.Add(new Forms.ToolStripSeparator());
+        menu.DropDownItems.Add("Vybrat nebo založit složku…",null,delegate { ChooseClaudeFolder(lines); });
+        FillAccountMenu(menu);
+    }
+    // Standard Windows folder dialog (with "Make New Folder"); a WSL folder (\\wsl.localhost\<distribution>\...) or
+    // a Windows folder (C:\... → /mnt/c/...) both work.
+    void ChooseClaudeFolder(List<string> known) {
+        string distro=known.Count>0?known[0].Split('\t')[0]:"";
+        string start=known.Count>0?@"\\wsl.localhost\"+distro+known[0].Split('\t')[1].Replace('/','\\'):@"\\wsl.localhost\";
+        using(var dialog=new Forms.FolderBrowserDialog { Description="Složka pro nového Clauda (tlačítkem níž jde i založit novou)",
+                ShowNewFolderButton=true,SelectedPath=start }) {
+            if(dialog.ShowDialog()!=Forms.DialogResult.OK) return;
+            string chosen=dialog.SelectedPath,cwd;
+            var wsl=System.Text.RegularExpressions.Regex.Match(chosen,@"^\\\\wsl(?:\.localhost|\$)\\([^\\]+)(.*)$",System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if(wsl.Success) { distro=wsl.Groups[1].Value;cwd=wsl.Groups[2].Value.Replace('\\','/');if(cwd.Length==0) cwd="/"; }
+            else if(chosen.Length>=2 && chosen[1]==':') cwd="/mnt/"+char.ToLowerInvariant(chosen[0])+chosen.Substring(2).Replace('\\','/');
+            else { Say("Tuhle složku neumím otevřít.");return; }
+            if(distro.Length==0) { Say("Nevím, ve kterém Linuxu (WSL) Clauda spustit – vyber složku přes \\\\wsl.localhost.");return; }
+            cwd=cwd.TrimEnd('/');if(cwd.Length==0) cwd="/";
+            RememberFolder(distro,cwd);
+            OpenClaude(distro,cwd,Path.GetFileName(cwd),null);
+        }
+    }
+    // New Windows Terminal window running claude (with a first prompt built by connect.py, or empty for a fresh session).
+    // begin = zadání z pultu (PultRoute.cs, begin-<id>.txt v mostu): nová session ho dostane jako první zprávu.
+    // spread=false: okno umístí někdo jiný (Rozmístit rozložení).
+    // takeover: místo navázání se shrnutím převezme celou konverzaci session key na zvoleném účtu (connect.py takeover).
+    // restore = klíč session z obnova.json (Restore.cs): `connect.py obnovit` ji vrátí přes claude --resume (nebo z předávky).
+    void OpenClaude(string distro,string cwd,string folder,string key,string begin=null,bool spread=true,bool takeover=false,string restore=null,string account=null) {
+        if(!SafeArg(distro,"^[A-Za-z0-9._-]+$") || !SafeArg(cwd,"^/[^\"';&|`$]*$") || (key!=null && !SafeArg(key,"^[0-9a-f]{1,64}$"))
+           || (begin!=null && !SafeArg(begin,"^[0-9a-f]{6,32}$")) || (restore!=null && !SafeArg(restore,"^[0-9a-f]{32}$"))) {
+            Say("Tuhle složku neumím otevřít.");return;
+        }
+        string title=System.Text.RegularExpressions.Regex.Replace(folder??"","[^A-Za-z0-9._ -]","");
+        // Účet zvolený v nabídce (Accounts.cs): jiná složka nastavení = jiný přihlášený účet, paměť a session sdílené.
+        // account = výslovně vybraný u úkolu; nová session bez volby jde na účet projektu (AutoAccount), navázání a obnova na zvolený.
+        var picked=string.IsNullOrEmpty(account)?null:ReadAccounts().FirstOrDefault(a => a.Folder==account);
+        string command=(picked!=null?AccountPrefix(picked):key==null && restore==null?AccountPrefix(AutoAccount(cwd)):AccountPrefix())+(restore!=null?"python3 ~/.gothelper/connect.py obnovit "+restore:
+            begin!=null?"python3 ~/.gothelper/connect.py begin "+begin:key==null?"claude":"python3 ~/.gothelper/connect.py "+(takeover?"takeover ":"start ")+key);
+        // Obnovené session si stůl nebere (byla by jich řada a přeskakovaly by) – zůstanou na svitcích.
+        if(spread && OpenClaudeInTmux(distro,cwd,title,command,restore==null)) { if(key!=null) SwimAway();return; }
+        try {
+            // Own window per session: Abyssa remembers it at the first prompt, so the scroll and frame find exactly this session.
+            Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \"Claude · "+title+"\" wsl.exe -d "+distro+" --cd \""+cwd+
+                "\" -- bash -lc \""+command+"\"") { UseShellExecute=true });
+            WatchNewTerminal(spread);
+            if(restore==null) Say(key==null?"Otevírám nového Clauda.":"Otevírám novou session ve Windows Terminalu.");
+            if(key!=null) SwimAway();
+        } catch(System.ComponentModel.Win32Exception ex) { Say("Nepodařilo se otevřít Windows Terminal: "+ex.Message); }
+    }
+    // Vestavěný terminál K4 – Odklopit: tutéž session z tmuxu Abyssy otevře i v samostatném okně Windows Terminalu
+    // (třeba na druhý monitor). Obě místa jsou živě zároveň – tmux k jedné session pustí víc „klientů“, co napíšeš
+    // v jednom, vidíš v druhém. Zavřením okna session neskončí (běží dál v tmuxu a na stole).
+    // Okno si session nepřivlastní (connect.py u session v tmuxu okno nezapisuje), takže ho velín neskládá ani nepřesouvá.
+    bool CanDetach(SessionInfo s) {
+        return SafeArg(s.TmuxPane,"^%[0-9]+$") && SafeArg(s.Distro,"^[A-Za-z0-9._-]+$");
+    }
+    void DetachToWindow(SessionInfo s) {
+        if(!CanDetach(s)) return;
+        string title=System.Text.RegularExpressions.Regex.Replace(SessionName(s),"[^\\p{L}0-9._ -]","");
+        try {
+            // attach -t %12 = připoj se k session, ve které je ten panel (a ukaž jeho okno); -u = UTF-8 i bez LANG.
+            Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \"Claude · "+title+"\" wsl.exe -d "+s.Distro+
+                " -e tmux -u -L abyssa attach -t "+s.TmuxPane) { UseShellExecute=true });
+            Say("Odklápím session do okna Windows Terminalu – na stole zůstává taky.");
+        } catch(System.ComponentModel.Win32Exception ex) { Say("Nepodařilo se otevřít Windows Terminal: "+ex.Message); }
+    }
+    // Vestavěný terminál K3 (plán docs/plan-vestaveny-terminal.md): při velin.txt „nove-session = tmux“ se nová session
+    // (Nový Claude, Navázat, Převzít, nový úkol z pultu) nespustí v novém okně Windows Terminalu, ale na pozadí v tmuxu
+    // Abyssy (vlastní server -L abyssa, uživatelova běžného tmuxu se netýká) – a pult ji sám vytáhne na stůl, jakmile
+    // se ozve první zprávou (connect.py zapíše její panel, Sessions.cs DeskPullNew). tmux drží session naživu i bez okna.
+    // Jen když ji je kde ukázat: velín s vestavěným terminálem na stole (stul-terminal = vestaveny); jinak by session
+    // běžela neviditelně, a tak se otevře postaru okno. Rozmístit rozložení (spread=false) chce okna, tmux nebere.
+    // Vrací false = nejde, volající otevře okno.
+    readonly Dictionary<string,double> deskPending=new Dictionary<string,double>();   // panel tmuxu (%12) → kdy se session spustila
+    // Výchozí je tmux (uživatel 15. 12. 2026: „default bych dal tmux“); okno Windows Terminalu zůstává jako volba nove-session = okno.
+    bool NewSessionsInTmux {
+        get { return VelinSetting("nove-session","tmux")=="tmux" && VelinSetting("stul-terminal","okno")=="vestaveny" && DeskAvailable; }
+    }
+    bool OpenClaudeInTmux(string distro,string cwd,string title,string command,bool pull=true) {
+        if(!NewSessionsInTmux) return false;
+        // Jméno session v tmuxu: složka + čas (stejná složka dvakrát = dvě session); tečka a dvojtečka v tmuxu oddělují okno a panel.
+        string name=System.Text.RegularExpressions.Regex.Replace(title,"[^A-Za-z0-9_-]","-").Trim('-');
+        name=(name.Length>0?name.Substring(0,Math.Min(name.Length,30)):"claude")+"-"+DateTime.Now.ToString("HHmmss");
+        string conf=WslPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terminal","abyssa-tmux.conf"));
+        if(!SafeArg(conf,"^/[^\"';&|`$]*$")) return false;
+        // -d = na pozadí (bez okna), -P -F = vypiš panel, ve kterém Claude běží; bash -lc = PATH a účet jako v okně.
+        string script="tmux -u -L abyssa -f '"+conf+"' new-session -d -P -F '#{pane_id}' -s '"+name+"' -c '"+cwd+"' \"bash -lc '"+command+"'\"";
+        try {
+            var start=new ProcessStartInfo("wsl.exe","-d "+distro+" -e sh -c \""+script.Replace("\"","\\\"")+"\"") {
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true };
+            string pane,error;
+            using(var p=Process.Start(start)) {
+                pane=p.StandardOutput.ReadToEnd().Trim();error=p.StandardError.ReadToEnd().Trim();
+                p.WaitForExit(8000);
+            }
+            if(!SafeArg(pane,"^%[0-9]+$")) { Say("Session v tmuxu se nespustila"+(error.Length>0?": "+error:"")+" – otevírám okno.");return false; }
+            if(!pull) return true;
+            deskPending[pane]=Now;
+            Say("Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.");
+            return true;
+        } catch(System.ComponentModel.Win32Exception) { return false; }
+    }
+    // Volá Sessions.cs u každé session: ta, kterou pult právě spustil v tmuxu (OpenClaudeInTmux), přijde sama na stůl.
+    // Čeká se nejdéle 3 minuty (pak už session žije svým životem a na stůl ji dá klik na svitek).
+    // Nepřebije ale session, která na stole leží s přednostkou (uživatel 15. 12. 2026: „navázalo, ale vyhraje pak nad oknem,
+    // co mělo prio“): když stůl ukazuje session, která v pultu na tebe čeká (má řádek – otázka, povolení), nebo ve které
+    // právě píšeš, nová session zůstane jen na svitku a postava řekne, že je připravená. Na stůl ji dá klik na svitek.
+    void DeskPullNew(string key,SessionInfo info) {
+        if(deskPending.Count==0) return;
+        foreach(var old in deskPending.Where(p => Now-p.Value>180).Select(p => p.Key).ToList()) deskPending.Remove(old);
+        if(info.TmuxPane.Length==0 || !deskPending.ContainsKey(info.TmuxPane)) return;
+        deskPending.Remove(info.TmuxPane);
+        PultRow busy;
+        if(deskKey!=null && deskKey!=key && pultRows.TryGetValue(deskKey,out busy) && busy.Body!=null) {
+            Say("Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.");
+            return;
+        }
+        DeskTake(key);
+    }
+    void SetFrames(bool on) {
+        framesEnabled=on;
+        try { if(on) File.Delete(framesOffPath);else File.WriteAllText(framesOffPath,"1"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    string SessionOfWindow(IntPtr h) {
+        foreach(var pair in sessionHosts) if(pair.Value==h && sessions.ContainsKey(pair.Key)) return pair.Key;
+        return null;
+    }
+    // Every ~50 ms: a frame hugging each visible Claude terminal, just above it in the z-order, clicks pass through.
+    int restacks;double restackMs;   // measurement only (mereni.txt)
+    void UpdateTerminalFrames() {
+        if(Now<nextFrames) return;
+        nextFrames=Now+.05;
+        var alive=new HashSet<IntPtr>();
+        if(framesEnabled && bridgeEnabled && !editing && !sessionLocked)
+            // Several sessions in one window (terminal tabs): one frame, the most urgent session named, "+N" for the rest.
+            foreach(var group in sessionHosts.Where(p => sessions.ContainsKey(p.Key) && IsWindow(p.Value)).GroupBy(p => p.Value)) {
+                var shown=group.Select(p => sessions[p.Key]).OrderBy(i => StateOrder(i.State)).ToList();
+                alive.Add(group.Key);PaintTerminalFrame(group.Key,shown[0],shown.Count-1);
+            }
+        foreach(IntPtr h in terminalFrames.Keys.ToList()) if(!alive.Contains(h)) { terminalFrames[h].Close();terminalFrames.Remove(h); }
+    }
+    // The frame is made of small click-through windows along the edges (plus the name tab and optional corners),
+    // not one transparent window over the whole terminal: Windows then only redraws a few thousand pixels.
+    sealed class TerminalFrame {
+        // Band width (line + glow), solid line, name tab height and font, drawn corner – per size tenký / střední / výrazný.
+        internal readonly double Line,Core,Tab,Font,Corner;
+        internal TerminalFrame(int size) {
+            Line=new[]{5.0,10,15}[size];Core=new[]{2.0,4,6}[size];Tab=new[]{20.0,26,32}[size];Font=new[]{11.0,13.5,16}[size];Corner=new[]{56.0,110,160}[size];
+        }
+        internal readonly Window[] Edges=new Window[4];   // top, bottom, left, right
+        internal readonly Border[] Cores=new Border[4],Glows=new Border[4];
+        internal Window TabWindow;
+        internal Border Badge;
+        internal TextBlock Label;
+        internal Plaque Plaque;    // plaketa místo štítku, když okno leží na stole velínu (VelinPlaque.cs)
+        internal bool OnDesk;
+        internal readonly List<Window> Corners=new List<Window>();
+        internal Bounds LastBox;
+        internal double NextCheck,HerLeft,HerTop;
+        internal List<IntPtr> Handles;
+        internal IEnumerable<Window> All { get { return Edges.Concat(new[]{TabWindow}).Concat(Corners); } }
+        internal void Close() { foreach(var w in All) w.Close(); }
+        internal void Hide() { foreach(var w in All) if(w.IsVisible) w.Hide(); }
+    }
+    Window ClickThrough(UIElement art) {
+        var w=Layer(art);w.Topmost=false;
+        var handle=new WindowInteropHelper(w).EnsureHandle();
+        WriteStyle(handle,-20,ReadStyle(handle,-20)|0x20|0x80|0x08000000);
+        return w;
+    }
+    TerminalFrame CreateTerminalFrame() {
+        var f=new TerminalFrame(FrameSize);
+        for(int i=0;i<4;i++) {
+            // Inner 2 px line in Abyssa's colour, outer soft band in the state colour (instead of a costly blur effect).
+            bool horizontal=i<2;
+            f.Glows[i]=new Border { Opacity=.35 };
+            f.Cores[i]=new Border { Width=horizontal?double.NaN:f.Core,Height=horizontal?f.Core:double.NaN,
+                HorizontalAlignment=i==2?HorizontalAlignment.Left:i==3?HorizontalAlignment.Right:HorizontalAlignment.Stretch,
+                VerticalAlignment=i==0?VerticalAlignment.Top:i==1?VerticalAlignment.Bottom:VerticalAlignment.Stretch };
+            var grid=new Grid { IsHitTestVisible=false };grid.Children.Add(f.Glows[i]);grid.Children.Add(f.Cores[i]);
+            f.Edges[i]=ClickThrough(grid);
+        }
+        f.Label=new TextBlock { FontSize=f.Font,FontWeight=FontWeights.SemiBold,Foreground=Brushes.Honeydew,TextTrimming=TextTrimming.CharacterEllipsis };
+        f.Badge=new Border { HorizontalAlignment=HorizontalAlignment.Left,Height=f.Tab,MaxWidth=320,Padding=new Thickness(8,2,9,1),
+            CornerRadius=new CornerRadius(6,6,0,0),Opacity=.88,Child=f.Label,IsHitTestVisible=false };
+        f.TabWindow=ClickThrough(f.Badge);f.TabWindow.SizeToContent=SizeToContent.Width;f.TabWindow.Width=double.NaN;f.TabWindow.Height=f.Tab;
+        // Optional drawn tentacle hugging each corner (terminal-corner.png = top-left; the others are mirrored).
+        if(cornerArt!=null) for(int i=0;i<4;i++) {
+            var corner=new Image { Source=cornerArt,Width=f.Corner,Height=f.Corner,Opacity=.9,IsHitTestVisible=false,
+                RenderTransformOrigin=new Point(.5,.5),RenderTransform=new ScaleTransform(i%2==1?-1:1,i>1?-1:1) };
+            ArtScaling(corner,cornerArt);
+            var w=ClickThrough(corner);w.Width=w.Height=f.Corner;f.Corners.Add(w);
+        }
+        return f;
+    }
+    bool FramePiece(IntPtr target,IntPtr handle) {
+        TerminalFrame frame;
+        return terminalFrames.TryGetValue(target,out frame) && frame.Handles!=null && frame.Handles.Contains(handle);
+    }
+    static void PlaceExact(Window w,double x,double y,double width,double height) {
+        if(!double.IsNaN(width) && w.Width!=width) w.Width=width;
+        if(!double.IsNaN(height) && w.Height!=height) w.Height=height;
+        if(!w.IsVisible || w.Left!=x || w.Top!=y) Place(w,x,y);
+    }
+    void PaintTerminalFrame(IntPtr target,SessionInfo info,int more) {
+        TerminalFrame frame;
+        terminalFrames.TryGetValue(target,out frame);
+        Bounds box;
+        if(!IsWindowVisible(target) || IsIconic(target) || !VisibleFrame(target,out box) || box.Right<=box.Left || box.Bottom<=box.Top) {
+            if(frame!=null) frame.Hide();
+            return;
+        }
+        if(frame==null) terminalFrames.Add(target,frame=CreateTerminalFrame());
+        // Abyssa's dark green (plum in the violet palette); the state colour of the scroll glows around it.
+        var main=Tone("ramecek-terminalu");
+        var glow=(SolidColorBrush)StateBrush(info.State);
+        for(int i=0;i<4;i++) {
+            if(frame.Cores[i].Background!=main) frame.Cores[i].Background=main;
+            if(frame.Glows[i].Background!=glow) frame.Glows[i].Background=glow;
+        }
+        if(frame.Badge.Background!=main) frame.Badge.Background=main;
+        // The drawn corner tentacles follow the palette too (they stayed green when Abyssa was violet).
+        if(frame.Corners.Count>0) {
+            if(violetVisit && cornerViolet==null) cornerViolet=Violet(cornerArt);
+            var art=violetVisit?cornerViolet:cornerArt;
+            foreach(var w in frame.Corners) { var img=(Image)w.Content;if(img.Source!=art) img.Source=art; }
+        }
+        string state=info.State=="working"?(ActivityText.ContainsKey(info.Activity)?ActivityText[info.Activity]:ActivityText["think"]):
+            StateText.ContainsKey(info.State)?StateText[info.State]:info.State;
+        string text=SkinValue("znak","🐙")+" "+ScrollLabel(info)+" · "+T(state)+" · 📁 "+SessionWhere(info)+(more>0?"  +"+more:"");
+        if(frame.Label.Text!=text) frame.Label.Text=text;
+        // Na stole velínu plaketa nad rámem místo štítku (VelinPlaque.cs); vyměňuje se jen obsah okénka.
+        bool onDesk=PlaqueFor(target);
+        if(onDesk && (frame.Plaque==null || frame.Plaque.Root.Height!=velinPlaqueHeight)) { frame.Plaque=BuildPlaque(velinPlaqueHeight);frame.OnDesk=false; }
+        if(onDesk!=frame.OnDesk) {
+            frame.OnDesk=onDesk;
+            frame.TabWindow.Content=onDesk?(UIElement)frame.Plaque.Root:frame.Badge;
+            frame.TabWindow.Height=onDesk?velinPlaqueHeight:frame.Tab;
+            frame.NextCheck=0;
+        }
+        if(onDesk && FillPlaque(frame.Plaque,PlaqueLookNow(),ScrollLabel(info),T(state),PlaqueStateTone(info.State),SessionWhere(info),more,
+                deskSpot.ActualWidth-2*frame.Corner*.62-3*velinPlaqueHeight))
+            frame.NextCheck=0;   // jiná délka textu = plaketu znovu vycentrovat
+        FadeTabUnderMouse(frame.TabWindow,onDesk?(UIElement)frame.Plaque.Root:frame.Badge,onDesk?1:.88);
+        // Geometry and z-order only when the terminal moved/resized, or twice a second (something may have covered the frame).
+        bool moved=Math.Abs(witch.Left-frame.HerLeft)>3 || Math.Abs(witch.Top-frame.HerTop)>3 || box.Left!=frame.LastBox.Left || box.Top!=frame.LastBox.Top || box.Right!=frame.LastBox.Right || box.Bottom!=frame.LastBox.Bottom;
+        if(!moved && Now<frame.NextCheck && frame.Edges[0].IsVisible) return;
+        frame.LastBox=box;frame.NextCheck=Now+.5;frame.HerLeft=witch.Left;frame.HerTop=witch.Top;
+        var scale=HwndSource.FromHwnd(new WindowInteropHelper(frame.Edges[0]).Handle).CompositionTarget.TransformFromDevice;
+        double l=box.Left*scale.M11,t=box.Top*scale.M22,r=box.Right*scale.M11,b=box.Bottom*scale.M22,line=frame.Line;
+        // The lines lie on the inner edge of the terminal; the name tab sits above it, or inside when the window is maximised.
+        var area=Forms.Screen.FromHandle(target).WorkingArea;
+        bool outside=t-area.Top*scale.M22>=frame.Tab;
+        PlaceExact(frame.Edges[0],l,t,r-l,line);
+        PlaceExact(frame.Edges[1],l,b-line,r-l,line);
+        PlaceExact(frame.Edges[2],l,t+line,line,b-t-2*line);
+        PlaceExact(frame.Edges[3],r-line,t+line,line,b-t-2*line);
+        // The name tab avoids Abyssa when she sits on this window's edge: left end, else right end.
+        // Corner tentacles stick out of the window, so they hug it from outside (kept on screen for a maximised window).
+        double reach=frame.Corners.Count>0?frame.Corner*.15:0;
+        double cl=Math.Max(area.Left*scale.M11,l-reach),ct=Math.Max(area.Top*scale.M22,t-reach);
+        double cr=Math.Min(area.Right*scale.M11,r+reach),cb=Math.Min(area.Bottom*scale.M22,b+reach);
+        double tabTop=outside?t-frame.Tab:t+line,tabWidth=Math.Max(120,frame.TabWindow.ActualWidth),tabLeft=l+Math.Max(14,frame.Corner*.62);
+        bool coversHer=witch.IsVisible && witch.Left<tabLeft+tabWidth && witch.Left+Width>tabLeft && witch.Top<tabTop+frame.Tab && witch.Top+Height>tabTop;
+        if(coversHer) tabLeft=Math.Max(l+14,r-Math.Max(14,frame.Corner*.62)-tabWidth);
+        // Plaketa: uprostřed nad horní hranou rámu stolu, spodkem na lince rámu (stůl pro ni nechal místo, VelinDesk.cs).
+        if(frame.OnDesk) { tabTop=t-1-velinPlaqueHeight;tabLeft=(l+r)/2-frame.TabWindow.ActualWidth/2; }
+        PlaceExact(frame.TabWindow,tabLeft,tabTop,double.NaN,double.NaN);
+        for(int i=0;i<frame.Corners.Count;i++)
+            PlaceExact(frame.Corners[i],i%2==1?cr-frame.Corner:cl,i>1?cb-frame.Corner:ct,double.NaN,double.NaN);
+        // Keep the pieces just above the terminal in the z-order (not above other windows). Only re-stack when something
+        // else got between the terminal and the frame (e.g. you clicked the terminal) – re-stacking every tick costs CPU.
+        if(frame.Handles==null) frame.Handles=frame.All.Select(w => new WindowInteropHelper(w).Handle).ToList();
+        var handles=frame.Handles;
+        // Abyssa's own windows right above the terminal (mist of a pinned window, another frame, Abyssa herself) do not
+        // count as covering it: re-stacking because of them happened 5× a second and cost ~4 ms a frame (measured 3. 12. 2026).
+        var above=GetWindow(target,3);
+        if(!handles.Contains(above) && Owner(above)!=ownPid) {
+            var clock=Stopwatch.StartNew();
+            foreach(var handle in handles) { SetWindowPos(handle,above==IntPtr.Zero?new IntPtr(-1):above,0,0,0,0,0x13);above=handle; }
+            restacks++;restackMs+=clock.Elapsed.TotalMilliseconds;
+        }
+    }
+}

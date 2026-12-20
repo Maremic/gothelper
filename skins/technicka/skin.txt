@@ -1,0 +1,31 @@
+# Technická verze bez postavy (windows/Tech.cs). Žádné obrázky – jen barvy a linky.
+nazev = Technická – bez postavy
+bez-postavy = ano
+autor = Gothelper contributors
+licence = CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), viz ASSETS.md
+# neon = linky jemně svítí, ticha = bez záře (jen linky a barvy). Přepíše volba v nabídce Vzhled → Efekt technické verze.
+efekt = neon
+# krvava (černo-červená) | jedova | fialova | ledova | jantarova. Přepíše volba Vzhled → Barva technické verze.
+akcent = krvava
+znak = ◉
+
+# Podklad a písmo – společné všem barvám (barvy linek určuje akcent). barvy.txt má i tak přednost.
+barva.tech-podklad    = #F00A0A0D
+barva.tech-text       = #E6E1E3
+barva.tech-tlumene    = #8A8088
+barva.svitek-papir    = #EC0D0B10
+barva.svitek-inkoust  = #ECE6E8
+barva.svitek-detail   = #C9C0C6
+barva.svitek-tlumene  = #8E8590
+barva.svitek-odkaz    = #FF7A88
+barva.karta-bublina   = #F00D0B10
+barva.karta-tlacitko-slabe = #2A1A1E
+barva.karta-tlumene   = #A89DA4
+barva.popisek-pozadi  = #E00A0A0D
+barva.pult-papir      = #0B0A0D
+barva.pult-karta      = #16121A
+barva.pult-tlacitko   = #1E1820
+barva.pult-tlacitko-silne = #3A0E18
+
+# Hlášky bez postavy (věcné, s nádechem hlubiny).
+hlaska.napij-se = Doplň tekutiny. I hlubina potřebuje vodu.

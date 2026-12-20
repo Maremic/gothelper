@@ -1,0 +1,71 @@
+# Kontrola práce agentů v Abysse
+
+Návrh k diskusi. Při práci v PhpStormu zdržovalo přepínání mezi agenty. Pult už zná jejich úkoly a stav. Další krok je umožnit člověku zkontrolovat změnu a poslat připomínku přímo z místa, kde se dozvěděl, že agent skončil.
+
+## Jak má vypadat jedna kontrola
+
+1. U dokončené odpovědi v pultu otevřu **Zobrazit změny**. Vidím zadání, projekt, větev a rozsah porovnání. Dokončení odpovědi samo o sobě nepotvrzuje úspěch testů.
+2. Vyberu soubor a přečtu si přidané a odebrané řádky s okolním kódem. Náhled je pouze pro čtení. Přímo z diffu můžu rozbalit celý soubor, vyhledat v projektu použití změněné metody a vrátit se na původní řádek. U obrázku nebo binárního souboru stačí uvést druh změny.
+3. U konkrétního řádku můžu napsat „Co se stane, když objednávka nemá adresu?“ Připomínka se souborem, řádkem a úryvkem se pošle session daného úkolu. Pult drží místo v seznamu, takže můžu rovnou zkontrolovat dalšího workera.
+4. Až worker připomínku zapracuje, otevřu změny od poslední kontroly a ověřím opravu přímo v pultu.
+
+## Jedno pole pro odpovědi i revizi
+
+Pult má jedno stálé textové pole. Výběrem session určím příjemce běžné odpovědi. Otevřením revize z úkolu se pole naváže na session tohoto úkolu. Klik na řádek diffu přidá k rozepsané zprávě odnímatelný odkaz na soubor, řádky a úryvek z právě zobrazeného snímku. Nad polem vždy vidím jméno příjemce a připojený úryvek. Enter pošle zprávu existující cestou pultu přímo dané session.
+
+Rozepsaný text i vybraný řádek patří původní session. Po přepnutí na jinou se zobrazí její vlastní koncept. Příchozí upozornění příjemce samo nezmění. Pokud původní session skončila, text zůstane k dispozici a uživatel může zvolit nového příjemce.
+
+## Čemu musí jít věřit
+
+U samostatné worktree zachytit výchozí revizi při zadání úkolu a při otevření náhledu porovnat s aktuálním stavem včetně commitnutých, rozpracovaných i nových souborů. Již existující rozpracované změny vyznačit. Pokud agent během čtení pokračuje, zachovat otevřený snímek a nabídnout obnovení. Ve sdílené nebo dříve rozpracované složce nelze z git diffu určit autorství. Takový náhled označit jako změny pracovní složky a ukázat, proti čemu se porovnává.
+
+První verzi ověřit na dvou workerech. Z pultu má jít poznat, který změnil hledaný soubor, přečíst příslušnou úpravu a vrátit komentář správnému workerovi a ověřit jeho následnou opravu bez otevření PhpStormu nebo hledání terminálu. Tím lze posoudit, jestli pult proti původnímu postupu skutečně šetří přepínání.
+
+## Poznámky k současné Abysse
+
+- Zachovat tiché reakce, pohled za kurzorem, paměť oblíbeného místa a malé oznámení, když už člověk sleduje příslušnou session. Kontrolu změn otevírat na vyžádání.
+- V `windows/Scene.cs` obsluhuje `Tick()` efekty i pracovní informace. Nezachycená chyba jednoho kroku zastaví společný časovač. Oddělit selhání volitelných efektů tak, aby dál přicházely otázky a výsledky.
+- Soubory s `partial class Abyssa` sdílejí stav napříč funkcemi. Při přidání náhledu držet načtený diff a jeho rozsah pohromadě mimo stav animací.
+- `connector/connect.py` spojuje MCP, hooky, účty, oprávnění a workery. Při dalších úpravách oddělovat tyto části postupně a ověřovat i instalaci konektoru do projektu.
+
+## Úkoly (seznam z tohoto návrhu, 7. 12. 2026)
+
+Odškrtávat (`[ ]` → `[x]`) ve stejném commitu jako změnu. Pořadí = doporučené; každý bod samostatný PR, build + smoke test.
+
+- [x] **Stabilita `Tick()` (první, malé)** – hotovo 7. 12. (`windows/TickSteps.cs`, test `tests/TickCheck.cs`): dnes je celý krok ve `windows/Scene.cs` v jednom `try/catch`; chyba v kterémkoli
+      efektu (mlha, chapadla, rámečky) nastaví `faulted`, zastaví časovač a schová postavu – přestanou chodit i otázky a výsledky
+      (`PollBridge`). Obalit volitelné efekty zvlášť (chyba = zapsat do `last-error.txt` a vypnout jen ten efekt), `PollBridge`,
+      svitky a questy nechat běžet. Test: smoke test s efektem, který vyhodí výjimku, a otázka pořád dojde.
+- [x] **Výchozí revize úkolu** – hotovo 7. 12. v konektoru (`note_base` v `connector/connect.py`, most `base-<klíč>.txt`, test `tests/base_check.py`); zapisuje se při prvním sáhnutí session na repo, ne jen z pultu: při zadání úkolu z pultu (Nový úkol / worker ve vlastní worktree) uložit složku, větev a
+      `git rev-parse HEAD`; u složky, která už měla necommitnuté změny, si je poznamenat (vyznačit v náhledu).
+- [x] **Zobrazit změny (jen čtení)** – první verze 7. 12. (`windows/PultChanges.cs`, `connect.py changes`, testy `tests/base_check.py` + `tests/ChangesCheck.cs`); okno zatím nevyzkoušené v běžící Abysse: u dokončené odpovědi v pultu tlačítko, které ukáže zadání, projekt, větev, proti čemu
+      se porovnává, seznam souborů a diff (commitnuté + rozpracované + nové soubory). Obrázek/binární soubor = jen druh změny.
+      Ve sdílené složce popisek „změny pracovní složky“. Pokud agent mezitím pokračuje, držet otevřený snímek a nabídnout obnovení.
+      Načtený diff držet pohromadě mimo stav animací (ne další pole v `partial class Abyssa` vedle animací).
+- [ ] **Rozbalit celý soubor a najít použití** změněné metody z diffu, návrat na původní řádek.
+- [ ] **Připomínka k řádku:** klik na řádek diffu přidá k rozepsané zprávě odnímatelný odkaz (soubor, řádky, úryvek ze
+      zobrazeného snímku); nad polem je vidět příjemce a úryvek; Enter pošle existující cestou pultu session daného úkolu.
+- [ ] **Koncept podle session:** rozepsaný text i vybraný řádek patří session (pult už drží rozepsané odpovědi podle řádku,
+      `pultDrafts` v `Pult.cs` – rozšířit, ne psát znovu); příchozí upozornění příjemce nepřepne; skončená session = text zůstane
+      a jde vybrat nového příjemce.
+- [ ] **Změny od poslední kontroly:** zapamatovat si revizi při kontrole a příště ukázat jen novější změny.
+- [ ] **Ověření na dvou workerech:** poznat, který změnil hledaný soubor, vrátit mu připomínku a ověřit opravu bez PhpStormu
+      a bez hledání terminálu. Zapsat sem, jestli to opravdu šetří přepínání.
+- [ ] **`connector/connect.py` (2 586 řádků) rozdělit postupně** na MCP, hooky, účty, oprávnění a workery; po každém kroku
+      ověřit i instalaci konektoru do projektu.
+
+Zachovat: tiché reakce, pohled za kurzorem, paměť oblíbeného místa, malé oznámení, když člověk session už sleduje.
+Kontrola změn se otevírá jen na vyžádání.
+
+## K4 – první úpravy pultu, 14. 12. 2026
+
+Dosavadní fronta, pořadí položek, zkratky, koncepty a odesílání zůstávají. Nové ovládání je v náhledu změn.
+
+- V rozbalených pomocnících otevři **Změny** u živé session. Je-li dostupné hlášení K2, nahoře je commit, stav odevzdání a výsledek testů hlášený workerem. Při rozdílu pracovní složky se ukáže varování. Přehled nic neschvaluje.
+- V běžné session klikni do textu řádku diffu a zvol **Do odpovědi**. Do viditelného pole stejné session se za rozepsaný text připojí repo, cesta, číslo a řádek ze snímku. U smazání je uvedené původní číslo a případně původní cesta. Připomínku lze upravit nebo smazat jako běžný text. Odesílá se až z pultu. Výběr více řádků použije začátek výběru.
+- **Kopírovat řádek** funguje i u tichého workera bez vlastního pole. Nevkládat výběr automaticky do koordinátora, požadavku na povolení nebo jiné session. Ctrl+C dál kopíruje obyčejný výběr.
+- **Obnovit** označí tečkou nové a změněné náhledy oproti předchozímu neprázdnému seznamu v otevřeném okně. Porovnává zobrazený text a počty, takže změnu mimo zkrácený náhled se stejnými počty nemusí poznat. Úplná revize od uloženého bodu zbývá. Při chybě WSL zůstane starší snímek.
+
+### Zbývá ověřit na Windows
+
+Spusť ChangesCheck s výstupem base_check.py --dump. V pultu otevři dvě session se stejně pojmenovaným souborem, rozepsanou odpovědí a změnou v jiném repu. Zkontroluj příjemce, původní koncept, přechod na povolení během čtení, tichého workera, opakované Obnovit a přepnutí session při pomalé odpovědi WSL. Zkontroluj, že žádný klik do diffu nic neodeslal.

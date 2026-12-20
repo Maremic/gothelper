@@ -1,0 +1,6 @@
+# Výjimky pro obecné vzory kontroly osobních údajů (tools/private_check.py): vymyšlené adresy a cesty v testech a návodech,
+# které nikoho neprozradí. Řádek = regulární výraz porovnaný s nalezeným textem. Co nejúžeji (celá adresa, ne doména).
+# Sem NIKDY nepatří skutečná jména a adresy – ty se opravují v souboru, ne povolují.
+^(a|x|k|j|a%d)@(b|y|x|firma)\.cz$
+^(jana|petr)@firma\.cz$
+^user@1001\.service$

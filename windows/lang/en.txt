@@ -1,0 +1,130 @@
+# English
+# Překlad Abyssy: český text<TAB>anglický text. Popis formátu: windows/Lang.cs. Zatím menu.
+# -- skupiny menu
+Claude a svitky	Claude and scrolls
+Questy – nastavení	Quests – settings
+Okna	Windows
+Video	Video
+Vzhled	Appearance
+Barva, krytí mlhy a zjevení…	Colour, fog opacity and apparition…
+# -- hlavní nabídka
+Schovat Abyssu do rohu	Hide Abyssa in the corner
+Pult – kdo na tebe čeká…	Desk – who is waiting for you…
+Nový Claude (nové okno terminálu)	New Claude (new terminal window)
+Toolbox Clauda…	Claude's toolbox…
+Toolbox Clauda… (*	Claude's toolbox… (*
+Ukaž Claudovi	Show Claude
+Tým v síti (přehled, žebříček)	Team on the network (overview, leaderboard)
+Nový quest… (*	New quest… (*
+Nástroje	Tools
+Kabinet kuriozit (odměny za soustředění)	Cabinet of curiosities (focus rewards)
+Ukončit Gothelper	Quit Gothelper
+# -- Claude a svitky
+Jak tě oslovuji…	What should I call you…
+Povolení Clauda a hlídač…	Claude's permissions and watchdog…
+Přehled dne – co session udělaly…	Day overview – what the sessions did…
+Svitky session v chapadlech (klik = přepnout na terminál)	Session scrolls in the tentacles (click = switch to terminal)
+Navázat na svitku	Continue from scroll
+v novém okně	in a new window
+ve stejném okně (/clear a vložit kontext)	in the same window (/clear and paste context)
+Pokyny pro Předat a navázat…	Instructions for Hand over and Continue…
+Druhý účet Claude…	Second Claude account…
+Přepnout na *	Switch to *
+Účet: *	Account: *
+# -- questy
+Questy v Notepadu	Quests in Notepad
+Svitek s questy u Abyssy	Quest scroll beside Abyssa
+Claude vidí otevřené questy na začátku session	Claude sees open quests at session start
+# -- okna
+Připnout okna…	Pin windows…
+Vrátit připnuté okno	Restore pinned window
+Vrátit všechna okna	Restore all windows
+Rozložení oken	Window layouts
+Uložit současné rozložení…	Save current layout…
+Rozmístit: *	Arrange: *
+Složka s rozloženími (přejmenovat, smazat)…	Layouts folder (rename, delete)…
+Spouštět chybějící programy (terminály jen, když žádný neběží)	Start missing programs (terminals only when none is running)
+Velín	Control room
+Režim soustředění (kletba)	Focus mode (curse)
+Pracovní okna a nastavení…	Work windows and settings…
+Uklidit plochu…	Tidy the desktop…
+Vrátit poslední úklid plochy	Undo last desktop tidy
+Úklid plochy sám od sebe	Automatic desktop tidy
+navrhnout (ozve se, když je hromada)	suggest (speaks up when it piles up)
+provádět (uklidí sám, jde vrátit)	do it (tidies by itself, can be undone)
+Upravit v Notepadu (i zesílení v soustředění)…	Edit in Notepad (incl. boost in focus mode)…
+Vyfotit okno vpředu (cesta do schránky)	Capture front window (path to clipboard)
+Vybrat výřez… (cesta do schránky)	Select region… (path to clipboard)
+Otevřít složku se snímky	Open screenshots folder
+# -- video
+YouTube nad prací…	YouTube over work…
+Náhodné video z kanálu	Random video from your channel
+Titulky vedle Abyssy · WebView2	Subtitles beside Abyssa · WebView2
+# -- vzhled
+Postava (skin)	Character (skin)
+Složka se skiny…	Skins folder…
+Efekt technické verze	Technical version effect
+Neon – linky jemně svítí	Neon – lines glow softly
+Tichý – bez záře, jen linky a barvy	Quiet – no glow, just lines and colours
+Corrupted – rozladěný signál	Corrupted – detuned signal
+Barva technické verze	Technical version colour
+Krvavá (černo-červená)	Blood (black and red)
+Jedová (zelená)	Poison (green)
+Fialová	Purple
+Ledová (modrá)	Ice (blue)
+Jantarová	Amber
+Vzhled · barva, krytí mlhy a zjevení…	Colour, fog opacity and apparition…
+Vlastní odstíny (barvy.txt)…	Custom shades (barvy.txt)…
+Připnutá okna: kouř nebo neon	Pinned windows: smoke or neon
+Intenzita *	Intensity *
+Rámeček kolem terminálů Clauda	Frame around Claude terminals
+Velikost rámečku terminálu	Terminal frame size
+tenký	thin
+střední	medium
+výrazný	bold
+Chapadla kolem monitoru (uhnou myši)	Tentacles around the monitor (dodge the mouse)
+Easter eggy (pózy ze skins/)	Easter eggs (poses from skins/)
+vypnuto	off
+občas	sometimes
+často	often
+vždy	always
+Složka na nové obrázky (stačí vložit PNG)…	Folder for new images (just drop in PNGs)…
+Přehrát zjevení Abyssy	Play Abyssa's apparition
+# -- tým
+Přehled týmu a žebříček	Team overview and leaderboard
+Sdílet s týmem (jen čísla, jen po místní síti)	Share with team (numbers only, local network only)
+Přezdívka…	Nickname…
+Týmový klíč	Team key
+Vytvořit nový klíč (nový tým)	Create new key (new team)
+Vložit klíč od kolegy ze schránky	Paste colleague's key from clipboard
+Zkopírovat můj klíč (poslat kolegovi)	Copy my key (send to a colleague)
+Co Abyssa posílá…	What Abyssa sends…
+Poslat žebříček…	Send leaderboard…
+Poslat žebříček všem	Send leaderboard to everyone
+Ťuknout / krátký vzkaz…	Nudge / short message…
+Všem…	Everyone…
+nikdo jiný teď nesdílí	nobody else is sharing now
+# -- ostatní
+Ukázat teď	Show now
+Vybrat nebo založit složku…	Choose or create folder…
+Karta už neplatí – odpověz v terminálu.	The card is no longer valid – answer in the terminal.
+Odesílám mail…	Sending the e-mail…
+Mail odeslán.	E-mail sent.
+Mail neodešel: {0}	The e-mail was not sent: {0}
+{0} není přihlášený	{0} is not signed in
+{0} má vyčerpaný limit	{0} has used up its limit
+Nepodařilo se uložit: {0}	Could not save: {0}
+Projekt {0}: nové session půjdou na zvolený účet.	Project {0}: new sessions will use the selected account.
+Projekt {0}: nové session půjdou na {1}.	Project {0}: new sessions will use {1}.
+Účty projektů	Project accounts
+podle zvoleného účtu	follow the selected account
+Na kterém účtu Claude se nová session otevře. Auto = účet přidělený projektu (menu Nový Claude → Účty projektů), jinak zvolený účet.	Which Claude account the new session opens on. Auto = the account assigned to the project (New Claude menu → Project accounts), otherwise the selected account.
+auto (podle projektu)	auto (by project)
+auto → {0}	auto → {0}
+odhlášený	signed out
+Účet:	Account:
+⚠ {0} – vyber jiný účet, nebo počkej na obnovu.	⚠ {0} – choose another account or wait for the reset.
+Otevírám novou session ve složce {0} na účtu {1}.	Opening a new session in {0} on account {1}.
+ – samo se nic neotevře, na kartě vyber účet.	 – nothing opens by itself, choose an account on the card.
+Účet: {0}	Account: {0}
+Odznaky účtů (jména, barvy)…	Account badges (names, colours)…

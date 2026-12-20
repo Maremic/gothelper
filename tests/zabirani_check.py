@@ -1,0 +1,97 @@
+"""Kontrola samo zabírání kroků (connector/connect.py: auto_claim, prompt_claims, chain_claims, claim_alive s výpůjčkou),
+bez Claude Code. Spuštění: python3 tests/zabirani_check.py  → ZABIRANI-OK.
+
+Proč (rozhodnutí 11. 12. 2026): registr zabraných kroků nikdo nevolal, takže dvě session dělaly tentýž úkol. Hook teď zabírá sám
+z větve / commitu / PR, druhé session řekne „domluvte se“, řetěz kroky předá nástupci a zaseklá session krok po čase pustí."""
+import importlib.util
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+here = Path(__file__).resolve().parent.parent
+
+
+def check(ok, what):
+    if not ok:
+        raise SystemExit("zabirani_check: " + what)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    root, home, repo = tmp / "Gothelper" / "most", tmp / "home", tmp / "repo"
+    for folder in (root, home, repo):
+        folder.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "remote", "add", "origin", "git@github.com:Maremic/Gothelp.git"], check=True)
+    os.environ["HOME"] = str(home)
+    spec = importlib.util.spec_from_file_location("connect", here / "connector" / "connect.py")
+    connect = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(connect)
+
+    a, b, c = "a" * 32, "b" * 32, "c" * 32
+    for key in (a, b, c):
+        (root / ("session-" + key + ".txt")).write_text("working\n", encoding="utf-8")
+    place = str(repo) + "|main"
+
+    def bash(key, command, title="Session " + "x"):
+        return connect.auto_claim(root, key, {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(repo)}, place, title)
+
+    # Rozpoznání id: data nejsou úkol, čísla i kroky plánu dostanou jméno repa.
+    check(connect.repo_name(str(repo)) == "gothelp", "jméno repa z origin: " + connect.repo_name(str(repo)))
+    check(connect.step_ids("integrace-2026-12-11", "gothelp") == [], "datum ve větvi bráno jako úkol")
+    check(connect.step_ids("fix/123-hledani", "gothelp", True) == ["gothelp#123"], "číslo z větve")
+    check(connect.step_ids("Hledání: jeden seznam (#123, K1)", "web") == ["web#123", "web:K1"], "commit s číslem a krokem")
+    check(connect.step_ids("UTF-8 v tests/1234/x-555 a G2 mimo závorku", "web") == [], "falešné id z volného textu")
+    check(connect.claim_source("git status") is None and connect.claim_source("ls") is None, "nezměnový příkaz zabírá")
+    check(connect.claim_source("git worktree add ../wt -b ukol-1400 origin/main") == ("ukol-1400", "ukol-1400"), "větev z worktree add")
+    check(connect.claim_source("git checkout -b fix/123-x && git push")[1] == "fix/123-x", "větev z checkout -b")
+
+    # Session A commituje → krok je její (větev přebírá z place).
+    check(bash(a, 'git commit -m "Hledání (#123)"', "Hledání A") is None, "vlastní zabrání varovalo")
+    rows = connect.read_claims()
+    check(len(rows) == 1 and rows[0][0] == "gothelp#123" and rows[0][1] == a[:8] and rows[0][3] == "main", "zabrání A: " + repr(rows))
+    check(bash(a, 'git commit -m "dál #123"', "Hledání A") is None and len(connect.read_claims()) == 1, "opakovaný commit A přidal řádek")
+
+    # Session B na tomtéž: varování s dohodou, jen jednou; B krok nedostane.
+    told = bash(b, "git checkout -b fix/123-jinak")
+    check(told and "DOMLUVTE" in told and "Hledání A" in told and "SendMessage" in told, "srážka nevarovala: " + str(told))
+    check(bash(b, 'git commit -m "#123 dál"') is None, "varování se opakuje")
+    check(connect.read_claims()[0][1] == a[:8], "B přebrala krok A")
+
+    # Zadání zmíní číslo, které drží jiná živá session.
+    note = connect.prompt_claims(root, b, "podívej se na #123 a #99")
+    check(note and "gothelp#123" in note, "zadání se zmínkou nevarovalo")
+    check(connect.prompt_claims(root, a, "#123") is None, "vlastní krok hlášen jako cizí")
+
+    # Výpůjčka: A se 13 h nepohnula → neběží, C dostane „naváž na větev a převezmi“.
+    old = time.time() - 13 * 3600
+    os.utime(root / ("session-" + a + ".txt"), (old, old))
+    check(not connect.claim_alive(root, a[:8]), "výpůjčka nevypršela")
+    told = bash(c, 'git commit -m "#123"')
+    check(told and "neběží" in told and "--prevzit" in told, "opuštěný krok: " + str(told))
+    check(connect.prompt_claims(root, b, "#123") is None, "opuštěný krok hlášen jako živý")
+
+    # Režim varovat: nový krok se nezapíše; vypnuto: nic.
+    (root.parent / "navazovani.txt").write_text("zabirani = varovat\n", encoding="utf-8")
+    bash(b, 'git commit -m "#2001"')
+    check(not any(r[0] == "gothelp#2001" for r in connect.read_claims()), "varovat zabral krok")
+    (root.parent / "navazovani.txt").write_text("zabirani = vypnuto\n", encoding="utf-8")
+    check(bash(c, 'git commit -m "#123"') is None, "vypnuto varovalo")
+    (root.parent / "navazovani.txt").write_text("zabirani = zabirat\n", encoding="utf-8")
+
+    # Řetěz: krok dílu 1 (A) přejde na nástupce C.
+    chain = home / ".gothelper" / "retezy" / "r1"
+    chain.mkdir(parents=True)
+    (chain / "dily.tsv").write_text("1\t" + a[:8] + "\t2026-12-11 13:37\tA\n2\t" + c[:8] + "\t2026-12-11 14:00\t\n", encoding="utf-8")
+    connect.chain_claims(root, c, chain)
+    check(connect.read_claims()[0][1] == c[:8], "řetěz nepředal krok")
+
+    # Hotový krok: kdo ho znovu commituje, dostane upozornění.
+    connect.release_step(root, "gothelp#123", True)
+    told = bash(a, 'git commit -m "#123 znovu"')
+    check(told and "HOTOVÝ" in told, "hotový krok bez upozornění")
+    check((home / ".gothelper" / "zabrane.log").exists(), "chybí záznam")
+
+print("ZABIRANI-OK")

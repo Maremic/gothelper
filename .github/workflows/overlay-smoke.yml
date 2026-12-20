@@ -1,0 +1,23 @@
+name: Windows overlay smoke test
+on:
+  pull_request:
+    paths: ['windows/**', 'tests/OverlaySmoke.cs', '.github/workflows/overlay-smoke.yml']
+  push:
+    paths: ['windows/**', 'tests/OverlaySmoke.cs', '.github/workflows/overlay-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  overlay:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and exercise the overlay
+        working-directory: windows
+        shell: cmd
+        run: |
+          set "fx=%WINDIR%\Microsoft.NET\Framework64\v4.0.30319"
+          "%fx%\csc.exe" /nologo /codepage:65001 /target:exe /main:SmokeEntry /out:Smoke.exe /r:"%fx%\WPF\PresentationCore.dll" /r:"%fx%\WPF\PresentationFramework.dll" /r:"%fx%\WPF\WindowsBase.dll" /r:"%fx%\System.Xaml.dll" /r:"%fx%\WPF\UIAutomationClient.dll" /r:"%fx%\WPF\UIAutomationTypes.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:Microsoft.CSharp.dll /r:System.Web.Extensions.dll *.cs ..\tests\OverlaySmoke.cs
+          if errorlevel 1 exit /b 1
+          Smoke.exe

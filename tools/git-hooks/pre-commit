@@ -1,0 +1,23 @@
+#!/bin/sh
+# Než se commit zapíše, projdou přidané změny (git add) dvě kontroly a při nálezu commit zastaví:
+#   1. G4: gitleaks – tajemství (klíče, tokeny, hesla),
+#   2. tools/private_check.py – osobní údaje (jména a firmy ze soukromého seznamu, cesty /home/<jméno>, e-maily),
+#      viz docs/verejne-pojistky.md.
+# Zapnutí v klonu: git config core.hooksPath tools/git-hooks   (vypnutí: git config --unset core.hooksPath)
+# Planý poplach: úzká výjimka do .gitleaks.toml / tools/private-allow.txt. Jednorázově přeskočit: git commit --no-verify
+# (jen když víš proč).
+status=0
+GITLEAKS=$(command -v gitleaks || echo "$HOME/.local/bin/gitleaks")
+if [ -x "$GITLEAKS" ]; then
+    "$GITLEAKS" git --pre-commit --staged --no-banner --redact --config "$(git rev-parse --show-toplevel)/.gitleaks.toml" || status=1
+else
+    echo "pre-commit: gitleaks není nainstalovaný – sken tajemství se přeskočil (Abyssa doctor to hlásí)." >&2
+fi
+# Kontrola osobních údajů leží vedle hooku (tools/), ne v kořeni repa, ve kterém se commituje.
+CHECK="$(dirname "$0")/../private_check.py"
+if command -v python3 >/dev/null 2>&1 && [ -f "$CHECK" ]; then
+    python3 "$CHECK" --staged || status=1
+else
+    echo "pre-commit: python3 nebo tools/private_check.py chybí – kontrola osobních údajů se přeskočila." >&2
+fi
+exit $status

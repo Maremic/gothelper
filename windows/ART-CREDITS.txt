@@ -1,0 +1,24 @@
+Witch Flight by Lorc (Game-icons.net)
+https://game-icons.net/1x1/lorc/witch-flight.html
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+The silhouette was converted to WPF path geometry and tinted for the window curse.
+
+Gothelper – vlastní grafika (Gothelper contributors, Maremic). Podrobně ASSETS.md.
+
+Volná grafika v repu, licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/):
+- skin kostlivec (Hřbetník) a jeho tapety: vlastní generovaná grafika (Vlna 2 a 3);
+- technický pult (skin technicka): vlastní generované prvky bez postavy;
+- ozdoby ve windows/ (polička, kuriozity, lucerny, rám karty, rohy, proužek a pečeť pultu, roh terminálu, svitek)
+  a neutrální ikona gothelper.ico (z lucerny gauge-1.png): vlastní generovaná grafika, ChatGPT.
+
+Prémiová grafika, jen v oficiálním sestavení, licence Gothelper Premium Art License (LICENSE-ART.md):
+- Abyssa (výchozí postava), její ikona, ilustrace v art/ a volitelné pózy skins/sweet-daymares: vlastní character design,
+  generováno v ChatGPT;
+- skiny rytir, nekromant, carodej a carodejnice a jejich tapety: vlastní generovaná grafika.
+
+Vlna 2: nově kreslené pózy, svitky, poslové, ozdoby karet a ramen. Dřívější CC0 1.0 předlohy LuizMelo (Medieval Warrior,
+Evil Wizard 3, Monsters Creatures Fantasy a Wizard Pack, luizmelo.itch.io) jsou historickou inspirací. Dodané pózy
+skinů nejsou výřezy původních spritesheetů.
+Vlna 3: karty, lampy a zjevení – vlastní generovaná grafika podle póz skinů Gothelperu. Tapety jsou vlastní generované
+ilustrace postav.

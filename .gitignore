@@ -1,0 +1,33 @@
+__pycache__/
+*.pyc
+# sestavené soubory: Abyssa.exe vzniká ze zdrojáků (Spustit.cmd nebo release v Actions), do gitu nepatří
+*.exe
+*.zip
+windows/verze.txt
+
+# Prémiová grafika (Abyssa, prémiové skiny – LICENSE-ART.md): do veřejného repa nepatří. tools/premium_art.py install
+# ji kvůli sestavení nakopíruje do pracovní kopie; tyhle řádky hlídají, ať se omylem necommitne. Seznam: tools/premium_art.py.
+/art/
+/windows/abyssa.ico
+/windows/*.png
+!/windows/shelf.png
+!/windows/curios.png
+!/windows/gauge-1.png
+!/windows/gauge-2.png
+!/windows/gauge-3.png
+!/windows/karta-ramec.png
+!/windows/pult-roh.png
+!/windows/pult-prouzek.png
+!/windows/pult-pecet.png
+!/windows/terminal-corner.png
+!/windows/session-scroll.png
+/skins/carodej/
+/skins/carodejnice/
+/skins/nekromant/
+/skins/rytir/
+/skins/sweet-daymares/
+/wallpapers/abyssa/
+/wallpapers/carodej/
+/wallpapers/carodejnice/
+/wallpapers/nekromant/
+/wallpapers/rytir/

@@ -1,0 +1,105 @@
+[English](README.md) · **Čeština**
+
+<div align="center">
+
+<img src="wallpapers/kostlivec/dual.jpg" alt="Hřbetník — volná tapeta Gothelperu" width="100%">
+
+# Gothelper
+
+**Na ploše ti straší. Ať to aspoň pracuje.**
+
+Gotická společnice na ploše a velín pro Claude Code ve Windows. Výchozí postava Abyssa je součástí oficiálního sestavení.
+
+</div>
+
+## Co to je
+
+Gothelper dá na plochu Windows animovanou pomocnici a jedno místo, odkud sleduješ a řídíš své session Claude Code. **Gothelper** je název produktu, **Abyssa** jeho výchozí postava (skin) v oficiálním sestavení. Další postavy s vlastními jmény a technický režim bez postavy jsou skiny (viz [Volné a oficiální sestavení](#volné-a-oficiální-sestavení)). Některé soubory nesou jméno výchozí postavy (`Abyssa.exe`); nástroje MCP patří serveru `gothelper` (`mcp__gothelper__ask`, `mcp__gothelper__quest_add`, …). Samotná společnice na ploše žádný AI model nepotřebuje; volitelný konektor z ní udělá pracovní prostředí pro vývojáře.
+
+## Co dělá
+
+- **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)).
+- **Koordinace více session:** workeři na pozadí v samostatných git worktree, navázání práce v nové session, přepínání účtů Claude a hlídání limitů.
+- **Hlídač příkazů:** přehled a rušení pravidel „Vždy povolit“, odhalení zaseknutých session a opakovaných chyb.
+- **Strážní věž:** seskupené chyby z logů Laravelu, místních nebo přes SSH, bez spotřeby AI kreditů.
+- **Pomocníci na ploše:** questy a připomínky v obyčejném Markdownu, snímky oken a výřezů po tvém souhlasu, rozložení oken, úklid plochy s možností vrácení, soustředění.
+- **Skiny a tapety:** několik animovaných postav a tapety pro jeden i dva monitory.
+
+## Postavy
+
+Obrázek je tapeta projektu, ne snímek aplikace.
+
+| Hřbetník — kostlivec (volný) |
+|:---:|
+| ![Hřbetník](wallpapers/kostlivec/single.jpg) |
+
+Oficiální sestavení přidává **Abyssu** (výchozí postavu), **Rubricu** (nekromantku), **Palimpsestu** (čarodějnici), **Grimoára** (čaroděje) a **Žaltáře** (rytíře), každou s vlastními tapetami.
+
+## Volné a oficiální sestavení
+
+Zdrojový kód je zdarma (Apache-2.0) a kdokoli si z něj sestaví plně funkční Gothelper. Grafika je rozdělená:
+
+| | Volné sestavení (ze zdrojáků nebo veřejný ZIP) | Oficiální sestavení (placené, pár eur na itch.io) |
+|---|---|---|
+| Kód a všechny funkce | ✔ | ✔ |
+| Skiny | Hřbetník (kostlivec), technický režim bez postavy | volné skiny + Abyssa, Rubrica, Palimpsesta, Grimoár, Žaltář |
+| Tapety | kostlivec | všechny postavy |
+| Ikona aplikace | neutrální lucerna | Abyssa |
+| Licence grafiky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | volná část CC BY 4.0, prémiová [Gothelper Premium Art License](LICENSE-ART.md) |
+
+Bez prémiové grafiky aplikace naběhne s prvním dostupným skinem (kostlivec) a Abyssu v nabídce nenabízí. Texty, které o Abysse mluví, zůstávají – v oficiálním sestavení existuje. Koupí oficiálního sestavení podpoříš vývoj; prémiová grafika v tomhle repu není a dál se šířit nesmí.
+
+Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHELPER_PREMIUM_DIR` (stejné cesty jako v repu). `python3 tools/premium_art.py install` ji nakopíruje do pracovní kopie (git ji ignoruje), `python3 tools/package_abyssa.py <verze> --premium` sestaví oficiální ZIP, samotné `python3 tools/package_abyssa.py <verze>` veřejný.
+
+## Požadavky
+
+- Windows 10 nebo 11. .NET Framework 4 je součástí Windows, SDK není potřeba.
+- Pro napojení na Claude Code: [Claude Code](https://docs.claude.com/en/docs/claude-code) ve WSL nebo ve Windows a Python 3.8+ tam, kde Claude Code běží.
+- Hlavní prostředí je WSL; některé funkce (vestavěný terminál používá tmux) na něm stojí.
+
+## Instalace
+
+1. Aplikace: stáhni ZIP z **Releases**, je-li vydaný, a rozbal ho, nebo naklonuj repozitář ve Windows (`git clone https://github.com/Maremic/gothelper.git`) a spusť `windows\Spustit.cmd` (přeloží `windows\Abyssa.exe` a spustí ho). Sestavení není podepsané.
+2. V nabídce ikony u hodin zapni v oddílu *Vzhled* místní konektor pro Claude Code.
+3. V terminálu **svého projektu** nainstaluj konektor (cestu uprav):
+
+   ```bash
+   # WSL
+   python3 /mnt/c/Programy/Abyssa/connector/connect.py install --bez-skills
+   # Windows
+   py -3 C:\Programy\Abyssa\connector\connect.py install --bez-skills
+   ```
+
+   `--bez-skills` nechá sdílené skilly Claude beze změny; bez něj se přidá koordinátor a průvodce nastavením.
+4. Otevři novou session Claude Code. V `/mcp` má být `gothelper`, v `/hooks` položky s `connect.py`.
+5. Kontrola: `python3 ~/.gothelper/connect.py doctor`.
+
+Podrobnosti, soukromí, neoficiální části Claude Code a odinstalace: [START-HERE.md](START-HERE.md), [docs/instalace.md](docs/instalace.md) a [connector/README.md](connector/README.md). Po instalaci se skilly spustí `/gothelper-nastaveni` v Claude Code průvodce ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
+
+## Na obzoru
+
+Nápady, ne hotové funkce: vizuální ověření po akcích na ploše, kontextové tipy k učení, osobní knihovna získaných znalostí a opakovatelné postupy.
+
+## Stav projektu
+
+**Raná alfa / náhled pro vývojáře.** Funkce se mění a některé jsou pokusné. Část napojení stojí na neoficiálním chování Claude Code, takže jeho aktualizace ho může rozbít.
+
+## Složky
+
+- `windows/` – aplikace ve WPF (C#, soubor na funkci) a výchozí grafika.
+- `connector/` – konektor pro Claude Code: MCP server, hooky a skilly koordinátora.
+- `skins/`, `wallpapers/` – volné postavy a tapety (prémiové v repu nejsou).
+- `tests/` – samostatné kontroly modulů a konektoru.
+- `docs/` – návrhy a návody.
+
+## Přispívání a bezpečnost
+
+Zdroj a hlášení chyb: [github.com/Maremic/gothelper](https://github.com/Maremic/gothelper). Viz [CONTRIBUTING.md](CONTRIBUTING.md) (anglicky). Zranitelnosti hlas podle [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Zdrojový kód: [Apache License 2.0](LICENSE). Vlastní grafika projektu v tomhle repu (volné skiny, ozdoby, ikona, tapety) je pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); uveď „Gothelper contributors (Maremic)“ a odkaz na https://github.com/Maremic/gothelper. Abyssa a prémiové skiny jsou jen v oficiálním sestavení pod [Gothelper Premium Art License](LICENSE-ART.md). „Gothelper“ a „Abyssa“ jsou názvy projektu a jeho postavy, viz [LICENSE-ART.md](LICENSE-ART.md). Díla třetích stran a jejich licence jsou v [NOTICE](NOTICE); původ obrázků popisuje [ASSETS.md](ASSETS.md) a [windows/ART-CREDITS.txt](windows/ART-CREDITS.txt).
+
+## Podpora
+
+Ušetří-li ti Gothelper čas, můžeš ho podpořit na [buymeacoffee.com/abyssa](https://buymeacoffee.com/abyssa).

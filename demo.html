@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gothelper · první kletba</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#16131d;color:#f9eaf1;font:17px/1.5 system-ui}main{max-width:760px;margin:8vh auto;padding:24px}h1{font:44px Georgia;margin:0}button{background:#312839;border:1px solid #736075;color:inherit;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}button[aria-pressed=true]{background:#75415e}nav,footer{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}article{position:relative;isolation:isolate;overflow:hidden;background:#e7dce1;color:#302333;border-radius:12px;padding:36px;min-height:220px}article:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at top right,#190e26 12%,#543348 25%,transparent 65%);opacity:var(--ink,0);transition:opacity 1.4s}#ghost{position:absolute;right:10px;top:-1px;font:34px Georgia;color:#ffcee4;background:#201425;border-radius:0 0 45% 45%;padding:0 12px;box-shadow:4px 6px #70556f}small{color:#d0bdc9}button[hidden]{display:none}
+</style>
+<main><h1>Gothelper</h1><p>Vyber si modelovou kartu. Editor a admin jsou tvoje pracovní místa. V téhle ukázce stačí šest sekund bokem, aby se objevil první nehet.</p>
+<nav aria-label="Modelová okna a karty"></nav>
+<article><span id="ghost" aria-hidden="true"></span><h2 id="title"></h2><p id="scene" role="status"></p></article>
+<footer><button id="hand">Chytit za ruku</button><button id="allow">Tohle teď potřebuju</button><button id="eat">Sežer ho</button><button id="restore">Vyplivni ho</button><button id="preview">Ukaž mi kletbu</button></footer><small id="clock"></small></main>
+<script>
+const names=['Editor','Admin','Discord','Video'];
+const work=new Set([0,1]);
+const nav=document.querySelector('nav');
+const el=id=>document.getElementById(id);
+let active=0,lastWork=0,away=0,focused=0,belly=null,stamp=performance.now();
+const buttons=names.map((name,i)=>{
+  const b=document.createElement('button');
+  b.textContent=name;
+  b.onclick=()=>select(i);
+  nav.append(b);
+  return b;
+});
+function tick(){
+  const now=performance.now();
+  const seconds=(now-stamp)/1000;
+  stamp=now;
+  if(document.hidden || !document.hasFocus()) return;
+  if(work.has(active)){
+    focused+=seconds;
+    if(focused>=5) away=0;
+  }else away+=seconds;
+}
+function select(i){
+  tick();
+  if(!work.has(active)||!work.has(i)) focused=0;
+  active=i;
+  if(work.has(i)) lastWork=i;
+  render();
+}
+function render(){
+  const home=work.has(active);
+  const stage=home?0:Math.min(3,Math.floor(away/6));
+  buttons.forEach((b,i)=>{b.hidden=i===belly;b.setAttribute('aria-pressed',i===active)});
+  el('title').textContent=names[active];
+  el('ghost').textContent=home?'☾':(['','⌝','⌝⌝','◕ ◕'][stage]);
+  el('scene').textContent=home?'Čarodějka spí na rámu.':[
+    'Rám je zatím čistý.','Za roh se zachytil černý nehet.','Zpod rámu se natahuje ruka.','„Ještě tu jsme?“'][stage];
+  document.querySelector('article').style.setProperty('--ink',stage*.29);
+  el('hand').hidden=stage<2;
+  el('eat').hidden=home||belly!==null;
+  el('allow').hidden=home;
+  el('restore').hidden=belly===null;
+  el('clock').textContent='Čas bokem: '+Math.floor(away)+' s · Po pěti sekundách práce inkoust zaschne.';
+}
+el('hand').onclick=()=>select(lastWork);
+el('allow').onclick=()=>{tick();work.add(active);select(active)};
+el('eat').onclick=()=>{belly=active;select(lastWork)};
+el('restore').onclick=()=>{const i=belly;belly=null;select(i)};
+el('preview').onclick=()=>{
+  let target=names.findIndex((_,i)=>!work.has(i)&&i!==belly);
+  if(target<0){target=names.length;names.push('Zkušební karta');const b=document.createElement('button');b.textContent=names[target];b.onclick=()=>select(target);buttons.push(b);nav.append(b)}
+  select(target);away=12;render();
+};
+for(const event of ['focus','blur','visibilitychange']){
+  (event==='visibilitychange'?document:window).addEventListener(event,()=>{stamp=performance.now()});
+}
+setInterval(()=>{tick();render()},200);
+render();
+</script></html>

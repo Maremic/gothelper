@@ -1,0 +1,10 @@
+[Unit]
+Description=Místní OpenTelemetry Collector pro Claude Code (127.0.0.1:4317/4318 → ~/.gothelper/otel)
+
+[Service]
+ExecStart=%h/.local/bin/otelcol-contrib --config %h/.config/otelcol/config.yaml
+Restart=on-failure
+MemoryMax=300M
+
+[Install]
+WantedBy=default.target

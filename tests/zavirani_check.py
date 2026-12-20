@@ -1,0 +1,137 @@
+"""Kontrola pravidel zavírání session (connector/connect.py: close_settings, close_verdict, close_candidates), bez Abyssy
+a bez sítě (gh se nevolá: kontrolovat_pr = ne). Spuštění: python3 tests/zavirani_check.py  → ZAVIRANI-OK.
+
+Proč (rozhodnutí 10. 12. 2026): Abyssa má sama zavírat session, které už nejsou potřeba – ale nikdy ne tu, která pracuje,
+čeká na uživatelovo rozhodnutí nebo nemá zapsaný stav."""
+import contextlib
+import importlib.util
+import io
+import os
+import tempfile
+import time
+from pathlib import Path
+
+here = Path(__file__).resolve().parent.parent
+
+
+def check(ok, what):
+    if not ok:
+        raise SystemExit("zavirani_check: " + what)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    root, home, work = tmp / "Gothelper" / "most", tmp / "home", tmp / "projekt"
+    for folder in (root, home, work):
+        folder.mkdir(parents=True)
+    os.environ["HOME"] = str(home)
+    spec = importlib.util.spec_from_file_location("connect", here / "connector" / "connect.py")
+    connect = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(connect)
+    settings = connect.close_settings(root)
+    check((root.parent / "zavirani.txt").exists(), "výchozí zavirani.txt nevznikl")
+    check(settings["rezim"] == "navrhnout", "výchozí režim není navrhnout: " + settings["rezim"])
+    (root.parent / "zavirani.txt").write_text(connect.CLOSE_DEFAULT.replace("kontrolovat_pr = ano", "kontrolovat_pr = ne"), encoding="utf-8")
+    settings = connect.close_settings(root)
+    check(settings["kontrolovat_pr"] == "ne", "nastavení se nenačetlo")
+
+    def session(key, state="idle", brief=None, unsaved=None, handed=False, chain=None):
+        lines = [state, "", "projekt", "zadání", str(int(time.time())), str(work), "id-" + key, "Ubuntu", "", "Název " + key, str(work) + "|vetev", ""]
+        (root / ("session-" + key + ".txt")).write_text("\n".join(lines), encoding="utf-8")
+        if brief:
+            (root / ("brief-" + key + ".txt")).write_text(brief, encoding="utf-8")
+        if unsaved:
+            (root / ("unsaved-" + key + ".txt")).write_text(str(len(unsaved)) + "\n" + "\n".join(unsaved), encoding="utf-8")
+        if handed:
+            (root / ("handed-" + key + ".txt")).write_text("handed", encoding="utf-8")
+        if chain:
+            ident, part = chain
+            folder = connect.CHAINS / ident
+            folder.mkdir(parents=True, exist_ok=True)
+            (folder / "kontext.md").write_text("# kontext", encoding="utf-8")
+            (root / ("retez-" + key + ".txt")).write_text(ident + "\n" + str(part) + "\n" + str(folder), encoding="utf-8")
+            with open(folder / "dily.tsv", "a", encoding="utf-8") as rows:
+                rows.write(str(part) + "\t" + key[:8] + "\t2026-12-10 10:00\t\n")
+        return connect.close_verdict(root, key, settings)
+
+    def verdict(expected, result, what):
+        check(result[0] == expected, what + ": čekal jsem " + expected + ", je " + repr(result))
+
+    verdict("nechat", session("a1", state="working"), "pracující")
+    verdict("nechat", session("a2", state="waiting"), "čeká na povolení")
+    verdict("zavrit", session("a3", brief="done\n\nHotovo."), "hotovo")
+    verdict("nechat", session("a4", brief="done\n\n", unsaved=["push: origin vetev"]), "hotovo bez zápisu stavu")
+    verdict("nechat", session("a5", brief="agents\n\n"), "čeká na agenty")
+    verdict("nechat", session("a6", brief="continue\n\n"), "pokračuje sama")
+    verdict("nechat", session("a7", brief="question\nSouhlasíš s pushem?\n"), "čeká na tebe")
+    verdict("nechat", session("a8", brief="repeat:1765360000|ai\nSouhlasíš s pushem?\n"), "opakovaná prosba")
+    verdict("nejiste", session("a9", brief="continue-new\n\n"), "navazuje, ale nová session nevznikla")
+
+    def successor(ident, part, key, when=0):
+        """Nástupce se ozval: jeho řádek v dily.tsv (when = posun času v sekundách)."""
+        with open(connect.CHAINS / ident / "dily.tsv", "a", encoding="utf-8") as rows:
+            rows.write(str(part) + "\t" + key + "\t" + time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() + when)) + "\t\n")
+
+    # Předávka napsaná, ale nástupce se neotevřel (nikdo neklikl Navázat / Claude se nespustil) → nikdy nezavírat.
+    session("b1", brief="continue-new\n\n", chain=("retez-n", 1))
+    (connect.CHAINS / "retez-n" / "predavka-1.md").write_text("předávka", encoding="utf-8")
+    verdict("nejiste", connect.close_verdict(root, "b1", settings), "předávka bez nové session")
+    (root / "handed-b1.txt").write_text("handed", encoding="utf-8")
+    verdict("nejiste", connect.close_verdict(root, "b1", settings), "nová session se spouštěla, ale neozvala")
+    successor("retez-n", 2, "stary", -3600)
+    verdict("nejiste", connect.close_verdict(root, "b1", settings), "ozval se jen nástupce dřívějšího předání")
+    successor("retez-n", 2, "novy")
+    verdict("zavrit", connect.close_verdict(root, "b1", settings), "navázala v nové session")
+    (root / "child-b1-1.txt").write_text("working", encoding="utf-8")
+    verdict("nechat", connect.close_verdict(root, "b1", settings), "běží pomocník")
+    (root / "child-b1-1.txt").unlink()
+    workers = root / "workers-b1.txt"
+    workers.write_text("\t".join(["w-x", "bg1", "", "/tmp/x", "0", "", "běží", "", ""]) + "\n", encoding="utf-8")
+    verdict("nejiste", connect.close_verdict(root, "b1", settings), "nedokončený worker")
+    workers.write_text("\t".join(["w-x", "bg1", "", "/tmp/x", "0", "", "hotovo", "", ""]) + "\n", encoding="utf-8")
+    verdict("zavrit", connect.close_verdict(root, "b1", settings), "dokončený worker")
+    # Převzít na jiném účtu: nástupce je týž díl pod jiným klíčem.
+    session("b8", brief="continue-new\n\n", handed=True, chain=("retez-p", 3))
+    verdict("nejiste", connect.close_verdict(root, "b8", settings), "vlastní řádek není nástupce")
+    successor("retez-p", 3, "prevzata")
+    verdict("zavrit", connect.close_verdict(root, "b8", settings), "převzatá na jiném účtu")
+    # Bez řetězu nejde nástupce ověřit: nabídnout ano, samo ne (kontrola posledního sloupce níž).
+    verdict("zavrit", session("b9", brief="continue-new\n\n", handed=True), "navázala bez řetězu")
+    # Dvě kopie téhož dílu: díl 1 čeká na otázku, řetěz už má díl 2 → stará kopie jde zavřít.
+    session("b2", brief="done\n\n", chain=("retez-x", 2))
+    verdict("zavrit", session("b3", brief="question\nMám pokračovat?\n", chain=("retez-x", 1)), "starší díl řetězu")
+    verdict("zavrit", session("b4", brief="question\nMám pokračovat?\n", handed=True), "otázku převzala nová session")
+    verdict("nejiste", session("b5", brief="question\nPodívej se do ~/.gothelper/retezy/retez-y/vystup.md\n", chain=("retez-y", 1)),
+            "výstup jen ve složce řetězu")
+    verdict("nejiste", session("b6"), "bez řádku Stav")
+    (connect.CHAINS / "retez-z").mkdir(parents=True)
+    session("b7", brief="done\n\n", chain=("retez-z", 1))
+    (connect.CHAINS / "retez-z" / "kontext.md").unlink()
+    verdict("nechat", connect.close_verdict(root, "b7", settings), "řetěz bez kontext.md")
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        connect.close_candidates(root)
+    rows = out.getvalue().splitlines()
+    check(rows[0].startswith("@nastaveni\trezim=navrhnout"), "chybí řádek nastavení: " + rows[0])
+    check(any(row.startswith("a3\tzavrit\t0\thotovo\tNázev a3\t") and row.endswith("\tid-a3\tne") for row in rows), "řádek a3: " + "\n".join(rows))
+    # Navázaná (poslední odpověď = předání, nová session vznikla) → poslední sloupec ano; Abyssa ji zavře sama (navazane).
+    check(any(row.startswith("b1\tzavrit\t") and row.endswith("\tano") for row in rows), "řádek b1 není navázaná: " + "\n".join(rows))
+    # Otázka převzatá novou session není „čistě navázaná“: po předání ještě odpovídala → jen návrh.
+    check(any(row.startswith("b4\tzavrit\t") and row.endswith("\tne") for row in rows), "řádek b4 je navázaná: " + "\n".join(rows))
+    check(any(row.startswith("b9\tzavrit\t") and row.endswith("\tne") for row in rows), "řádek b9 se zavře sám: " + "\n".join(rows))
+    check("navazane=provadet" in rows[0] and "navazane_klid_min=2" in rows[0], "chybí nastavení navázaných: " + rows[0])
+    # Starší soubor bez „navazane“: volba se připíše jednou, zbytek zůstane; vypnutá se nepřepíše.
+    path = root.parent / "zavirani.txt"
+    path.write_text("# moje poznámka\nrezim = navrhnout\nklid_min = 45\n", encoding="utf-8")
+    connect.close_settings(root)
+    upgraded = path.read_text(encoding="utf-8")
+    check(upgraded.startswith("# moje poznámka\nrezim = navrhnout\nklid_min = 45\n") and "navazane = provadet" in upgraded, "volba se nepřipsala: " + upgraded)
+    path.write_text(upgraded.replace("navazane = provadet", "navazane = navrhnout"), encoding="utf-8")
+    check(connect.close_settings(root)["navazane"] == "navrhnout" and path.read_text(encoding="utf-8").count("navazane =") == 1, "vypnutá volba se přepsala")
+    path.write_text("rezim = vypnuto\n", encoding="utf-8")
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        connect.close_candidates(root)
+    check(len(out.getvalue().splitlines()) == 1, "vypnuto má vypsat jen nastavení")
+print("ZAVIRANI-OK")

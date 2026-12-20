@@ -1,0 +1,22 @@
+# G4 (docs/atlas-plan-guard.md, 14. 12. 2026): sken tajemství gitleaks před každým commitem (tools/git-hooks/pre-commit).
+# Výchozí pravidla gitleaks + výjimky pro planý poplach. Výjimku přidávej jen s ověřením, že to opravdu není klíč,
+# a co nejúžeji (přesný text, ne celý soubor).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "C# vlastnosti pojmenované Key (slovník, ListBox), ne klíče"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = [
+  '''string itemKey=item\.Key,signature=item\.Signature;''',
+  '''DisplayMemberPath="Key",MinHeight=''',
+]
+
+[[allowlists]]
+description = "Přibalený xterm.js (windows/terminal, MIT): názvy tříd FourKeyMap a SequencerByKey v minifikovaném kódu, ne klíče"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^windows/terminal/[\w-]+\.js$''']
+regexTarget = "match"
+regexes = ['''^t\.(?:FourKeyMap|SequencerByKey)=''']

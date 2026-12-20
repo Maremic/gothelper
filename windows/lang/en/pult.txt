@@ -1,0 +1,165 @@
+# Pult (Pult.cs, PultCompact.cs, PultQuiet.cs, PultDeck.cs, PultSent.cs): český text<TAB>anglický text
+# -- menu a okno
+Pult – kdo na tebe čeká{0}… ({1})	Desk – who is waiting for you{0}… ({1})
+Pult – kdo na tebe čeká{0}… ({1} – zkratka nejde, je obsazená)	Desk – who is waiting for you{0}… ({1} – shortcut unavailable, already taken)
+Abyssa · pult	Abyssa · desk
+Kdo na tebe čeká	Who is waiting for you
+Nikdo na tebe nečeká. Až se Claude zeptá, bude chtít povolení nebo doběhne, objeví se tady.	Nobody is waiting for you. When Claude asks something, needs permission or finishes, it shows up here.
+Odpověď napiš rovnou sem: Enter ji vepíše do terminálu session a odešle (Shift+Enter = nový řádek). Esc nebo {0} pult složí do lištičky, stejná zkratka ho vrátí.	Type your answer right here: Enter puts it into the session's terminal and sends it (Shift+Enter = new line). Esc or {0} folds the desk into a small bar, the same shortcut brings it back.
+Lidské shrnutí od Haiku (stojí trochu kreditů, chybu zapíše do ~/.gothelper/brief-ai.log)	Human-friendly summary by Haiku (costs a few credits, errors go to ~/.gothelper/brief-ai.log)
+Po každé hotové odpovědi napíše malý model Haiku lidsky, na co se Claude ptá a co navrhuje. Bez něj pult bere začátek a konec odpovědi.	After each finished answer, the small Haiku model writes in plain words what Claude is asking and suggesting. Without it the desk shows the start and end of the answer.
+Haiku shrnuje od příští hotové odpovědi.	Haiku summarizes from the next finished answer.
+Shrnutí zase bez AI.	Summaries without AI again.
+Po jednom – vždy jen jedna věc, session se střídají	One at a time – always just one thing, sessions take turns
+Zapnuto: pult ukazuje vždy jen jednu session, další čekají ve frontě (ať nejsi zahlcený). Vypnuto: všechny pod sebou.	On: the desk shows only one session at a time, the others wait in a queue (so you're not overwhelmed). Off: all of them in a list.
+Nastavení pultu (Haiku, Po jednom) a nápověda	Desk settings (Haiku, One at a time) and help
+# -- fronta
+Po jednom · za touhle čeká ještě {0} (odpověz, odlož nebo zapiš a přijde další)	One at a time · {0} more waiting after this one (answer, snooze or note it and the next one comes)
+otázka	question
+Nově čeká: {0} – přijde na řadu, až tuhle vyřídíš.	New: {0} – it's up once you deal with this one.
+Nově čekají: {0} – přijde na řadu, až tuhle vyřídíš.	New: {0} – they're up once you deal with this one.
+# -- štítky stavu
+pomocníci hotovi · {0}	helpers done · {0}
+chce povolení	wants permission
+chce povolení · {0}	wants permission · {0}
+ptá se	asking
+točí se v kruhu	going in circles
+točí se v kruhu · od {0}	going in circles · since {0}
+stojí?	stuck?
+stojí? · od {0}	stuck? · since {0}
+čeká v terminálu	waiting in terminal
+čeká v terminálu · od {0}	waiting in terminal · since {0}
+pořád čeká · od {0}	still waiting · since {0}
+ptá se · {0}	asking · {0}
+hotovo · {0}	done · {0}
+navazuje v nové session · {0}	continuing in a new session · {0}
+pokračuje sám · {0}	continuing on its own · {0}
+pracuje · Enter zařadí do fronty	working · Enter queues it
+čeká na volbu v terminálu	waiting for a choice in the terminal
+Stav session: hotovo = doběhla a čeká na další zadání · ptá se = na konci se tě na něco ptá · chce povolení = stojí, dokud nepovolíš · čeká v terminálu = volba, kterou je nutné udělat v okně · pracuje = text z pole se zařadí do fronty · stojí? / točí se v kruhu = hlídač, mrkni do okna	Session status: done = finished and waiting for the next task · asking = asks you something at the end · wants permission = stopped until you allow it · waiting in terminal = a choice you have to make in the window · working = text from the box gets queued · stuck? / going in circles = watchdog, check the window
+Nezapsaný kontext po: {0} (tlačítko Ať zapíše kontext)	Context not saved after: {0} (button Save context)
+📝 Nezapsaný kontext po: {0}	📝 Context not saved after: {0}
+# -- podrobnosti a otázka
+zadání: {0}	task: {0}
+kontext {0} %	context {0} %
+shrnutí ✦ Haiku	summary ✦ Haiku
+Claude chce vidět obrazovku: {0}	Claude wants to see the screen: {0}
+Všichni pomocníci doběhli ({0}). Koordinátor se sám nevzbudí – napiš mu „shrň“ a sloučí jejich závěry.	All helpers have finished ({0}). The coordinator won't wake up on its own – tell it “summarize” and it will merge their conclusions.
+Čeká na tebe v terminálu (volba nebo povolení, které {0} nevidí). Ukázat přepne do okna.	Waiting for you in the terminal (a choice or permission {0} can't see). Show switches to the window.
+pořád čeká: {0}	still waiting: {0}
+Klik = rozbalit / sbalit. Vždy rozbalené: soubor pult-podrobnosti v %LOCALAPPDATA%\Gothelper.	Click = expand / collapse. Always expanded: file pult-podrobnosti in %LOCALAPPDATA%\Gothelper.
+▾ podrobnosti	▾ details
+▸ podrobnosti (co dělala, složka, zadání)	▸ details (what it did, folder, task)
+# -- tlačítka
+Vyfotit okno	Capture window
+Okno, ve kterém jsi pracoval před pultem	The window you were working in before the desk
+Okno vyfotit nešlo – zkus výřez.	Couldn't capture the window – try a region.
+Výřez	Region
+Táhni obdélník na obrazovce, Esc = zpět	Drag a rectangle on the screen, Esc = back
+Nefotit	No screenshot
+Claude snímek nedostane a pokračuje bez něj	Claude won't get a screenshot and continues without it
+Odpovím v terminálu	I'll answer in the terminal
+Karta zmizí a Claude se zeptá v terminálu	The card disappears and Claude asks in the terminal
+Ukázat	Show
+Přepnout do okna session	Switch to the session's window
+Přerušit (Esc)	Interrupt (Esc)
+Claude přestane a počká na tebe (jako Esc, okno může zůstat vzadu). Rozhovor zůstane.	Claude stops and waits for you (like Esc, the window can stay in the background). The conversation stays.
+Opravdu přerušit?	Really interrupt?
+Odložit	Snooze
+Schovat, dokud se v session něco nezmění	Hide until something changes in the session
+Připsat Claudovi: akce se neprovede a Claude dostane tvůj text jako pokyn (Enter odešle)	Add a note for Claude: the action won't run and Claude gets your text as an instruction (Enter sends)
+Vlastní odpověď, Enter odešle	Your own answer, Enter sends
+Enter pošle session (okno může zůstat vzadu) · !příkaz = bash jako v terminálu · Shift+Enter = nový řádek	Enter sends to the session (the window can stay in the background) · !command = bash like in the terminal · Shift+Enter = new line
+Navázat	Continue
+V jejím okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume).	Types /clear in its window and pastes the context (the old conversation stays in /resume).
+Otevře novou session ve stejné složce; naváže podle paměti a předávky.	Opens a new session in the same folder; it continues from memory and the handover.
+Navazuji na „{0}“.	Continuing “{0}”.
+Právě běží předávka.	A handover is running right now.
+Jde, až session doběhne.	Available once the session finishes.
+Session nemá uloženou složku nebo už je předaná.	The session has no saved folder or has already been handed over.
+Předat	Hand over
+Session sama napíše předávku (neběží-li, napíše ji kopie na pozadí), pak se otevře nová session.	The session writes its own handover (if it is not running, a background copy writes it), then a new session opens.
+Až dokončí tohle kolo, napíše předávku a otevře se nová session.	After this round it writes a handover and a new session opens.
+Předávka: „{0}“ ji napíše, pak se otevře nová session.	Handover: “{0}” will write it, then a new session opens.
+Předávka už běží.	A handover is already running.
+Session čeká na volbu v terminálu.	The session is waiting for a choice in the terminal.
+Ať zapíše kontext	Save context
+Vepíše do session prosbu zapsat kontext podle pravidel projektu – paměť, předávka (nezapsáno po: {0})	Asks the session to save its context following the project's rules – memory, handover (not saved after: {0})
+Zapiš prosím krátce kontext k tomu, co jsi udělal (paměť, předávka – jak to chce projekt) – ať na to další session naváže.	Please briefly save the context of what you did (memory, handover – as the project wants) – so the next session can continue from it.
+Session teď nepřijme text (čeká na volbu nebo nemá okno).	The session can't take text right now (waiting for a choice or has no window).
+dokončit / zkontrolovat	finish / check
+Na později	For later
+Zapíše připomínku do questů a řádek schová. Session se nic neposílá.	Writes a reminder to quests and hides the row. Nothing is sent to the session.
+Zapsáno do questů.	Written to quests.
+Ukončit	End
+Ukončí session (/exit). Okno otevřené {0} se zavře samo, ručně spuštěný terminál zůstane. Druhé klepnutí potvrdí.	Ends the session (/exit). A window opened by {0} closes by itself, a manually started terminal stays. A second click confirms.
+Opravdu ukončit?	Really end?
+Nový úkol v tomhle okně (/clear)	New task in this window (/clear)
+Přepne do okna a napíše /clear – čistá konverzace (stará zůstane v /resume).	Switches to the window and types /clear – a clean conversation (the old one stays in /resume).
+# -- hlášky
+Session už neběží – není co ukončit.	The session is no longer running – nothing to end.
+Nevím, ve kterém okně session běží – nic jsem neukončila.	I don't know which window the session runs in – I didn't end anything.
+Ukončeno: „{0}“. Okno otevřené {1} se zavře samo, ručně spuštěný terminál zůstane.	Ended: “{0}”. A window opened by {1} closes by itself, a manually started terminal stays.
+Záložku session jsem nenašla – nic jsem neukončila.	I couldn't find the session's tab – I didn't end anything.
+Claude se zeptá v terminálu.	Claude will ask in the terminal.
+Bez snímku.	No screenshot.
+Snímek předán.	Screenshot handed over.
+Předáno: {0}	Handed over: {0}
+✓ Snímek předán Claudovi	✓ Screenshot handed to Claude
+✓ Odpověď předána Claudovi	✓ Answer handed to Claude
+Odesílám do „{0}“…	Sending to “{0}”…
+Doručeno do „{0}“	Delivered to “{0}”
+Doručeno do „{0}“ – Claude pracuje	Delivered to “{0}” – Claude is working
+„{0}“ zadání zatím nepřevzala – mrkni do okna (Ukázat), jestli tam text nevisí neodeslaný.	“{0}” hasn't picked up the task yet – check the window (Show) in case the text is sitting there unsent.
+⚠ „{0}“ zadání nepřevzala	⚠ “{0}” didn't pick up the task
+Mrkni do okna (Ukázat), jestli tam text nevisí neodeslaný: {0}	Check the window (Show) in case the text is sitting there unsent: {0}
+Ještě dokončuji předchozí krok, zkus to za chvilku.	Still finishing the previous step, try again in a moment.
+Session už neběží – nic jsem nenapsala.	The session isn't running anymore – I didn't type anything.
+„{0}“ čeká na volbu v terminálu – text by spadl do ní. Odpověz tam (Ukázat).	“{0}” is waiting for a choice in the terminal – the text would land in it. Answer there (Show).
+Nevím, ve kterém okně session běží – nic jsem nenapsala.	I don't know which window the session runs in – I didn't type anything.
+Hledám záložku „{0}“ a pak odešlu…	Looking for the “{0}” tab, then I'll send…
+Okno session se nedostalo dopředu – nic jsem nenapsala.	The session's window didn't come to the front – I didn't type anything.
+Schránka je zrovna obsazená – nic jsem nenapsala.	The clipboard is busy right now – I didn't type anything.
+Odesláno do „{0}“.	Sent to “{0}”.
+Zařazeno do „{0}“ – vezme to, až dokončí, na čem pracuje	Queued in “{0}” – it takes it once it finishes what it's working on
+Zařazeno do „{0}“ – vezme to, až se vyřídí otázka v terminálu	Queued in “{0}” – it takes it once the question in the terminal is answered
+Text je v okně session, jen ho tam odešli Enterem.	The text is in the session's window, just send it there with Enter.
+# -- odeslání bez okna (PultQuiet.cs)
+konektor neodpověděl	connector didn't respond
+Bez okna to nešlo ({0}) – zkouším přes terminál.	Sending without the window didn't work ({0}) – trying via the terminal.
+Spouštím $ {0} (složka „{1}“)…	Running $ {0} (folder “{1}”)…
+Spouštím příkaz…	Running command…
+Příkaz nešel spustit: {0}	Couldn't run the command: {0}
+⚠ Příkaz nešel spustit	⚠ Couldn't run the command
+$ {0} → kód {1} · výstup dostala i session „{2}“.	$ {0} → code {1} · the session “{2}” got the output too.
+$ {0} · kód {1}	$ {0} · code {1}
+(bez výstupu)	(no output)
+Zastav, co právě děláš, a počkej na můj další pokyn. Odpověz jen krátce, kde jsi skončil.	Stop what you're doing and wait for my next instruction. Just reply briefly where you left off.
+Přerušuji „{0}“…	Interrupting “{0}”…
+Přerušeno: „{0}“ zastavila a čeká na tebe – napiš jí, co dál.	Interrupted: “{0}” stopped and is waiting for you – tell it what's next.
+Bez okna přerušit nešlo – posílám Esc do okna.	Couldn't interrupt without the window – sending Esc to the window.
+# -- lišta dole (PultDeck.cs)
+odpověď a tlačítka	answer and buttons
+tlačítka vybrané položky	buttons of the selected item
+Po jednom · čeká ještě {0}: 	One at a time · {0} more waiting: 
+ (povolení)	 (permission)
+ (otázka)	 (question)
+Ukázat teď – rozepsaný text u té, kterou máš otevřenou, zůstane schovaný a vrátí se.	Show now – the text you are typing in the open one is kept and comes back.
+ a další	 and more
+ – klik = přepnout (rozepsané zůstane), jinak přijdou po řadě.	 – click = switch (your draft is kept), otherwise they come in order.
+# -- čekání na agenty a řetěz session (main 9. 12.)
+pracuje · čeká na agenty · {0}	working · waiting for agents · {0}
+řetěz · {0}. díl	chain · part {0}
+Složka řetězu {0} (kontext.md, předávky, pracovní soubory) – otevřít	Chain folder {0} (kontext.md, handoffs, working files) – open
+# -- ovládání plochy
+Claude teď smí číst seznam oken (nic neovládá).	Claude may now read the list of windows (controls nothing).
+Claude smí ovládat plochu (zatím přepínat okna). Všechno zapisuju do záznamu.	Claude may control the desktop (for now switch windows). I log everything.
+Ovládání plochy Claudem je vypnuté.	Desktop control by Claude is off.
+✎ připsat	✎ add text
+čeká {0}	waiting {0}
+hotovo {0}	done {0}
+Napsat vlastní odpověď místo tlačítek (Enter odešle, Esc sbalí)	Write your own answer instead of the buttons (Enter sends, Esc folds)
+Ukončuji „{0}“…	Ending “{0}”…
+Ukončeno: „{0}“. Rozhovor zůstal v /resume.	Ended: “{0}”. The conversation stays in /resume.
+V terminálu „{0}“ už Claude neběží – nic jsem nenapsala. Svitek zmizí sám.	Claude no longer runs in the terminal of “{0}” – I typed nothing. The scroll will disappear by itself.
+„{0}“ se ukončit nepovedlo – podívej se do jejího terminálu na stole.	Could not end “{0}” – check its terminal on the desk.

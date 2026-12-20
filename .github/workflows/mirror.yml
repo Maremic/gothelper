@@ -1,0 +1,26 @@
+name: Mirror browser check
+on:
+  pull_request:
+    paths:
+      - 'connector/mirror.py'
+      - 'connector/connect.py'
+      - 'tests/test_mirror.py'
+      - '.github/workflows/mirror.yml'
+permissions:
+  contents: read
+jobs:
+  local-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'playwright>=1.48,<2' 'Pillow>=10'
+      - run: python -m playwright install --with-deps chromium --only-shell
+      - run: python tests/test_mirror.py
+        env:
+          MIRROR_TEST: '1'

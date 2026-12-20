@@ -1,0 +1,97 @@
+# Svitky session, karty otázek, vzhled pultu, velín (Sessions.cs, Asks.cs, PultLook.cs, Velin.cs)
+Předávka se nepovedla: {0}	Handover failed: {0}
+teď	just now
+před {0} min	{0} min ago
+před {0} h	{0} h ago
+(bez větve)	(no branch)
+🪢 zamotaná	🪢 tangled
+📝 nezapsáno	📝 not saved
+Od posledního zápisu kontextu (paměť, předávka): {0}	Since the last context save (memory, handover): {0}
+čeká na tebe	waiting for you
+pomocník běží	helper running
+hotovo	done
+{0} pomocník	{0} helper
+{0} pomocníci	{0} helpers
+{0} pomocníků	{0} helpers
+kontext {0} %	context {0} %
+Kontext session: {0} % (od {1} % je lepší předat)	Session context: {0} % (from {1} % it's better to hand over)
+Okno zatím neznám – pošli v session další zprávu.	I don't know the window yet – send another message in the session.
+Kontext {0} %: Předat = nová session s předávkou, dřív než ji zkrátí kompaktace.	Context {0} %: Hand over = a new session with a handover, before compaction shortens it.
+Nevím, ve kterém okně session běží. Pošli v ní zprávu a zapamatuju si to.	I don't know which window the session runs in. Send a message in it and I'll remember.
+Nevím, ve kterém okně běží. Pošli v ní zprávu a zapamatuju si to.	I don't know which window it runs in. Send a message in it and I'll remember.
+Okno je vpředu, ale záložku jsem nenašla – přepni na „{0}“.	The window is in front, but I couldn't find the tab – switch to “{0}”.
+Ukončit všechny ({0}×)	End all ({0}×)
+Všechny session mají hotovo: do každého okna napíše /exit. Okna otevřená {0} se zavřou, ručně spuštěný terminál zůstane. Konverzace zůstanou v /resume. Před ukončením se zeptá oknem na ploše.	All sessions are done: types /exit into each window. Windows opened by {0} close, a terminal you started yourself stays. Conversations stay in /resume. Asks for confirmation in a window first.
+▴ méně	▴ less
+▾ +{0} další	▾ +{0} more
+▾ +{0} dalších	▾ +{0} more
+Sbalit na prvních {0}	Collapse to the first {0}
+Ukázat všechny svitky	Show all scrolls
+Abyssa · ukončit všechny session	Abyssa · end all sessions
+Ukončit {0} session? Do každého okna napíšu /exit.	End {0} sessions? I'll type /exit into each window.
+Okna otevřená {0} se zavřou, ručně spuštěný terminál zůstane. Konverzace najdeš v /resume.	Windows opened by {0} will close, a terminal you started yourself stays. You'll find the conversations in /resume.
+Ukončit všechny	End all
+Zrušit	Cancel
+Předáno nové session.	Handed over to a new session.
+Předávku napíše, až dokončí tohle kolo.	Will write the handover after finishing this round.
+Píše předávku na pozadí…	Writing the handover in the background…
+Zavřít	Close
+Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě.	Puts the scroll away. If the session is still running, it comes back with its next message.
+Nový úkol	New task
+Přepne do okna a napíše /clear – čistá konverzace pro další úkol (stará zůstane v /resume).	Switches to the window and types /clear – a clean conversation for the next task (the old one stays in /resume).
+Navázat	Continue
+V tomhle okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume). Přepnout jde v menu: Navázat na svitku.	Types /clear in this window and pastes the context (the old conversation stays in /resume). Switch it in the menu: Continue on scroll.
+Otevře novou session v novém okně Windows Terminalu ve stejné složce; naváže podle paměti a předávky.	Opens a new session in a new Windows Terminal window in the same folder; it continues from memory and the handover.
+Předat	Hand over
+Session sama napíše předávku (neběží-li, napíše ji kopie na pozadí), pak se otevře nová session.	The session writes its own handover (if it is not running, a background copy writes it), then a new session opens.
+Až dokončí tohle kolo, napíše předávku a otevře se nová session.	After this round it writes a handover and a new session opens.
+Píšu předávku na pozadí, pak otevřu novou session.	Writing the handover in the background, then I'll open a new session.
+Nepodařilo se spustit WSL: {0}	Couldn't start WSL: {0}
+Session nemá uloženou složku – pošli v ní další zprávu.	The session has no saved folder – send another message in it.
+# karty otázek (volby od Clauda se nepřekládají, vracejí se konektoru jako data)
+Claude se ptá.	Claude is asking.
+Dobře, v terminálu.	OK, in the terminal.
+Dobře, bez snímku.	OK, no screenshot.
+Snímek předán.	Screenshot handed over.
+Předáno.	Handed over.
+Claude chce vidět	Claude wants to see
+Claude se ptá	Claude asks
+Vyfotit okno	Capture window
+Okno, ve kterém jsi naposledy pracoval (ne {0})	The window you last worked in (not {0})
+Okno vyfotit nešlo – zkus výřez.	Couldn't capture the window – try a region.
+Výřez	Region
+Táhni obdélník na obrazovce, Esc = zpět	Drag a rectangle on the screen, Esc = back
+Nefotit	No screenshot
+Claude se obejde bez snímku	Claude will do without a screenshot
+Napsat jinak…	Write my own…
+Vlastní odpověď, Enter odešle	Your own answer, Enter sends
+Odpovím v terminálu	I'll answer in the terminal
+Claude se zeptá v terminálu	Claude will ask in the terminal
+Enter odešle Claudovi, Esc zavře.	Enter sends to Claude, Esc closes.
+Abyssa · odpověď Claudovi	Abyssa · answer to Claude
+# pult
+☽  {0} pult  ☾	☽  {0}'s desk  ☾
+Velín: pult přes celý hlavní monitor, terminály na druhém (znovu = vrátit)	Control room: desk across the whole main monitor, terminals on the other one (again = back)
+Složit do lištičky (Esc nebo {0}); stejná zkratka pult vrátí	Fold into a small bar (Esc or {0}); the same shortcut brings the desk back
+Schovat pult (rozepsané odpovědi zůstanou; otevře ho {0} nebo nabídka {1})	Hide the desk (unfinished answers stay; open it with {0} or {1}'s menu)
+✦ Kdo na tebe čeká	✦ Who's waiting for you
+Klik nebo {0} vrátí pult · táhni = přesunout	Click or {0} brings the desk back · drag = move
+· {0} čeká	· {0} waiting
+· {0} čekají	· {0} waiting
+· klid	· all quiet
+otázka	question
+☾ pult · klid	☾ desk · all quiet
+☾ pult · {0} čeká · {1}	☾ desk · {0} waiting · {1}
+☾ pult · {0} čekají · {1}	☾ desk · {0} waiting · {1}
+# velín
+Velín zapnutý: pult přes hlavní monitor, terminály na druhém.	Control room on: desk across the main monitor, terminals on the other one.
+Velín vypnutý, pult je zpátky na svém místě.	Control room off, the desk is back in its place.
+✦ Session a questy	✦ Sessions and quests
+✦ Trasa a pomocníci	✦ Route and helpers
+# stavy session (StateText v Sessions.cs, překládá se při zobrazení)
+pracuje	working
+hotovo, čeká na další úkol	done, waiting for the next task
+pomocník ještě běží na pozadí, pak bude pokračovat	a helper is still running in the background, then it will continue
+čeká na agenty	waiting for agents
+úsporný režim	saving mode
+tempo kreditů {0}	credit pace {0}

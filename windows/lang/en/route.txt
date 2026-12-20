@@ -1,0 +1,148 @@
+# Abyssa – pult: Nový úkol, karty úkolů, pomocníci na pozadí, terminál v pultu (PultRoute.cs, PultWorkers.cs, PultTerminal.cs)
+Nový úkol – napiš, co tě napadlo (i víc věcí najednou)	New task – write what's on your mind (several things at once is fine)
+Enter = rozhodit · Shift+Enter = nový řádek. Claude rozdělí text na úkoly a sám je pošle tam, kam patří.	Enter = dispatch · Shift+Enter = new line. Claude splits the text into tasks and sends each where it belongs.
+Rozhodit	Dispatch
+Claude text rozdělí na samostatné úkoly a ke každému navrhne, kam patří (nová session, běžící session, jen zapsat). Nic neodejde bez karty.	Claude splits the text into separate tasks and suggests where each belongs (new session, running session, just note down). Nothing goes out without a card.
+Průvodce zadáním – Claude se doptá, co chybí	Task guide – Claude asks about what's missing
+Ke každému úkolu přidá 0–3 upřesňující otázky (cíl, kdy je hotovo, rozsah, příklad). Odpovíš na kartě a odpovědi se připojí k zadání. Úkol s otázkami se nepotvrdí sám, počká na tebe. Bez volání navíc – dělá to stejný Claude, který úkoly rozděluje.	Adds 0–3 clarifying questions to each task (goal, when it's done, scope, example). You answer on the card and the answers are appended to the task. A task with questions won't confirm itself, it waits for you. No extra call – the same Claude that splits the tasks does it.
+Průvodce zadáním zapnutý – Claude se u Nového úkolu doptá.	Task guide on – Claude will ask follow-up questions on New task.
+Průvodce zadáním vypnutý.	Task guide off.
+Ještě rozděluji předchozí text…	Still splitting the previous text…
+Nevím, ve kterém Linuxu (WSL) běží Claude – spusť nejdřív aspoň jednu session.	I don't know which Linux (WSL) Claude runs in – start at least one session first.
+Text se nepodařilo předat: {0}	Couldn't hand over the text: {0}
+Nepodařilo se spustit rozdělení: {0}	Couldn't start splitting: {0}
+Claude rozděluje…	Claude is splitting…
+Claude rozděluje text na úkoly (pár sekund).	Claude is splitting the text into tasks (a few seconds).
+Rozdělení nedoběhlo – zkus to znovu.	Splitting didn't finish – try again.
+Rozdělení se nepovedlo: {0}	Splitting failed: {0}
+prázdná odpověď	empty response
+Claude v textu žádný úkol nenašel.	Claude found no task in the text.
+Úkoly: {0}	Tasks: {0}
+ – Claude se doptává, odpověz na kartě (úkol s otázkami počká na tebe).	 – Claude has questions, answer on the card (a task with questions waits for you).
+ – za 8 s se otevře nová session (předat jinam = klik), klik do karty odpočet zastaví.	 – a new session opens in 8 s (to hand over elsewhere, click); clicking the card stops the countdown.
+Session navrhuje: „{0}“ – rozhodni na kartě.	A session suggests: “{0}” – decide on the card.
+Session navrhuje nový úkol – je v pultu ({0}).	A session suggests a new task – it's on the desk ({0}).
+Session navrhují {0} nové úkoly – jsou v pultu ({1}).	Sessions suggest {0} new tasks – they're on the desk ({1}).
+Nová session	New session
+Zrušit	Cancel
+Úkol „{0}“ zrušen.	Task “{0}” cancelled.
+⏳ „{0}“ → {1} (odejde, až bude volná a vpředu její záložka)	⏳ “{0}” → {1} (goes out once it's free and its tab is in front)
+  návrh od „{0}“	  suggested by “{0}”
+vysoká	high
+nízká	low
+běžná	normal
+  · priorita {0}	  · priority {0}
+Zadání, které se pošle – můžeš ho upravit	The task text that will be sent – you can edit it
+Otevře nové okno s vlastním Claudem ve složce {0}; zadání bude jeho první zpráva.	Opens a new window with its own Claude in folder {0}; the task will be its first message.
+Otevře nové okno s vlastním Claudem; zadání bude jeho první zpráva.	Opens a new window with its own Claude; the task will be its first message.
+Vypustit agenta	Release an agent
+Není session, která by agenta pustila (hodí se pro věc, která patří k práci běžící session).	No session to release the agent (useful for things that belong to a running session's work).
+Session „{0}“ pustí pomocníka (subagenta) na pozadí – věc patří k její práci, výsledek uvidíš u ní.	Session “{0}” releases a helper (subagent) in the background – it belongs to its work, you'll see the result there.
+Předat session…	Hand over to session…
+Vloží zadání do jiné běžící session (když pracuje, počká, až bude volná).	Pastes the task into another running session (if it's working, waits until it's free).
+ (pracuje – počká)	 (working – will wait)
+  ← doporučeno	  ← recommended
+Jiná běžící session není.	There's no other running session.
+Jen zapsat	Just note down
+Zapíše do questů na později.	Notes it down in quests for later.
+Zahodit	Discard
+Úkol zahodit – nikam se neposílá ani nezapisuje.	Discard the task – it's neither sent nor noted down.
+„{0}“ zahozeno.	“{0}” discarded.
+Doporučuji: {0}	I recommend: {0}
+nová session	new session
+agent v „{0}“	agent in “{0}”
+agent	agent
+předat „{0}“	hand over to “{0}”
+ (teď pracuje, počká)	 (working now, will wait)
+předat session	hand over to a session
+jen zapsat	just note down
+vyber sám	choose yourself
+ – klikni na to; samo se za {0} s otevře nová session.	 – click it; otherwise a new session opens in {0} s.
+Složka:	Folder:
+Kde se otevře nová session (koordinátor i jeho workeři). Vyber nebo napiš cestu v Linuxu (WSL).	Where the new session opens (the coordinator and its workers). Pick or type a Linux (WSL) path.
+jako koordinátor	as coordinator
+Nová session úkol rozdělí na části, rozpis ti ukáže ke schválení a pak pustí workery na pozadí (každý ve vlastní git worktree). Workeři se ukážou v pultu pod ní – stav, povolení, výsledek; okno otevřeš jen když chceš.	The new session splits the task into parts, shows you the plan for approval and then starts workers in the background (each in its own git worktree). Workers appear on the desk under it – status, permissions, result; open a window only if you want to.
+ⓘ rozdělí úkol na části a každou pustí jako pomocníka na pozadí	ⓘ splits the task into parts and runs each as a background helper
+✦ Claude se doptává – doplň, co víš (nepovinné, prázdné se vynechá):	✦ Claude is asking – fill in what you know (optional, empty ones are skipped):
+Zadání (odpovědi se k němu připojí při odeslání):	Task (answers are appended to it when sent):
+Upřesnění:	Clarifications:
+Zadání je prázdné.	The task is empty.
+„{0}“ zapsáno do questů.	“{0}” noted down in quests.
+Koordinátor je vždy nová session – klikni Nová session.	A coordinator is always a new session – click New session.
+Ta session už neběží – vyber jinou volbu.	That session isn't running anymore – pick another option.
+{0} z pultu Abyssy: tohle patří k tvé práci – pusť na to subagenta (nástroj Agent), ať tvoje hlavní práce běží dál, a výsledek mu pak stručně shrň.\n\nÚkol „{1}“:\n{2}	{0} from Abyssa's desk: this belongs to your work – put a subagent on it (the Agent tool) so your main work keeps going, and then briefly summarise the result to {0}.\n\nTask “{1}”:\n{2}
+„{0}“ počká na „{1}“ a odejde, až bude volná.	“{0}” will wait for “{1}” and go out once it's free.
+Nevím, ve které složce session založit – vyber Jinam… → Nová session.	I don't know which folder to start the session in – choose Elsewhere… → New session.
+Zadání se nepodařilo předat: {0}	Couldn't hand over the task: {0}
+Otevírám novou session ve složce {0}.	Opening a new session in folder {0}.
+Vyfotit a vložit sem: výřez, okno před pultem nebo celá obrazovka	Take a screenshot and paste it here: region, window behind the desk or whole screen
+Výřez… (táhni obdélník, Esc = zpět)	Region… (drag a rectangle, Esc = back)
+Okno před pultem („{0}“)	Window behind the desk (“{0}”)
+Okno před pultem	Window behind the desk
+Okno vyfotit nešlo (je minimalizované?) – zkus výřez.	Couldn't capture the window (is it minimised?) – try a region.
+Celá obrazovka (monitor s myší)	Whole screen (monitor with the mouse)
+Obrazovku vyfotit nešlo.	Couldn't capture the screen.
+Snímek vložen – připiš komentář a odešli.	Screenshot inserted – add a comment and send.
+Obrázek se nepodařilo uložit: {0}	Couldn't save the image: {0}
+Obrázek vložen jako cesta – Claude si ho otevře.	Image inserted as a path – Claude will open it.
+„{0}“ je záložka v okně s jinými session a vpředu je teď jiná záložka. Přepni na její záložku (nebo ji měj v samostatném okně) a pošli znovu – nic jsem nenapsala.	“{0}” is a tab in a window with other sessions and another tab is in front right now. Switch to its tab (or keep it in a separate window) and send again – I didn't type anything.
+# Pomocníci na pozadí (PultWorkers.cs)
+Pomocníci (workeři) jsou session Clauda bez okna, které pustil koordinátor – session, které jsi v pultu dal\n„Nový úkol … jako koordinátor“. Každý dělá kus práce ve vlastní kopii repa (worktree) a výsledek čte koordinátor.\nTy s nimi nic dělat nemusíš: když potřebují povolení nebo odpověď, objeví se níž jako běžná položka.\nTerminál = podívat se, co pomocník dělá, a případně mu psát. Zastavit = ukončí ho (jeho rozpracovaná kopie zůstane).	Helpers (workers) are windowless Claude sessions started by a coordinator – a session you gave\n“New task … as coordinator” on the desk. Each does a piece of work in its own copy of the repo (worktree) and the coordinator reads the result.\nYou don't have to do anything with them: when they need a permission or an answer, it shows up below as a normal item.\nTerminal = see what the helper is doing and write to it if needed. Stop = ends it (its work-in-progress copy stays).
+ POMOCNÍCI NA POZADÍ	 BACKGROUND HELPERS
+(session skončila)	(session ended)
+pro koordinátora „{0}“	for coordinator “{0}”
+skončená session	ended session
+skončila	ended
+pracuje	working
+čeká v terminálu	waiting in terminal
+čeká na pomocníka	waiting for a helper
+čeká na tebe	waiting for you
+# stav workera (v kódu zůstává česky, překládá se až při zobrazení) a první slovo do souhrnu
+pracuje · *	working · *
+hotovo	done
+hotovo · *	done · *
+startuje	starting
+skončil	ended
+chce povolení (karta níž)	needs permission (card below)
+točí se v kruhu	going in circles
+stojí?	stuck?
+chce	need permission
+čeká	waiting
+točí	looping
+Terminál	Terminal
+Nová záložka terminálu s tímhle workerem (claude attach) – vidíš, co dělá, a můžeš mu psát.	New terminal tab with this worker (claude attach) – see what it's doing and write to it.
+Opravdu?	Really?
+Zastavit	Stop
+Zastaví workera (claude stop). Jeho worktree s prací zůstane.	Stops the worker (claude stop). Its worktree with the work stays.
+Tohohle workera neumím otevřít.	I can't open this worker.
+Otevírám workera {0} v nové záložce.	Opening worker {0} in a new tab.
+Nepodařilo se otevřít terminál: {0}	Couldn't open the terminal: {0}
+Zastavuji workera {0} (worktree s prací zůstává).	Stopping worker {0} (the worktree with the work stays).
+Nepodařilo se zastavit: {0}	Couldn't stop it: {0}
+# Terminál v pultu (PultTerminal.cs)
+  Terminál · {0}	  Terminal · {0}
+  (klik = rozbalit)	  (click = expand)
+  · okno nahoře na stole	  · window on top of the desk
+  · živě	  · live
+  · text z okna	  · text from window
+  · přepis ({0})	  · transcript ({0})
+  · přepis	  · transcript
+Přepis session nejde přečíst ({0}). Konektor po install --global zapisuje cestu bez symlinků.	Can't read the session transcript ({0}). After install --global the connector writes the path without symlinks.
+Co session vypsala (z přepisu rozhovoru). Klik = sbalit / rozbalit.	What the session printed (from the conversation transcript). Click = collapse / expand.
+Označ myší a Ctrl+C. Pravé tlačítko: celá zpráva / vše.	Select with the mouse and Ctrl+C. Right-click: whole message / everything.
+(v přepisu zatím nic není)	(nothing in the transcript yet)
+Kopírovat	Copy
+Kopírovat celou zprávu	Copy whole message
+Kopírovat vše	Copy all
+nástroj	tool
+[obrázek]	[image]
+# -- výchozí nová session (main 9. 12.)
+Výchozí: nová session	Default: new session
+ – otevře se sama za {0} s (klik do karty odpočet zastaví).	 – opens by itself in {0} s (a click in the card stops the countdown).
+ Claude radí: {0} – chceš-li, klikni na to.	 Claude suggests: {0} – click it if you want.
+pracuje · čeká na agenty	working · waiting for agents
+Spustit koordinátora	Start coordinator
+Zadání se nerozděluje na karty: rovnou se otevře nová session jako koordinátor. Ta úkol rozdělí, rozpis ti ukáže ke schválení a pak pustí workery na pozadí (každý ve vlastní git worktree). Platí pro jedno zadání.	The task is not split into cards: a new session opens straight away as coordinator. It splits the task, shows you the plan for approval and then starts workers in the background (each in its own git worktree). Applies to one task.
+podle zadání (vybere Abyssa)	from the task (Abyssa picks)
+Kde se otevře koordinátor a jeho workeři. „Podle zadání“ = složku najde Abyssa podle textu a běžících session; jinak vyber nebo napiš cestu v Linuxu (WSL).	Where the coordinator and its workers open. “From the task” = Abyssa finds the folder from the text and running sessions; otherwise pick or type a Linux (WSL) path.
+Abyssa hledá složku pro koordinátora (pár sekund).	Abyssa is looking for the coordinator's folder (a few seconds).

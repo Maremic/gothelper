@@ -1,0 +1,97 @@
+# Vlastní generované pózy a dekorace Gothelperu (Vlna 2).
+nazev = Hřbetník (kostlivec)
+autor = Gothelper contributors (generovaná grafika)
+licence = CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), viz ASSETS.md
+# Původ grafiky je uveden ve windows/ART-CREDITS.txt.
+prebarvovat = ne
+meritko = 5
+abyssa = idle.png
+nahradnik = idle.png, idle-2.png
+# Práce: kryje se štítem (přemýšlí), šavle dole (píše), napřahuje se (spouští), zdvihá šavli (push), výpad (agent).
+working = idle-2.png
+claude-read = claude-read.png
+claude-think = shield.png
+claude-write = claude-write.png
+claude-tool = hit.png
+claude-web = claude-web.png
+claude-run = shield-swing.png
+claude-agent = claude-agent.png
+claude-push = sword-up.png
+claude-waiting = hit-2.png
+# Ráno se skládá z hromádky kostí, v noci leží rozpadlý, únava: hroutí se.
+morning = morning.png
+night = bones.png
+tired-1 = collapse.png
+tired-2 = pile.png
+dizzy = hit.png
+jump = lunge.png
+held = lunge.png
+znak = ☠
+hlaska.napij-se = Voda mi proteče žebry, ale ty se napij.|Kosti potřebují vápník, ty vodu.|Jsem na kost suchý. Ty nemusíš.
+
+# Barvy postavy; klíče podle windows/Tones.cs.
+barva.karta-okraj = #E2CDA7
+barva.karta-bublina = #F5241C19
+barva.karta-tlacitko = #593F35
+barva.karta-tlacitko-slabe = #44312A
+barva.karta-tlumene = #E8D8C2
+barva.karta-zlata = #FFAB79
+barva.riziko-nebezpeci = #FF8D70
+barva.riziko-zmena = #ECE1CB
+barva.riziko-cte = #A8ECC1
+barva.riziko-prikaz = #E8D8C2
+barva.stav-otazka = #E2CDA7
+barva.stav-ceka = #F3CE7C
+barva.stav-hotovo = #9BE6AC
+barva.srazka = #FF9958
+barva.srazka-text = #853610
+barva.priorita-vysoka = #FFAF80
+barva.pult-papir = #241C19
+barva.pult-karta = #352822
+barva.pult-okraj = #B39D80
+barva.pult-tlumene = #E8D8C2
+barva.pult-kontext = #F2EADB
+barva.pult-tlacitko = #593F35
+barva.pult-tlacitko-silne = #775E4E
+barva.pult-titulek = #FFAB79
+barva.pult-hlubina = #130F0E
+barva.pult-terminal = #0C0A09
+barva.pult-terminal-text = #F2EADB
+barva.pult-terminal-ty = #FFAB79
+barva.pult-terminal-nastroj = #E2CDA7
+barva.pult-terminal-vysledek = #E8D8C2
+barva.zmeny-pridano = #193D2C
+barva.zmeny-odebrano = #481F2B
+barva.zmeny-usek = #E2CDA7
+barva.zmeny-varovani = #F4C278
+barva.popisek-pozadi = #EB241C19
+barva.ramecek-terminalu = #B29B7F
+barva.pripnuto-neon = #FFAB79
+barva.svitek-papir = #ECE1CB
+barva.svitek-okraj = #593F35
+barva.svitek-inkoust = #1F1917
+barva.svitek-tlumene = #504942
+barva.svitek-detail = #1F1917
+barva.svitek-odkaz = #402D43
+barva.svitek-zare = #FFAB79
+barva.svitek-predni = #E2CDA7
+barva.tech-linka = #E2CDA7
+barva.tech-zare = #FFAB79
+barva.tech-linka-slaba = #593F35
+barva.tech-podklad = #130F0E
+barva.tech-posun = #FFAB79
+barva.tech-text = #F2EADB
+barva.tech-tlumene = #E8D8C2
+barva.papir = #ECE1CB
+
+# Barva postavy (Vzhled → Barva postavy): kosti i kožený oděv mají stejný hnědý odstín, nejdou od sebe oddělit →
+# bez „odstin“ se přebarví jen rozhraní, postava zůstane.
+# Jméno v hláškách (windows/Names.cs) – odkaz na staré knihy (hřbet knihy i páteř). Pády 1.–7., čí, rod (z/m).
+jmeno = Hřbetník | Hřbetníka | Hřbetníkovi | Hřbetníka | Hřbetníku | Hřbetníkovi | Hřbetníkem
+jmeno-privl = Hřbetníkův
+rod = m
+
+# Kletba (Haunt.cs): kouř a závoj v odstínu postavy (dopočteno z ramecek-terminalu #B29B7F, světlost jako u Abyssy).
+barva.kletba-kour = #16110B
+barva.kletba-zavoj = #6321170B
+barva.kletba-kapka = #41321F
