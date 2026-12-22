@@ -53,3 +53,11 @@ Použít {0}	Use {0}
 ⚠ vždy se ptát: *	⚠ always ask: *
 Účet {0} je odhlášený. V nabídce Nový Claude zvol „Přihlásit znovu“, nebo přepni na jiný účet.	Account {0} is signed out. In the New Claude menu choose “Sign in again”, or switch to another account.
 Abyssa: tuhle session jsi převzal jinde, po obnově limitu proto sama nepokračuje. Chceš-li pokračovat tady, napiš jí.	Abyssa: you took this session over elsewhere, so it does not continue by itself after the limit reset. To continue here, send it a message.
+# -- instalace a odinstalace (connect.py install / uninstall)
+Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.	Done for {0}. Turn on the connector in Gothelper and open a new Claude Code session.
+všechny složky	all folders
+Nenašel jsem příkaz claude – spusť odinstalaci tam, kde ho používáš.	The claude command was not found – run the uninstall where you use it.
+Hooky a stavový řádek Gothelperu jsou odebrané.	Gothelper's hooks and status line have been removed.
+MCP server gothelper je odebraný.	The gothelper MCP server has been removed.
+MCP server se odebrat nepodařilo (možná už tu nebyl): {0}	The MCP server could not be removed (it may already be gone): {0}
+Tvoje data zůstala: ~/.gothelper, %LOCALAPPDATA%\Gothelper a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít.	Your data is still there: ~/.gothelper, %LOCALAPPDATA%\Gothelper and the skills in ~/.claude/skills. Delete them by hand when you no longer want them.

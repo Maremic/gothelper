@@ -112,7 +112,7 @@ partial class Abyssa {
         var canvas=new Canvas { Background=new SolidColorBrush(Color.FromArgb(70,0,0,0)),Cursor=Cursors.Cross };
         var box=new Rectangle { Stroke=Brushes.Plum,StrokeThickness=2,Fill=new SolidColorBrush(Color.FromArgb(40,255,255,255)),Visibility=Visibility.Collapsed };
         canvas.Children.Add(box);
-        canvas.Children.Add(new TextBlock { Text="Táhni výřez pro Clauda · Esc = zrušit",Foreground=Brushes.White,FontSize=16,Margin=new Thickness(16,12,0,0) });
+        canvas.Children.Add(new TextBlock { Text=T("Táhni výřez pro Clauda · Esc = zrušit"),Foreground=Brushes.White,FontSize=16,Margin=new Thickness(16,12,0,0) });
         var overlay=new Window { WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=null,Topmost=true,ShowInTaskbar=false,
             ResizeMode=ResizeMode.NoResize,Content=canvas,WindowStartupLocation=WindowStartupLocation.Manual };
         var scale=HwndSource.FromHwnd(new WindowInteropHelper(overlay).EnsureHandle()).CompositionTarget.TransformFromDevice;

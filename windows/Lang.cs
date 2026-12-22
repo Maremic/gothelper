@@ -9,7 +9,7 @@ using Forms=System.Windows.Forms;
 // v souboru windows\lang\<kód>.txt, jeden řádek = „český text<TAB>překlad“; \n v řádku = nový řádek, # = poznámka.
 // Klíč končící * je začátek textu („Přepnout na *<TAB>Switch to *“): hodí se pro položky se jménem nebo číslem na konci.
 // Co v souboru chybí, zůstane česky, takže překládat jde postupně a nic se nerozbije.
-// Jazyk: %LOCALAPPDATA%\Gothelper\jazyk.txt („cs“ = výchozí, „en“ …), mění se v menu → Jazyk / Language (restart Abyssy).
+// Jazyk: %LOCALAPPDATA%\Gothelper\jazyk.txt („cs“, „en“ …; při prvním spuštění podle Windows, viz ChooseFirstLanguage), mění se v menu → Jazyk / Language (restart Abyssy).
 // Menu se překládá celé najednou (TranslateMenu na konci ArrangeMenu); ostatní texty voláním T(„…“) přímo v kódu.
 // Proč ne .resx: ten potřebuje nástroje z .NET SDK (resgen), Abyssa se ale sestavuje jen překladačem zabudovaným ve Windows.
 partial class Abyssa {
@@ -25,6 +25,18 @@ partial class Abyssa {
 
     internal static string Language {
         get { string chosen=ReadSetting(languagePath);return string.IsNullOrEmpty(chosen)?"cs":chosen.Trim().ToLowerInvariant(); }
+    }
+
+    // První spuštění u nového člověka: jazyk podle Windows (čeština a slovenština = česky, ostatní anglicky) a hned ho zapsat
+    // do jazyk.txt, ať ho stejně čte i konektor ve WSL (connect.py t()). Kdo Abyssu už používá (má uložené oslovení), tomu
+    // zůstane čeština jako dřív. Volá se jen z Main, ne z testů – ty počítají s češtinou.
+    static void ChooseFirstLanguage() {
+        if(File.Exists(languagePath)) return;
+        string windows=System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+        WriteSetting(languagePath,FirstLanguage(windows,File.Exists(userNamePath)));
+    }
+    internal static string FirstLanguage(string windows,bool usedBefore) {
+        return usedBefore || windows=="cs" || windows=="sk"?"cs":"en";
     }
 
     static void LoadWords() {

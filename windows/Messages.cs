@@ -105,7 +105,7 @@ partial class Abyssa {
         if(messagesHead!=null) messagesHead.Text="Stahuji…";
         RunConnector("messages fetch",delegate(List<string> lines,string error) {
             messagesFetching=false;
-            if(error!=null && messagesHead!=null) messagesHead.Text="Stažení selhalo: "+error;
+            if(error!=null && messagesHead!=null) messagesHead.Text=T("Stažení selhalo: ")+error;
         });
     }
 
@@ -345,7 +345,7 @@ partial class Abyssa {
                 {"subject",subject.Text.Trim()},{"text",body.Text.Trim()}};
             foreach(var f in fields) f.IsEnabled=false;
             send.IsEnabled=false;confirm.Children.Clear();
-            confirm.Children.Add(new TextBlock { Text="Odeslat tento mail?\nSchránka: "+mail["source"]+"\nKomu: "+mail["to"]+((string)mail["cc"]!=""?"\nKopie: "+mail["cc"]:"")+
+            confirm.Children.Add(new TextBlock { Text=T("Odeslat tento mail?\nSchránka: ")+mail["source"]+"\nKomu: "+mail["to"]+((string)mail["cc"]!=""?"\nKopie: "+mail["cc"]:"")+
                 "\nPředmět: "+mail["subject"],Foreground=Tone("stav-otazka"),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
             confirm.Children.Add(new TextBlock { Text=(string)mail["text"],Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,2,0,4) });
             var choice=new WrapPanel();
@@ -390,7 +390,7 @@ partial class Abyssa {
         var dock=new DockPanel();
         messagesHead=new TextBlock { Foreground=PultDim,FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12,0,12,6) };
         var top=new WrapPanel { Margin=new Thickness(12,10,12,4) };
-        top.Children.Add(new TextBlock { Text="Komunikace",FontSize=18,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,Margin=new Thickness(0,0,12,0) });
+        top.Children.Add(new TextBlock { Text=T("Komunikace"),FontSize=18,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,Margin=new Thickness(0,0,12,0) });
         Func<string,string,Action,Button> tool=(label,tip,act) => {
             var b=new Button { Content=label,ToolTip=tip,Padding=new Thickness(8,1,8,1),Margin=new Thickness(0,0,6,0),Cursor=Cursors.Hand,
                 Foreground=Brushes.Ivory,BorderBrush=PultRim,Background=Tone("pult-tlacitko"),VerticalAlignment=VerticalAlignment.Center };

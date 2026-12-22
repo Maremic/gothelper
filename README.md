@@ -62,7 +62,7 @@ For maintainers: the premium artwork lives outside the repository in a folder na
 
 ## Installation
 
-1. Get the application: download a ZIP from **Releases** if one is published and unpack it, or build from source by cloning the repository on Windows (`git clone https://github.com/Maremic/gothelper.git`) and running `windows\Spustit.cmd` (it compiles `windows\Abyssa.exe` and starts it). Builds are not code-signed.
+1. Get the application: download a ZIP from [Releases](https://github.com/Maremic/gothelper/releases) and unpack it into `C:\Programs`, or build from source by cloning the repository on Windows (`git clone https://github.com/Maremic/gothelper.git`) and running `windows\Spustit.cmd` (it compiles `windows\Abyssa.exe` and starts it). Builds are not code-signed.
 2. In the menu of the tray icon, open the appearance section (*Vzhled*) and enable the local connector for Claude Code.
 3. In a terminal inside **your project**, install the connector (adjust the path):
 
@@ -77,7 +77,7 @@ For maintainers: the premium artwork lives outside the repository in a folder na
 4. Start a new Claude Code session. `/mcp` should list `gothelper` and `/hooks` should show entries with `connect.py`.
 5. Check the setup with `python3 ~/.gothelper/connect.py doctor`.
 
-More detail, including privacy notes, unofficial parts of Claude Code the project relies on, and uninstalling: [START-HERE.md](START-HERE.md), [docs/instalace.md](docs/instalace.md) (both Czech for now) and [connector/README.md](connector/README.md). With skills installed, `/gothelper-nastaveni` in Claude Code runs a guided setup ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
+More detail, including privacy notes, unofficial parts of Claude Code the project relies on, and uninstalling: [START-HERE.md](START-HERE.md), [docs/instalace.md](docs/instalace.md) (the latter Czech for now) and [connector/README.md](connector/README.md). With skills installed, `/gothelper-nastaveni` in Claude Code runs a guided setup ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
 
 ## On the horizon
 

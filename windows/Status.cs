@@ -75,7 +75,7 @@ partial class Abyssa {
         Action applyBody=delegate {
             bodyPercent=(int)Math.Round(bodySlider.Value);
             witch.Opacity=shadow.Opacity=bodyPercent/100.0;
-            bodyLabel.Text="Krytí postavy: "+bodyPercent+" %";
+            bodyLabel.Text=T("Krytí postavy: ")+bodyPercent+" %";
         };
         applyBody();bodySlider.ValueChanged+=delegate { applyBody(); };
         Application.Current.Exit+=delegate {
@@ -138,7 +138,7 @@ partial class Abyssa {
             if(System.IO.File.Exists(opacityFile) && int.TryParse(System.IO.File.ReadAllText(opacityFile),out saved))
                 fogOpacity=Math.Max(0,Math.Min(100,saved));
         } catch(System.IO.IOException) {} catch(UnauthorizedAccessException) {}
-        var opacityLabel=new TextBlock { Text="Krytí mlhy: "+fogOpacity+" %" };
+        var opacityLabel=new TextBlock { Text=T("Krytí mlhy: ")+fogOpacity+" %" };
         var opacitySlider=new Slider { Minimum=0,Maximum=100,Value=fogOpacity,SmallChange=1,LargeChange=10,IsEnabled=fogEnabled };
         panel.Children.Add(opacityLabel); panel.Children.Add(opacitySlider);
         mist.Checked+=delegate { opacitySlider.IsEnabled=true; };
@@ -154,7 +154,7 @@ partial class Abyssa {
         Application.Current.Exit+=delegate { if(saveDelay.IsEnabled) { saveDelay.Stop(); saveOpacity(); } };
         opacitySlider.ValueChanged+=delegate {
             fogOpacity=(int)Math.Round(opacitySlider.Value);
-            opacityLabel.Text="Krytí mlhy: "+fogOpacity+" %";
+            opacityLabel.Text=T("Krytí mlhy: ")+fogOpacity+" %";
             if(fogLayer!=null) fogLayer.Opacity=fogOpacity/100.0;
             saveDelay.Stop(); saveDelay.Start();
         };
@@ -182,7 +182,7 @@ partial class Abyssa {
         nextStatusTick=(int)Now+1;
         statusText.Text=!focusMode?"Režim soustředění vypnutý – kletba spí.":work.Count==0?"Vyber pracovní okna, která má "+Jmeno(1)+" hlídat.":activity;
         string offSteps=tickSteps!=null?tickSteps.OffList():"";
-        windowCount.Text="Počet pracovních oken: "+work.Count+(filmFailed?" · Inkoust vypnut po chybě":"")+(offSteps.Length>0?" · Vypnuto po chybě: "+offSteps:"");
+        windowCount.Text=T("Počet pracovních oken: ")+work.Count+(filmFailed?" · Inkoust vypnut po chybě":"")+(offSteps.Length>0?" · Vypnuto po chybě: "+offSteps:"");
         dashboard.Title="Abyssa · "+(!focusMode?"Soustředění vypnuto":work.Count==0?"Čeká na výběr":activity);
     }
 }

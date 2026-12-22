@@ -425,7 +425,7 @@ partial class Abyssa {
             stack.Children.Add(unlock);
         }
         foreach(var e in active.Take(6)) stack.Children.Add(BuildProdLine(e));
-        if(active.Count>6) stack.Children.Add(new TextBlock { Text="… a další "+(active.Count-6),Foreground=PultDim,FontSize=11.5,Margin=new Thickness(2,2,0,0) });
+        if(active.Count>6) stack.Children.Add(new TextBlock { Text=T("… a další ")+(active.Count-6),Foreground=PultDim,FontSize=11.5,Margin=new Thickness(2,2,0,0) });
         prodBox.Child=stack;
     }
 

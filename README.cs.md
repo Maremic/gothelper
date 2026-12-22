@@ -74,7 +74,7 @@ Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHE
 4. Otevři novou session Claude Code. V `/mcp` má být `gothelper`, v `/hooks` položky s `connect.py`.
 5. Kontrola: `python3 ~/.gothelper/connect.py doctor`.
 
-Podrobnosti, soukromí, neoficiální části Claude Code a odinstalace: [START-HERE.md](START-HERE.md), [docs/instalace.md](docs/instalace.md) a [connector/README.md](connector/README.md). Po instalaci se skilly spustí `/gothelper-nastaveni` v Claude Code průvodce ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
+Podrobnosti, soukromí, neoficiální části Claude Code a odinstalace: [START-HERE.cs.md](START-HERE.cs.md), [docs/instalace.md](docs/instalace.md) a [connector/README.md](connector/README.md). Po instalaci se skilly spustí `/gothelper-nastaveni` v Claude Code průvodce ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
 
 ## Na obzoru
 

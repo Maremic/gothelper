@@ -8105,7 +8105,8 @@ def install(root, everywhere=False, force=False, skills=True):
     if skills:
         install_skills()
     migrate_names(root, skills)  # quest:202: staré názvy nástrojů → nové v povoleních, skillu a pravidlech (se zálohou)
-    print("Hotovo " + ("pro všechny složky" if everywhere else "pro " + str(Path.cwd())) + ". V Gothelperu zapni konektor a otevři novou relaci Claude Code.")
+    print(t("Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.",
+            t("všechny složky") if everywhere else str(Path.cwd())))
 
 
 def install_skills():
@@ -8274,11 +8275,12 @@ def old_names_left(root):
     return left
 
 
-def forget_folder_install(cli, command):
-    """Remove this adapter's hooks, status line and local MCP entry from the current folder (kept: everything else in the file)."""
-    local = Path.cwd() / ".claude" / "settings.local.json"
-    if local.exists():
-        data = json.loads(local.read_text(encoding="utf-8-sig"))
+def forget_folder_install(cli, command, everywhere=False):
+    """Remove this adapter's hooks, status line and MCP entry (kept: everything else in the file). Default: the current folder
+    (.claude/settings.local.json); everywhere = ~/.claude/settings.json and the user-wide MCP entry."""
+    path = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         hooks = data.get("hooks", {})
         for event in list(hooks):
             hooks[event] = [e for e in hooks[event] if not any(str(h.get("command", "")).startswith(command + " ") for h in e.get("hooks", []))]
@@ -8288,9 +8290,24 @@ def forget_folder_install(cli, command):
             data.pop("hooks", None)
         if data.get("statusLine", {}).get("command") == command + " statusline":
             del data["statusLine"]
-        atomic(local, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    subprocess.run([cli, "mcp", "remove", "--scope", "local", "gothelper"], capture_output=True, text=True)
+        atomic(path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    return subprocess.run([cli, "mcp", "remove", "--scope", "user" if everywhere else "local", "gothelper"], capture_output=True, text=True)
 
+
+def uninstall(everywhere=False):
+    """connect.py uninstall [--global]: odpojí konektor od Claude Code – hooky, stavový řádek a záznam MCP serveru. Nic jiného
+    v nastavení nemění a nemaže data: questy, databáze a skilly zůstávají na disku a příkaz jen řekne, kde jsou."""
+    cli = shutil.which("claude")
+    if not cli:
+        raise SystemExit(t("Nenašel jsem příkaz claude – spusť odinstalaci tam, kde ho používáš."))
+    target = Path.home() / ".gothelper" / "connect.py"
+    command = " ".join(shlex.quote(Path(word).as_posix()) for word in (sys.executable, str(target)))
+    result = forget_folder_install(cli, command, everywhere)
+    print(t("Hooky a stavový řádek Gothelperu jsou odebrané."))
+    # Když záznam MCP neexistuje (druhé spuštění), claude skončí chybou – ukázat ji, ale odinstalaci kvůli ní neshodit.
+    print(t("MCP server gothelper je odebraný.") if not result.returncode else
+          t("MCP server se odebrat nepodařilo (možná už tu nebyl): {0}", (result.stderr or result.stdout).strip()))
+    print(t("Tvoje data zůstala: ~/.gothelper, %LOCALAPPDATA%\\Gothelper a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít."))
 
 
 # ---- Povolení Clauda: přehled a odebrání pravidel (Abyssa → Povolení Clauda, windows/Permissions.cs, rozhodnutí 7. 12. 2026) ----
@@ -9173,6 +9190,8 @@ if __name__ == "__main__":
     action = sys.argv[1:2]
     if action == ["install"]:
         install(shared(), "--global" in sys.argv[2:], "--prepsat" in sys.argv[2:], skills="--bez-skills" not in sys.argv[2:])
+    elif action == ["uninstall"]:
+        uninstall("--global" in sys.argv[2:])
     elif action == ["serve"]:
         serve(shared())
     elif action in (["handoff"], ["start"], ["takeover"], ["prompt"], ["humanize"], ["route"], ["begin"], ["send"], ["bang"], ["changes"],

@@ -241,7 +241,7 @@ Installers = .exe .msi
             SayLong(Rod("Uklidila","Uklidil")+" jsem "+moved+" souborů z plochy. Vrátit: pravý klik → Nástroje → Vrátit poslední úklid.");
         } else SayLong("Na ploše a ve Stažených je "+plan.Count+" souborů k úklidu. Pravý klik → Nástroje → Uklidit plochu.");
     }
-    void SayLong(string text) { bubble.Content=text;bubble.IsOpen=true;bubbleUntil=Now+9; }
+    void SayLong(string text) { text=T(text);bubble.Content=text;bubble.IsOpen=true;bubbleUntil=Now+9; }
 
     void ShowTidy() {
         var rules=LoadTidyRules();

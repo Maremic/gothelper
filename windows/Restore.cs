@@ -207,10 +207,10 @@ partial class Abyssa {
         var orphans=restoreItems.Where(w => w.Group=="worker" && !offers.Any(c => c.Key==w.Coordinator) && !RestoreRunning(w)).ToArray();
         if(orphans.Length>0)
             panel.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Foreground=Brushes.DimGray,Margin=new Thickness(0,10,0,0),
-                Text="Workery bez koordinátora neobnovuji ("+orphans.Length+"): "+string.Join(", ",orphans.Select(w => w.Detail.Length>0?w.Detail:w.Title))+
+                Text=T("Workery bez koordinátora neobnovuji (")+orphans.Length+"): "+string.Join(", ",orphans.Select(w => w.Detail.Length>0?w.Detail:w.Title))+
                      ". Jejich práce zůstala ve worktree." });
         panel.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Opacity=.75,FontSize=12,Margin=new Thickness(0,12,0,0),
-            Text="Otevřu je jako Nový Claude: na účtu zvoleném v nabídce, ve vestavěném terminálu nebo v okně (podle velínu), ve složce projektu "+
+            Text=T("Otevřu je jako Nový Claude: na účtu zvoleném v nabídce, ve vestavěném terminálu nebo v okně (podle velínu), ve složce projektu ")+
                  "session (claude --resume). Rozdělaným napíšu, ať zkontrolují, kde skončily; koordinátorům vyjmenuji jejich workery." });
         var buttons=new WrapPanel { HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0) };
         Func<string,Button> button=t => { var b=new Button { Content=t,Padding=new Thickness(12,4,12,4),Margin=new Thickness(8,0,0,0) };buttons.Children.Add(b);return b; };

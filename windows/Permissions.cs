@@ -171,13 +171,13 @@ partial class Abyssa {
     void LoadPermRules() {
         if(permRules==null) return;
         permRules.Children.Clear();
-        permRules.Children.Add(new TextBlock { Text="Načítám pravidla…",Foreground=Brushes.DimGray });
+        permRules.Children.Add(new TextBlock { Text=T("Načítám pravidla…"),Foreground=Brushes.DimGray });
         RunPerms("list",delegate(List<string> lines,string error) {
             if(permWindow==null) return;
             permRules.Children.Clear();
             if(error!=null) { permRules.Children.Add(new TextBlock { Text=error,TextWrapping=TextWrapping.Wrap,Foreground=Brushes.Firebrick });return; }
             var rules=lines.Select(l => l.Split('\t')).Where(p => p.Length==4).Select(p => new PermRule { File=p[0],Label=p[1],Kind=p[2],Rule=p[3] }).ToList();
-            if(rules.Count==0) { permRules.Children.Add(new TextBlock { Text="Žádná pravidla – Claude se ptá na všechno, co nepovoluje režim." });return; }
+            if(rules.Count==0) { permRules.Children.Add(new TextBlock { Text=T("Žádná pravidla – Claude se ptá na všechno, co nepovoluje režim.") });return; }
             foreach(var file in rules.GroupBy(r => r.File)) permRules.Children.Add(PermFileView(file.Key,file.ToList()));
         });
     }

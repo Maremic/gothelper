@@ -53,7 +53,7 @@ partial class Abyssa {
         public EmbeddedTerminal(string distro,string target,bool existing) {
             Distro=distro;this.target=target;this.existing=existing;
             View=new DockPanel { Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0f,0x0d,0x14)) };
-            info=new TextBlock { Text="Připravuji terminál (WebView2)…",Margin=new Thickness(12),TextWrapping=TextWrapping.Wrap,
+            info=new TextBlock { Text=T("Připravuji terminál (WebView2)…"),Margin=new Thickness(12),TextWrapping=TextWrapping.Wrap,
                 Foreground=System.Windows.Media.Brushes.Gainsboro };
             View.Children.Add(info);
         }

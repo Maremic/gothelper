@@ -48,7 +48,7 @@ partial class Abyssa {
         PultRow row;
         changesReply.Visibility=pultRows.TryGetValue(s.Key,out row) && row.SessionReply && row.Input!=null &&
             row.Input.IsVisible?Visibility.Visible:Visibility.Collapsed;
-        changesInfo.Text="Načítám změny…";changesList.Items.Clear();ShowDiff(null);
+        changesInfo.Text=T("Načítám změny…");changesList.Items.Clear();ShowDiff(null);
         changesWindow.Owner=pult!=null && pult.IsVisible?pult:null;
         changesWindow.Show();changesWindow.Activate();
         LoadChanges(distro,s.Key,null);
@@ -56,7 +56,7 @@ partial class Abyssa {
 
     void LoadChanges(string distro,string key,string keepPath) {
         int request=++changesRequest;
-        changesStatus.Text="Načítám…";
+        changesStatus.Text=T("Načítám…");
         Task.Factory.StartNew(() => RunChanges(distro,key)).ContinueWith(task => changesWindow.Dispatcher.BeginInvoke((Action)delegate {
             if(changesKey!=key || request!=changesRequest) return;   // mezitím otevřené změny jiné session
             FillChanges(task.Result,keepPath);
@@ -112,10 +112,10 @@ partial class Abyssa {
     }
 
     void FillChanges(string text,string keepPath) {
-        changesStatus.Text="Snímek z "+DateTime.Now.ToString("H:mm:ss")+" – když session pracuje dál, klikni Obnovit.";
+        changesStatus.Text=T("Snímek z ")+DateTime.Now.ToString("H:mm:ss")+" – když session pracuje dál, klikni Obnovit.";
         if(text==null) {
-            if(changesList.Items.Count==0) changesInfo.Text="Změny se nepodařilo načíst.";
-            changesStatus.Text="Ověř WSL a verzi konektoru."+(changesList.Items.Count>0?" Zůstává starší snímek.":"");return;
+            if(changesList.Items.Count==0) changesInfo.Text=T("Změny se nepodařilo načíst.");
+            changesStatus.Text=T("Ověř WSL a verzi konektoru.")+(changesList.Items.Count>0?" Zůstává starší snímek.":"");return;
         }
         var previous=new Dictionary<string,ChangedFile>();
         foreach(ListBoxItem old in changesList.Items) {
@@ -159,7 +159,7 @@ partial class Abyssa {
             changesList.Items.Add(item);
             if(ReviewPath(file)==keepPath) keep=item;
         }
-        if(comparing) changesStatus.Text="● Nové nebo změněné náhledy od obnovení: "+updated+
+        if(comparing) changesStatus.Text=T("● Nové nebo změněné náhledy od obnovení: ")+updated+
             (previous.Count>0?" · mimo aktuální seznam: "+previous.Count:"")+".";
         if(changesList.Items.Count>0) changesList.SelectedItem=keep??changesList.Items[0];
     }
@@ -217,10 +217,10 @@ partial class Abyssa {
         var run=para.Inlines.OfType<Run>().FirstOrDefault(r => r.Tag is int &&
             r.ContentStart.CompareTo(pos)<=0 && r.ContentEnd.CompareTo(pos)>0);
         string quote=run==null?null:ReviewLine((ChangedFile)item.Tag,(int)run.Tag);
-        if(quote==null) { changesStatus.Text="Klikni přímo do textu řádku v rozdílu.";return; }
+        if(quote==null) { changesStatus.Text=T("Klikni přímo do textu řádku v rozdílu.");return; }
         if(copy) {
-            try { Clipboard.SetText(quote);changesStatus.Text="Odkaz s řádkem je ve schránce."; }
-            catch(System.Runtime.InteropServices.ExternalException) { changesStatus.Text="Schránka je obsazená. Zkus to znovu."; }
+            try { Clipboard.SetText(quote);changesStatus.Text=T("Odkaz s řádkem je ve schránce."); }
+            catch(System.Runtime.InteropServices.ExternalException) { changesStatus.Text=T("Schránka je obsazená. Zkus to znovu."); }
             return;
         }
         PultRow row;SessionInfo session;
@@ -228,11 +228,11 @@ partial class Abyssa {
            (session.State!="idle" && session.State!="working") || openAsks.Any(a => AskOfSession(a,changesKey)) ||
            !pultRows.TryGetValue(changesKey,out row) || !row.SessionReply || row.Input==null ||
            !row.Input.IsVisible || !row.Input.IsEnabled || row.Input.IsReadOnly) {
-            changesStatus.Text="Odpověď této session není dostupná. Použij Kopírovat řádek.";return;
+            changesStatus.Text=T("Odpověď této session není dostupná. Použij Kopírovat řádek.");return;
         }
         string draft=row.Input.Text.TrimStart();
         if(draft.StartsWith("!") || draft.StartsWith("/")) {
-            changesStatus.Text="V poli je příkaz. Použij Kopírovat řádek.";return;
+            changesStatus.Text=T("V poli je příkaz. Použij Kopírovat řádek.");return;
         }
         row.Input.AppendText((row.Input.Text.Length>0?"\r\n\r\n":"")+quote);
         changesWindow.Hide();pult.Activate();row.Input.Focus();
@@ -254,7 +254,7 @@ partial class Abyssa {
         reload.Click+=delegate {
             SessionInfo s;var picked=changesList.SelectedItem as ListBoxItem;
             if(changesKey!=null && sessions.TryGetValue(changesKey,out s)) LoadChanges(s.Distro,s.Key,picked!=null?ReviewPath((ChangedFile)picked.Tag):null);
-            else changesStatus.Text="Session už skončila – zůstává poslední snímek.";
+            else changesStatus.Text=T("Session už skončila – zůstává poslední snímek.");
         };
         DockPanel.SetDock(close,Dock.Right);DockPanel.SetDock(reload,Dock.Right);bottom.Children.Add(close);bottom.Children.Add(reload);
         var copy=make("Kopírovat řádek","Zkopíruje cestu, číslo a obsah řádku pod kurzorem. Ctrl+C dál kopíruje běžný výběr.");

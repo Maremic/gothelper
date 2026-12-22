@@ -9,7 +9,9 @@ on:
       - 'tools/package_abyssa.py'
       - 'tools/premium_art.py'
       - 'tests/test_pilot.py'
-      - 'START-HERE.md'
+      - 'START-HERE*.md'
+      - 'windows/**'
+      - 'connector/**'
 permissions:
   contents: read
 jobs:
@@ -47,6 +49,38 @@ jobs:
           python tools/package_abyssa.py "$label"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "ZIP=Gothelper-$label.zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      # Čistá Windows bez jakéhokoli nastavení = první spuštění u cizího člověka: rozbalit, spustit, připojit a odpojit
+      # Claude Code (bez přihlášení). Snímek obrazovky zůstane u běhu v artefaktu first-run.
+      - name: Zkusit první spuštění z hotového ZIPu
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $ErrorActionPreference='Stop'
+          Expand-Archive $env:ZIP C:\Programs
+          $p=Start-Process C:\Programs\Abyssa\windows\Abyssa.exe -PassThru
+          Start-Sleep 20
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b=[Windows.Forms.SystemInformation]::VirtualScreen
+          $i=New-Object Drawing.Bitmap $b.Width,$b.Height
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size)
+          $i.Save("$pwd\first-run.png")
+          if ($p.HasExited) { throw "Abyssa.exe skončila hned po startu, kód $($p.ExitCode)" }
+          $lang=Get-Content "$env:LOCALAPPDATA\Gothelper\jazyk.txt"
+          if ($lang -ne 'en') { throw "Jazyk na anglických Windows: $lang" }
+          npm install -g @anthropic-ai/claude-code
+          if ($LASTEXITCODE) { throw 'npm' }
+          $env:PYTHONUTF8='1'
+          New-Item -ItemType Directory C:\trial | Set-Location
+          python C:\Programs\Abyssa\connector\connect.py install --bez-skills
+          if ($LASTEXITCODE -or -not (Select-String -Quiet 'connect.py' .claude\settings.local.json)) { throw 'install' }
+          python "$HOME\.gothelper\connect.py" uninstall
+          if ($LASTEXITCODE -or (Select-String -Quiet 'connect.py' .claude\settings.local.json)) { throw 'uninstall' }
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-run
+          path: first-run.png
       - uses: actions/upload-artifact@v4
         with:
           name: abyssa-zip
@@ -69,4 +103,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum --check "Gothelper-$GITHUB_REF_NAME.zip.sha256"
-          gh release create "$GITHUB_REF_NAME" "Gothelper-$GITHUB_REF_NAME.zip" "Gothelper-$GITHUB_REF_NAME.zip.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Gothelper $GITHUB_REF_NAME" --generate-notes
+          # v0.1.0-alpha a podobné (pomlčka ve verzi) = předběžné vydání, GitHub ho nenabízí jako „Latest“.
+          case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$GITHUB_REF_NAME" $pre "Gothelper-$GITHUB_REF_NAME.zip" "Gothelper-$GITHUB_REF_NAME.zip.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Gothelper $GITHUB_REF_NAME" --generate-notes

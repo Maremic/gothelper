@@ -402,12 +402,13 @@ partial class Abyssa {
     // Malé okénko na jeden řádek textu (Enter = hotovo, Esc = zrušit). Stejné chování jako „nový quest“ a odpověď Claudovi
     // (Quests.cs, Asks.cs); ty mají vlastní kopii kvůli nápovědě navíc – kandidát na sjednocení.
     void AskLine(string title,string prompt,string initial,Action<string> done,bool allowEmpty=false) {
+        title=T(title);prompt=T(prompt);
         IntPtr back=GetForegroundWindow();
         var input=new TextBox { FontSize=15,Margin=new Thickness(0,5,0,6),Padding=new Thickness(3,2,3,2),Text=initial??"" };
         var panel=new StackPanel { Margin=new Thickness(12,8,12,10) };
         panel.Children.Add(new TextBlock { Text=prompt,TextWrapping=TextWrapping.Wrap,FontWeight=FontWeights.SemiBold });
         panel.Children.Add(input);
-        panel.Children.Add(new TextBlock { FontSize=11,Foreground=Brushes.DimGray,Text="Enter = hotovo, Esc = zrušit." });
+        panel.Children.Add(new TextBlock { FontSize=11,Foreground=Brushes.DimGray,Text=T("Enter = hotovo, Esc = zrušit.") });
         var dialog=new Window { Title=title,Width=440,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
             WindowStyle=WindowStyle.ToolWindow,Topmost=true,ShowInTaskbar=false,Content=panel,WindowStartupLocation=WindowStartupLocation.Manual,
             Background=Tone("papir") };
@@ -576,6 +577,6 @@ partial class Abyssa {
                 FontWeight=ranked[i].r.Me?FontWeights.Bold:FontWeights.Normal,TextTrimming=TextTrimming.CharacterEllipsis });
             teamSign.Children.Add(line);
         }
-        if(ranked.Count>1) teamSign.Children.Add(new TextBlock { Text="průměr týmu "+board.Format(ranked.Average(x => x.v)),FontSize=10.5,Foreground=dim,TextAlignment=TextAlignment.Center });
+        if(ranked.Count>1) teamSign.Children.Add(new TextBlock { Text=T("průměr týmu ")+board.Format(ranked.Average(x => x.v)),FontSize=10.5,Foreground=dim,TextAlignment=TextAlignment.Center });
     }
 }

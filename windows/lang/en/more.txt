@@ -1,0 +1,236 @@
+# Hlášky postavy, zbytek nabídky a texty v oknech (doplněno před první alfou, 22. 12. 2026). Formát: windows/Lang.cs.
+# -- první spuštění a dotazy
+Abyssa · oslovení	Abyssa · your name
+Jak ti mám říkat?\nTohle jméno uvidí Claude ve zprávách z pultu a na kartách s otázkami.	What should I call you?\nClaude will see this name in messages from the desk and on question cards.
+Enter = hotovo, Esc = zrušit.	Enter = done, Esc = cancel.
+Chybí grafika postavy: vedle programu není abyssa.png ani složka skins s žádným skinem.	Character artwork is missing: there is no abyssa.png and no skins folder with a skin next to the program.
+# -- účty a terminály
+Nová okna Clauda: *	New Claude windows: *
+Přihlásit znovu: *	Sign in again: *
+Přidat účet Claude…	Add a Claude account…
+Jméno účtu: malá písmena, číslice a pomlčka, např. info.	Account name: lowercase letters, digits and a hyphen, e.g. info.
+Nepodařilo se otevřít Windows Terminal: *	Could not open Windows Terminal: *
+Tuhle složku neumím otevřít.	I can't open this folder.
+Nevím, ve kterém Linuxu (WSL) Clauda spustit – vyber složku přes \\wsl.localhost.	I don't know which Linux (WSL) to start Claude in – pick a folder through \\wsl.localhost.
+Odklápím session do okna Windows Terminalu – na stole zůstává taky.	Opening the session in a Windows Terminal window – it stays on the desk too.
+Session v tmuxu se nespustila*	The tmux session did not start*
+Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.	Starting the session in the built-in terminal – it appears on the desk once it responds.
+Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.	A new session is ready in the built-in terminal – click its scroll to put it on the desk.
+Připravuji terminál (WebView2)…	Preparing the terminal (WebView2)…
+Vestavěný terminál (zkouška)…	Built-in terminal (trial)…
+sem si pult přisouvá terminál aktuální session…	the desk docks the current session's terminal here…
+# -- navazování, obnova, zavírání
+Navazuji v tomhle okně…	Continuing in this window…
+Okno se nedostalo dopředu, otevírám nové.	The window did not come to the front, opening a new one.
+Kontext je vložený v okně, jen ho odešli Enterem.	The context is pasted in the window, just send it with Enter.
+Ještě dokončuji předchozí krok.	Still finishing the previous step.
+Navazování Clauda (samo / návrh / vypnuto)…	Continuing sessions (auto / suggest / off)…
+Obnova session po restartu	Restore sessions after a restart
+Ukázat, co můžu obnovit…	Show what I can restore…
+Nastavení (vypnuto / nabídnout / obnovit samo)…	Settings (off / offer / restore automatically)…
+Záznam obnov…	Restore log…
+Zatím jsem nic neobnovovala.	I have not restored anything yet.
+Workery bez koordinátora neobnovuji (*	I do not restore workers without a coordinator (*
+Otevřu je jako Nový Claude: na účtu zvoleném v nabídce, ve vestavěném terminálu nebo v okně (podle velínu), ve složce projektu *	I open them like New Claude: on the account chosen in the menu, in the built-in terminal or a window (depending on the control room), in the project folder *
+Zavírání nepotřebných session	Closing sessions you no longer need
+Ukázat, co můžu zavřít…	Show what I can close…
+Nastavení (samo / navrhnout / vypnuto)…	Settings (auto / suggest / off)…
+Záznam zavřených…	Log of closed sessions…
+Ještě procházím session, zkus to za chvilku.	Still going through the sessions, try again in a moment.
+Žádná session neběží – není co zavírat.	No session is running – nothing to close.
+Konektor ve WSL neodpověděl – nevím, co jde zavřít.	The connector in WSL did not respond – I don't know what can be closed.
+Ještě dokončuji předchozí krok – zkus to za chvilku.	Still finishing the previous step – try again in a moment.
+Zatím jsem nic nezavřela.	I have not closed anything yet.
+Zavírám šetrně: do okna napíšu /exit, Claude se řádně ukončí. Konverzace zůstane – vrátíš ji v té složce příkazem *	I close gently: I type /exit into the window and Claude ends properly. The conversation stays – bring it back in that folder with *
+# -- limit účtu
+Konektor ve WSL neodpověděl: {0}	The connector in WSL did not respond: {0}
+Hledám session na limitu a účet s rezervou – když najdu, ukážu kartu.	Looking for sessions at their limit and an account with room – I'll show a card if I find one.
+Limit se obnovil, pracují dál: {0}	The limit has reset, working again: {0}
+Limit se obnovil, ale nepodařilo se probudit: {0}	The limit has reset, but these could not be woken: {0}
+Limit se obnovil a čekají: {0}. Probudíš je v menu → Probuzení po obnově limitu.	The limit has reset and these are waiting: {0}. Wake them in the menu → Wake after a limit reset.
+Na obnovený limit teď žádná session nečeká.	No session is waiting for a limit reset right now.
+Limit účtu: „{0}“ nepřebírám – projekt má účet {1}, který teď nejde použít. Počká na obnovu.	Account limit: not taking over “{0}” – its project belongs to account {1}, which can't be used now. It will wait for the reset.
+Limit účtu: přebírám „{0}“ na druhém účtu ({1}).	Account limit: taking over “{0}” on the other account ({1}).
+z předávky	from the handover
+celou konverzaci	the whole conversation
+Probuzení po obnově limitu	Wake after a limit reset
+Probudit čekající teď	Wake waiting sessions now
+Převzít čekající na jiném účtu teď	Take over waiting sessions on another account now
+Nastavení převzetí po limitu…	Settings for takeover after a limit…
+Okno 5 h: *	5 h window: *
+# -- ovládání plochy
+Claude smí číst seznam oken a jejich prvky bez hodnot polí.	Claude may read the list of windows and their controls, without field values.
+Claude smí ovládat okna. {0} ho okamžitě zastaví.	Claude may control windows. {0} stops it immediately.
+Claude smí ovládat okna i myší a klávesnicí podle snímku. Když sáhneš na myš, zastaví se; {0} ho vypne.	Claude may control windows with the mouse and keyboard, based on a screenshot. It stops when you touch the mouse; {0} turns it off.
+Ovládání podle obrazovky je vypnuté.	Screen-based control is off.
+Nouzová zastávka: Claude už nic neovládá (jen čte seznam oken).	Emergency stop: Claude no longer controls anything (it only reads the list of windows).
+Ovládání plochy Claudem	Desktop control by Claude
+Vypnuto (výchozí)	Off (default)
+Jen číst seznam oken	Only read the list of windows
+Číst seznam oken a prvky	Read the list of windows and their controls
+Plné ovládání (přepínat, klikat, psát)	Full control (switch, click, type)
+  + i myší a klávesnicí podle snímku (aplikace bez prvků)	  + also mouse and keyboard from a screenshot (apps without controls)
+Nouzová zastávka*	Emergency stop*
+Záznam, co Claude četl a dělal…	Log of what Claude read and did…
+Zatím žádný záznam – Claude nic nečetl.	No log yet – Claude has not read anything.
+# -- velín a pult
+Místo ve velínu	Place in the control room
+Uprostřed pod terminálem	Centre, below the terminal
+Vpravo nad trasou	Right, above the route
+Vlevo nad svitky	Left, above the scrolls
+Komunikace je ve velínu: {0}.	Messages are in the control room: {0}.
+Uloženo – projeví se po zapnutí velínu (Okna → Velín).	Saved – takes effect when you turn the control room on (Windows → Control room).
+Shrnutí poslední odpovědi session na stole. Vypnout krátké karty: velin.txt „karty = plne“, dráhy „spojnice = ne“.	Summary of the last answer of the session on the desk. To turn off short cards: velin.txt “karty = plne”, connecting lines “spojnice = ne”.
+z konce odpovědi	from the end of the answer
+SHRNUTÍ PŘEDCHOZÍ ODPOVĚDI (teď pracuje)	SUMMARY OF THE PREVIOUS ANSWER (working now)
+patří k: {0}	belongs to: {0}
+❗ Čeká na tebe	❗ Waiting for you
+⏳ Pracují a ostatní	⏳ Working and others
+Ukončí session (rozhovor zůstane v /resume). Když ještě pracuje, nejdřív ji přeruší. Druhé klepnutí do 4 s potvrdí.	Ends the session (the conversation stays in /resume). If it is still working, it is interrupted first. A second click within 4 s confirms.
+Převzít	Take over
+Přebírám „{0}“ na zvoleném účtu.	Taking over “{0}” on the chosen account.
+Vepíše do session prosbu zapsat kontext ({0}; nezapsáno po: {1})	Asks the session to write down its context ({0}; not written since: {1})
+Zapiš prosím krátce kontext k tomu, co jsi udělal ({0}) – ať na to další session naváže.	Please write down briefly the context of what you did ({0}) so the next session can continue.
+Od posledního zápisu kontextu ({0}): {1}	Since the context was last written down ({0}): {1}
+Zobrazit změny	Show changes
+Změny	Changes
+Co session změnila v repu (diff proti stavu, kdy na něj poprvé sáhla) – jen pro čtení, bez PhpStormu.	What the session changed in the repository (diff against the state when it first touched it) – read only.
+Zobrazit změny tohoto pomocníka a stav odevzdaného výsledku.	Show this helper's changes and the state of the result it handed in.
+Přerušit a ukončit?	Interrupt and end?
+Ukázat – přepnout do okna session	Show – switch to the session window
+pokračuje sám	continues on its own
+navazuje v nové session	continuing in a new session
+začala	started
+Uklidit svitek	Put the scroll away
+Otevře tuhle session i v samostatném okně Windows Terminalu (třeba na druhý monitor). Na stole zůstane, obě místa jsou živá.	Also opens this session in its own Windows Terminal window (for a second monitor, say). It stays on the desk; both places are live.
+  · terminál nahoře na stole	  · terminal on top of the desk
+Klik = jen tenhle projekt, druhý klik = všechny. Pravý klik = názvy a barvy projektů.	Click = only this project, second click = all. Right click = project names and colours.
+Pozadí pultu, když nic nečeká	Desk background when nothing is waiting
+Prázdný pult ukáže ztlumený obrázek postavy (technická verze velké oko); jakmile něco čeká, zmizí.	An empty desk shows a dimmed picture of the character (a large eye in technical mode); it disappears as soon as something is waiting.
+Pravidla pro Clauda…	Rules for Claude…
+Projekty na svitcích (názvy, barvy)…	Projects on scrolls (names, colours)…
+Sessions napříč účty (kdo koho vidí, zprávy)…	Sessions across accounts (who sees whom, messages)…
+# -- změny v kódu
+Načítám změny…	Loading changes…
+Načítám…	Loading…
+Snímek z *	Snapshot from *
+Změny se nepodařilo načíst.	Could not load the changes.
+Ověř WSL a verzi konektoru.	Check WSL and the connector version.
+● Nové nebo změněné náhledy od obnovení: *	● New or changed previews since the refresh: *
+Klikni přímo do textu řádku v rozdílu.	Click directly into the text of a line in the diff.
+Odkaz s řádkem je ve schránce.	The reference with the line is on the clipboard.
+Schránka je obsazená. Zkus to znovu.	The clipboard is busy. Try again.
+Odpověď této session není dostupná. Použij Kopírovat řádek.	Replying to this session is not available. Use Copy line.
+V poli je příkaz. Použij Kopírovat řádek.	The field contains a command. Use Copy line.
+Session už skončila – zůstává poslední snímek.	The session has ended – the last snapshot stays.
+# -- questy
+Svitek s questy u *	Quest scroll at *
+Questy se nepodařilo uložit: *	Could not save the quests: *
+Quest se mezitím v souboru změnil.	The quest has changed in the file in the meantime.
+Notepad nejde otevřít: *	Could not open Notepad: *
+Odkaz nejde otevřít: *	Could not open the link: *
+Co se děje / co nezapomenout	What is going on / what not to forget
+Enter uloží, Esc zavře. @10:00 = každý den v 10 · @st @12:00 = každou středu ve 12 (@po-pá, @víkend) · @-15m = i 15 min předem · @2h = každé 2 hodiny · odkaz = klik ho otevře.	Enter saves, Esc closes. @10:00 = every day at 10 · @st @12:00 = every Wednesday at 12 (Czech day names: po út st čt pá so ne, @po-pá, @víkend) · @-15m = also 15 min ahead · @2h = every 2 hours · a link opens on click.
+Zapsáno.	Noted.
+  · připomínka	  · reminder
+Nic otevřeného. „+“ nebo 	Nothing open. “+” or 
+# -- oprávnění, zprávy, rozložení, soustředění
+Soubor zatím není: *	The file does not exist yet: *
+Nepodařilo se uložit: *	Could not save: *
+Načítám pravidla…	Loading rules…
+Žádná pravidla – Claude se ptá na všechno, co nepovoluje režim.	No rules – Claude asks about everything the current mode does not allow.
+Pravidlo se nepodařilo odebrat: *	Could not remove the rule: *
+Komunikace – nové zprávy (Slack, Gmail)…	Messages – new messages (Slack, Gmail)…
+Stažení selhalo: 	Download failed: 
+Odkaz na zprávu nejde otevřít.	Could not open the link to the message.
+Návrh nevyšel: *	The draft failed: *
+Prázdnou odpověď neposílám.	I don't send an empty reply.
+Odesláno.	Sent.
+Neodešlo se: *	Not sent: *
+Nový mail jde poslat jen v režimu odesílání (komunikace.txt: mode = send).	A new e-mail can only be sent in sending mode (komunikace.txt: mode = send).
+Žádná přihlášená schránka Gmail v Komunikaci (sources = gmail nebo gmail:<účet>).	No Gmail mailbox is signed in under Messages (sources = gmail or gmail:<account>).
+Vyplň Komu, Předmět a text.	Fill in To, Subject and the text.
+Odeslat tento mail?\nSchránka: 	Send this e-mail?\nMailbox: 
+Pult přes celý hlavní monitor, terminály na druhém (vypnutí vrátí pult na místo)	Desk across the whole main monitor, terminals on the second one (turning it off puts the desk back)
+Název rozložení (např. Práce, Večer, Jeden monitor):	Layout name (e.g. Work, Evening, Single monitor):
+Rozložení se nepodařilo uložit: *	Could not save the layout: *
+Rozložení „*	Layout “*
+Rozložení nejde přečíst: *	Could not read the layout: *
+Rozložení: *	Layout: *
+Vyber pracovní okna. Hledat podle názvu:	Choose your work windows. Search by title:
+Za jak dlouho mimo práci se objeví první chapadlo?	How long away from work before the first tentacle appears?
+Po úplném obrostění rámu (45 s)	After the frame is fully overgrown (45 s)
+Kletba vychladne po 30 sekundách na pracovních oknech.	The curse cools down after 30 seconds in your work windows.
+Mimo pracovní okna tě kletba po chvíli vyžene. Výchozí vypnuto; délku a konec nastavíš v Pracovní okna a nastavení.	Away from your work windows, the curse drives you back after a while. Off by default; set the length and the ending in Work windows and settings.
+Počet pracovních oken: 	Number of work windows: 
+# -- vzhled a postava
+Krytí postavy: 	Character opacity: 
+Krytí mlhy: 	Fog opacity: 
+Barva postavy	Character colour
+Technická verze má vlastní volbu Barva technické verze.	Technical mode has its own option, Technical mode colour.
+Vlastní…	Custom…
+S postavou měnit i tapetu plochy	Change the desktop wallpaper with the character
+Tapeta podle postavy (dva monitory = jedna přes oba). Odškrtnutí vrátí tvou původní tapetu.	Wallpaper to match the character (two monitors = one across both). Unticking restores your original wallpaper.
+Jak je vidět, že je okno připnuté (i přehrávač). Uloženo v pripnuta-ozdoba.txt.	How a pinned window is marked (the player too). Stored in pripnuta-ozdoba.txt.
+Schovat *	Hide *
+Zůstane jen klobouk se svitky; klik na klobouk = zavolat	Only the hat with the scrolls stays; click the hat to call back
+Titulky vedle *	Subtitles beside *
+Přehrát zjevení *	Play the apparition *
+Postava pozastavena po chybě (krok *	Character paused after an error (step *
+Mám nové obrázky – restartuj mě, ať je načtu.	I have new pictures – restart me to load them.
+Kabinet potřebuje obrázky curios.png a shelf.png.	The cabinet needs the pictures curios.png and shelf.png.
+Kabinet kuriozit · dnes *	Cabinet of curiosities · today *
+Tys ho taky viděl?	Did you see him too?
+Tak tady už asi bydlím.	I suppose I live here now.
+Ještě je tu teplo.	It is still warm here.
+Hm? Jsem vzhůru.	Hm? I'm awake.
+Tentokrát jdeš se mnou.	This time you're coming with me.
+Ještě ráno v ní bylo celé hejno.	This morning there was a whole flock in it.
+Chceš přeskočit? Chyť mě za podanou ruku.	Want to jump over? Take my hand.
+Tohle okno se mě nepustí.	This window won't let go of me.
+Svět se ještě točí…	The world is still spinning…
+Nejdřív kafe. Pak kód.	Coffee first. Then code.
+Pletu ti šálu. Roste, dokud pracuješ.	I'm knitting you a scarf. It grows while you work.
+Na zdraví.	Cheers.
+Je pozdě. Svítím ti, dokud nepůjdeš spát.	It's late. I'll keep the light on until you go to bed.
+Dlouho bez přestávky. Protáhneme chapadla?	A long time without a break. Shall we stretch our tentacles?
+Svitek se nepodařilo otevřít.	Could not open the scroll.
+# -- média, snímky, plocha
+Odkaz na video nebo hledaný výraz	Video link or search text
+Připravuji přehrávač WebView2…	Preparing the WebView2 player…
+Stránka se načítá.	The page is loading.
+Přehrávač se nepodařilo otevřít. Pro první spuštění je potřeba internet a Microsoft Edge WebView2 Runtime.\n	Could not open the player. The first start needs the internet and the Microsoft Edge WebView2 Runtime.\n
+Nejdřív vlož id kanálu (UC…) do youtube-kanal.txt.	First put the channel id (UC…) into youtube-kanal.txt.
+YouTube teď neodpovídá.	YouTube is not responding right now.
+Na kanálu jsem nenašla žádné video.	I found no video on the channel.
+Soubor nejde otevřít.	Could not open the file.
+Na ploše a ve Stažených je *	On the desktop and in Downloads there are *
+Uklizeno *	Tidied *
+Snímek se nepovedl.	The capture failed.
+Cesta je ve schránce – vlož ji Claudovi.	The path is on the clipboard – paste it to Claude.
+Táhni výřez pro Clauda · Esc = zrušit	Drag a region for Claude · Esc = cancel
+# -- chyby z produkce, tým, toolbox
+nová chyba	new error
+prudce přibývala	was rising sharply
+vrátila se	came back
+✦ Chyby z produ*	✦ Production errors*
+… a další 	… and more: 
+Sdílím s týmem jako *	Sharing with the team as *
+Sdílení s týmem vypnuto.	Team sharing is off.
+Klíč vložen, otisk *	Key added, fingerprint *
+Klíč je ve schránce (otisk *	The key is on the clipboard (fingerprint *
+Tým: síťový port *	Team: network port *
+Žebříček poslán *	Leaderboard sent *
+Přehled vidí jen ten, kdo sám sdílí.	Only those who share can see the overview.
+průměr týmu 	team average 
+Hledat nástroj…	Search tools…
+Rady od Clauda	Tips from Claude
+Toolbox je prázdný. „Upravit toolbox…“ otevře soubor; nástroj začíná řádkem „## Název · skupina“.	The toolbox is empty. “Edit toolbox…” opens the file; a tool starts with the line “## Name · group”.
+# -- webový pult
+Do terminálu „{0}“ psát nešlo ({1}) – text jsem poslala jako zprávu do session.	Could not type into terminal “{0}” ({1}) – I sent the text to the session as a message.
+Do terminálu „{0}“ psát nešlo ({1}) – {2} nenapsáno.	Could not type into terminal “{0}” ({1}) – {2} not typed.
+klávesa	key
+záložka se na PC nedostala dopředu – zamčeno nebo jiné okno vpředu	the tab did not come to the front on the PC – locked, or another window is in front
+PC teď nemůže do WSL/tmuxu	the PC cannot reach WSL/tmux right now
+Odesláno z mobilu.	Sent from the phone.
+Mail odeslán z mobilu.	E-mail sent from the phone.
