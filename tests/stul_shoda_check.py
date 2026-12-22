@@ -50,6 +50,7 @@ try:
     args = [a.replace('"', "") for a in re.findall(r'(?:[^\s"]|"[^"]*")+', line)]
     subprocess.run([str(CSC), *args[1:]], cwd=root / "windows", check=True)
     exe.chmod(0o755)
+    assert subprocess.run([str(exe), "kam"]).returncode == 0   # tmux, nebo okno
 
     a, b = (tmux("-f", "/dev/null", "new-session", "-d", "-P", "-F", "#{pane_id}", "-s", n, "sleep 120") for n in "ab")
     desk = attach(a, "@stul")

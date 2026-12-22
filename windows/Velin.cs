@@ -69,7 +69,7 @@ partial class Abyssa {
         velinActive=true;velinLive=VelinSetting("nahled","zivy")!="prepis";
         ReadPlaqueSettings();
         velinScrollsWidth=VelinNumber("svitky",340);velinPanelsWidth=VelinNumber("panely",380);
-        velinColumnsWanted=VelinSetting("sloupce","ano")!="ne" && a.Width*scale.M11>=velinScrollsWidth+velinPanelsWidth+460;
+        velinColumnsWanted=ColumnsFit(VelinSetting("sloupce","ano"),a.Width*scale.M11,velinScrollsWidth,velinPanelsWidth);
         // Jiné místo komunikace než při posledním rozložení: sloupce rozebrat, VelinDockCheck je hned složí s novým místem.
         string messagesSide=VelinMessagesSide();
         if(VelinDocked && messagesSide!=velinMessagesSide) VelinUndock();
@@ -186,6 +186,9 @@ partial class Abyssa {
     UIElement pultRouteBox,pultWorkerBox;
     int velinRouteAt,velinWorkerAt,velinMessagesAt=-1;
     string velinMessagesSide="pult";   // kde je ✉ Komunikace teď složená (velin.txt „komunikace“, čte se v ApplyVelin)
+
+    // Vejdou se vedle sebe svitky, pult a panely? Bez sloupců není ve velínu ani stůl s terminálem.
+    static bool ColumnsFit(string columns,double width,double scrolls,double panels) { return columns!="ne" && width>=scrolls+panels+460; }
 
     bool VelinDocked { get { return velinGrid!=null && velinGrid.Parent!=null; } }
 
