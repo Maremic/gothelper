@@ -100,6 +100,7 @@ partial class Abyssa {
     }
     static string SetupQuote(string path) { return "'"+path.Replace("'","'\"'\"'")+"'"; }
     void OpenSetup(int topic=-1) {
+        ClaudeDiscovery.Translate=T;
         if(setupWindow!=null) { setupWindow.WindowState=WindowState.Normal;setupWindow.Activate();return; }
         var body=new StackPanel { Margin=new Thickness(20,12,20,20) };
         var scroll=new ScrollViewer { Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
@@ -284,6 +285,8 @@ partial class Abyssa {
 
 // Samostatně testovatelné bez spuštění postavy. Názvy z výpisů nejsou příkazy.
 internal static class ClaudeDiscovery {
+    // Překlad hlášek dodá aplikace (OpenSetup); sama třída na zbytku Abyssy nezávisí, aby šla testovat zvlášť.
+    internal static Func<string,string> Translate=s=>s;
     internal sealed class Target {
         internal int Kind;
         internal string Distro="", Container="", Id="", Label;
@@ -337,7 +340,7 @@ internal static class ClaudeDiscovery {
             string tool=distro==""?"docker":"wsl";
             string prefix=distro==""?Pipe:"-d "+distro+" -- docker "+Socket;
             string listing=run(tool,prefix+"ps --no-trunc --format \"{{.ID}} {{.Names}}\"");
-            if(listing==null) { notes.Add("Docker ("+host+")"+Abyssa.T(" není dostupný."));return; }
+            if(listing==null) { notes.Add("Docker ("+host+")"+Translate(" není dostupný."));return; }
             int checkedCount=0,unavailable=0;
             foreach(string row in Lines(listing)) {
                 string[] parts=row.Trim().Split(' ');
@@ -356,11 +359,11 @@ internal static class ClaudeDiscovery {
         string list=run("wsl","--list --quiet");
         var distros=Lines(list).Select(s=>s.Trim()).Where(s=>ValidName(s) &&
             !s.StartsWith("docker-desktop",StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
-        if(distros.Count==0) notes.Add(Abyssa.T("Nenašla jsem běžnou distribuci WSL."));
+        if(distros.Count==0) notes.Add(Translate("Nenašla jsem běžnou distribuci WSL."));
         foreach(string d in distros) {
             string cli=run("wsl","-d "+d+" -- bash -lc \"command -v claude >/dev/null && echo ABYSSA_CLI\"");
             if(Lines(cli).Contains("ABYSSA_CLI")) found.Add(new Target { Kind=0,Distro=d,Label="WSL · "+d });
-            else notes.Add("WSL · "+d+Abyssa.T(" – Bash nepotvrdil příkaz claude."));
+            else notes.Add("WSL · "+d+Translate(" – Bash nepotvrdil příkaz claude."));
         }
         docker("");
         foreach(string d in distros) docker(d);
