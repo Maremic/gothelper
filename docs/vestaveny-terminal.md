@@ -9,6 +9,19 @@ pultu, restart Abyssy i výpadek vzdálené plochy. Nepřežije restart Windows 
 
 ## Zapnutí
 
+Nabídka Abyssy → **Okna → Terminály session**:
+
+| Volba | Co dělá |
+|---|---|
+| **rovnou v pultu** | nové session běží v terminálu na stole; zapne i velín, když je vypnutý |
+| **okna kolem, pult si je tahá na stůl** | nová session dostane vlastní okno Windows Terminalu; na stůl přijde klikem na svitek a pak se vrátí na své místo |
+| **Odklopit všechny do oken** | každá session z pultu se otevře i ve vlastním okně, okna se rozestaví vedle sebe |
+| **Vrátit odklopená okna do pultu** | zavře odklopená okna, session běží dál v pultu |
+
+Volba platí pro příště otevřené session, běžící nechá, kde jsou. Zapisuje se do nastavení velínu, takže totéž jde i ručně.
+
+### Ručně ve velin.txt
+
 V `%LOCALAPPDATA%\Gothelper\velin.txt` (soubor velínu, vznikne zapnutím velínu: Abyssa → Okna → Velín):
 
 ```
@@ -24,7 +37,7 @@ Od té chvíle:
   nepřebije – postava řekne, že je připravená, a na stůl ji dáš klikem na její svitek.
 - Session spuštěné postaru (ručně otevřený terminál) jdou na stůl dál jako okno – nic se nerozbije.
 
-Vrácení: `stul-terminal = okno` (nebo řádek smazat).
+Vrácení: volba „okna kolem“, nebo ručně `nove-session = okno`. Starší chování celého stolu vrátí `stul-terminal = okno`.
 
 ## Ovládání
 
@@ -46,6 +59,7 @@ Vrácení: `stul-terminal = okno` (nebo řádek smazat).
 | Párování session ↔ panel | `connect.py` zapíše 13. řádek svitku = `$TMUX_PANE` → `SessionInfo.TmuxPane` | pult ví, co přepnout |
 | Přepnutí na stole | `tmux switch-client` na klienta stolu (číslo procesu ve volbě `@abyssa-klient-…`), vždy jeden příkaz naráz + kontrola, že ukazuje správný panel | jeden klient, shoda se svitkem |
 | Spuštění session | `Terminals.cs OpenClaudeInTmux` → `tmux new-session -d -P` | panel čeká v `deskPending`, `DeskPullNew` ji dá na stůl |
+| Volba a hromadné odklopení | `TerminalMode.cs` | přepíše řádky ve velin.txt; odklopená okna = klienti tmuxu, kteří nejsou stůl |
 | Odklopit | `Terminals.cs DetachToWindow` → `wt.exe … tmux attach -t %panel` | druhý klient téže session |
 
 Plán a historie kroků: [plan-vestaveny-terminal.md](plan-vestaveny-terminal.md).

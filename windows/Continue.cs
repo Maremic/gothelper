@@ -35,8 +35,8 @@ partial class Abyssa {
         menu.Items.Add(item);
         menu.Opening+=delegate {
             bool on=ContinueInSameWindow,tmux=NewSessionsInTmux;same.Checked=on&&!tmux;fresh.Checked=!on&&!tmux;
-            same.Enabled=fresh.Enabled=!tmux;   // při vestavěném terminálu jde navázání vždy na stůl (velin.txt nove-session)
-            item.Text=tmux?"Navázat na svitku: na stůl (velin.txt nove-session = okno → postaru)":"Navázat na svitku";
+            same.Enabled=fresh.Enabled=!tmux;   // při vestavěném terminálu jde navázání vždy na stůl (Okna → Terminály session)
+            item.Text=tmux?"Navázat na svitku: na stůl (mění se v Okna → Terminály session)":"Navázat na svitku";
         };
     }
 
@@ -66,7 +66,7 @@ partial class Abyssa {
     bool TryContinueHere(SessionInfo s) {
         IntPtr host;
         // Vestavěný terminál (K3): navazující session jde do tmuxu na stůl, staré okno se /clear nečistí (rozhodnutí 15. 12. 2026).
-        // Kdo chce postaru navazovat ve stejném okně, dá ve velin.txt nove-session = okno.
+        // Kdo chce postaru navazovat ve stejném okně, zvolí Okna → Terminály session → okna kolem.
         if(NewSessionsInTmux) return false;
         if(!ContinueInSameWindow || continuing || s.State!="idle" || !sessionHosts.TryGetValue(s.Key,out host) || !IsWindow(host)) return false;
         if(WrongTab(s,host)!=null) return false;   // jiná záložka vpředu → raději nové okno

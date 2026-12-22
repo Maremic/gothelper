@@ -42,6 +42,12 @@ def switch(mark, pane):
     return subprocess.run([str(exe), distro, SERVER, mark, pane], capture_output=True).returncode
 
 
+def run(what):
+    done = subprocess.run([str(exe), distro, what, SERVER], capture_output=True, text=True)
+    assert done.returncode == 0, done
+    return done.stdout.split()
+
+
 try:
     line = next(l for l in (root / "windows" / "Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
     line = line.replace("%fx%", r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319").replace("%wm%", r"C:\Windows\System32\WinMetadata").replace("/target:winexe", "/target:exe")
@@ -52,21 +58,36 @@ try:
     exe.chmod(0o755)
     assert subprocess.run([str(exe), "kam"]).returncode == 0   # tmux, nebo okno
 
+    # Volba v nabídce přepíše jen své řádky, poznámky a ostatní nastavení nechá.
+    setting = root / "windows" / "StulShodaCheck.txt"
+    setting.write_text("# poznámka nove-session = x\nostatni = slozit\nstul = 55\nnove-session = tmux\n", encoding="utf-8")
+    for mode, expected in (("okna", ["# poznámka nove-session = x", "ostatni = monitor", "stul = 55", "nove-session = okno"]),
+                           ("pult", ["# poznámka nove-session = x", "ostatni = monitor", "stul = 55", "nove-session = tmux",
+                                     "sloupce = ano", "stul-terminal = vestaveny"])):
+        assert subprocess.run([str(exe), "rezim", setting.name, mode], cwd=root / "windows").returncode == 0
+        assert setting.read_text(encoding="utf-8").splitlines() == expected, setting.read_text(encoding="utf-8")
+
     a, b = (tmux("-f", "/dev/null", "new-session", "-d", "-P", "-F", "#{pane_id}", "-s", n, "sleep 120") for n in "ab")
-    desk = attach(a, "@stul")
+    desk = attach(a, "@abyssa-klient-1")
     # Hned po připojení: skript si na zápis klienta počká.
-    assert switch("@stul", b) == 0 and shown()[str(desk.pid)] == b
+    assert switch("@abyssa-klient-1", b) == 0 and shown()[str(desk.pid)] == b
     # Druhý terminál (zkouška, odklopené okno) se připojil později: přepíná se dál jen stůl.
     other = attach(b, "@jiny")
     time.sleep(1)
-    assert switch("@stul", a) == 0 and shown() == {str(desk.pid): a, str(other.pid): b}, shown()
+    assert switch("@abyssa-klient-1", a) == 0 and shown() == {str(desk.pid): a, str(other.pid): b}, shown()
+    # Odklopit všechny: b už okno má, a leží jen na stole → otevřít jen a. Vrátit: zavře se odklopené okno, stůl a session zůstanou.
+    assert run("bez-okna") == [a], run("bez-okna")
+    assert run("vratit") == [b] and shown() == {str(desk.pid): a}, shown()
+    assert sorted(run("bez-okna")) == sorted([a, b]) and run("vratit") == []
+    other = attach(b, "@jiny")
+    time.sleep(1)
     # Už tam je → nic se nestane; neexistující panel → chyba a stůl zůstane, kde byl.
-    assert switch("@stul", a) == 0 and switch("@stul", "%999") != 0 and shown()[str(desk.pid)] == a
+    assert switch("@abyssa-klient-1", a) == 0 and switch("@abyssa-klient-1", "%999") != 0 and shown()[str(desk.pid)] == a
     # Klient stolu skončil → chyba (Abyssa se připojí znovu) a cizí terminál se nepřepne.
     desk.kill()
     desk.wait()
     time.sleep(0.5)
-    assert switch("@stul", a) != 0 and shown() == {str(other.pid): b}, shown()
+    assert switch("@abyssa-klient-1", a) != 0 and shown() == {str(other.pid): b}, shown()
     print("stul_shoda_check: OK")
 finally:
     subprocess.run(["tmux", "-L", SERVER, "kill-server"], capture_output=True)
@@ -75,3 +96,4 @@ finally:
         process.wait()
         os.close(master)
     exe.unlink(missing_ok=True)
+    (root / "windows" / "StulShodaCheck.txt").unlink(missing_ok=True)

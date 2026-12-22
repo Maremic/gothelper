@@ -44,8 +44,10 @@ partial class Abyssa {
     // Uživatel 4. 12. 2026: „minimálně ať nejsou přes sebe“. Okno jde jen tam, kde nezakryje žádný terminál (do 3 % – okraje oken
     // se o pár pixelů přesahují): místa z rozložení, pak poloviny/čtvrtiny/šestiny/devítiny monitorů od největších. Teprve když
     // je všude plno, vybere nejméně zakryté místo.
-    Bounds? FreeSpot(IntPtr window) {
+    // reserved = místa už rozdaná v téže dávce (okno na nich ještě nemusí stát).
+    Bounds? FreeSpot(IntPtr window,List<Bounds> reserved=null) {
         var taken=TerminalRects(window);
+        if(reserved!=null) taken.AddRange(reserved);
         var candidates=new List<Bounds>(LayoutSlots());
         var screens=SpreadScreens().ToList();   // ve velínu jen monitory bez pultu (Velin.cs)
         if(screens.All(s => !s.Primary))   // místa z rozložení pod pultem nebrat
@@ -67,7 +69,9 @@ partial class Abyssa {
     // a čeká na svou session (ClaimFreshTerminal) – dřív se session k oknu přiřadila až podle okna v popředí při první zprávě,
     // a když zadání z pultu odešlo samo (pult byl vpředu), okno zůstalo cizí → kletba (rozhodnutí 4. 12. 2026).
     // spread=false: okno umístí někdo jiný (Rozmístit rozložení), jen se zapamatuje.
-    void WatchNewTerminal(bool spread) {
+    // claim=false: okno je jen další pohled na session z pultu (Odklopit všechny, TerminalMode.cs), žádná nová session si ho
+    // nesmí vzít za své. done = zavolá se jednou, až okno dostane místo (nebo se do 20 s neobjeví).
+    void WatchNewTerminal(bool spread,bool claim=true,List<Bounds> reserved=null,Action done=null) {
         spread=spread && !File.Exists(spreadOffPath);
         var known=new HashSet<IntPtr>(CurrentLayout().Where(o => IsTerminalExe(o.Value.Exe)).Select(o => o.Key));
         var older=new HashSet<string>(sessions.Keys);   // session, které běžely už před otevřením okna, ho nedostanou
@@ -78,11 +82,11 @@ partial class Abyssa {
             if(fresh.Key!=IntPtr.Zero) {
                 timer.Stop();
                 var h=fresh.Key;
-                freshTerminals[h]=new FreshTerminal { Opened=Now,Older=older };
+                if(claim) freshTerminals[h]=new FreshTerminal { Opened=Now,Older=older };
                 if(!work.ContainsKey(h)) { work[h]=Owner(h);SaveWork(); }
-                if(!spread) return;
-                var spot=FreeSpot(h);
-                if(spot==null) return;
+                var spot=spread?FreeSpot(h,reserved):null;
+                if(spot==null) { if(done!=null) done();return; }
+                if(reserved!=null) reserved.Add(spot.Value);
                 Action put=delegate {
                     if(!IsWindow(h)) return;
                     var place=new Placement { length=Marshal.SizeOf(typeof(Placement)) };
@@ -95,7 +99,8 @@ partial class Abyssa {
                 var later=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromSeconds(1.5) };
                 later.Tick+=delegate { later.Stop();put(); };
                 later.Start();
-            } else if(Now>until) timer.Stop();
+                if(done!=null) done();
+            } else if(Now>until) { timer.Stop();if(done!=null) done(); }
         };
         timer.Start();
     }

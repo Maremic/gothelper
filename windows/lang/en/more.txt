@@ -235,3 +235,24 @@ záložka se na PC nedostala dopředu – zamčeno nebo jiné okno vpředu	the t
 PC teď nemůže do WSL/tmuxu	the PC cannot reach WSL/tmux right now
 Odesláno z mobilu.	Sent from the phone.
 Mail odeslán z mobilu.	E-mail sent from the phone.
+# -- Okna → Terminály session (TerminalMode.cs)
+Terminály session	Session terminals
+rovnou v pultu	right in the desk
+okna kolem, pult si je tahá na stůl	windows around, the desk pulls them in
+Odklopit všechny do oken	Open all in windows
+Vrátit odklopená okna do pultu	Return opened windows to the desk
+Nové session se otevřou ve vestavěném terminálu na stole velínu	New sessions open in the built-in terminal in the control room
+Nové session dostanou vlastní okno; na stůl přijde klikem na svitek	New sessions get their own window; click a scroll to bring one to the desk
+Každá session z pultu se otevře i ve vlastním okně, v pultu zůstane	Every session in the desk also opens in its own window and stays in the desk
+Odklopená okna se zavřou, session běží dál v pultu	The opened windows close, the sessions keep running in the desk
+Navázat na svitku: na stůl (mění se v Okna → Terminály session)	Continue from scroll: to the desk (change it in Windows → Session terminals)
+Nastavení se nepodařilo uložit (velin.txt).	Could not save the setting (velin.txt).
+Nové session se otevřou ve vlastních oknech. Na stůl si je přitáhneš klikem na svitek.	New sessions will open in their own windows. Click a scroll to bring one to the desk.
+Nové session se otevřou rovnou v pultu.	New sessions will open right in the desk.
+Uloženo, ale monitor je na stůl v pultu moc úzký – session se zatím otevřou v oknech.	Saved, but this monitor is too narrow for the terminal in the desk – sessions will open in windows for now.
+Vestavěný terminál neodpověděl, okna jsem neotevřela.	The built-in terminal did not answer, no windows were opened.
+Všechny session z pultu už své okno mají.	All sessions in the desk already have their own window.
+Odklápím do oken: {0}. V pultu zůstávají taky.	Opening in windows: {0}. They stay in the desk too.
+Vestavěný terminál neodpověděl, okna zůstala.	The built-in terminal did not answer, the windows stayed open.
+Žádné odklopené okno tu není.	There are no opened windows.
+Zavřená odklopená okna: {0}. Session běží dál v pultu.	Windows closed: {0}. The sessions keep running in the desk.
