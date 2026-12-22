@@ -208,7 +208,7 @@ partial class Abyssa {
     // Komu, Předmět a text povinné; odejde až po druhém klepnutí, kde je vidět celý. Adresy a odeslání hlídá ještě konektor.
     internal static string WebPultNewMailRefusal(string mode,IList<string> boxes,string box,string to,string subject,string text,bool confirmed) {
         if(mode!="send") return "Nový mail jde poslat jen v režimu odesílání (komunikace.txt: mode = send).";
-        if(boxes==null || !boxes.Contains(box)) return "Taková schránka Gmail v Komunikaci není přihlášená.";
+        if(boxes==null || !boxes.Contains(box)) return "Taková schránka v Komunikaci není přihlášená.";
         if((to??"").Trim().Length==0 || (subject??"").Trim().Length==0 || (text??"").Trim().Length==0) return "Vyplň Komu, Předmět a text.";
         if((to??"").Length>1000 || (subject??"").Length>300 || (text??"").Length>20000) return "Mail je moc dlouhý.";
         return confirmed?null:"Odeslání potvrď druhým klepnutím.";

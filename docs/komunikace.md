@@ -1,6 +1,6 @@
 # Okno Komunikace
 
-Nové zprávy ze Slacku (přímé zprávy, skupiny, kanály) a z Gmailu na jednom místě. U každé zprávy jsou tři akce:
+Nové zprávy ze Slacku (přímé zprávy, skupiny, kanály), z Gmailu a z jakékoli schránky přes IMAP na jednom místě. U každé zprávy jsou tři akce:
 **Otevřít** vede rovnou do kanálu nebo vlákna. **Navrhnout** nechá Clauda napsat návrh odpovědi a nic neodešle.
 **Odeslat…** se ptá dvakrát: nejdřív ukáže, kam a co odejde, a pošle se teprve po „Ano, odeslat“.
 
@@ -8,10 +8,10 @@ Otevírá se z pultu (tlačítko „✉ Komunikace · N nových“) nebo z nabí
 Ve velínu může tlačítko viset uprostřed pod terminálem (výchozí), v pravém sloupci pod trasou nebo v levém nad svitky:
 pravý klik na tlačítko → Místo ve velínu, nebo ručně řádek `komunikace = pult | vpravo | vlevo` ve `velin.txt`.
 
-## Nový mail (jen Gmail)
+## Nový mail (Gmail a schránky IMAP)
 
 Kromě odpovědí jde napsat i **nový mail** (nové vlákno, libovolný adresát) z kterékoli zapnuté a přihlášené schránky
-Gmail (`gmail` nebo `gmail:<jméno>`). Musí být zapnutý režim `mode = send`. Nové přihlášení není potřeba, stačí
+(`gmail:<jméno>`, `imap:<jméno>`). Musí být zapnutý režim `mode = send`. Nové přihlášení není potřeba, stačí
 dosavadní oprávnění `gmail.send`.
 
 - **Z okna:** tlačítko **Nový mail…** otevře formulář: schránka, Komu, Kopie (nepovinné), Předmět, text. Adresy se oddělují
@@ -23,7 +23,7 @@ dosavadní oprávnění `gmail.send`.
 
 ## Pošta pro session: hledat, číst, odpovědět (17. 12. 2026)
 
-Session Clauda pracuje se všemi zapnutými schránkami Gmail najednou, například s osobní i s firemní. Konektor
+Session Clauda pracuje se všemi zapnutými schránkami (Gmail i IMAP) najednou, například s osobní i s firemní. Konektor
 claude.ai umí jen jeden účet. Tady se použije stávající přihlášení Komunikace, nové přihlášení ani oprávnění nejsou potřeba.
 
 - `mail_search`: hledá stejným zápisem jako Gmail (`from:`, `subject:`, `newer_than:7d`, `in:sent`…) a vrátí ID
@@ -45,12 +45,12 @@ neopakuje. Do záznamu se zapíše jen akce (`new-mail`), schránka a počet zna
 
 | Část | Kde | Co dělá |
 |---|---|---|
-| Zdroje | `connector/messages.py` (`SlackSource`, `GmailSource`) | stahují zprávy přímo přes API služby, bez AI |
+| Zdroje | `connector/messages.py` (`SlackSource`, `GmailSource`, `ImapSource`) | stahují zprávy přímo přes API služby nebo IMAP, bez AI |
 | Stažení | Abyssa každých `interval` minut spustí `connect.py messages fetch` | výsledek zapíše do `messages.json` v mostu |
 | Okno | `windows/Messages.cs` | čte `messages.json` a kreslí karty |
 | Návrh | `connect.py messages draft <id>` | vlákno pošle Claudovi bez nástrojů (model `draft.model`) |
 | Odeslání | `connect.py messages send <id>` | jen v režimu `send`, jen s potvrzením a jen na zprávu, která je v seznamu |
-| Nový mail | `connect.py messages new-mail <id>` | jen Gmail, jen v režimu `send`, jen s potvrzením; spouští ho Abyssa po kliknutí |
+| Nový mail | `connect.py messages new-mail <id>` | jen poštovní schránky, jen v režimu `send`, jen s potvrzením; spouští ho Abyssa po kliknutí |
 
 Kam se odpověď pošle, se bere vždy ze stažené zprávy, nikdy ze žádosti okna. Podstrčit jiný kanál tedy nejde.
 
@@ -63,7 +63,7 @@ přesně dodrží pokyn. Přímé API nic nestojí, je rychlé a odešle přesn�
 Soubor se založí při prvním otevření okna. Výchozí stav je **vypnuto**. Otevřeš ho v okně tlačítkem „Nastavení“.
 
 - `mode = off | read | send`: vypnuto / jen čtení / čtení a odpovědi (každou potvrzuješ na kartě)
-- `sources = slack, gmail`: zapnuté zdroje
+- `sources = slack, gmail, imap:<jméno>`: zapnuté zdroje
 - `interval = 3`: po kolika minutách se stahuje
 - `limit = 60`: kolik zpráv okno drží
 - `slack.scope = dm | all`: jen přímé a skupinové zprávy, nebo i kanály, kde jsi členem
@@ -72,6 +72,7 @@ Soubor se založí při prvním otevření okna. Výchozí stav je **vypnuto**. 
 - víc schránek Gmail: v `sources` místo `gmail` napiš `gmail:<jméno>` za každou (např. `sources = slack, gmail:osobni, gmail:firma`)
   a každou přihlas zvlášť. Vlastní hledání dostane řádkem `gmail.<jméno>.query`, např. `gmail.firma.query = label:prace is:unread`;
   bez něj platí `gmail.query`. Odpověď vždy odejde ze schránky, do které zpráva přišla.
+- `imap.query` a `imap.<jméno>.query`: totéž pro schránky IMAP (výchozí `is:unread in:inbox`), stejný zápis jako u Gmailu
 - `draft.model = haiku`: model pro návrh odpovědi
 
 Záznam akcí je v `komunikace-log.tsv` (čas, akce, zdroj, ID kanálu, počet). Text zpráv ani jména se do něj nezapisují.
@@ -106,12 +107,34 @@ Zprávy se odesílají pod tvým jménem, stejně jako bys je napsal v aplikaci.
    v **OAuth consent screen → Publishing status** na *In production*. Aplikaci pro vlastní potřebu Google neověřuje;
    při přihlášení jen ukáže varování „Google tuto aplikaci neověřil“ → *Pokročilé* → *Přejít na …*.
 
+### Jiná schránka (IMAP): vlastní doména, hosting, Seznam…
+
+Funguje s každou poštou, která má IMAP a SMTP a přihlašuje se jménem a heslem.
+
+1. Spusť `python3 ~/.gothelper/connect.py messages login imap:<jméno>` (jméno si zvol, např. `imap:web`; malá písmena bez diakritiky).
+2. Zadej adresu a heslo. Servery se nabídnou jako `mail.<doména>`; Enter je potvrdí, nebo napiš jiné. SMTP je na portu 465,
+   jinak zadej 587. Heslo se při psaní neukazuje.
+3. Přihlášení se hned vyzkouší (čtení i odesílání, nic se nepošle). Když nevyjde, nic se neuloží a uvidíš důvod.
+4. V `komunikace.txt` přidej zdroj: `sources = gmail, imap:web`.
+
+Co je dobré vědět:
+
+- Abyssa ve schránce nic nemění ani neoznačuje jako přečtené. Jediný zápis je kopie odeslaného mailu do Odeslaných.
+- Hledání má stejný zápis jako Gmail (`from:`, `to:`, `subject:`, `is:unread`, `in:sent`, `newer_than:7d`, `after:2026/12/01`,
+  `has:attachment`, `-` = kromě). `OR` a závorky IMAP neumí a Abyssa to řekne. Koš, spam a koncepty se prohledají jen přes `in:`.
+- Odpověď z okna jde na adresu, kterou karta ukazuje. Má-li mail vyplněné „Odpovědět na“ (kontaktní formuláře), je to ta.
+- **Otevřít** vede do webové pošty Roundcube, když ji přihlášení najde na stejném serveru. Jinak odkaz není.
+- Odesílat jde jen z adresy schránky, ne z aliasů.
+- Když se mail odešle, ale kopie do Odeslaných se neuloží, je to v záznamu jako `sent-copy-error`. Mail neposílej znovu.
+- Přístup zrušíš smazáním `~/.gothelper/secrets/imap-<jméno>.json` a zdroje z `komunikace.txt`. Heslo je v tom souboru čitelné
+  (práva 600, jen pro tebe), proto pro schránku použij vlastní heslo, které nemáš jinde.
+
 ## Známá omezení
 
 - Slack: odpovědi uvnitř vláken se ukážou, jen když jsou poslané i do kanálu. Veřejné API Slacku nemá přehled
   „nepřečtená vlákna“. Přímé a skupinové zprávy chodí celé.
 - Slack: zpráva zmizí, až ji přečteš ve Slacku, nebo když ji tady skryješ. Odpověď z okna ji skryje sama.
-- Gmail: odpověď jde jen odesílateli poslední stažené zprávy (žádné „odpovědět všem“).
+- Gmail i IMAP: odpověď z okna jde jen odesílateli poslední stažené zprávy (žádné „odpovědět všem“).
 
 ## Další kanál (Teams…)
 

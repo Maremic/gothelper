@@ -20,7 +20,7 @@ using Forms=System.Windows.Forms;
 //   • Navrhnout – Claude (bez nástrojů, nic neodešle) napíše návrh odpovědi do pole; jde upravit,
 //   • Odeslat – dvě klepnutí: první ukáže, KAM a CO přesně odejde, druhé („Ano, odeslat“) teprve pošle. Bez potvrzení nic.
 //   • Skrýt – zpráva zmizí, dokud v tom kanálu nepřijde další.
-// Nový mail (quest:182, jen Gmail): tlačítko „Nový mail…“ nahoře – schránka, Komu, Kopie, Předmět, text; „Odeslat…“ ukáže
+// Nový mail (quest:182, Gmail a schránky IMAP): tlačítko „Nový mail…“ nahoře – schránka, Komu, Kopie, Předmět, text; „Odeslat…“ ukáže
 // celý mail a pošle se až po „Ano, odeslat“. Stejnou cestou (MessagesSendNew) odchází i mail, který navrhla session
 // nástrojem mcp__gothelper__mail_new a uživatel ho na kartě potvrdil (Asks.cs). Session sama nic neodešle.
 // Nastavení v komunikace.txt vedle mostu (režim vypnuto / číst / odesílat, zdroje, interval, filtry); výchozí = vypnuto.
@@ -306,9 +306,9 @@ partial class Abyssa {
         });
     }
 
-    // Schránky Gmail, ze kterých jde psát: zapnuté zdroje z posledního stažení (gmail, gmail:<účet>), které se přihlásily.
+    // Schránky, ze kterých jde psát: zapnuté poštovní zdroje z posledního stažení (gmail:<účet>, imap:<účet>), které se přihlásily.
     List<string> MessagesMailboxes() {
-        return messagesSources.Where(s => MessagesField(s,"name").Split(':')[0]=="gmail" && s.ContainsKey("ok") && s["ok"] is bool && (bool)s["ok"])
+        return messagesSources.Where(s => (MessagesField(s,"name").Split(':')[0]=="gmail" || MessagesField(s,"name").Split(':')[0]=="imap") && s.ContainsKey("ok") && s["ok"] is bool && (bool)s["ok"])
             .Select(s => MessagesField(s,"name")).ToList();
     }
 
@@ -317,7 +317,7 @@ partial class Abyssa {
         if(newMailWindow!=null) { newMailWindow.Activate();return; }
         if(messagesMode!="send") { Say("Nový mail jde poslat jen v režimu odesílání (komunikace.txt: mode = send).");return; }
         var boxes=MessagesMailboxes();
-        if(boxes.Count==0) { Say("Žádná přihlášená schránka Gmail v Komunikaci (sources = gmail nebo gmail:<účet>).");return; }
+        if(boxes.Count==0) { Say("Žádná přihlášená schránka v Komunikaci (sources = gmail:<účet> nebo imap:<účet>).");return; }
         var panel=new StackPanel { Margin=new Thickness(12,10,12,10) };
         Func<string,UIElement,UIElement> row=(label,field) => {
             var line=new DockPanel { Margin=new Thickness(0,0,0,5) };
@@ -397,7 +397,7 @@ partial class Abyssa {
             b.Click+=delegate { act(); };top.Children.Add(b);return b;
         };
         tool("Stáhnout teď","Stáhnout nové zprávy hned",delegate { if(messagesMode!="off" && !messagesFetching) MessagesFetch(); });
-        tool("Nový mail…","Napsat nový mail z Gmailu (jen v režimu send); odejde až po potvrzení",delegate { ShowNewMail(); });
+        tool("Nový mail…","Napsat nový mail (jen v režimu send); odejde až po potvrzení",delegate { ShowNewMail(); });
         tool("Nastavení","komunikace.txt: režim (off / read / send), zdroje, interval, filtry",delegate { MessagesEdit(MessagesSettingsPath); });
         tool("Záznam","Co Abyssa stáhla a odeslala (bez textu zpráv a jmen)",delegate { MessagesEdit(MessagesLogPath); });
         DockPanel.SetDock(top,Dock.Top);dock.Children.Add(top);

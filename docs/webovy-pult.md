@@ -55,11 +55,11 @@ Vytvoří se samo, změny platí hned bez restartu.
 - **Terminál** u karty i v rozbalené session, obnova po 2 s, jde sbalit; funguje i v režimu „cist“. Co nejblíž živému:
   session ve vestavěném terminálu velínu (tmux) = obrazovka i s barvami; session v okně Windows Terminalu se záložkou vpředu
   = text z okna (jako režim Text v pultu); jinak záloha = výtah z přepisu rozhovoru (posledních 40 zpráv).
-- **✉ Komunikace** (když je zapnutá v `komunikace.txt`): stejné zprávy ze Slacku a Gmailu jako okno Komunikace na PC,
+- **✉ Komunikace** (když je zapnutá v `komunikace.txt`): stejné zprávy ze Slacku a pošty jako okno Komunikace na PC,
   Otevřít (odkaz v prohlížeči mobilu), Skrýt, Stáhnout teď. V režimu `mode = send` i **Navrhnout** (Claude napíše návrh,
   nic neodešle; co je v poli, vezme jako pokyn) a **Odeslat…** – první klepnutí ukáže, kam a jaký přesný text odejde,
   teprve „Ano, odeslat“ pošle. Rozepsaný návrh z PC je vidět i na mobilu. Výsledek odeslání přijde do hlášek.
-  **Nový mail…** (jen Gmail, režim send): schránka, Komu, Kopie, Předmět, text; „Odeslat…“ ukáže celý mail, pošle až
+  **Nový mail…** (Gmail a IMAP, režim send): schránka, Komu, Kopie, Předmět, text; „Odeslat…“ ukáže celý mail, pošle až
   „Ano, odeslat“. **Mail navržený session** (karta s Odeslat) je na kartě vidět celý a odejde po druhém klepnutí.
 - **⚠ Chyby z produkce** (když běží hlídač, `chyby-prod.txt`): stejné chyby jako svitek na PC a k nim označené za 7 dní:
   popisek, místo v kódu, kolikrát, kolikrát za posledních 10 min, kdy poprvé a naposledy, stav. Sekce se sama rozbalí,
