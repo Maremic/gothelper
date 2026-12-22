@@ -243,7 +243,7 @@ partial class Abyssa {
                 IsExpanded=kept.Any(c => c.Reason.Contains("nezavírám")) });
         }
         panel.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Opacity=.75,FontSize=12,Margin=new Thickness(0,12,0,0),
-            Text="Zavírám šetrně: do okna napíšu /exit, Claude se řádně ukončí. Konverzace zůstane – vrátíš ji v té složce příkazem "+
+            Text=T("Zavírám šetrně: do okna napíšu /exit, Claude se řádně ukončí. Konverzace zůstane – vrátíš ji v té složce příkazem ")+
                  "claude --resume (příkaz s id je v záznamu). Okno otevřené "+Jmeno(7)+" se zavře samo, u ručního terminálu zavřu i záložku se shellem." });
         var buttons=new WrapPanel { HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,12,0,0) };
         Func<string,Button> button=t => { var b=new Button { Content=t,Padding=new Thickness(12,4,12,4),Margin=new Thickness(8,0,0,0) };buttons.Children.Add(b);return b; };

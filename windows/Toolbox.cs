@@ -232,7 +232,7 @@ zkus: /fast
         var panel=new DockPanel { Margin=new Thickness(14) };
         dialog.Content=panel;
         var search=new TextBox { Margin=new Thickness(0,0,0,8),Padding=new Thickness(4),ToolTip="Hledat (na diakritice nezáleží)" };
-        var hint=new TextBlock { Text="Hledat nástroj…",Foreground=Brushes.Gray,Margin=new Thickness(8,4,0,0),IsHitTestVisible=false };
+        var hint=new TextBlock { Text=T("Hledat nástroj…"),Foreground=Brushes.Gray,Margin=new Thickness(8,4,0,0),IsHitTestVisible=false };
         var top=new Grid();top.Children.Add(search);top.Children.Add(hint);
         DockPanel.SetDock(top,Dock.Top);panel.Children.Add(top);
         var buttons=new WrapPanel { Margin=new Thickness(0,10,0,0) };
@@ -297,7 +297,7 @@ zkus: /fast
             list.Children.Add(card);
         }
         if(entries.Count==0)
-            list.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Text="Toolbox je prázdný. „Upravit toolbox…“ otevře soubor; nástroj začíná řádkem „## Název · skupina“." });
+            list.Children.Add(new TextBlock { TextWrapping=TextWrapping.Wrap,Text=T("Toolbox je prázdný. „Upravit toolbox…“ otevře soubor; nástroj začíná řádkem „## Název · skupina“.") });
         search.TextChanged+=delegate {
             hint.Visibility=search.Text.Length>0?Visibility.Collapsed:Visibility.Visible;
             var words=Fold(search.Text).Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries);

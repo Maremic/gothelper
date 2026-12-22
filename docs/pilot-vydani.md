@@ -4,7 +4,7 @@
 
 1. Na GitHubu vyber kontrolovaný commit a jeho běh Release. Ruční běh vytvoří jen artefakt. Pro pilot nevytvářej tag. Větve se změnou balení mají spustit kontrolu při PR.
 2. Z artefaktu abyssa-zip vybal vlastní ZIP a kontrolní součet. Zkontroluj BUILD.txt a seznam souborů. Nepřidávej instalovaný profil, pracovní kopii, databázi ani exporty.
-3. Na čistém Windows otevři [návod pro kolegy](../START-HERE.md). Vyzkoušej nejdřív samostatný pult, pak místní konektor v prázdném projektu. Nepoužívej produkční data.
+3. Na čistém Windows otevři [návod pro kolegy](../START-HERE.cs.md). Vyzkoušej nejdřív samostatný pult, pak místní konektor v prázdném projektu. Nepoužívej produkční data.
 4. Odzkoušej dva profily zvlášť. Jeden bez sdílených příkazů, druhý s koordinátorem ve WSL. U druhého otestuj pracovní větve, konflikt rezervace, obnovení výpisu a návrat ze zálohy. Výsledek každé zkoušky spoj s konkrétním commitem.
 5. Ověř opakovanou instalaci i odstranění z testovacího projektu. Vlastní stavový řádek a jiné hooky musí zůstat funkční. Při potížích požádej o pilot-report a kroky pro zopakování chyby.
 

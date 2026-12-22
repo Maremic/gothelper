@@ -346,7 +346,7 @@ partial class Abyssa {
         faulted=true;
         previewStart=double.NegativeInfinity;
         foreach(var w in new Window[]{film,witch,shadow}) if(w!=null && w.IsVisible) w.Hide();
-        statusText.Text="Postava pozastavena po chybě (krok "+stage+"). Otázky, svitky a questy běží dál. Podrobnosti jsou v záznamu chyby.";
+        statusText.Text=T("Postava pozastavena po chybě (krok ")+stage+"). Otázky, svitky a questy běží dál. Podrobnosti jsou v záznamu chyby.";
         dashboard.Title="Abyssa · Chyba postavy";
         dashboard.WindowState=WindowState.Normal;
     }
@@ -385,7 +385,7 @@ partial class Abyssa {
     }
     void Hide() { ClearCompanion();ClearDance();RememberPerch(); EndPose(); eye.Rest(); if(pressed) ReleaseGrip(); RestFog(); if(film!=null) film.Hide(); witch.Hide(); shadow.Hide(); bubble.IsOpen=false; }
     // Otevřený pult ukáže hlášku i u sebe (PultDeck.cs) – je v popředí, kdežto bublina/dok bývá za ním.
-    void Say(string text) { PultFeed(text); if(TechSay(text)) return; bubble.Content=text; bubble.IsOpen=true; bubbleUntil=Now+2.6; }
+    void Say(string text) { text=T(text);PultFeed(text); if(TechSay(text)) return; bubble.Content=text; bubble.IsOpen=true; bubbleUntil=Now+2.6; }
     // Whole pixels only: breathing moves her by fractions of a pixel, and every move makes Windows recompose the window.
     static void Place(Window w,double x,double y) {
         x=Math.Round(x);y=Math.Round(y);
@@ -683,11 +683,12 @@ partial class Abyssa {
     }
     [STAThread] static void Main() {
         SetProcessDPIAware();
+        ChooseFirstLanguage();
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png");
         // Bez abyssa.png (veřejné sestavení, Abyssa je jen v oficiálním) vybere LoadSkin první dodaný skin.
         LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
-        if(!File.Exists(path) && !SkinActive) { MessageBox.Show("Chybí grafika postavy: vedle programu není abyssa.png ani složka skins s žádným skinem."); return; }
+        if(!File.Exists(path) && !SkinActive) { MessageBox.Show(T("Chybí grafika postavy: vedle programu není abyssa.png ani složka skins s žádným skinem.")); return; }
         AppDomain.CurrentDomain.UnhandledException+=delegate(object sender,UnhandledExceptionEventArgs e) {
             RecordError("unhandled",e.ExceptionObject as Exception);
         };

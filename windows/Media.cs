@@ -442,7 +442,7 @@ partial class Abyssa {
         var dialog=new Window { Title="YouTube nad prací",Width=440,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterScreen };
         dialog.Topmost=true;dialog.ContentRendered+=delegate { dialog.Activate(); };
         var panel=new StackPanel { Margin=new Thickness(12) };dialog.Content=panel;
-        panel.Children.Add(new TextBlock { Text="Odkaz na video nebo hledaný výraz" });
+        panel.Children.Add(new TextBlock { Text=T("Odkaz na video nebo hledaný výraz") });
         var input=new TextBox { Margin=new Thickness(0,4,0,8) };panel.Children.Add(input);
         string brave=BravePath();int choice=0;
         var launch=new Button { Content="Otevřít v Brave se Shields",IsEnabled=brave!=null,IsDefault=brave!=null };
@@ -503,7 +503,7 @@ partial class Abyssa {
         var address=new TextBox { Text=initialQuery,ToolTip="Odkaz na YouTube nebo hledaný výraz" };
         DockPanel.SetDock(page,Dock.Right);bar.Children.Add(page);DockPanel.SetDock(go,Dock.Right);bar.Children.Add(go);bar.Children.Add(address);
         DockPanel.SetDock(bar,Dock.Top);panel.Children.Add(bar);
-        var info=new TextBlock { Text="Připravuji přehrávač WebView2…",Margin=new Thickness(10),TextWrapping=TextWrapping.Wrap };
+        var info=new TextBlock { Text=T("Připravuji přehrávač WebView2…"),Margin=new Thickness(10),TextWrapping=TextWrapping.Wrap };
         panel.Children.Add(info);win.Content=panel;
         var timer=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(140) };
         IDisposable browser=null;
@@ -524,7 +524,7 @@ partial class Abyssa {
                 web.Source=YouTubeUrl(address.Text);
             };
             go.Click+=delegate { navigate(); };address.KeyDown+=delegate(object o,KeyEventArgs e) { if(e.Key==Key.Enter) navigate(); };
-            page.Click+=async delegate { try { await (Task)web.ExecuteScriptAsync("window.gothPlayer && window.gothPlayer.toggle()"); } catch(Exception) { if(media==win) info.Text="Stránka se načítá."; } };
+            page.Click+=async delegate { try { await (Task)web.ExecuteScriptAsync("window.gothPlayer && window.gothPlayer.toggle()"); } catch(Exception) { if(media==win) info.Text=T("Stránka se načítá."); } };
             bool busy=false;
             timer.Tick+=async delegate {
                 if(busy) return;busy=true;
@@ -543,7 +543,7 @@ partial class Abyssa {
         } catch(Exception ex) {
             if(media!=win) return;
             panel.Children.Clear();panel.Children.Add(info);
-            info.Text="Přehrávač se nepodařilo otevřít. Pro první spuštění je potřeba internet a Microsoft Edge WebView2 Runtime.\n"+ex.GetBaseException().Message;
+            info.Text=T("Přehrávač se nepodařilo otevřít. Pro první spuštění je potřeba internet a Microsoft Edge WebView2 Runtime.\n")+ex.GetBaseException().Message;
         }
     }
 }

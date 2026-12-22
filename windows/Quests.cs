@@ -434,10 +434,10 @@ partial class Abyssa {
         IntPtr back=GetForegroundWindow();
         var input=new TextBox { FontSize=15,Margin=new Thickness(0,5,0,6),Padding=new Thickness(3,2,3,2) };
         var panel=new StackPanel { Margin=new Thickness(12,8,12,10) };
-        panel.Children.Add(new TextBlock { Text="Co se děje / co nezapomenout",FontWeight=FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text=T("Co se děje / co nezapomenout"),FontWeight=FontWeights.SemiBold });
         panel.Children.Add(input);
         panel.Children.Add(new TextBlock { FontSize=11,Foreground=Brushes.DimGray,TextWrapping=TextWrapping.Wrap,
-            Text="Enter uloží, Esc zavře. @10:00 = každý den v 10 · @st @12:00 = každou středu ve 12 (@po-pá, @víkend) · @-15m = i 15 min předem · @2h = každé 2 hodiny · odkaz = klik ho otevře." });
+            Text=T("Enter uloží, Esc zavře. @10:00 = každý den v 10 · @st @12:00 = každou středu ve 12 (@po-pá, @víkend) · @-15m = i 15 min předem · @2h = každé 2 hodiny · odkaz = klik ho otevře.") });
         var dialog=new Window { Title="Abyssa · nový quest",Width=430,SizeToContent=SizeToContent.Height,ResizeMode=ResizeMode.NoResize,
             WindowStyle=WindowStyle.ToolWindow,Topmost=true,ShowInTaskbar=false,Content=panel,WindowStartupLocation=WindowStartupLocation.Manual,
             Background=new SolidColorBrush(Color.FromRgb(240,234,212)) };
@@ -519,7 +519,7 @@ partial class Abyssa {
         var head=new StackPanel { Orientation=Orientation.Horizontal };
         head.Children.Add(new TextBlock { Text="Questy",FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center });
         head.Children.Add(new TextBlock { Text=open.Count>0?"  · "+open.Count:"",FontSize=12,Foreground=Tone("svitek-tlumene"),VerticalAlignment=VerticalAlignment.Center });
-        if(due.Count>0) head.Children.Add(new TextBlock { Text="  · připomínka",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=Brushes.DarkOrange,VerticalAlignment=VerticalAlignment.Center });
+        if(due.Count>0) head.Children.Add(new TextBlock { Text=T("  · připomínka"),FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=Brushes.DarkOrange,VerticalAlignment=VerticalAlignment.Center });
         var add=new Button { Content="+",ToolTip="Nový quest ("+questHotkey+")",FontSize=12,Padding=new Thickness(6,0,6,0),Margin=new Thickness(8,0,0,0),Cursor=Cursors.Hand,Focusable=false };
         add.Click+=delegate { NewQuest(); };
         head.Children.Add(add);
@@ -529,7 +529,7 @@ partial class Abyssa {
         foreach(var q in due) body.Children.Add(QuestRow(q,true));
         var detail=new StackPanel { Margin=new Thickness(0,3,0,0),Visibility=Visibility.Collapsed };
         foreach(var q in open.Where(q => !due.Contains(q)).Take(QuestsShown)) detail.Children.Add(QuestRow(q,false));
-        if(open.Count==0) detail.Children.Add(new TextBlock { Text="Nic otevřeného. „+“ nebo "+questHotkey+" zapíše nový.",FontSize=12,Foreground=Tone("svitek-tlumene"),Margin=new Thickness(0,2,0,2) });
+        if(open.Count==0) detail.Children.Add(new TextBlock { Text=T("Nic otevřeného. „+“ nebo ")+questHotkey+" zapíše nový.",FontSize=12,Foreground=Tone("svitek-tlumene"),Margin=new Thickness(0,2,0,2) });
         foreach(var q in done) detail.Children.Add(QuestRow(q,false));
         var more=new TextBlock { FontSize=11.5,Foreground=Tone("svitek-tlumene"),Cursor=Cursors.Hand,Margin=new Thickness(0,3,0,0),TextDecorations=TextDecorations.Underline,
             Text=(open.Count>QuestsShown+due.Count?"+"+(open.Count-QuestsShown-due.Count)+" dalších · ":"")+"vše v Notepadu" };

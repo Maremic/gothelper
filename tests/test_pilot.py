@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -31,7 +32,7 @@ class Pilot(unittest.TestCase):
         self.addCleanup(os.chdir, Path.cwd())
         os.chdir(self.project)
         for mock in (patch.object(Path,"home",return_value=self.home), patch("sys.stdout",io.StringIO()),
-                     patch.object(c,"write_stamp"),patch.object(c.shutil,"which",return_value="claude")):
+                     patch.object(c,"shared",return_value=self.bridge),patch.object(c,"write_stamp"),patch.object(c.shutil,"which",return_value="claude")):
             mock.start()
             self.addCleanup(mock.stop)
 
@@ -84,6 +85,29 @@ class Pilot(unittest.TestCase):
         # Celé hledání jmen (i v komentářích, podle soukromého seznamu vzorů) dělá tests/no_name_check.py; tady jen
         # pokyn z dob, kdy v něm bylo jméno správce natvrdo: oslovení se bere z user_name().
         self.assertIn("ať ho uživatel zadá sám", src)
+
+    def test_uninstall_keeps_foreign_settings(self):
+        local = self.project/".claude"/"settings.local.json"
+        local.parent.mkdir()
+        mine = {"hooks":[{"type":"command","command":"my-hook"}]}
+        local.write_text(json.dumps({"env":{"PILOT":"test"},"hooks":{"Stop":[mine]}}))
+        with patch.object(c.subprocess,"run",return_value=subprocess.CompletedProcess([],0,"","")) as run:
+            c.install(self.bridge,skills=False)
+            self.assertIn("gothelper",local.read_text(encoding="utf-8"))
+            for _ in range(2):   # podruhé už není co odebrat – nesmí spadnout ani nic rozbít
+                c.uninstall()
+            self.assertEqual(run.call_args.args[0][1:],["mcp","remove","--scope","local","gothelper"])
+        self.assertEqual(json.loads(local.read_text(encoding="utf-8")),{"env":{"PILOT":"test"},"hooks":{"Stop":[mine]}})
+        self.assertTrue((self.home/".gothelper"/"connect.py").is_file())
+
+    def test_everything_the_app_loads_is_packed(self):
+        # 22. 12. 2026: webový pult (windows/webovy-pult) v ZIPu chyběl, protože ho seznam balíčku neznal. Každá podsložka
+        # windows/ s daty aplikace musí být v balíčku celá – nová složka bez vzoru v package_abyssa.py tady spadne.
+        tracked = subprocess.check_output(["git","ls-files"],cwd=ROOT,text=True).splitlines()
+        packed = set(pkg.selection(tracked))
+        data = {n for n in tracked if re.match(r"(?:windows|connector)/[^/]+/",n)}
+        self.assertTrue(any(n.startswith("windows/webovy-pult/") for n in data))
+        self.assertEqual(data - packed,set())
 
     def test_missing_guide_fails(self):
         with self.assertRaisesRegex(ValueError,"START-HERE"):

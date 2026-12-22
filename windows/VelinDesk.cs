@@ -42,7 +42,7 @@ partial class Abyssa {
             velinMiddle=new Grid();
             velinMiddle.RowDefinitions.Add(new RowDefinition { Height=new GridLength(0) });
             velinMiddle.RowDefinitions.Add(new RowDefinition { Height=new GridLength(1,GridUnitType.Star) });
-            deskHint=new TextBlock { Text="sem si pult přisouvá terminál aktuální session…",Foreground=Tone("pult-terminal-vysledek"),
+            deskHint=new TextBlock { Text=T("sem si pult přisouvá terminál aktuální session…"),Foreground=Tone("pult-terminal-vysledek"),
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
             deskSpot=new Border { Background=Brushes.Black,BorderBrush=PultRim,BorderThickness=new Thickness(1),Margin=new Thickness(8,8,8,4),Child=deskHint };
             Grid.SetRow(deskSpot,0);

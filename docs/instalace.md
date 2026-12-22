@@ -11,7 +11,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 - **Questy**: rychlé poznámky a připomínky (Win+Alt+Q), Claude je vidí na začátku session.
 - Hlídač smyček, přehled dne, rozložení oken, dva účty Claude, skiny postavy a další drobnosti v menu.
 
-> Stav: interní nástroj, rychle se vyvíjí. Část funkcí stojí na neoficiálních částech Claude Code (viz
+> Stav: raná alfa, rychle se vyvíjí. Část funkcí stojí na neoficiálních částech Claude Code (viz
 > [Na čem Abyssa stojí](#na-čem-abyssa-stojí)), takže po aktualizaci Claude Code se může něco rozbít.
 
 ## Co potřebuješ
@@ -20,8 +20,8 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 - Python 3.8+ (tam, kde běží Claude Code)
 
 ## Instalace
-1. Na stránce **Releases** tohoto repa stáhni nejnovější `Gothelper-vX.Y.zip` (veřejné sestavení s volnými skiny; oficiální sestavení s Abyssou se prodává zvlášť) a rozbal ho třeba do `C:\Programy\Abyssa`.
-2. Ověř zdroj a kontrolní součet podle [rychlého startu](../START-HERE.md). Spusť `windows\Abyssa.exe`.
+1. Na stránce **Releases** tohoto repa stáhni nejnovější `Gothelper-vX.Y.zip` (veřejné sestavení s volnými skiny; oficiální sestavení s Abyssou se prodává zvlášť) a rozbal ho třeba do `C:\Programs\Abyssa`.
+2. Ověř zdroj a kontrolní součet podle [rychlého startu](../START-HERE.cs.md). Spusť `windows\Abyssa.exe`.
    Sestavení není podepsané. Při varování se obrať na správce.
 3. Abyssa se zeptá, **jak tě má oslovovat**. Tohle jméno uvidí Claude ve zprávách z pultu. Změníš ho v menu → *Claude a svitky
    → Jak tě oslovuji…*
@@ -29,9 +29,9 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 5. V terminálu **svého projektu** spusť (cestu uprav podle toho, kam jsi ZIP rozbalil):
    ```bash
    # WSL
-   python3 /mnt/c/Programy/Abyssa/connector/connect.py install
+   python3 /mnt/c/Programs/Abyssa/connector/connect.py install
    # Windows
-   py -3 C:\Programy\Abyssa\connector\connect.py install
+   py -3 C:\Programs\Abyssa\connector\connect.py install
    ```
    Pro první pokus přidej `--bez-skills`. Jinak i místní instalace přidá sdílené příkazy a zazálohuje
    rozdílné původní SKILL.md pod `~/.gothelper/skill-backups`. Samotný konektor v `~/.gothelper` je sdílený.
@@ -42,7 +42,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 Podrobnosti ke konektoru, questům a dvěma účtům najdeš v [connector/README.md](../connector/README.md).
 
 ### Jazyk
-Menu → *Vzhled → Jazyk / Language*. Zatím je přeložené menu do angličtiny, další části a jazyky přibývají.
+Při prvním spuštění podle Windows (čeština, jinak angličtina), změníš v menu → *Vzhled → Jazyk / Language*.
 Překlad je obyčejný textový soubor `windows/lang/<kód>.txt` (řádek „český text<TAB>překlad“, popis v `windows/Lang.cs`).
 Nový jazyk = zkopírovat `en.txt`, přepsat první řádek (`# Deutsch`) a překlady. Co chybí, zůstane česky.
 
@@ -51,19 +51,16 @@ Stáhni nový ZIP, ukonči Abyssu (menu → *Ukončit*), přepiš složku a znov
 Konektor a `Abyssa.exe` musí být ze stejné verze. Nastavení a questy zůstanou v `%LOCALAPPDATA%\Gothelper`.
 
 ### Odinstalace
-1. V Abysse vypni konektor a Abyssu ukonči.
-2. `claude mcp remove --scope local gothelper` (pokud jsi instaloval s `--global`, použij `--scope user`).
-3. V `.claude/settings.local.json` (u `--global` v `~/.claude/settings.json`) smaž položky hooků s `.gothelper/connect.py`.
-   Instalátor si původní soubor zálohoval vedle.
-4. Odeber pouze stavový řádek od Abyssy, pokud ho instalátor přidal. Obnov případné zálohy původních
-   příkazů z `~/.gothelper/skill-backups`. Vlastní příkazy a nastavení ponech.
-5. Sdílené soubory v `~/.gothelper` a `%LOCALAPPDATA%\Gothelper` odstraň teprve po záloze a ověření,
+1. Ve složce projektu spusť `python3 ~/.gothelper/connect.py uninstall` (u instalace s `--global` přidej `--global`).
+   Odebere jen hooky, stavový řádek a záznam MCP od Gothelperu, ostatní nastavení nechá.
+2. Ukonči Abyssu a smaž její složku. Zálohy původních příkazů jsou v `~/.gothelper/skill-backups`.
+3. Sdílené soubory v `~/.gothelper` a `%LOCALAPPDATA%\Gothelper` odstraň až po záloze a ověření,
    že je žádný další projekt nepoužívá. Obsahují i questy a případnou databázi.
 
 ## Co Abyssa čte, zapisuje a posílá
 - Ve WSL lze zapnout [SQLite](sqlite-koordinator.md). Ukládá i zadání čekajících workerů a jejich výsledky.
   Uložené projektové poznámky může předávat do kontextu Claude. Pro pilot ji nech vypnutou.
-- Ovládání plochy je volitelné. Plný režim umožňuje akce i v oknech na pozadí. Viz [rychlý start](../START-HERE.md).
+- Ovládání plochy je volitelné. Plný režim umožňuje akce i v oknech na pozadí. Viz [rychlý start](../START-HERE.cs.md).
 - **Hooky Claude Code** (oficiální rozhraní) jí hlásí, co session dělají. Konektor si zapisuje stav do
   `%LOCALAPPDATA%\Gothelper\bridge`.
 - **Nový úkol v pultu** (rozdělení textu na úkoly) a volitelné **shrnutí odpovědí** (zapíná se souborem `pult-haiku`) volají

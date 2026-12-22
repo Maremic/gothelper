@@ -96,7 +96,7 @@ partial class Abyssa {
     void SaveLayoutDialog() {
         var dialog=new Window { Title="Abyssa · Uložit rozložení oken",Width=420,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterScreen,Topmost=true };
         var panel=new StackPanel { Margin=new Thickness(14) };
-        panel.Children.Add(new TextBlock { Text="Název rozložení (např. Práce, Večer, Jeden monitor):",TextWrapping=TextWrapping.Wrap });
+        panel.Children.Add(new TextBlock { Text=T("Název rozložení (např. Práce, Večer, Jeden monitor):"),TextWrapping=TextWrapping.Wrap });
         var name=new TextBox { Text=DateTime.Now.ToString("d. M. H.mm"),Margin=new Thickness(0,6,0,10),Padding=new Thickness(3,2,3,2) };
         panel.Children.Add(name);
         var save=new Button { Content="Uložit",IsDefault=true,Padding=new Thickness(10,4,10,4),HorizontalAlignment=HorizontalAlignment.Right };

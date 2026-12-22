@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import premium_art
 
 FIXED = {
-    "README.md", "ASSETS.md", "START-HERE.md", "windows/ART-CREDITS.txt", "LICENSE", "NOTICE", "LICENSE-ART.md",
+    "README.md", "ASSETS.md", "START-HERE.md", "START-HERE.cs.md", "windows/ART-CREDITS.txt", "LICENSE", "NOTICE", "LICENSE-ART.md",
     "docs/instalace.md", "docs/prvni-nastaveni.md", "docs/sqlite-koordinator.md",
     "connector/README.md", "connector/connect.py", "connector/worker_store.py",
     "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md",
@@ -32,6 +32,7 @@ FIXED = {
 MEDIA = re.compile(
     r"windows/[\w-]+\.(?:png|ico|wav)|windows/player\.js|"
     r"windows/terminal/[\w-]+\.(?:html|js|css|conf|txt)|"
+    r"windows/webovy-pult/[\w-]+\.(?:html|js|css|png|webmanifest)|"
     r"(?:windows|connector)/lang/(?:[\w-]+/)*[\w-]+\.txt|"
     r"skins/[\w-]+/(?:[\w-]+/)*(?:[\w-]+\.(?:png|jpg|webp|wav)|skin\.txt)|"
     r"wallpapers/[\w-]+/(?:single|dual)\.jpg|"
@@ -107,7 +108,7 @@ def build(root, label, premium=None):
     files = selection(tracked)
     extra = premium_selection(premium) if premium is not None else []
     if git("diff","--name-only","HEAD","--","windows","connector","skins","wallpapers","docs",
-           "README.md","ASSETS.md","START-HERE.md","LICENSE","NOTICE").strip():
+           "README.md","ASSETS.md","START-HERE.md","START-HERE.cs.md","LICENSE","NOTICE").strip():
         raise ValueError("Package inputs must match HEAD")
     archive = root / ("Gothelper-" + label + ("-official" if premium is not None else "") + ".zip")
     with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:

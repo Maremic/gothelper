@@ -1,54 +1,72 @@
-# Abyssa pro kolegy
+**English** · [Čeština](START-HERE.cs.md)
 
-Abyssa ukazuje, které relace Claude Code pracují a které čekají na tebe. Pro první zkoušku stačí Windows a jedna testovací složka. Použij vlastní účet. Neposílej ostatním své nastavení, přihlašovací údaje ani databázi.
+# Start here
 
-## 1. Spusť postavu
+Gothelper shows which of your Claude Code sessions are working and which are waiting for you. This is an **early alpha**: expect rough edges, and try it in a test folder first. The application is not code-signed, so Windows SmartScreen may warn you.
 
-Stáhni ZIP z důvěryhodného sestavení. Pokud máš z GitHub Actions vnější archiv `abyssa-zip.zip`, nejprve ho rozbal. Uvnitř najdeš vlastní `Gothelper-….zip` a soubor `.sha256`. V PowerShellu v této složce spusť následující příkaz pro konkrétní ZIP.
+You need Windows 10 or 11. For the Claude Code part you also need the Claude Code CLI and Python 3.8+, both in the same place (WSL or Windows). WSL with tmux is the best-tested setup.
 
-```powershell
-Get-FileHash -Algorithm SHA256 -Path .\Gothelper-pilot-ABC.zip
-```
+## 1. Start the character
 
-Nahraď ukázkový název skutečným. Porovnej celý výsledek s prvním údajem v odpovídajícím souboru `.sha256`. Kontrolní součet odhalí poškození při přenosu. Při neshodě nebo varování firemní ochrany se obrať na správce.
+1. Download `Gothelper-<version>.zip` and the matching `.sha256` file from [Releases](https://github.com/Maremic/gothelper/releases).
+2. Check the download in PowerShell and compare the result with the first value in the `.sha256` file:
 
-Rozbal ZIP do nové složky. Tento návod počítá s cestou `C:\Programy\Abyssa\windows\Abyssa.exe`. Spusť ji a vyber si oslovení. Přes nabídku u hodin můžeš přepnout na technický vzhled bez postavy. Pro práci bez Claude Code tady můžeš skončit.
+   ```powershell
+   Get-FileHash -Algorithm SHA256 -Path .\Gothelper-<version>.zip
+   ```
 
-## 2. Vyzkoušej pult s Claude Code
+3. Unpack the ZIP into `C:\Programs`, so that you get `C:\Programs\Abyssa\windows\Abyssa.exe`, and run that file. If you unpack elsewhere, adjust the paths below.
+4. Enter the name Gothelper should call you. The language follows Windows (Czech or English); change it from the icon next to the clock: *Appearance → Jazyk / Language*. The same menu has a technical look without a character.
 
-Pro pilot doporučujeme čerstvý profil bez jiné instalace Abyssy. Konektor i při místní instalaci aktualizuje sdílené soubory v `~/.gothelper`. Nejdřív zálohuj případnou starší instalaci a nastavení. Pokud už Abyssu používáš v práci, testuj v odděleném uživatelském profilu.
+You can stop here if you do not use Claude Code.
 
-Zapni v nabídce Vzhled místní konektor pro Claude Code. Ovládání plochy a sdílení v síti ponech vypnuté. V terminálu WSL otevři **prázdnou testovací složku** a spusť:
+## 2. Connect Claude Code
+
+1. In the menu open *Appearance* and turn on the local connector for Claude Code. Leave desktop control and team sharing off.
+2. Open a terminal in an **empty test folder** and run:
+
+   ```bash
+   # WSL
+   python3 /mnt/c/Programs/Abyssa/connector/connect.py install --bez-skills
+   # Windows
+   py -3 C:\Programs\Abyssa\connector\connect.py install --bez-skills
+   ```
+
+   This adds an MCP server, hooks and possibly a status line for this folder only. `--bez-skills` ("without skills") leaves your shared Claude skills alone.
+3. Start a new Claude Code session in that folder. `/mcp` should list `gothelper`, `/hooks` should show entries with `connect.py`.
+4. Ask Claude: "Reply only with the word done. Do not use any tools." The session should appear on the desk and turn to finished. Send a second short message straight from the desk and check that it arrives.
+5. If something does not work, run `python3 ~/.gothelper/connect.py doctor` (its output is in Czech for now).
+
+Good to know:
+
+- Claude receives your project context, including quests and notes you allow, and uses your plan or credits.
+- The desk keeps its state in plain files. SQLite storage is optional and experimental; leave it off for a first try.
+- Add the coordinator and the guided setup later by repeating the installation without `--bez-skills`. Existing skills with the same name are backed up to `~/.gothelper/skill-backups`.
+
+## 3. Update
+
+Quit Gothelper from its menu, replace the folder with the new version and run `connect.py install` again. The application and the connector must be the same version. Settings and quests stay in `%LOCALAPPDATA%\Gothelper`.
+
+## 4. Uninstall
+
+Closing the window does not remove the hooks. In the folder where you installed the connector run:
 
 ```bash
-python3 /mnt/c/Programy/Abyssa/connector/connect.py install --bez-skills
+# WSL
+python3 ~/.gothelper/connect.py uninstall
+# Windows
+py -3 "$HOME\.gothelper\connect.py" uninstall
 ```
 
-Ve Windows použij v testovací složce `py -3 C:\Programy\Abyssa\connector\connect.py install --bez-skills`. Instalace přidá místní MCP a hooky pro tento projekt a může doplnit stavový řádek. S přepínačem `--bez-skills` nechá společné příkazy beze změny.
+Add `--global` if you installed it with `--global`. The command removes only Gothelper's own hooks, status line and MCP entry. Then quit Gothelper and delete its folder. Your data stays in `~/.gothelper` and `%LOCALAPPDATA%\Gothelper` until you delete it yourself; quests are stored there too.
 
-**Doporučeno pro pilot: zapni rovnou SQLite** (ve WSL, hned po instalaci, dokud neběží žádná relace Claude Code ani pult). Stav pultu, workerů a rezervací se pak drží v jedné databázi místo textových souborů a přežije restart WSL. Každý kolega má vlastní databázi, nic se nesdílí.
+## Known limitations of the alpha
 
-```bash
-python3 ~/.gothelper/connect.py db-init
-python3 ~/.gothelper/connect.py db-status
-```
+- Most of the documentation, the guided setup and the instructions Claude receives are in Czech. Some less common texts in the application are too.
+- Part of the integration relies on unofficial behaviour of Claude Code, so an update of Claude Code can break it.
+- The built-in terminal, background workers and the web panel need WSL.
+- The package is not code-signed and does not update itself.
 
-`db-status` má skončit výsledkem kontroly `ok`. Když `db-init` skončí chybou, pošli správci její text a pokračuj bez SQLite – původní režim dál funguje. Podrobnosti a obnova: [SQLite pro koordinátor](docs/sqlite-koordinator.md).
+## Feedback
 
-1. Otevři v téže složce novou relaci Claude Code. V `/mcp` hledej gothelper, v `/hooks` connect.py.
-2. Zadej „Odpověz pouze slovem hotovo. Nepoužívej nástroje.“ Ověř v pultu dokončení a pošli druhou krátkou zprávu přímo z pultu. Zkontroluj, že dorazila do správné relace.
-3. Ukonči relaci a ověř, že v pultu nezůstala aktivní. Když něco selže, ve WSL spusť `python3 ~/.gothelper/connect.py doctor`. Zprávu si před sdílením projdi.
-
-Claude může spotřebovat kredity a přijímá kontext projektu, včetně povolených poznámek a questů. Podrobnosti najdeš v [instalaci a soukromí](docs/instalace.md).
-
-## 3. Další možnosti
-
-- Pro průvodce a koordinátor zopakuj instalaci bez `--bez-skills`. Přidá sdílené příkazy do `~/.claude/skills`. Odlišné stejnojmenné soubory SKILL.md nejdřív zazálohuje do `~/.gothelper/skill-backups`. Poté v nové relaci použij `/gothelper-nastaveni` nebo `/koordinator`.
-- Máš-li už starší instalaci Abyssy, před `db-init` postupuj podle [SQLite pro koordinátor](docs/sqlite-koordinator.md) (záloha, zastavení starých procesů).
-- V režimu plného ovládání může Claude pracovat i s jinými okny bez ručního předání každého z nich. Výchozí nouzová zkratka Win+Alt+X přepíná na čtení. Před případným použitím ověř její funkci v testovacím okně.
-
-## Zpětná vazba a ukončení
-
-Pro stručnou místní kontrolu spusť ve WSL `python3 ~/.gothelper/connect.py pilot-report` nebo ve Windows v PowerShellu `py -3 "$HOME/.gothelper/connect.py" pilot-report`. Výpis uvádí platformu, verzi Pythonu, dostupnost příkazu claude, stav mostu, úložiště a přítomnost souborů. Nic neodesílá. Při zkoušce bez sdílených příkazů je `coordinator_skill: false` v pořádku. Výpis neověřuje přihlášení ani funkčnost hooků.
-
-Pošli správci verzi z BUILD.txt, Windows nebo WSL, krok, očekávaný výsledek a co se stalo. Vynech přepisy chatu, cesty s osobními údaji, zdrojový kód, klíče a obsah obrazovky. Při odinstalaci postupuj podle [návodu](docs/instalace.md#odinstalace). Samotné zavření okna neodstraní hooky.
+[Open an issue](https://github.com/Maremic/gothelper/issues) with the version from `BUILD.txt`, Windows or WSL, the step, what you expected and what happened. `python3 ~/.gothelper/connect.py pilot-report` prints a short local summary and sends nothing. Leave out session transcripts, personal paths, source code, keys and screenshots with private content. Report security problems privately, see [SECURITY.md](https://github.com/Maremic/gothelper/blob/main/SECURITY.md).
