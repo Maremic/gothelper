@@ -148,7 +148,7 @@ Prázdnou odpověď neposílám.	I don't send an empty reply.
 Odesláno.	Sent.
 Neodešlo se: *	Not sent: *
 Nový mail jde poslat jen v režimu odesílání (komunikace.txt: mode = send).	A new e-mail can only be sent in sending mode (komunikace.txt: mode = send).
-Žádná přihlášená schránka Gmail v Komunikaci (sources = gmail nebo gmail:<účet>).	No Gmail mailbox is signed in under Messages (sources = gmail or gmail:<account>).
+Žádná přihlášená schránka v Komunikaci (sources = gmail:<účet> nebo imap:<účet>).	No mailbox is signed in under Messages (sources = gmail:<account> or imap:<account>).
 Vyplň Komu, Předmět a text.	Fill in To, Subject and the text.
 Odeslat tento mail?\nSchránka: 	Send this e-mail?\nMailbox: 
 Pult přes celý hlavní monitor, terminály na druhém (vypnutí vrátí pult na místo)	Desk across the whole main monitor, terminals on the second one (turning it off puts the desk back)

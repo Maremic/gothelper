@@ -6293,11 +6293,11 @@ TOOLS = [
          "options": {"type": "array", "items": {"type": "string", "minLength": 1, "maxLength": 40}, "minItems": 2, "maxItems": 4},
          "timeout_minutes": {"type": "integer", "minimum": 1, "maximum": 60}},
          "required": ["question", "options"], "additionalProperties": False}},
-    {"name": "mail_search", "description": "Search the user's Gmail mailboxes connected in Abyssa's Komunikace (several accounts, "
-                                                 "e.g. personal and company). account = gmail:<name>, <name>, the mailbox's e-mail or one "
+    {"name": "mail_search", "description": "Search the user's mailboxes connected in Abyssa's Komunikace (Gmail and IMAP, several accounts, "
+                                                 "e.g. personal and company). account = gmail:<name>, imap:<name>, <name>, the mailbox's e-mail or one "
                                                  "of its send-as addresses (an alias resolves to its mailbox); omit when only one mailbox is "
                                                  "enabled. query = Gmail search syntax (from:, to:, subject:, newer_than:7d, is:unread, "
-                                                 "in:sent, \"exact phrase\"). Returns id, date, from, to, subject, snippet per message; read "
+                                                 "in:sent, \"exact phrase\"; IMAP mailboxes take the same syntax without OR and brackets). Returns id, date, from, to, subject, snippet per message; read "
                                                  "one with mcp__gothelper__mail_read. Read-only, marks nothing as read. Needs mode read or send in "
                                                  "komunikace.txt.",
      "inputSchema": {"type": "object", "properties": {
@@ -6305,16 +6305,16 @@ TOOLS = [
          "query": {"type": "string", "maxLength": 500},
          "limit": {"type": "integer", "minimum": 1, "maximum": 25}},
          "required": ["query"], "additionalProperties": False}},
-    {"name": "mail_read", "description": "Read the whole Gmail thread containing message id (from mcp__gothelper__mail_search), oldest "
+    {"name": "mail_read", "description": "Read the whole mail thread containing message id (from mcp__gothelper__mail_search), oldest "
                                                "first: from, to, cc, date, subject, plain text, attachment names, and a link to open "
-                                               "it in Gmail. Same account as the search. Read-only. To answer in that thread, call "
+                                               "it in webmail. Same account as the search. Read-only. To answer in that thread, call "
                                                "mcp__gothelper__mail_new with reply_to = the id of the message you answer.",
      "inputSchema": {"type": "object", "properties": {
          "account": {"type": "string", "maxLength": 120},
          "id": {"type": "string", "minLength": 6, "maxLength": 32}},
          "required": ["id"], "additionalProperties": False}},
     {"name": "mail_new", "description": "Propose an e-mail (new thread, or with reply_to a reply into an existing thread) from "
-                                              "the user's Gmail in Abyssa's Komunikace (source gmail or gmail:<account> as in "
+                                              "the user's mailbox in Abyssa's Komunikace (source gmail:<account> or imap:<account> as in "
                                               "komunikace.txt, or the mailbox's e-mail / send-as address: an alias such as a company "
                                               "address is then used as From). reply_to = message id from mcp__gothelper__mail_search/read; the "
                                               "subject then defaults to Re: <original>. You cannot send it: "
@@ -6768,7 +6768,7 @@ def mail_new(root, args, state, request_id):
         args = dict(args)
         source = str(args.get("source") or "").strip().lower()
         # Schránka i podle adresy (17. 12. 2026): firemní adresa = alias gmailového účtu → zdroj + From.
-        if "@" in source or source.partition(":")[0] != "gmail":
+        if not messages.is_mail(source):
             args["source"], sender = messages.mailbox(values, source)
             if sender:
                 args["from"] = sender
