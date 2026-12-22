@@ -15,6 +15,7 @@ Nevím, ve kterém Linuxu (WSL) Clauda spustit – vyber složku přes \\wsl.loc
 Odklápím session do okna Windows Terminalu – na stole zůstává taky.	Opening the session in a Windows Terminal window – it stays on the desk too.
 Session v tmuxu se nespustila*	The tmux session did not start*
 Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.	Starting the session in the built-in terminal – it appears on the desk once it responds.
+Spouštím session ve vestavěném terminálu – uvidíš ji na stole, až otevřeš pult.	Starting the session in the built-in terminal – you will see it on the desk when you open the panel.
 Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.	A new session is ready in the built-in terminal – click its scroll to put it on the desk.
 Připravuji terminál (WebView2)…	Preparing the terminal (WebView2)…
 Vestavěný terminál (zkouška)…	Built-in terminal (trial)…

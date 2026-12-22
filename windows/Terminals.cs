@@ -274,11 +274,18 @@ partial class Abyssa {
     // se ozve první zprávou (connect.py zapíše její panel, Sessions.cs DeskPullNew). tmux drží session naživu i bez okna.
     // Jen když ji je kde ukázat: velín s vestavěným terminálem na stole (stul-terminal = vestaveny); jinak by session
     // běžela neviditelně, a tak se otevře postaru okno. Rozmístit rozložení (spread=false) chce okna, tmux nebere.
+    // Rozhoduje nastavení, ne to, jestli je pult zrovna otevřený: zavřený nebo složený pult (třeba hned po přeinstalaci)
+    // dřív potichu pouštěl okna na plochu. Session teď počká na svitku a na stole je, jakmile pult otevřeš.
     // Vrací false = nejde, volající otevře okno.
     readonly Dictionary<string,double> deskPending=new Dictionary<string,double>();   // panel tmuxu (%12) → kdy se session spustila
     // Výchozí je tmux (uživatel 15. 12. 2026: „default bych dal tmux“); okno Windows Terminalu zůstává jako volba nove-session = okno.
     bool NewSessionsInTmux {
-        get { return VelinSetting("nove-session","tmux")=="tmux" && VelinSetting("stul-terminal","okno")=="vestaveny" && DeskAvailable; }
+        get { return SessionGoesToTmux(VelinOn,VelinSetting("nove-session","tmux"),VelinSetting("stul-terminal","okno"),
+            ColumnsFit(VelinSetting("sloupce","ano"),SystemParameters.WorkArea.Width,VelinNumber("svitky",340),VelinNumber("panely",380))); }
+    }
+    // Samostatně kvůli testu (tests/stul_shoda_check.py).
+    internal static bool SessionGoesToTmux(bool velin,string newSession,string deskTerminal,bool columnsFit) {
+        return velin && newSession=="tmux" && deskTerminal=="vestaveny" && columnsFit;
     }
     bool OpenClaudeInTmux(string distro,string cwd,string title,string command,bool pull=true) {
         if(!NewSessionsInTmux) return false;
@@ -300,7 +307,8 @@ partial class Abyssa {
             if(!SafeArg(pane,"^%[0-9]+$")) { Say("Session v tmuxu se nespustila"+(error.Length>0?": "+error:"")+" – otevírám okno.");return false; }
             if(!pull) return true;
             deskPending[pane]=Now;
-            Say("Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.");
+            Say(DeskAvailable?"Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.":
+                "Spouštím session ve vestavěném terminálu – uvidíš ji na stole, až otevřeš pult.");
             return true;
         } catch(System.ComponentModel.Win32Exception) { return false; }
     }
@@ -312,6 +320,7 @@ partial class Abyssa {
     void DeskPullNew(string key,SessionInfo info) {
         if(deskPending.Count==0) return;
         foreach(var old in deskPending.Where(p => Now-p.Value>180).Select(p => p.Key).ToList()) deskPending.Remove(old);
+        if(!DeskAvailable) return;   // pult je zavřený: počkat, až bude stůl (do 3 minut, pak klik na svitek)
         if(info.TmuxPane.Length==0 || !deskPending.ContainsKey(info.TmuxPane)) return;
         deskPending.Remove(info.TmuxPane);
         PultRow busy;

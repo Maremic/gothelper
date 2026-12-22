@@ -18,6 +18,7 @@ stul-terminal = vestaveny
 Od té chvíle:
 - **Nový Claude, Navázat, Převzít a nový úkol z pultu** spustí session v tmuxu Abyssy a ta sama přijde na stůl,
   jakmile se ozve. Řídí to řádek `nove-session = tmux` (výchozí); `nove-session = okno` = postaru nové okno Windows Terminalu.
+- Platí to i se zavřeným nebo složeným pultem: session počká na svitku a na stole ji uvidíš, až pult otevřeš.
 - **Navázat** v tmuxu nečistí staré okno (`/clear`), ale otevře novou session na stůl.
 - Když na stole leží session, která na tebe čeká (otázka, povolení) nebo do které právě píšeš, nová session ji
   nepřebije – postava řekne, že je připravená, a na stůl ji dáš klikem na její svitek.
