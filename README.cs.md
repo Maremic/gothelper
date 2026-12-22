@@ -60,7 +60,7 @@ Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHE
 ## Instalace
 
 1. Aplikace: stáhni ZIP z **Releases**, je-li vydaný, a rozbal ho, nebo naklonuj repozitář ve Windows (`git clone https://github.com/Maremic/gothelper.git`) a spusť `windows\Spustit.cmd` (přeloží `windows\Abyssa.exe` a spustí ho). Sestavení není podepsané.
-2. V nabídce ikony u hodin zapni v oddílu *Vzhled* místní konektor pro Claude Code.
+2. Zadej jméno; pak se otevře průvodce (i v nabídce u hodin: *Nástroje → První nastavení a připojení…*). Zapni v něm místní konektor pro Claude Code.
 3. V terminálu **svého projektu** nainstaluj konektor (cestu uprav):
 
    ```bash

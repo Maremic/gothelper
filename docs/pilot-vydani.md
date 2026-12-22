@@ -14,3 +14,11 @@
 - Projít také historii před případným otevřením repa. Seznam povolených cest v ZIPu nekontroluje citlivé údaje uvnitř povolených souborů. Zkontrolovat texty, ukázkové cesty, obrázky a případné neveřejné odkazy.
 - Vyzkoušet sestavení, čistou instalaci, aktualizaci i návrat na předchozí verzi na Windows. Ověřit vypnuté síťové sdílení a desktop, přechod do čtení nouzovou zkratkou, čitelnost menu a dostupnost návodů. Rozhodnout o podepisování EXE.
 - Doplnit anglický návod a ověřené screenshoty bez osobních údajů. Zveřejnit seznam testovaných verzí a známých omezení. Tag v* spouští veřejný postup vydání na GitHubu podle viditelnosti repozitáře.
+
+## Zkouška každodenní práce
+
+- [ ] Ve dvou projektech a dvou účtech ověřit oddělení souhrnů. Bez OTel zkontrolovat hodnotu null. Nevkládat skutečné zákaznické údaje.
+- [ ] Zapnout nabídky v Academy. V jedné testovací úloze vyvolat třikrát chybu téhož nástroje. Během práce se karta nesmí zobrazit. Po skončení ji přeskočit. Ověřit, že nedošlo k žádnému odeslání ani opakované kartě.
+- [ ] Otevřít kartu u jiné testovací složky. Ověřit chování s rozepsanou odpovědí a po přepnutí session. Prohlédnout zadání před vložením. Volbu vysvětlení vyzkoušet ve dvou úrovních.
+- [ ] Procvičit téma, změnit verzi balíčku v testovací kopii a zkontrolovat oddělení staré lekce v Grimoáru.
+- [ ] Koordinátorovi odevzdat neúspěšný výsledek a otevřenou otázku. Ověřit, že worker-review vrátí obě příčiny a následník dál čeká. Změnit pracovní kopii po kontrole a ověřit opětovné zařazení.

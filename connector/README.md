@@ -1,6 +1,6 @@
 # Abyssa a Claude Code
 
-V Gothelperu otevři Vzhled a zapni **Místní konektor pro Claude Code**. Potřebuješ Python 3.8+ a Claude Code CLI. Gothelper běží ve Windows. Claude Code může běžet přímo ve Windows nebo ve WSL s povoleným Windows interopem a připojeným diskem C:.
+V Abysse otevři **Nástroje → První nastavení a připojení…** a zapni **Místní konektor pro Claude Code**. Potřebuješ Python 3.8+ a Claude Code CLI. Gothelper běží ve Windows. Claude Code může běžet přímo ve Windows nebo ve WSL s povoleným Windows interopem a připojeným diskem C:.
 
 V terminálu **pracovního projektu** spusť instalační příkaz s cestou k rozbalenému ZIPu:
 
@@ -34,7 +34,7 @@ Instalátor zkopíruje adaptér do `~/.gothelper`, přidá místní MCP server p
   Po aktualizaci aplikace a konektoru zkus v Claude Code „Najdi okno Poznámkového bloku přes mcp__gothelper__windows, přečti jeho prvky přes mcp__gothelper__window_inspect a vypiš dostupná tlačítka. Okno nepřepínej.“ Uzel má index, rodiče (-1 pro kořen), typ, příznak povolení a viditelnosti mimo obraz. U tlačítek, odkazů, záložek, přepínačů, zaškrtávacích polí a položek menu může mít název. Hodnoty vstupních polí se nečtou. Názvy se předávají modelu a mohou obsahovat osobní údaje. Snímek nemusí pokrýt celou aplikaci, zejména u více procesů.
 * Po třech minutách bez vstupu z klávesnice nebo myši zobrazená Abyssa usíná. Dokončovací karta zůstává až do potvrzení. Záznamy opuštěných běhů vyprší po 12 hodinách bez události.
 
-Konektor vypneš ve Vzhledu. Pro odebrání z projektu spusť `claude mcp remove --scope local gothelper` a v `.claude/settings.local.json` odstraň pouze položky hooků s příkazem obsahujícím `.gothelper/connect.py`.
+Konektor vypneš přes **Nástroje → První nastavení a připojení…**. Pro odebrání z projektu spusť `claude mcp remove --scope local gothelper` a v `.claude/settings.local.json` odstraň pouze položky hooků s příkazem obsahujícím `.gothelper/connect.py`.
 
 ### D4 – klik a psaní v jakémkoli okně, nouzová zkratka
 

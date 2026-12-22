@@ -262,12 +262,12 @@ partial class Abyssa {
     }
     void OpenConnectorWindow(string args,string title,string say) {
         string distro=RouteDistro();
-        if(!SafeArg(distro,"^[A-Za-z0-9._-]+$")) { Say("Nevím, ve kterém Linuxu (WSL) běží Claude – spusť nejdřív aspoň jednu session.");return; }
+        if(!SafeArg(distro,"^[A-Za-z0-9._-]+$")) { ClaudeSetupProblem("Přidat účet slouží pro další přihlášení. Nejdřív připoj první projekt ve WSL a pošli zprávu.");return; }
         try {
             Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \""+title+"\" wsl.exe -d "+distro+
                 " -- bash -lc \"python3 ~/.gothelper/connect.py "+args+"\"") { UseShellExecute=true });
             nextAccountsRefresh=0;
             Say(say);
-        } catch(System.ComponentModel.Win32Exception ex) { Say("Nepodařilo se otevřít Windows Terminal: "+ex.Message); }
+        } catch(System.ComponentModel.Win32Exception ex) { ClaudeSetupProblem("Nepodařilo se otevřít Windows Terminal. "+ex.Message); }
     }
 }

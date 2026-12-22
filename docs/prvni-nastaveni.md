@@ -4,7 +4,26 @@ Abyssu máš nainstalovanou (README, oddíl Instalace) a chceš, aby ti Claude o
 otevíral pull requesty nebo kontroloval web. K tomu potřebuje **konektory** (doplňky, kterými sáhne do jiných služeb). Je jich
 hodně a každý se zapojuje jinak. Proto to s tebou projde Claude sám.
 
-## Jak to spustit
+## Nejdřív připoj Claude Code
+
+Pravým tlačítkem na ikonu u hodin otevři **Nástroje → První nastavení a připojení…**. Průvodce funguje i bez nainstalovaných příkazů pro Clauda. Zapni místní konektor a nech Abyssu běžet. Instalaci spusť tam, kde máš příkaz `claude`, ve složce projektu. Otevři v ní novou relaci a pošli přesně zprávu z průvodce. Příjem hooku poznáš podle názvu složky. Připojení MCP ověř samostatně přes `/mcp`, hooky přes `/hooks`.
+
+### Najít Clauda v počítači
+
+Tlačítko spustí kontrolu na pozadí. Ve Windows hledá `claude.exe` nebo `claude.cmd` v PATH. Může spustit uživatelské distribuce WSL a jejich přihlašovací Bash. Přes místní Docker ve Windows a v jednotlivých distribucích zkontroluje příkaz v prvních 20 běžících kontejnerech na připojení. Používej u důvěryhodných prostředí. Kontrola může skončit po 25 sekundách. Nepřihlašuje tě ke službám ani neinstaluje konektor.
+
+Kliknutím na výsledek zobrazíš postup pro vybrané prostředí. Docker může běžet i uvnitř WSL. Pokud kontejner nemá `sh`, používá jiného uživatele nebo máš vlastní cestu k Dockeru, použij ruční výběr. Nalezení příkazu samo nepotvrzuje přihlášení ani spojení s Abyssou.
+
+- **WSL** používá pro Nového Clauda Windows Terminal a Bash. U složky na ploše má přednost distribuce zvolená ve výsledcích. Tlačítkem **Vrátit automatický výběr WSL** vrátíš výběr podle historie, bez ní se zkusí výchozí distribuce. Jinou vyber přes Linux v Průzkumníku. Ověř příkaz `bash -lc 'command -v claude'` ve stejné distribuci.
+- **Windows** vyžaduje ruční spuštění přes PowerShell.
+- **Docker** zvol, pokud je Claude až uvnitř kontejneru. Používej jen důvěryhodný kontejner, protože získá přístup ke zprávám a požadavkům místního konektoru. Propoj pouze složku `connector` z balíčku do `/abyssa/connector` pro čtení a `%LOCALAPPDATA%\Gothelper\bridge` do `/abyssa/data/bridge` pro čtení a zápis. V kontejneru nastav `GOTHELPER_BRIDGE_DIR=/abyssa/data/bridge` pro instalaci i běh. Ověř, že se v připojené složce obnovuje `status.txt`. Použij stejného uživatele s trvalým domovským adresářem a zapisovatelným `/abyssa/data`. Novou session spusť ručně uvnitř kontejneru. Předávání oken, čtení přepisů a funkce vyžadující WSL tu nejsou zaručené.
+
+Po testu lze zapnout postupné nabídky. První přijde nejdřív za 20 minut, až Claude nebude pracovat a bude vidět aktivita relace. Jednotlivé služby můžeš otevřít i hned z rozbalovací nabídky. Abyssa připraví zadání pro Clauda. Přihlášení a souhlas zůstávají na tobě. Uložené pořadí nabídek neříká, jestli je služba propojená. Vypnutí nabídek neruší existující připojení.
+
+## Volitelný průvodce uvnitř Clauda
+
+Při instalaci s `--bez-skills` jsou následující kroky dostupné jen tehdy, pokud už máš příkaz nainstalovaný. Pro jeho přidání spusť stejnou instalaci bez tohoto přepínače. Změní i sdílené příkazy v `~/.claude/skills`.
+
 1. Otevři novou session Claude Code ve svém projektu.
 2. Napiš `/gothelper-nastaveni`.
 3. Odpovídej na otázky. Zabere to 15–30 minut podle toho, kolik konektorů budeš chtít. Kdykoli můžeš přestat.

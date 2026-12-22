@@ -161,6 +161,26 @@ class WorkerResults(unittest.TestCase):
         with patch("builtins.print"):
             c.verify_result(self.root, "aa", self.sha)
 
+    def test_review_queue_no_execution_or_approval(self):
+        self.submit(evidence="private test output")
+        self.poll()
+        item, = c.review_workers(self.root)
+        self.assertEqual(item["waiting"],["bb"])
+        self.assertEqual(item["action"],"review")
+        self.assertNotIn("private",str(item))
+        self.assertEqual(self.poll(),"čeká")
+        self.verify()
+        self.assertEqual(c.review_workers(self.root),[])
+        (self.repo/"uncommitted").write_text("x")
+        self.assertIn("head_or_worktree_changed",c.review_workers(self.root)[0]["issues"])
+
+    def test_review_queue_failed(self):
+        self.submit(tests="failed",questions=["private question"])
+        self.poll()
+        item, = c.review_workers(self.root)
+        self.assertEqual(item["issues"],["questions","tests_failed"])
+        self.assertNotIn("private",str(item))
+
     def test_review_status_is_session_specific(self):
         self.assertEqual(c.review_status(self.root, "unknown"), "")
         self.assertIn("Bez strukturovaného", c.review_status(self.root, self.key))

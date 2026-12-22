@@ -25,7 +25,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
    Sestavení není podepsané. Při varování se obrať na správce.
 3. Abyssa se zeptá, **jak tě má oslovovat**. Tohle jméno uvidí Claude ve zprávách z pultu. Změníš ho v menu → *Claude a svitky
    → Jak tě oslovuji…*
-4. V menu Abyssy (pravý klik na ikonu v oznamovací oblasti) → *Vzhled* zapni **Místní konektor pro Claude Code**.
+4. V menu Abyssy (pravý klik na ikonu v oznamovací oblasti) → *Nástroje → První nastavení a připojení…* zapni **Místní konektor pro Claude Code**.
 5. V terminálu **svého projektu** spusť (cestu uprav podle toho, kam jsi ZIP rozbalil):
    ```bash
    # WSL

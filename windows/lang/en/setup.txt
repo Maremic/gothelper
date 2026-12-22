@@ -1,0 +1,63 @@
+# Průvodce prvním nastavením (Profile.cs, Terminals.cs). Formát: windows/Lang.cs.
+První nastavení a připojení…	First setup and connections…
+Abyssa · První nastavení a připojení	Abyssa · First setup and connections
+Otevřít první nastavení a připojení?	Open first setup and connections?
+Nový Claude	New Claude
+Ukázat	Show
+Přeskočit	Skip
+Už nenabízet	Don't offer again
+Později	Later
+Vypnout další nabídky	Turn off further suggestions
+Dokončit nabídky	Finish suggestions
+Příště nabídnout: {0}	Suggest next time: {0}
+Kopírovat	Copy
+Zkopírováno	Copied
+Stiskni Ctrl+C	Press Ctrl+C
+kalendář	calendar
+pošta	e-mail
+prohlížeč	browser
+přečíst stav vybraného pull requestu	read the state of a chosen pull request
+najít příští schůzku	find your next meeting
+najít předmět jedné vybrané zprávy	find the subject of one chosen message
+ověřit nadpis na testovací stránce	check the heading on a test page
+Chceš {0}?	Would you like Claude to {0}?
+Chceš připojit: {0}? Claude by pak mohl {1}.	Connect {0}? Claude could then {1}.
+Zkopíruj zadání do připojeného Clauda. Přihlášení proveď přímo u služby. Hesla ani tokeny do chatu neposílej.	Copy the request into your connected Claude. Sign in directly with the service. Never send passwords or tokens in the chat.
+Pokračování jen posune další nabídku. Připojení ověř s Claudem.	Continuing only moves on to the next suggestion. Check the connection with Claude.
+Najít Clauda v počítači	Find Claude on this computer
+Hledat znovu	Search again
+Hledání může spustit distribuce WSL. V jejich Bashi a v běžících místních kontejnerech ověří dostupnost příkazu claude. Nic neinstaluje.	The search may start WSL distributions. It checks in their Bash and in running local containers whether the claude command is available. It installs nothing.
+Kontroluji Windows, WSL a Docker…	Checking Windows, WSL and Docker…
+Vyber nalezené prostředí výše.	Choose one of the environments found above.
+Claude se nepotvrdil. Vyber prostředí ručně, pokud ho spouštíš jiným způsobem.	Claude was not confirmed. Choose the environment by hand if you start it some other way.
+Nenašla jsem běžnou distribuci WSL.	I found no regular WSL distribution.
+ – Bash nepotvrdil příkaz claude.	 – Bash did not confirm the claude command.
+ není dostupný.	 is not available.
+Kde spouštíš příkaz claude?	Where do you run the claude command?
+Ve WSL přímo v Linuxu	In WSL, directly in Linux
+Uvnitř Docker kontejneru	Inside a Docker container
+Přímo ve Windows (PowerShell)	Directly in Windows (PowerShell)
+Konektor čte místní stav relací včetně začátku zadání. Síť ani ovládání plochy tím nezapínáš.	The connector reads the local state of sessions, including the beginning of your prompts. This does not turn on networking or desktop control.
+Otevřít pult	Open the desk
+Nabízet další propojení od GitHubu	Suggest more connections, starting with GitHub
+Zapni místní konektor.	Turn on the local connector.
+Čekám na zkušební zprávu. Pokud nedorazí, ověř v nové session /hooks (connect.py) a /mcp (gothelper).	Waiting for the test message. If it does not arrive, check /hooks (connect.py) and /mcp (gothelper) in a new session.
+Zpráva dorazila z {0}. Hook funguje. Spojení MCP ověř zvlášť přes /mcp.	The message arrived from {0}. The hook works. Check the MCP connection separately with /mcp.
+Nastavení se nepodařilo uložit.	The setting could not be saved.
+1 · Připoj projekt	1 · Connect a project
+2 · Ověř nové spojení	2 · Check the new connection
+Otevři terminál ve složce projektu, kde funguje claude a Python 3.8+. Instalace přidá místní hooky a MCP, může doplnit stavový řádek a aktualizuje sdílený ~/.gothelper. Pokud už projekt funguje, přejdi k testu.	Open a terminal in the project folder where claude and Python 3.8+ work. The installation adds local hooks and MCP, may add a status line and updates the shared ~/.gothelper. If the project already works, go on to the test.
+Chybí {0}. Rozbal celý balíček včetně složky connector.	{0} is missing. Unpack the whole package including the connector folder.
+Použij PowerShell. Novou relaci spusť ručně příkazem claude.	Use PowerShell. Start a new session by hand with the claude command.
+Pro složky Windows použije Nový Claude distribuci {0}. Otevři ji z PowerShellu a přejdi do projektu.	For Windows folders, New Claude uses the distribution {0}. Open it from PowerShell and go to your project.
+Vrátit automatický výběr WSL	Go back to choosing WSL automatically
+Použij stejnou distribuci WSL jako pro projekt. Pokud claude funguje až po docker exec, vyber Docker.	Use the same WSL distribution as for the project. If claude only works after docker exec, choose Docker.
+Po instalaci spusť ve stejné složce novou session příkazem claude a vlož do ní tuto zprávu. Samotné spuštění terminálu nestačí.	After the installation start a new session in the same folder with the claude command and paste this message into it. Just opening a terminal is not enough.
+Odpověz pouze OK bez použití nástrojů. Test Abyssy 	Reply only OK without using any tools. Abyssa test 
+Konektor je vypnutý. Otevřít nastavení? Volba Ne spustí Clauda bez pultu.	The connector is off. Open the settings? No starts Claude without the desk.
+Ověřuji složku a příkaz claude ve WSL…	Checking the folder and the claude command in WSL…
+WSL do 15 sekund neodpovědělo. Ověř distribuci pomocí wsl -l -v.	WSL did not respond within 15 seconds. Check the distribution with wsl -l -v.
+Bash ve WSL nenašel claude. Ověř PATH pro bash -lc. Pokud běží jen v Dockeru, otevři ho v kontejneru.	Bash in WSL did not find claude. Check PATH for bash -lc. If it runs only in Docker, open it in the container.
+Cestu neumím bezpečně předat terminálu. Otevři projekt ručně.	I can't pass this path to the terminal safely. Open the project by hand.
+Přidat účet slouží pro další přihlášení. Nejdřív připoj první projekt ve WSL a pošli zprávu.	Add account is for further sign-ins. First connect a project in WSL and send a message.
+Místní konektor pro Claude Code	Local connector for Claude Code
