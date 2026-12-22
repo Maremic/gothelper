@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 
 // Kontrola účtu podle projektu (windows/Accounts.cs WithProjectAccount) bez Abyssy: zápis pravidla do projekty.txt nesmí
 // ztratit názvy, písmena, barvy ani poznámky. Přeložit se zdrojáky z windows\Spustit.cmd a /main:ProjectAccountCheck.
@@ -14,6 +16,15 @@ partial class Abyssa {
         same(WithProjectAccount(added,"web",""),text+"web = web\r\n","zrušení u nového projektu");
         same(WithProjectAccount(text,"jiny",""),text,"nic nezapisovat, když pravidlo není");
         same(WithProjectAccount("","a",".claude").TrimStart(),"a = a |  |  | .claude\r\n","prázdný soubor");
+        // Nabídka jiného účtu, když je ten zvolený na limitu.
+        Func<string,double,double,ClaudeAccount> acc=(name,five,week) => new ClaudeAccount { Folder="/h/"+name,Email=name+"@x",Current=name+"@x",Five=five,Week=week };
+        Func<ClaudeAccount,string> named=a => a==null?"nic":Path.GetFileName(a.Folder);
+        var full=acc("plny",100,22);var low=acc("volny",4,58);var mid=acc("stredni",15,18);var unknown=acc("nevim",-1,-1);
+        same(named(FreeAccount(new List<ClaudeAccount> { full,mid,unknown,low },full,90)),"volny","nejméně vyčerpaný účet");
+        same(named(FreeAccount(new List<ClaudeAccount> { full,acc("tyden",3,95),unknown },full,90)),"nevim","účet bez čísel až nakonec, týdenní limit platí");
+        same(named(FreeAccount(new List<ClaudeAccount> { full,acc("skoro",91,10) },full,90)),"nic","účet nad rezervou se nenabízí");
+        low.Current="";
+        same(named(FreeAccount(new List<ClaudeAccount> { full,low },full,90)),"nic","odhlášený účet se nenabízí");
         // Jména na odznacích účtů (AccountBadge.cs).
         same(BadgeName("/home/x/.claude-firma","a@b.cz"),"firma","jméno podle složky");
         same(BadgeName("/home/x/.claude","prvni@example.cz"),"prvni","výchozí účet podle e-mailu");

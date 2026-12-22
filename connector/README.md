@@ -123,10 +123,12 @@ V Abysse pak **Nový Claude** ukazuje, na kterém účtu se otevře nové okno (
 Účet jde vybrat i u jednotlivého úkolu: pole **Účet** u Nového úkolu a na kartě. **Auto** vezme účet přidělený projektu
 (menu **Nový Claude → Účty projektů**, 4. pole v `projekty.txt`), jinak zvolený účet. Pravidlo projektu platí pro každou novou
 session v jeho složce; Navázat, Předat, Převzít a obnova po restartu jdou na zvolený účet. Je-li účet odhlášený nebo má
-vyčerpaný limit, karta se nepotvrdí sama a počká na tvou volbu.
+vyčerpaný limit, karta se nepotvrdí sama a počká na tvou volbu. Účet s rezervou (nejméně vyčerpaný,
+pod `rezerva_procent` z `prevzeti.txt`) nabídne tlačítkem **Nová session na …**; samo se nic nepřepne. Když je na limitu účet, který
+by úkol rozděloval, text se nerozděluje a jde celý na jednu kartu.
 
-Běžící session zůstávají na svém účtu. Pult volá Clauda sám (rozdělení Nového úkolu, předávka, shrnutí od Haiku) vždy na
-zvoleném účtu, přepnutí platí hned bez restartu. Když jednomu účtu docházejí kredity, rada u Abyssy nabídne přepnutí na druhý.
+Běžící session zůstávají na svém účtu. Pult volá Clauda sám (rozdělení Nového úkolu, předávka, shrnutí od Haiku) na
+zvoleném účtu (rozdělení na tom, který vybereš u úkolu), přepnutí platí hned bez restartu. Když jednomu účtu docházejí kredity, rada u Abyssy nabídne přepnutí na druhý.
 
 Běžící session na jiném účtu, než je teď zvolený, má na svitku a v pultu tlačítko **Převzít**: otevře nové okno na zvoleném
 účtu a pokračuje v kopii celé konverzace (`claude --resume <id> --fork-session`, jde to, protože přepisy session v `projects/`

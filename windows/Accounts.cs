@@ -106,7 +106,8 @@ partial class Abyssa {
 
     // ---- Účet podle projektu a volba u Nového úkolu (uživatel 17. 12. 2026: „easy přepínač, auto, nebo každému přidělit jeden projekt“) ----
     // Pravidlo projektu = 4. pole v projekty.txt (Projects.cs), platí pro každou novou session v jeho složce. Auto = pravidlo projektu,
-    // jinak účet zvolený v menu. Na jiný účet se kvůli vyčerpanému limitu nic nepřehazuje samo: karta počká a vybereš ty.
+    // jinak účet zvolený v menu. Na jiný účet se kvůli vyčerpanému limitu nic nepřehazuje samo: karta počká,
+    // nabídne tlačítkem účet s rezervou (FreeAccount) a rozhodneš ty.
     // Navázat, Předat a Převzít jdou dál na účet zvolený v menu, obnova po restartu taky.
     static string ProjectAccountRule(string cwd) {
         string key=ProjectKey(cwd);
@@ -126,6 +127,19 @@ partial class Abyssa {
         if(a==null) return "";
         if(!a.LoggedIn) return T("{0} není přihlášený",AccountName(a));
         return a.Five>=100 || a.Week>=100?T("{0} má vyčerpaný limit",AccountName(a)):"";
+    }
+    // Účet, který karta nabídne místo zablokovaného: přihlášený, 5h i týdenní limit pod rezervou, nejméně vyčerpaný první.
+    // Účet, u kterého čísla neznáme, až nakonec. null = není kam. Stejné pravidlo má převzetí po limitu (connect.py
+    // takeover_target) – měnit obojí. Čistá funkce: kontroluje ji tests/ProjectAccountCheck.cs.
+    static ClaudeAccount FreeAccount(List<ClaudeAccount> all,ClaudeAccount blocked,double reserve) {
+        return all.Where(a => a!=blocked && a.LoggedIn && a.Five<reserve && a.Week<reserve)
+            .OrderBy(a => a.Five<0?1:0).ThenBy(a => a.Five).ThenBy(a => a.Folder,StringComparer.Ordinal).FirstOrDefault();
+    }
+    // Od kolika procent se účet už nenabízí: společné nastavení s převzetím po limitu (prevzeti.txt, rezerva_procent).
+    double AccountReserve() {
+        int percent;
+        string value=SettingIn(Path.Combine(Path.GetDirectoryName(bridgeDir),"prevzeti.txt"),"rezerva_procent","90").Split('#')[0].Trim();
+        return int.TryParse(value,out percent)?Math.Max(1,Math.Min(100,percent)):90;
     }
     // Nový text projekty.txt s účtem projektu ("" = bez pravidla). Ostatní řádky, pole i poznámky zůstanou, jak jsou.
     static string WithProjectAccount(string text,string key,string account) {

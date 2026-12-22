@@ -88,9 +88,11 @@ function kartaUkolu(r) {
   volby.append(popsat("Složka", slozka), popsat("Účet", ucet), koord);
   k.append(volby);
   if (r.trouble) k.append(el("p", "chyba", "⚠ " + r.trouble + " – vyber jiný účet, nebo počkej na obnovu."));
-  const posli = (volba, cil) => akce({ co: "rozhodit", klic: r.id, volba, cil, zadani: zadani.value, odpovedi: odpovedi.map(t => t.value),
-    slozka: slozka.value, ucet: ucet.value, koordinator: koord.querySelector("input").checked })
+  const posli = (volba, cil, naUctu) => akce({ co: "rozhodit", klic: r.id, volba, cil, zadani: zadani.value, odpovedi: odpovedi.map(t => t.value),
+    slozka: slozka.value, ucet: naUctu || ucet.value, koordinator: koord.querySelector("input").checked })
     .then(ok => { if (ok) Object.keys(rozepsano).filter(x => /^r[zqsak]\|/.test(x) && x.split("|")[1] === r.id).forEach(x => delete rozepsano[x]); });
+  // Účet úkolu je na limitu: otevřít rovnou na účtu s rezervou (stejné tlačítko jako na kartě na PC).
+  if (r.offer) { const box = el("div", "tlacitka"); box.append(tlacitko(r.offer.label, "silne", () => posli("new", undefined, r.offer.id))); k.append(box); }
   if (r.countdown) {
     const box = el("div", "tlacitka");
     box.append(el("span", "tlumene", "Za chvilku se samo potvrdí: " + ((volbyUkolu.find(v => v[0] === r.recommend) || [, r.recommend])[1] || "?")),
