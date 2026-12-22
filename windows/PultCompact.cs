@@ -24,6 +24,18 @@ partial class Abyssa {
     }
     static readonly string pultDetailsPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pult-podrobnosti");
 
+    // Vypnuté tlačítko: Windows mu jinak vnutí světle šedé pozadí i písmo, na tmavém pultu nečitelné. Tady si nechá barvy pultu,
+    // jen zprůhlední (Opacity v off níž).
+    static ControlTemplate PlainButton() {
+        var text=new FrameworkElementFactory(typeof(ContentPresenter));
+        text.SetValue(FrameworkElement.MarginProperty,new TemplateBindingExtension(Control.PaddingProperty));
+        var face=new FrameworkElementFactory(typeof(Border));face.AppendChild(text);
+        face.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
+        face.SetValue(Border.BorderBrushProperty,new TemplateBindingExtension(Control.BorderBrushProperty));
+        face.SetValue(Border.BorderThicknessProperty,new TemplateBindingExtension(Control.BorderThicknessProperty));
+        return new ControlTemplate(typeof(Button)) { VisualTree=face };
+    }
+
     // Akce u řádku session (uživatel 7. 12. 2026: „další a ukončit je fajn, ale nemusíme mít všechno pod Další, místa pod pultem
     // je dost“): Navázat, Předat, Na později a Ukončit jako tlačítka; Ať zapíše kontext jen když něco chybí; pod „⋯“ jen
     // zřídka potřebný Nový úkol (/clear). Tlačítko, které teď nejde (session pracuje, předávka běží), je vidět zašedlé s důvodem.
@@ -31,7 +43,7 @@ partial class Abyssa {
         string key=s.Key,itemKey=item.Key,stable=item.Stable;
         bool busy=s.Handoff=="writing" || handoffWaiting.Contains(key) || handoffRequested.Contains(key);
         bool free=!s.Handed && CanContinue(s) && !busy;
-        Func<Button,string,Button> off=(b,why) => { b.IsEnabled=false;b.ToolTip=why;ToolTipService.SetShowOnDisabled(b,true);b.Opacity=.5;return b; };
+        Func<Button,string,Button> off=(b,why) => { b.IsEnabled=false;b.ToolTip=why;ToolTipService.SetShowOnDisabled(b,true);b.Opacity=.5;b.Template=PlainButton();return b; };
         var cont=button(T("Navázat"),ContinueInSameWindow?T("V jejím okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume)."):
             T("Otevře novou session ve stejné složce; naváže podle paměti a předávky."),false,delegate {
                 SessionInfo info;

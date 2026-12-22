@@ -32,9 +32,15 @@ Gothelper puts an animated familiar on your Windows desktop and gives you one pl
 - **Academy:** short lessons about the change you are working on, on request; saving them needs the optional SQLite storage (Czech for now).
 - **Skins and wallpapers:** several animated characters and matching wallpapers for one or two monitors.
 
+## What it looks like
+
+<img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/panel.png" alt="The desk with sample sessions: one wants permission, one asks a question, one is done, and three background helpers" width="560">
+
+The desk with sample data: who is waiting for you, what they ask, and the answer field right there.
+
 ## Companions
 
-The picture below is a project wallpaper. For a real screenshot see [Installation](#installation).
+The picture below is a project wallpaper; the application itself is in the [screenshot above](#what-it-looks-like).
 
 | Hřbetník — Skeleton (free) |
 |:---:|

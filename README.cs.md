@@ -29,9 +29,15 @@ Gothelper dá na plochu Windows animovanou pomocnici a jedno místo, odkud sledu
 - **Academy:** krátké lekce ke změně, na které pracuješ, na vyžádání; ukládání potřebuje volitelnou databázi SQLite.
 - **Skiny a tapety:** několik animovaných postav a tapety pro jeden i dva monitory.
 
+## Jak to vypadá
+
+<img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/panel.cs.png" alt="Pult s ukázkovými session: jedna chce povolení, jedna se ptá, jedna je hotová, k tomu tři pomocníci na pozadí" width="560">
+
+Pult s ukázkovými daty: kdo na tebe čeká, na co se ptá, a hned pod tím pole na odpověď.
+
 ## Postavy
 
-Obrázek je tapeta projektu. Skutečný snímek aplikace najdeš v [Instalaci](#instalace).
+Obrázek je tapeta projektu; samotná aplikace je na [snímku výš](#jak-to-vypadá).
 
 | Hřbetník — kostlivec (volný) |
 |:---:|

@@ -556,7 +556,6 @@ partial class Abyssa {
                 Foreground=Brushes.Ivory,BorderBrush=PultRim,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
                 Background=Tone(strong?"pult-tlacitko-silne":"pult-tlacitko") };
             if(act!=null) b.Click+=delegate { act(); };
-            if(paper) b.IsEnabledChanged+=delegate { b.Foreground=b.IsEnabled?Brushes.Ivory:dim; };   // vypnuté je světlé, na pergamenu by text zmizel
             buttons.Children.Add(b);return b;
         };
         IntPtr host;

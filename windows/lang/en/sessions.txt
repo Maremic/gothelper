@@ -71,6 +71,7 @@ Enter odešle Claudovi, Esc zavře.	Enter sends to Claude, Esc closes.
 Abyssa · odpověď Claudovi	Abyssa · answer to Claude
 # pult
 ☽  {0} pult  ☾	☽  {0}'s desk  ☾
+{0} pult  ☾	{0}'s desk  ☾
 Velín: pult přes celý hlavní monitor, terminály na druhém (znovu = vrátit)	Control room: desk across the whole main monitor, terminals on the other one (again = back)
 Složit do lištičky (Esc nebo {0}); stejná zkratka pult vrátí	Fold into a small bar (Esc or {0}); the same shortcut brings the desk back
 Schovat pult (rozepsané odpovědi zůstanou; otevře ho {0} nebo nabídka {1})	Hide the desk (unfinished answers stay; open it with {0} or {1}'s menu)
