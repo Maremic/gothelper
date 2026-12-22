@@ -43,7 +43,7 @@ Vrácení: `stul-terminal = okno` (nebo řádek smazat).
 | Spojení s procesem | `windows/EmbeddedTerminal.cs` (ConPTY = pseudokonzole Windows) | `wsl.exe -- tmux attach` |
 | tmux Abyssy | vlastní server `tmux -L abyssa`, konfigurace `windows/terminal/abyssa-tmux.conf` | uživatelova běžného tmuxu se netýká |
 | Párování session ↔ panel | `connect.py` zapíše 13. řádek svitku = `$TMUX_PANE` → `SessionInfo.TmuxPane` | pult ví, co přepnout |
-| Přepnutí na stole | `tmux switch-client -c <tty stolu>` (`@abyssa-stul`) | okamžité, jeden klient |
+| Přepnutí na stole | `tmux switch-client` na klienta stolu (číslo procesu ve volbě `@abyssa-klient-…`), vždy jeden příkaz naráz + kontrola, že ukazuje správný panel | jeden klient, shoda se svitkem |
 | Spuštění session | `Terminals.cs OpenClaudeInTmux` → `tmux new-session -d -P` | panel čeká v `deskPending`, `DeskPullNew` ji dá na stůl |
 | Odklopit | `Terminals.cs DetachToWindow` → `wt.exe … tmux attach -t %panel` | druhý klient téže session |
 

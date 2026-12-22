@@ -21,6 +21,8 @@ using Microsoft.Win32.SafeHandles;
 // EmbeddedTerminal je ovládací prvek (View), který jde dát do okna (zkouška z menu postavy) i na stůl velínu.
 partial class Abyssa {
     EmbeddedTerminal trialTerminal;
+    // Pro tests/StulShodaCheck.cs (EmbeddedTerminal je vnitřní třída).
+    public static string DeskSwitchScript(string server,string mark,string pane) { return EmbeddedTerminal.SwitchScript(server,mark,pane); }
 
     void OpenTrialTerminal() {
         if(trialTerminal!=null) { var w=Window.GetWindow(trialTerminal.View);if(w!=null) { w.WindowState=WindowState.Normal;w.Activate(); } return; }
@@ -47,6 +49,9 @@ partial class Abyssa {
         dynamic web;
         Pty pty;
         bool closed,flushQueued,ended;
+        bool syncing,syncAgain;   // srovnání terminálu s cílem právě běží / má se po doběhnutí zopakovat
+        int syncMisses;           // kolikrát za sebou se WSL neozvalo včas
+        string clientMark;        // volba tmuxu, kam si náš klient při připojení zapsal číslo svého procesu (Start)
         int cols=120,rows=30;
         readonly StringBuilder pending=new StringBuilder();
 
@@ -87,20 +92,46 @@ partial class Abyssa {
         // Klient tmuxu ale může skončit, aniž se to dozvíme: 21. 12. 2026 převzetí po limitu zavřelo starou tmux session,
         // na stole zůstalo „[exited]“ a konec připojení nedorazil, takže switch-client mířil na klienta, který už nebyl,
         // a stůl dál ukazoval „[exited]“, i když nová session běžela. Proto: switch-client selže → připojit se znovu.
+        // Pult (karta, dráha) podle deskKey ukazuje novou session hned, terminál ji musí dohnat – o to se stará Sync.
         public void SwitchTo(string newTarget) {
             if(closed || newTarget==target) return;
-            target=newTarget;
-            if(pty!=null && !ended) {
-                var current=pty;
-                // Kterého klienta přepnout: ten náš si při připojení zapsal svůj terminál (tty) do volby @abyssa-stul (Start).
-                string script="tmux -L abyssa switch-client -c \"$(tmux -L abyssa show -gv @abyssa-stul)\" -t '"+target+"'";
-                Task.Run((Action)delegate {
-                    if(RunTmux(script)==0) return;
-                    View.Dispatcher.BeginInvoke((Action)delegate {
-                        if(!closed && pty==current && web!=null) Start(cols,rows);   // mezitím nikdo nepřepojil → připojit znovu
-                    });
+            target=newTarget;syncMisses=0;
+            Sync();
+        }
+
+        // Srovná terminál s cílem: co je na stole, musí být session, ke které vede zlatá dráha od svitku.
+        // Příkaz běží vždy jen jeden a po doběhnutí se zkontroluje, jestli se cíl mezitím nezměnil. Dřív každé přepnutí pustilo
+        // vlastní wsl.exe (start trvá 200–300 ms, pokaždé jinak) a klik na svitek přepíná často dvakrát hned po sobě
+        // (stisk myši = session, kterou pult ukazuje; puštění = kliknutá). Když první příkaz doběhl až druhý, zůstal
+        // v terminálu někdo jiný než na svitku a už se to nesrovnalo (22. 12. 2026).
+        void Sync() {
+            if(closed || web==null) return;
+            if(pty==null || ended) { Start(cols,rows);return; }
+            if(syncing) { syncAgain=true;return; }
+            syncing=true;syncAgain=false;
+            var current=pty;string wanted=target,script=SwitchScript("abyssa",clientMark,wanted);
+            Task.Run((Action)delegate {
+                int code=RunTmux(script);
+                View.Dispatcher.BeginInvoke((Action)delegate {
+                    syncing=false;
+                    if(closed) return;
+                    if(syncAgain || wanted!=target || pty!=current) { syncAgain=false;if(!ended) Sync();else if(wanted!=target) Start(cols,rows);return; }
+                    if(code<0) { if(++syncMisses<3) Sync();return; }   // WSL neodpovědělo: zkusit znovu, ale ne donekonečna
+                    syncMisses=0;
+                    if(code!=0) Start(cols,rows);   // náš klient nebo přepnutí selhalo → připojit znovu
                 });
-            } else if(web!=null) Start(cols,rows);
+            });
+        }
+
+        // Přepne na panel jen klienta, který patří tomuto terminálu (podle čísla procesu, ne podle tty: tty po skončeném
+        // klientovi dostane klidně jiné okno). Na zápis čísla po připojení chvíli počká. 0 = klient panel opravdu ukazuje.
+        // server = jméno serveru tmuxu; test tests/stul_shoda_check.py ho pouští nad vlastním.
+        internal static string SwitchScript(string server,string mark,string pane) {
+            string tmux="tmux -L "+server+" ";
+            return "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do p=$("+tmux+"show -gqv "+mark+"); [ -n \"$p\" ] && break; sleep 0.2; done; "+
+                "[ -n \"$p\" ] || exit 1; on() { "+tmux+"list-clients -F '#{client_pid} #{pane_id}' | grep -qx \"$p "+pane+"\"; }; on && exit 0; "+
+                "c=$("+tmux+"list-clients -F '#{client_pid} #{client_tty}' | sed -n \"s/^$p //p\"); [ -n \"$c\" ] || exit 1; "+
+                tmux+"switch-client -c \"$c\" -t '"+pane+"' || exit 1; on";
         }
 
         // Přišla klávesa z tohoto terminálu? WebView2 posílá „zkratkové“ klávesy (Esc, F1–F12, Ctrl+…) i do WPF jako KeyDown,
@@ -117,16 +148,16 @@ partial class Abyssa {
         }
 
         // Spustí příkaz tmuxu ve WSL a počká na výsledek (nejvýš 10 s): 0 = povedlo se, jinak tmux skončil chybou.
-        // Nejde-li wsl.exe spustit nebo nestihne doběhnout, vrátí 0 (nevíme → nic nepřepojovat). Volat mimo vlákno okna.
+        // Nejde-li wsl.exe spustit nebo nestihne doběhnout, vrátí -1 (nevíme → nic nepřepojovat). Volat mimo vlákno okna.
         int RunTmux(string script) {
             try {
                 var start=new System.Diagnostics.ProcessStartInfo("wsl.exe",(Distro.Length>0?"-d "+Distro+" ":"")+"-e sh -c \""+script.Replace("\"","\\\"")+"\"") {
                     UseShellExecute=false,CreateNoWindow=true };
                 using(var process=System.Diagnostics.Process.Start(start)) {
-                    if(!process.WaitForExit(10000)) return 0;
+                    if(!process.WaitForExit(10000)) { process.Kill();return -1; }   // opožděný příkaz by přepnul na starý cíl
                     return process.ExitCode;
                 }
-            } catch(Exception) { return 0; }
+            } catch(Exception) { return -1; }
         }
 
         void Fail(string text) {
@@ -148,19 +179,25 @@ partial class Abyssa {
                 if(pty==null) Start(cols,rows);else if(!ended) pty.Resize(cols,rows);
             }
             else if(kind=='c') { try { Clipboard.SetText(body); } catch(Exception) { } }   // schránku může mít chvíli zamčenou jiný program
-            else if(kind=='t') { var changed=TitleChanged;if(changed!=null) changed(body.Length>0?body:target); }
+            else if(kind=='t') {
+                // Titulek = jméno session v tmuxu (abyssa-tmux.conf). Změnil se = klient ukazuje jinou session: ověřit, že tu správnou
+                // (přepnout ji jde i klávesami tmuxu přímo v terminálu, o tom by se pult jinak nedozvěděl).
+                if(existing && pty!=null && !ended) Sync();
+                var changed=TitleChanged;if(changed!=null) changed(body.Length>0?body:target);
+            }
         }
 
         void Start(int c,int r) {
             var old=pty;pty=null;ended=false;
+            clientMark="@abyssa-klient-"+Guid.NewGuid().ToString("N");   // každé připojení má svou, ať se terminály nepřepisují
             if(old!=null) Task.Run((Action)old.Dispose);
             // tmux -u = vždy UTF-8 (wsl -e nespouští přihlašovací shell, takže LANG může chybět a diakritika by se rozpadla).
             // new-session -A = připojit se k existující session, jinak ji založit; attach -t = jen k existující (stůl velínu).
-            // source-file = konfigurace platí i pro už běžící server; @abyssa-stul = tty tohoto klienta pro SwitchTo.
+            // source-file = konfigurace platí i pro už běžící server; clientMark = číslo procesu tohoto klienta pro Sync.
             string conf=WslPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terminal","abyssa-tmux.conf"));
             string command="wsl.exe"+(Distro.Length>0?" -d "+Distro:"")+" --cd ~ -e tmux -u -L abyssa -f \""+conf+"\" "+
                 (existing?"attach -t "+target:"new-session -A -s "+target)+
-                " ; source-file \""+conf+"\" ; set -gF @abyssa-stul \"#{client_tty}\"";
+                " ; source-file \""+conf+"\" ; set -gF "+clientMark+" \"#{client_pid}\"";
             Pty created;
             try { created=new Pty(command,c,r); }
             catch(Exception ex) { Fail("Nepodařilo se spustit WSL v pseudokonzoli: "+ex.Message);return; }
