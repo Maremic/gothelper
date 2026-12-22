@@ -60,3 +60,4 @@ WSL do 15 sekund neodpovědělo. Ověř distribuci pomocí wsl -l -v.	WSL did no
 Bash ve WSL nenašel claude. Ověř PATH pro bash -lc. Pokud běží jen v Dockeru, otevři ho v kontejneru.	Bash in WSL did not find claude. Check PATH for bash -lc. If it runs only in Docker, open it in the container.
 Cestu neumím bezpečně předat terminálu. Otevři projekt ručně.	I can't pass this path to the terminal safely. Open the project by hand.
 Přidat účet slouží pro další přihlášení. Nejdřív připoj první projekt ve WSL a pošli zprávu.	Add account is for further sign-ins. First connect a project in WSL and send a message.
+Místní konektor pro Claude Code	Local connector for Claude Code
