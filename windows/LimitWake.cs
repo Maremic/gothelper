@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
@@ -17,6 +18,13 @@ partial class Abyssa {
         var item=new Forms.ToolStripMenuItem("Probuzení po obnově limitu");
         item.DropDownItems.Add("Probudit čekající teď",null,delegate { WakeCheck(true); });
         item.DropDownItems.Add("Nastavení (samo / navrhnout / vypnuto)…",null,delegate { OpenBridgeSetting("probuzeni.txt"); });
+        // Převzetí na jiném účtu (quest:212): konektor kartu položí sám, tady se jen spustí na pozadí (karta čeká až 30 min).
+        item.DropDownItems.Add(new Forms.ToolStripSeparator());
+        item.DropDownItems.Add("Převzít čekající na jiném účtu teď",null,delegate {
+            RunConnector("prevzeti --pozadi --ted",delegate(List<string> lines,string error) {
+                Say(error!=null?T("Konektor ve WSL neodpověděl: {0}",error):T("Hledám session na limitu a účet s rezervou – když najdu, ukážu kartu."));
+            }); });
+        item.DropDownItems.Add("Nastavení převzetí po limitu…",null,delegate { OpenBridgeSetting("prevzeti.txt"); });
         menu.Items.Add(item);
         // Jednou za 5 minut jedno spuštění pythonu ve WSL; žádné volání Clauda, dokud není koho budit.
         wakeTimer=new DispatcherTimer { Interval=TimeSpan.FromMinutes(5) };
@@ -41,5 +49,36 @@ partial class Abyssa {
             }
             else if(asked) Say(T("Na obnovený limit teď žádná session nečeká."));
         });
+    }
+
+    // Převzetí po limitu účtu (quest:212): konektor (connect.py limit_takeover) po souhlasu na kartě přepne nová okna na účet
+    // s rezervou (ucet.txt) a ke každé zaseknuté session zapíše prevzeti-<klíč>.txt: „prevzit“ = celá konverzace (jako tlačítko
+    // Převzít), „navazat“ = dlouhá session naváže z předávky, kterou konektor připravil (jako Navázat). Okna otevírá Abyssa,
+    // protože jen ona ví, kde session běží (tmux na stole / okno). Neznámá session: soubor počká, po hodině se zahodí.
+    double takeoverNextPoll;
+    void LimitTakeoverFrame() {
+        if(Now<takeoverNextPoll) return;
+        takeoverNextPoll=Now+2;
+        foreach(string file in Directory.GetFiles(bridgeDir,"prevzeti-*.txt")) {
+            string key=Path.GetFileNameWithoutExtension(file).Substring(9);
+            SessionInfo info;
+            if(!sessions.TryGetValue(key,out info)) {
+                if(File.GetLastWriteTimeUtc(file)<DateTime.UtcNow.AddHours(-1)) File.Delete(file);
+                continue;
+            }
+            string way=File.ReadAllText(file).Trim();
+            File.Delete(file);
+            // Projekt s pravidlem účtu (projekty.txt, 4. pole – třeba soukromý projekt jen na osobním účtu) se převezme jen na
+            // svůj účet: kopie konverzace na jiném (firemním) účtu by ji ukázala i jeho správcům (quest:215, 21. 12. 2026).
+            // Když jeho účet sám stojí na limitu nebo není přihlášený, session počká na obnovu, místo aby přešla jinam.
+            string rule=ProjectAccountRule(info.Cwd);
+            var own=RuleAccount(ReadAccounts(),rule);
+            if(rule.Length>0 && (own==null || AccountTrouble(own).Length>0 || own.Folder==info.Account)) {
+                SayLong(T("Limit účtu: „{0}“ nepřebírám – projekt má účet {1}, který teď nejde použít. Počká na obnovu.",SessionName(info),rule));
+                continue;
+            }
+            if(way=="navazat") StartContinuation(info,own!=null?own.Folder:null); else TakeOver(info,own!=null?own.Folder:null);
+            SayLong(T("Limit účtu: přebírám „{0}“ na druhém účtu ({1}).",SessionName(info),way=="navazat"?T("z předávky"):T("celou konverzaci")));
+        }
     }
 }

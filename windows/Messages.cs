@@ -210,27 +210,64 @@ partial class Abyssa {
         Say("Odkaz na zprávu nejde otevřít.");
     }
 
-    void MessagesDraft(Dictionary<string,object> item,TextBox reply,Button suggest) {
-        string ident=Guid.NewGuid().ToString("N").Substring(0,12);
+    // Rozepsané návrhy a odesílání podle id zprávy – ví o nich okno Komunikace i webový pult (WebPult.cs), ať jde stav
+    // („Píšu…“, „Odesílám…“) vidět na obou místech a jedna zpráva se nepošle dvakrát.
+    readonly HashSet<string> messagesDrafting=new HashSet<string>(),messagesSending=new HashSet<string>();
+    Dictionary<string,object> MessagesItem(string id) { return messagesItems.FirstOrDefault(i => MessagesField(i,"id")==id); }
+
+    // Návrh odpovědi (Claude bez nástrojů, nic neodešle): „connect.py messages draft <id>“. hint = co je v poli (pokyn, co říct).
+    // Hotový návrh se uloží do messagesDrafts (okno i web ho pak ukážou); done(text,null) nebo done(null,chyba).
+    // Sdílí okno Komunikace (MessagesDraft) i webový pult (akce zpravy-navrh, WebPultAkce.cs).
+    void MessagesRequestDraft(Dictionary<string,object> item,string hint,Action<string,string> done) {
+        string id=MessagesField(item,"id"),ident=Guid.NewGuid().ToString("N").Substring(0,12);
+        if(messagesDrafting.Contains(id)) { done(null,"Návrh se už píše.");return; }
         var ser=new JavaScriptSerializer();
-        try { File.WriteAllText(Path.Combine(bridgeDir,"draft-"+ident+".json"),ser.Serialize(new Dictionary<string,object>{{"item",MessagesField(item,"id")},{"hint",reply.Text.Trim()}}),new UTF8Encoding(false)); }
-        catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
-        suggest.IsEnabled=false;suggest.Content="Píšu…";
+        try { File.WriteAllText(Path.Combine(bridgeDir,"draft-"+ident+".json"),ser.Serialize(new Dictionary<string,object>{{"item",id},{"hint",(hint??"").Trim()}}),new UTF8Encoding(false)); }
+        catch(IOException err) { done(null,err.Message);return; } catch(UnauthorizedAccessException err) { done(null,err.Message);return; }
+        messagesDrafting.Add(id);
         RunConnector("messages draft "+ident,delegate(List<string> lines,string error) {
-            suggest.IsEnabled=true;suggest.Content="Navrhnout";
+            messagesDrafting.Remove(id);
             var result=MessagesResult("draft-"+ident+".out.json");
-            if(error==null && MessagesField(result,"status")=="ok") reply.Text=MessagesField(result,"text");
-            else Say("Návrh nevyšel: "+(error??MessagesField(result,"text")));
+            if(error==null && MessagesField(result,"status")=="ok") { messagesDrafts[id]=MessagesField(result,"text");done(messagesDrafts[id],null); }
+            else done(null,error??(result==null?"konektor neodpověděl":MessagesField(result,"text")));
         });
     }
 
-    // Potvrzení přímo na kartě: kam (zdroj + kanál + komu) a přesný text. Teprve „Ano, odeslat“ zapíše žádost s confirmed=true.
+    // Odeslání odpovědi PO potvrzení (druhé klepnutí v okně i na webu): žádost send-msg-<id>.json s confirmed=true a
+    // „connect.py messages send <id>“; kontrolu režimu a adresáta dělá konektor. Po úspěchu se zpráva skryje.
+    // done(null) = odesláno, jinak text chyby. Bez opakování.
+    void MessagesSendReply(Dictionary<string,object> item,string text,Action<string> done) {
+        string id=MessagesField(item,"id"),ident=Guid.NewGuid().ToString("N").Substring(0,12);
+        text=(text??"").Trim();
+        if(text.Length==0) { done("Prázdnou odpověď neposílám.");return; }
+        if(messagesSending.Contains(id)) { done("Odpověď se už odesílá.");return; }
+        var ser=new JavaScriptSerializer();
+        try { File.WriteAllText(Path.Combine(bridgeDir,"send-msg-"+ident+".json"),ser.Serialize(new Dictionary<string,object>{{"item",id},{"text",text},{"confirmed",true}}),new UTF8Encoding(false)); }
+        catch(IOException err) { done(err.Message);return; } catch(UnauthorizedAccessException err) { done(err.Message);return; }
+        messagesSending.Add(id);
+        RunConnector("messages send "+ident,delegate(List<string> lines,string error) {
+            messagesSending.Remove(id);
+            var result=MessagesResult("send-msg-"+ident+".out.json");
+            if(error==null && MessagesField(result,"status")=="ok") { messagesDrafts.Remove(id);MessagesHide(id);done(null); }
+            else done(error??(result==null?"konektor neodpověděl":MessagesField(result,"text")));
+        });
+    }
+
+    void MessagesDraft(Dictionary<string,object> item,TextBox reply,Button suggest) {
+        suggest.IsEnabled=false;suggest.Content="Píšu…";
+        MessagesRequestDraft(item,reply.Text,delegate(string text,string error) {
+            suggest.IsEnabled=true;suggest.Content="Navrhnout";
+            if(error==null) reply.Text=text;
+            else Say("Návrh nevyšel: "+error);
+        });
+    }
+
+    // Potvrzení přímo na kartě: kam (zdroj + kanál + komu) a přesný text. Teprve „Ano, odeslat“ pošle (MessagesSendReply).
     void MessagesConfirm(Dictionary<string,object> item,TextBox reply,StackPanel card) {
         string text=reply.Text.Trim();
         if(text.Length==0) { Say("Prázdnou odpověď neposílám.");return; }
         var box=new StackPanel { Margin=new Thickness(0,4,0,0) };
-        box.Children.Add(new TextBlock { Text="Odeslat do "+MessagesField(item,"source")+" · "+MessagesField(item,"conversation")+
-            (MessagesField(item,"subject").Length>0?" („"+MessagesField(item,"subject")+"“)":"")+" tento text?",Foreground=Tone("stav-otazka"),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
+        box.Children.Add(new TextBlock { Text=MessagesTarget(item)+" tento text?",Foreground=Tone("stav-otazka"),FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
         box.Children.Add(new TextBlock { Text=text,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(8,2,0,4) });
         var row=new WrapPanel();
         var yes=new Button { Content="Ano, odeslat",Padding=new Thickness(10,2,10,2),Margin=new Thickness(0,0,6,0),Cursor=Cursors.Hand,Foreground=Brushes.Ivory,BorderBrush=PultRim,Background=Tone("pult-tlacitko-silne") };
@@ -240,16 +277,16 @@ partial class Abyssa {
         no.Click+=delegate { card.Children.Remove(box);reply.IsReadOnly=false; };
         yes.Click+=delegate {
             yes.IsEnabled=false;no.IsEnabled=false;yes.Content="Odesílám…";
-            string ident=Guid.NewGuid().ToString("N").Substring(0,12),id=MessagesField(item,"id");
-            var ser=new JavaScriptSerializer();
-            try { File.WriteAllText(Path.Combine(bridgeDir,"send-msg-"+ident+".json"),ser.Serialize(new Dictionary<string,object>{{"item",id},{"text",text},{"confirmed",true}}),new UTF8Encoding(false)); }
-            catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
-            RunConnector("messages send "+ident,delegate(List<string> lines,string error) {
-                var result=MessagesResult("send-msg-"+ident+".out.json");
-                if(error==null && MessagesField(result,"status")=="ok") { Say("Odesláno.");messagesDrafts.Remove(id);MessagesHide(id); }
-                else { Say("Neodešlo se: "+(error??MessagesField(result,"text")));card.Children.Remove(box);reply.IsReadOnly=false; }
+            MessagesSendReply(item,text,delegate(string error) {
+                if(error==null) Say("Odesláno.");
+                else { Say("Neodešlo se: "+error);card.Children.Remove(box);reply.IsReadOnly=false; }
             });
         };
+    }
+    // „Odeslat do Slack · #kanál („předmět“)“ – stejný popis kam pro potvrzení v okně i na webu.
+    static string MessagesTarget(Dictionary<string,object> item) {
+        return "Odeslat do "+MessagesField(item,"source")+" · "+MessagesField(item,"conversation")+
+            (MessagesField(item,"subject").Length>0?" („"+MessagesField(item,"subject")+"“)":"");
     }
 
     // Odeslání nového mailu po potvrzení (okno Nový mail nebo karta s návrhem od session): žádost new-mail-<id>.json

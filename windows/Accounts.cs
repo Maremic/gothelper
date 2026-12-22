@@ -179,12 +179,18 @@ partial class Abyssa {
     void FillAccountBox(System.Windows.Controls.ComboBox box,string cwd,string picked) {
         box.Tag=cwd??"";
         box.Items.Clear();
-        var auto=string.IsNullOrEmpty(cwd)?null:AutoAccount(cwd);
-        box.Items.Add(new System.Windows.Controls.ComboBoxItem { Tag="",Content=auto==null?T("auto (podle projektu)"):T("auto → {0}",AccountName(auto)) });
-        foreach(var a in ReadAccounts())
-            box.Items.Add(new System.Windows.Controls.ComboBoxItem { Tag=a.Folder,Content=AccountName(a)+AccountCredits(a)+(a.LoggedIn?"":" · "+T("odhlášený")),IsEnabled=a.LoggedIn });
+        foreach(var c in AccountChoices(cwd))
+            box.Items.Add(new System.Windows.Controls.ComboBoxItem { Tag=c.Item1,Content=c.Item2,IsEnabled=c.Item3 });
         int at=box.Items.Cast<System.Windows.Controls.ComboBoxItem>().ToList().FindIndex(i => (string)i.Tag==(picked??"") && i.IsEnabled);
         box.SelectedIndex=Math.Max(0,at);
+    }
+    // Volby účtu pro novou session: (složka účtu, popisek, jde vybrat). První je „auto“ (složka ""). Společné pro výběr
+    // v pultu na PC (AccountBox) i pro webový pult na mobilu (WebPult.cs), ať obě místa nabízejí totéž.
+    List<Tuple<string,string,bool>> AccountChoices(string cwd) {
+        var auto=string.IsNullOrEmpty(cwd)?null:AutoAccount(cwd);
+        var list=new List<Tuple<string,string,bool>> { Tuple.Create("",auto==null?T("auto (podle projektu)"):T("auto → {0}",AccountName(auto)),true) };
+        foreach(var a in ReadAccounts()) list.Add(Tuple.Create(a.Folder,AccountName(a)+AccountCredits(a)+(a.LoggedIn?"":" · "+T("odhlášený")),a.LoggedIn));
+        return list;
     }
     static string AccountPicked(System.Windows.Controls.ComboBox box) {
         var item=box==null?null:box.SelectedItem as System.Windows.Controls.ComboBoxItem;

@@ -302,39 +302,63 @@ partial class Abyssa {
         if(prodClaude=="vypnuto") { answer["vysledek"]="vypnuto";return; }
         if(action=="seznam") {
             int days;if(!int.TryParse(str("dni"),out days) || days<1) days=7;
-            var shown=new HashSet<string>(prodBook.Active(DateTime.Now,prodShowHours).Select(e => e.Id));
-            var list=new List<Dictionary<string,object>>();
-            foreach(var e in prodBook.Entries.Values.OrderByDescending(x => x.Last)) {
-                bool recent=(e.AlertKind.Length>0 || e.State.Length>0) && (DateTime.Now-e.Last).TotalDays<=days;
-                if(!shown.Contains(e.Id) && !recent) continue;
-                if(list.Count>=100) break;
-                list.Add(new Dictionary<string,object> {
-                    {"id",e.Id},{"popisek",e.Label},{"misto",e.Where},{"prvni",e.First.ToString("yyyy-MM-dd HH:mm:ss")},
-                    {"posledni",e.Last.ToString("yyyy-MM-dd HH:mm:ss")},{"pocet",e.Count},{"za_okno",e.InWindow},{"deploy",e.FirstDeploy},
-                    {"druh",e.AlertKind},{"hlaseni",e.AlertText},{"hlaseno",e.AlertedAt==DateTime.MinValue?"":e.AlertedAt.ToString("yyyy-MM-dd HH:mm:ss")},
-                    {"stav",ProdStateName(e.State)},{"stav_text",e.StateText()},{"odkaz",e.Link},
-                    {"oznaceno",e.MarkedAt==DateTime.MinValue?"":e.MarkedAt.ToString("yyyy-MM-dd HH:mm:ss")},
-                    {"na_svitku",shown.Contains(e.Id)},{"otisk",e.Fingerprint} });
-            }
-            answer["vysledek"]="ok";answer["chyby"]=list;answer["znamych"]=prodBook.Entries.Count;answer["posledni_deploy"]=prodBook.LastDeploy;
+            answer["vysledek"]="ok";answer["chyby"]=ProdErrorRows(prodBook,DateTime.Now,prodShowHours,days,true);
+            answer["znamych"]=prodBook.Entries.Count;answer["posledni_deploy"]=prodBook.LastDeploy;
             return;
         }
         if(action!="oznacit") { answer["vysledek"]="vadna-zadost";return; }
         if(prodClaude!="oznacovat") { answer["vysledek"]="jen-cteni";return; }
-        string state;
-        if(!prodStates.TryGetValue(str("stav"),out state)) { answer["vysledek"]="vadna-zadost";return; }
-        string link=str("odkaz");
-        if(link.Length>200) link=link.Substring(0,200);
-        link=link.Replace('\t',' ').Replace('\n',' ').Replace('\r',' ');
-        if(state=="fixed" && !System.Text.RegularExpressions.Regex.IsMatch(link,"^[0-9a-fA-F]{7,40}$")) { answer["vysledek"]="vadna-zadost";return; }
+        string state,link=str("odkaz");
+        if(ProdMarkRefusal(str("stav"),ref link,out state)!=null) { answer["vysledek"]="vadna-zadost";return; }
         object raw;var ids=new List<string>();
         if(req.TryGetValue("id",out raw) && raw is System.Collections.IEnumerable && !(raw is string))
             foreach(object o in (System.Collections.IEnumerable)raw) ids.Add(Convert.ToString(o).Trim());
-        var done=new List<Dictionary<string,object>>();var missing=new List<string>();
-        string who="Claude"+(folder.Length>0?" ("+folder+")":"");
+        var missing=new List<string>();
+        var done=MarkProdErrors(ids,state,link,"Claude"+(folder.Length>0?" ("+folder+")":""),missing);
+        answer["vysledek"]=done.Count>0?"ok":"nenalezeno";answer["oznaceno"]=done;answer["nenalezeno"]=missing;
+    }
+
+    // Řádky přehledu chyb: co je na svitku a k tomu chyby s hlášením nebo stavem za posledních `days` dní, nejčerstvější
+    // nahoře, nejvýš 100. Společné pro konektor (prod_errors) a webový pult (WebPult.cs), ať oba ukazují totéž.
+    // withFingerprint=false pro web: otisk (zpráva chyby bez čísel a e-mailů) se mimo počítač neposílá – i normalizovaná
+    // zpráva může nést jméno nebo název z dat zákazníka.
+    internal static List<Dictionary<string,object>> ProdErrorRows(ProdErrorBook book,DateTime now,int showHours,int days,bool withFingerprint) {
+        var shown=new HashSet<string>(book.Active(now,showHours).Select(e => e.Id));
+        var list=new List<Dictionary<string,object>>();
+        foreach(var e in book.Entries.Values.OrderByDescending(x => x.Last)) {
+            bool recent=(e.AlertKind.Length>0 || e.State.Length>0) && (now-e.Last).TotalDays<=days;
+            if(!shown.Contains(e.Id) && !recent) continue;
+            if(list.Count>=100) break;
+            var row=new Dictionary<string,object> {
+                {"id",e.Id},{"popisek",e.Label},{"misto",e.Where},{"prvni",e.First.ToString("yyyy-MM-dd HH:mm:ss")},
+                {"posledni",e.Last.ToString("yyyy-MM-dd HH:mm:ss")},{"pocet",e.Count},{"za_okno",e.InWindow},{"deploy",e.FirstDeploy},
+                {"druh",e.AlertKind},{"hlaseni",e.AlertText},{"hlaseno",e.AlertedAt==DateTime.MinValue?"":e.AlertedAt.ToString("yyyy-MM-dd HH:mm:ss")},
+                {"stav",ProdStateName(e.State)},{"stav_text",e.StateText()},{"odkaz",e.Link},
+                {"oznaceno",e.MarkedAt==DateTime.MinValue?"":e.MarkedAt.ToString("yyyy-MM-dd HH:mm:ss")},
+                {"na_svitku",shown.Contains(e.Id)} };
+            if(withFingerprint) row["otisk"]=e.Fingerprint;
+            list.Add(row);
+        }
+        return list;
+    }
+
+    // Kontrola označení (konektor i web): známý stav, odkaz bez tabulátorů a nejvýš 200 znaků, „opraveno“ jen s revizí
+    // opravy (7–40 hex znaků) – podle ní hlídač pozná, kdy je oprava na produ. null = v pořádku, jinak důvod česky.
+    internal static string ProdMarkRefusal(string stateName,ref string link,out string state) {
+        if(!prodStates.TryGetValue(stateName??"",out state)) return "Neznámý stav chyby.";
+        link=(link??"").Trim();
+        if(link.Length>200) link=link.Substring(0,200);
+        link=link.Replace('\t',' ').Replace('\n',' ').Replace('\r',' ');
+        if(state=="fixed" && !System.Text.RegularExpressions.Regex.IsMatch(link,"^[0-9a-fA-F]{7,40}$")) return "Opraveno potřebuje revizi opravy (7–40 znaků 0-9 a-f).";
+        return null;
+    }
+
+    // Označí chyby podle ID (MarkProdError = záznam do hlaseni.log), uloží knihu, překreslí svitek a řekne to v pruhu hlášek.
+    List<Dictionary<string,object>> MarkProdErrors(IEnumerable<string> ids,string state,string link,string who,List<string> missing) {
+        var done=new List<Dictionary<string,object>>();
         foreach(string id in ids.Distinct()) {
             ProdErrorEntry e;
-            if(!prodBook.Entries.TryGetValue(id,out e)) { missing.Add(id);continue; }
+            if(!prodBook.Entries.TryGetValue(id,out e)) { if(missing!=null) missing.Add(id);continue; }
             MarkProdError(e,state,link,who);
             done.Add(new Dictionary<string,object> { {"id",e.Id},{"popisek",e.Label},{"stav_text",e.StateText()} });
         }
@@ -344,7 +368,7 @@ partial class Abyssa {
             UpdateProdBox();
             PultSay(who+" označil "+(done.Count==1?"chybu "+done[0]["popisek"]:done.Count+" chyb")+" z produ: "+done[0]["stav_text"]+".");
         }
-        answer["vysledek"]=done.Count>0?"ok":"nenalezeno";answer["oznaceno"]=done;answer["nenalezeno"]=missing;
+        return done;
     }
 
     string ProdStatusLine() {
@@ -355,7 +379,7 @@ partial class Abyssa {
         if(!ssh && prodSource.StartsWith("ssh")) return "Zdroj nečtu: pro server napiš „ssh <server> <cesta k logu>“ (bez mezer a uvozovek v cestě).";
         string status=prodTail!=null?prodTail.Status:"";
         string name=ssh?target:Path.GetFileName(prodSource);
-        return (status.Length>0?status:"Sleduji "+name)+" · "+prodBook.Entries.Count+" známých chyb";
+        return (status.Length>0?status:"Sleduji "+name)+" · "+prodBook.Entries.Count+" různých chyb od začátku sledování";
     }
 
     // Svitek vlevo dole ve velínu: hlavička s ⚙, stav hlídače a hlášené chyby (nejčerstvější nahoře, nejvýš 6).

@@ -52,13 +52,13 @@ partial class Abyssa {
         if(!free || s.State=="waiting") off(hand,busy?T("Předávka už běží."):s.State=="waiting"?T("Session čeká na volbu v terminálu."):T("Session nemá uloženou složku nebo už je předaná."));
         if(s.Unsaved.Count>0) {
             var save=button(T("Ať zapíše kontext"),T("Vepíše do session prosbu zapsat kontext ({0}; nezapsáno po: {1})",ContextPlaces(),string.Join("; ",s.Unsaved)),false,
-                delegate { SendToSession(key,T("Zapiš prosím krátce kontext k tomu, co jsi udělal ({0}) – ať na to další session naváže.",ContextPlaces()),row); });
+                delegate { SendToSession(key,ContextRequest(),row); });
             if(!canSend) off(save,T("Session teď nepřijme text (čeká na volbu nebo nemá okno)."));
         }
         // Zobrazit změny (PultChanges.cs): co session změnila v repu proti stavu, kdy na něj poprvé sáhla. Jen čtení, jde i během práce.
         button(T("Zobrazit změny"),T("Co session změnila v repu (diff proti stavu, kdy na něj poprvé sáhla) – jen pro čtení, bez PhpStormu."),false,
             delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowChanges(info); });
-        string note=SessionName(s)+": "+(s.BriefQuestion.Length>0?s.BriefQuestion:T("dokončit / zkontrolovat"));
+        string note=LaterNote(s);
         button(T("Na později"),T("Zapíše připomínku do questů a řádek schová. Session se nic neposílá."),false,
             delegate { AddQuest(note);PutAway(itemKey,stable);pultRows.Remove(itemKey);PultSay(T("Zapsáno do questů."));PultFrame(); });
         // Ukončit: druhé klepnutí do 4 s potvrdí (jako dřív), ať se neukončí omylem. Je tu vždycky (rozhodnutí 8. 12. 2026: „ať je
@@ -90,6 +90,10 @@ partial class Abyssa {
             };
         }
     }
+
+    // Texty sdílené s webovým pultem (WebPultAkce.cs): prosba „zapiš kontext“ a připomínka „Na později“.
+    string ContextRequest() { return T("Zapiš prosím krátce kontext k tomu, co jsi udělal ({0}) – ať na to další session naváže.",ContextPlaces()); }
+    string LaterNote(SessionInfo s) { return SessionName(s)+": "+(s.BriefQuestion.Length>0?s.BriefQuestion:T("dokončit / zkontrolovat")); }
 
     // Horní část pultu (nápověda, Haiku, Po jednom) schovaná pod ⚙ na liště – volá DressPult.
     void PultCompactTop(DockPanel dock,Panel bar) {

@@ -97,3 +97,48 @@ Ověřit při kroku 1: přesné jméno hlaviček identity a chování Serve na W
 
 Celkem bez notifikací zhruba **3 dny** práce Clauda + 1 h uživatelových provozních kroků.
 Doporučené pořadí: 0 → 1 (vyzkoušet z mobilu v práci i doma) → 2 + 5 → 3 → rozhodnout o 4.
+
+## 7. Chyby z produkce na webu (schváleno a hotovo 20. 12. 2026, větev webovy-pult-prod, quest:200)
+
+Desktopová Abyssa má svitek chyb z produ (ProdWatch.cs, ProdErrors.cs) a Claude je vidí přes `prod_errors`.
+Na webu zatím chybí – z mobilu není vidět, že na produ něco padá.
+
+**Zdroj dat – žádná druhá logika:** kniha otisků `prodBook` v paměti Abyssy (ukládá se do `otisky.tsv`). Výběr řádků
+dnes dělá `ProdRequest("seznam")` pro konektor; vytáhne se z něj metoda `ProdErrorRows(dni)` a použijí ji
+konektor i `WebPultState()`. Označení jde přes `MarkProdError` (stejné jako tlačítka na svitku: zápis do `hlaseni.log`,
+kdo = „web (login)“) a navíc řádek do `webovy-pult-log.tsv`.
+
+**Čtení (režim pultu `cist` i `ovladat`):** nová sekce „Produkce“ nahoře, když je na svitku aspoň jedna chyba, jinak sbalená.
+- řádek hlídače (běží / bez spojení / klíč zamčený – `ProdStatusLine`),
+- chyby ze svitku + označené za 7 dní: popisek (třída v souboru:řádek), místo v kódu, počet celkem, výskyty za
+  posledních 10 min, první a poslední výskyt, hlášení (nová / prudce přibývá / vrátila se po opravě), stav a odkaz,
+- nová chyba se ukáže sama (server-sent events posílají stav po každé změně); notifikace až s krokem 4.
+- Trend: počet za okno a druh hlášení. Graf po dnech kniha neukládá, proto ho zatím nedělám.
+
+**Citlivá data:** na web jde jen to, co je na svitku. Otisk (normalizovaná zpráva) ani celý záznam `<otisk>.txt` se
+neposílají – záznam může obsahovat údaje zákazníků. Popisek je bez e-mailů, adres, hodnot v uvozovkách a čísel (`Normalize`).
+
+**Akce (režim `ovladat`):** Na později (jedno klepnutí, vratné), Hlídat znovu, Ignorovat (druhé klepnutí),
+Řeší se + nepovinný odkaz (#položka). Opraveno potřebuje revizi opravy (7–40 hex znaků) a druhé klepnutí.
+Rozebrat (otevřít záznam, poslat session) z mobilu ne – je to práce u PC.
+
+**Nastavení** v `webovy-pult.txt`: `chyby=vypnuto | cist | oznacovat`, výchozí `cist`. Nesouvisí s řádkem `claude`
+v `chyby-prod.txt`: ten říká, co smí Claude, tenhle, co smí web.
+
+**Test** (`tests/WebPultCheck.cs`): výběr řádků neobsahuje otisk ani text záznamu; `chyby=vypnuto` → nic; označení
+v režimu `cist` odmítnuto; Ignorovat/Opraveno bez potvrzení odmítnuto; Opraveno bez platné revize odmítnuto.
+
+Odhad 0,5 dne. Nasadit samostatně (nad krokem 2).
+
+## 8. Další přání z mobilu (uživatel 20. 12. 2026) – pořadí podle přínosu, čeká na schválení
+
+Upřesněno kartami 20. 12.: „po jednom“ má fungovat co nejpodobněji pultu na PC; „prompt asistent“ = obojí
+(karty návrhů session i pomoc s psaním zadání); koordinátor = workeři v řádcích pod koordinátorem jako na PC.
+
+| # | Co | Proč tímhle pořadím | Odhad |
+|---|---|---|---|
+| 0 | **Vada: terminál skáče** – karty a session se kreslí podle klíče (`seznam()`), tělo terminálu se přenáší i s pozicí. Hotovo ve větvi `webovy-pult-terminal` (3c167fd), ověřeno v Playwrightu 390×844 | vada, bez ní je terminál na mobilu nepoužitelný | hotovo |
+| 1 | **Po jednom jako na PC** (Pult.cs `PultHold`, `PultQueueLine`): nahoře jen jedna čekající věc; zobrazená drží, dokud na ni nezareaguješ (odpověď, Odložit) nebo nezmizí; nové jen do řádku „čeká ještě N: ❗jméno…“ (povolení/otázky ❗, nové tučně), klepnutím přeskočíš a po vyřízení se vrátíš i s rozepsaným textem. Přepínač Po jednom / Vše na mobilu (výchozí Po jednom, uložený v prohlížeči). „Všechny session“ zůstanou sbalené pod tím | největší úleva: dnes dlouhý seznam a scrollování; jen app.js, staví na klíčovaném vykreslení z kroku 0 | 0,5 dne |
+| 2 | **Koordinátor a workeři** (PultWorkers.cs): řádky workerů pod koordinátorem, stav, „doběhlo 2/4“, čas poslední změny a „stojí přes N min“ – zároveň splní quest:206 i pro PC | bez toho nejde z mobilu poznat, jestli worker nevisí; data už Abyssa má | 0,5–1 den |
+| 3 | **Návrhy session** (`propose_session`): na mobilu už jsou v sekci úkolů (`routes`, `origin`), jen ověřit naživo a doladit (štítek „navrhuje session X“, umístění v režimu Po jednom) | skoro hotové | 1–2 h |
+| 4 | **Pomoc s psaním zadání**: u Nového úkolu a u zprávy session tlačítko „Vylepšit“ – Haiku přepíše text na jasné zadání, ukáže návrh, odešle se až po potvrzení. Neexistuje ani na PC → jádro v C# pro oba pulty | nová funkce, nejméně naléhavá; chce rozhodnout model a co smí dostat (citlivá data cizí firmy) | 1 den |

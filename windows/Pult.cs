@@ -25,6 +25,14 @@ using Forms=System.Windows.Forms;
 partial class Abyssa {
     // Lidské shrnutí od Haiku (rozhodnutí 4. 12. 2026): soubor pult-haiku zapne, jeho obsah = model (výchozí haiku). Čte ho connect.py.
     // Každá hotová odpověď = jedno krátké volání Haiku na účtu té session (pár sekund, malá spotřeba kreditů). Výchozí vypnuto.
+    CheckBox pultHaikuBox;   // zaškrtávátko v pultu; SetPultHaiku ho srovná i po změně z webového pultu
+    // Shrnutí od Haiku zapnout/vypnout – zaškrtávátko v pultu i přepínač ⚙ na webovém pultu (WebPultAkce.cs „nastaveni-haiku“).
+    void SetPultHaiku(bool on) {
+        try { if(on) { if(!File.Exists(pultHaikuPath)) File.WriteAllText(pultHaikuPath,"haiku"); } else File.Delete(pultHaikuPath); }
+        catch(IOException) {} catch(UnauthorizedAccessException) {}
+        if(pultHaikuBox!=null) pultHaikuBox.IsChecked=on;
+        PultSay(on?T("Haiku shrnuje od příští hotové odpovědi."):T("Shrnutí zase bez AI."));
+    }
     static readonly string pultHaikuPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pult-haiku");
     static readonly string pultKeyPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pult-zkratka.txt");
     const int PultHotkeyId=0x5138;
@@ -154,14 +162,10 @@ partial class Abyssa {
             var hint=new TextBlock { Foreground=PultDim,FontSize=11.5,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12,0,12,4),
                 Tag="pult-napoveda",   // podle Tagu ji najde PultCompactTop (text se překládá)
                 Text=T("Odpověď napiš rovnou sem: Enter ji vepíše do terminálu session a odešle (Shift+Enter = nový řádek). Esc nebo {0} pult složí do lištičky, stejná zkratka ho vrátí.",pultHotkey) };
-            var haiku=new CheckBox { Content=T("Lidské shrnutí od Haiku (stojí trochu kreditů, chybu zapíše do ~/.gothelper/brief-ai.log)"),
+            var haiku=pultHaikuBox=new CheckBox { Content=T("Lidské shrnutí od Haiku (stojí trochu kreditů, chybu zapíše do ~/.gothelper/brief-ai.log)"),
                 Foreground=PultDim,FontSize=11.5,Margin=new Thickness(12,0,12,6),IsChecked=File.Exists(pultHaikuPath),
                 ToolTip=T("Po každé hotové odpovědi napíše malý model Haiku lidsky, na co se Claude ptá a co navrhuje. Bez něj pult bere začátek a konec odpovědi.") };
-            haiku.Click+=delegate {
-                try { if(haiku.IsChecked==true) { if(!File.Exists(pultHaikuPath)) File.WriteAllText(pultHaikuPath,"haiku"); } else File.Delete(pultHaikuPath); }
-                catch(IOException) {} catch(UnauthorizedAccessException) {}
-                PultSay(haiku.IsChecked==true?T("Haiku shrnuje od příští hotové odpovědi."):T("Shrnutí zase bez AI."));
-            };
+            haiku.Click+=delegate { SetPultHaiku(haiku.IsChecked==true); };
             var oneByOne=new CheckBox { Content=T("Po jednom – vždy jen jedna věc, session se střídají"),Foreground=PultDim,FontSize=11.5,
                 ToolTip=T("Zapnuto: pult ukazuje vždy jen jednu session, další čekají ve frontě (ať nejsi zahlcený). Vypnuto: všechny pod sebou."),
                 Margin=new Thickness(12,0,12,4),IsChecked=!File.Exists(pultAllPath) };
@@ -404,6 +408,24 @@ partial class Abyssa {
         if(pult.IsActive) pultRefocus=false;
     }
 
+    // Štítek karty („ptá se · 14:05“, „chce povolení · …“): pult i webový pult (WebPult.cs) ho berou odsud, ať se texty nerozejdou.
+    string PultItemLabel(PultItem item) {
+        var s=item.Session;var ask=item.Ask;
+        bool perm=ask!=null && ask.Key.StartsWith("perm");
+        var health=ask==null?Health(s):null;
+        bool helpers=item.Stable.StartsWith("helpers|");
+        bool repeat=!helpers && ask==null && health==null && s.State=="idle" && s.BriefRepeat;
+        string since=item.Since.ToLocalTime().ToString("HH:mm"),briefAt=s!=null?s.BriefTime.ToLocalTime().ToString("HH:mm"):"";
+        return helpers?T("pomocníci hotovi · {0}",since):perm?T("chce povolení · {0}",since):ask!=null?T("ptá se · {0}",since):health!=null?(health.Kind=="loop"?T("točí se v kruhu · od {0}",since):T("stojí? · od {0}",since)):s.State=="waiting"?T("čeká v terminálu · od {0}",since):
+            repeat?T("pořád čeká · od {0}",s.BriefAsked.ToLocalTime().ToString("HH:mm")):s.BriefKind=="question"?T("ptá se · {0}",briefAt):
+            // Řádek „Stav: navazuji…“ na konci odpovědi (pravidla-claude.md, connect.py answer_status).
+            s.BriefKind=="continue-new"?T("navazuje v nové session · {0}",briefAt):
+            s.BriefKind=="continue"?T("pokračuje sám · {0}",briefAt):
+            // „Stav: čekám na agenty“: řádek se v pultu ukáže jen s kartou (povolení, otázka) – pak ať nevypadá jako hotovo.
+            // quest:206: s pomocníky na pozadí i průběh („doběhlo 2/4“), ať je vidět, že se něco děje.
+            s.BriefKind=="agents"?T("pracuje · čeká na agenty · {0}",briefAt)+AgentsProgress(s):T("hotovo · {0}",briefAt);
+    }
+
     PultRow BuildPultRow(PultItem item) {
         var s=item.Session;var ask=item.Ask;
         var row=new PultRow { Signature=item.Signature };
@@ -424,13 +446,7 @@ partial class Abyssa {
         // Každý štítek nese čas (uživatel 9. 12. 2026: „může tam být čas, jak dlouho nebo kdy to doběhlo“): od kdy čeká povolení,
         // otázka nebo volba v terminálu, kdy session doběhla. Pevný čas, ne „před 5 min“ – řádek se nepřestavuje každou minutu.
         string since=item.Since.ToLocalTime().ToString("HH:mm"),briefAt=s!=null?s.BriefTime.ToLocalTime().ToString("HH:mm"):"";
-        string label=helpers?T("pomocníci hotovi · {0}",since):perm?T("chce povolení · {0}",since):ask!=null?T("ptá se · {0}",since):health!=null?(health.Kind=="loop"?T("točí se v kruhu · od {0}",since):T("stojí? · od {0}",since)):s.State=="waiting"?T("čeká v terminálu · od {0}",since):
-            repeat?T("pořád čeká · od {0}",s.BriefAsked.ToLocalTime().ToString("HH:mm")):s.BriefKind=="question"?T("ptá se · {0}",briefAt):
-            // Řádek „Stav: navazuji…“ na konci odpovědi (pravidla-claude.md, connect.py answer_status).
-            s.BriefKind=="continue-new"?T("navazuje v nové session · {0}",briefAt):
-            s.BriefKind=="continue"?T("pokračuje sám · {0}",briefAt):
-            // „Stav: čekám na agenty“: řádek se v pultu ukáže jen s kartou (povolení, otázka) – pak ať nevypadá jako hotovo.
-            s.BriefKind=="agents"?T("pracuje · čeká na agenty · {0}",briefAt):T("hotovo · {0}",briefAt);
+        string label=PultItemLabel(item);
         // Povolení podle nejhoršího rizika (⚠ oranžově, jinak jako ostatní změny), ostatní podle stavu – vše z Tones.cs.
         var labelBrush=helpers?Tone("stav-otazka"):perm?RiskTone(ask.Question,"riziko-zmena"):health!=null?Tone("riziko-nebezpeci"):repeat?PultDim:ask!=null || s.BriefKind=="question"?Tone("stav-otazka"):
             s.State=="waiting"?Tone("stav-ceka"):Tone("stav-hotovo");
@@ -665,7 +681,7 @@ partial class Abyssa {
         After(300,wait);
     }
     // Hláška pultu jde do výrazného pruhu dole (PultDeck.cs), ne do šedého řádku, který se přepisoval.
-    void PultSay(string text) { PultFeed(text); }
+    void PultSay(string text) { PultFeed(text);WebPultNote(text); }   // i do webového pultu (WebPultAkce.cs)
     void PultAnswer(string askKey,string kind,string text) {
         pultServed["ask:"+askKey]=DateTime.Now;
         foreach(var s in sessions.Values) if(askKey.StartsWith("perm"+s.Key+"-") || askKey.StartsWith("ask"+s.Key+"-")) pultServed[s.Key]=DateTime.Now;

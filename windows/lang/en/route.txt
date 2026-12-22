@@ -102,6 +102,10 @@ pracuje · *	working · *
 hotovo	done
 hotovo · *	done · *
 startuje	starting
+# průběh pomocníků a čas bez kroku (quest:206)
+doběhlo {0}/{1}	finished {0}/{1}
+stojí *	stalled *
+stojí	stalled
 skončil	ended
 chce povolení (karta níž)	needs permission (card below)
 točí se v kruhu	going in circles

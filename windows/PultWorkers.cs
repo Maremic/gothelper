@@ -27,8 +27,10 @@ using System.Windows.Media;
 // nebo chce povolení, sekce se rozbalí sama (a jeho karta je stejně v seznamu níž).
 partial class Abyssa {
     static readonly string workersOpenPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pult-pomocnici-rozbalene");
-    sealed class WorkerInfo { public string Name,Id,SessionId,Cwd,Coordinator,Key,Model=""; public DateTime Started; }
+    sealed class WorkerInfo { public string Name,Id,SessionId,Cwd,Coordinator,Key,Model="",Step=""; public DateTime Started; }
     readonly Dictionary<string,WorkerInfo> workers=new Dictionary<string,WorkerInfo>();   // klíč session workera → info
+    // Pomocníci v řetězu (--po), kteří ještě nezačali (zatím bez session): koordinátor → kolik jich čeká. Jen pro průběh „doběhlo 2/4“.
+    readonly Dictionary<string,int> workersQueued=new Dictionary<string,int>();
     StackPanel workersBox;
     string workersSignature="";
     readonly HashSet<string> workerStopAsked=new HashSet<string>();
@@ -41,7 +43,7 @@ partial class Abyssa {
     }
 
     void ReadWorkers() {
-        workers.Clear();
+        workers.Clear();workersQueued.Clear();
         string[] files;
         try { files=Directory.GetFiles(bridgeDir,"workers-*.txt"); } catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
         foreach(string path in files) {
@@ -49,12 +51,15 @@ partial class Abyssa {
             string[] lines;
             try { lines=File.ReadAllLines(path,Encoding.UTF8); } catch(IOException) { continue; } catch(UnauthorizedAccessException) { continue; }
             var mine=new List<WorkerInfo>();
+            int queued=0;
             foreach(string line in lines) {
                 var p=line.Split('\t');
+                // 7. sloupec = stav kroku z connect.py (čeká / běží / hotovo / selhalo / zrušeno); „čeká“ ještě nemá session.
+                if(p.Length>6 && p[2].Length==0 && p[6].Trim()=="čeká") queued++;
                 if(p.Length<5 || p[2].Length==0) continue;
                 long unix;long.TryParse(p[4],out unix);
                 // 9. sloupec = model, který workerovi vybral koordinátor (U2, connect.py worker_model; prázdný = výchozí model).
-                mine.Add(new WorkerInfo { Name=p[0],Id=p[1],SessionId=p[2],Cwd=p[3],Coordinator=coordinator,Key=SessionKeyOf(p[2]),Model=p.Length>8?p[8].Trim():"",
+                mine.Add(new WorkerInfo { Name=p[0],Id=p[1],SessionId=p[2],Cwd=p[3],Coordinator=coordinator,Key=SessionKeyOf(p[2]),Model=p.Length>8?p[8].Trim():"",Step=p.Length>6?p[6].Trim():"",
                     Started=DateTimeOffset.FromUnixTimeSeconds(unix).LocalDateTime });
             }
             // Úklid: koordinátor i všichni jeho workeři skončili a od posledního spuštění uběhly 2 hodiny → blok zmizí.
@@ -64,7 +69,31 @@ partial class Abyssa {
                 continue;
             }
             foreach(var w in mine) workers[w.Key]=w;
+            if(queued>0) workersQueued[coordinator]=queued;
         }
+    }
+
+    // quest:206 (uživatel 20. 12. 2026): u „Stav: čekám na agenty“ nebylo vidět, jestli pomocníci pracují, nebo visí –
+    // koordinátor se ozval až po 8 hodinách. Proto průběh skupiny („doběhlo 2/4“) a u každého pomocníka, kdy naposledy
+    // udělal krok. Krok = novější z času, kdy se změnil jeho svitek v mostě (Changed), a kdy se zapsal přepis rozhovoru
+    // (TranscriptWritten z hlídače, čte síťovou cestu do WSL nejvýš jednou za 20 s). Změny souborů ve worktree se nečtou:
+    // procházet celou kopii repa přes \\wsl.localhost každých pár sekund by bylo pomalé a přepis se mění s každým krokem stejně.
+    DateTime WorkerLastStep(SessionInfo s) {
+        DateTime last=s.Changed,written=TranscriptWritten(s);
+        return written>last?written:last;
+    }
+    // Hotový = doběhl (svitek „hotovo“), skončil, nebo ho connect.py vede jako hotový / selhaný / zrušený.
+    bool WorkerFinished(WorkerInfo w) {
+        if(w.Step=="hotovo" || w.Step=="selhalo" || w.Step=="zrušeno") return true;
+        string label=WorkerLabel(w);
+        return label.StartsWith("hotovo") || label.StartsWith("skončil");
+    }
+    // „doběhlo 2/4“ pro koordinátora; "" když žádné pomocníky nemá. Počítají se i ti, kdo v řetězu teprve čekají na start.
+    string HelpersProgress(string coordinator) {
+        var mine=workers.Values.Where(w => w.Coordinator==coordinator).ToList();
+        int queued;workersQueued.TryGetValue(coordinator,out queued);
+        int total=mine.Count+queued;
+        return total==0?"":T("doběhlo {0}/{1}",mine.Count(WorkerFinished),total);
     }
 
     // Seznam workerů čerstvý i pro PultItems mimo otevřený pult (složená lištička, menu): WorkersFrame běží jen při otevřeném
@@ -142,7 +171,7 @@ partial class Abyssa {
             string name=sessions.TryGetValue(group.Key,out c)?SessionName(c):T("(session skončila)");
             var head=new TextBlock { TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,0) };
             head.Inlines.Add(new System.Windows.Documents.Run(T("pro koordinátora „{0}“",name)) { FontSize=12,Foreground=Tone("pult-kontext") });
-            head.Inlines.Add(new System.Windows.Documents.Run("  "+CoordinatorLabel(group.Key)) { Foreground=PultDim,FontSize=11.5 });
+            head.Inlines.Add(new System.Windows.Documents.Run("  "+CoordinatorLabel(group.Key)+" · "+HelpersProgress(group.Key)) { Foreground=PultDim,FontSize=11.5 });
             section.Children.Add(head);
             foreach(var w in group.OrderBy(i => i.Started)) section.Children.Add(BuildWorkerLine(w));
         }
@@ -159,7 +188,14 @@ partial class Abyssa {
         SessionInfo c;
         string name=sessions.TryGetValue(group.Key,out c)?SessionName(c):T("skončená session");
         var counts=group.Select(w => WorkerLabel(w).Split(' ')[0]).GroupBy(l => l).Select(g => g.Count()+" "+T(g.Key));
-        return name+": "+string.Join(", ",counts);
+        return name+": "+HelpersProgress(group.Key)+" ("+string.Join(", ",counts)+")";
+    }
+
+    // Průběh pomocníků za štítek karty koordinátora („ · doběhlo 2/4“); "" když nemá workery (třeba jen subagenty v okně).
+    string AgentsProgress(SessionInfo s) {
+        ReadWorkersSoon();
+        string progress=HelpersProgress(s.Key);
+        return progress.Length>0?" · "+progress:"";
     }
 
     string CoordinatorLabel(string key) {
@@ -176,8 +212,12 @@ partial class Abyssa {
         if(openAsks.Any(a => a.Key.StartsWith("ask"+s.Key+"-"))) return "ptá se (karta níž)";
         if(s.State=="waiting") return "čeká na tebe";
         var health=Health(s);
-        if(health!=null) return health.Kind=="loop"?"točí se v kruhu":"stojí?";
-        if(s.State=="working") return "pracuje"+(s.Activity.Length>0?" · "+s.Activity:"");
+        if(health!=null && health.Kind=="loop") return "točí se v kruhu";
+        // Stojí: hlídač zaseknutí (Health.cs, práh zaseknuti/prikaz v hlidac.txt) vidí, že Claude Code ji vede jako běžící,
+        // a přitom N minut neudělala krok. Počet minut je tu, ať je vidět, jak dlouho (quest:206).
+        int quiet=s.State=="working"?(int)(DateTime.UtcNow-WorkerLastStep(s)).TotalMinutes:0;
+        if(health!=null) return "stojí "+quiet+" min";
+        if(s.State=="working") return "pracuje"+(s.Activity.Length>0?" · "+s.Activity:"")+(quiet>=2?" · krok před "+quiet+" min":"");
         if(s.State=="background") return s.BriefKind=="agents"?"pracuje · čeká na agenty":"čeká na pomocníka";
         return "hotovo"+(s.BriefTime>DateTime.MinValue?" · "+s.BriefTime.ToLocalTime().ToString("HH:mm"):"");
     }

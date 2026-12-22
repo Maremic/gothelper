@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16131f">
+<title>Pult Abyssy</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/ikona-192.png">
+<link rel="apple-touch-icon" href="/ikona-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="hlavicka">
+    <img id="postava" alt="" hidden>
+    <div>
+      <h1>Kdo na tebe čeká</h1>
+      <p id="spojeni" class="tlumene">Připojuji…</p>
+    </div>
+  </div>
+  <p id="hlaska" role="status" hidden></p>
+</header>
+<main>
+  <details id="zpravy-box" hidden>
+    <summary>✉ Komunikace <span id="zpravy-pocet"></span></summary>
+    <p id="zpravy-hlava" class="tlumene"></p>
+    <div id="zpravy"></div>
+  </details>
+  <details id="prod-box" hidden>
+    <summary>⚠ Chyby z produkce <span id="prod-pocet"></span></summary>
+    <p id="prod-hlava" class="tlumene"></p>
+    <div id="prod"></div>
+  </details>
+  <div id="novy-ukol"></div>
+  <section id="ukoly"></section>
+  <p id="fronta" hidden></p>
+  <section id="ceka" aria-live="polite"></section>
+  <p id="nikdo" class="tlumene" hidden>Nikdo na tebe nečeká.</p>
+  <details id="pomocnici-box" hidden>
+    <summary>Pomocníci na pozadí <span id="pomocnici-pocet"></span></summary>
+    <p id="pomocnici-hlava" class="tlumene"></p>
+    <div id="pomocnici"></div>
+  </details>
+  <details id="vse-box" open>
+    <summary>Všechny session <span id="vse-pocet"></span></summary>
+    <ul id="vse"></ul>
+  </details>
+  <details id="questy-box">
+    <summary>Questy <span id="questy-pocet"></span></summary>
+    <div id="novy-quest"></div>
+    <ul id="questy"></ul>
+    <details id="questy-hotove-box" hidden>
+      <summary class="tlumene">Hotové (posledních 15)</summary>
+      <ul id="questy-hotove"></ul>
+    </details>
+  </details>
+  <details id="nastaveni-box">
+    <summary>⚙ Nastavení pultu</summary>
+    <div id="nastaveni"></div>
+  </details>
+  <details id="zaznam-box" hidden>
+    <summary>Poslední hlášky pultu</summary>
+    <ul id="zaznam"></ul>
+  </details>
+</main>
+<footer id="pata" class="tlumene"></footer>
+</body>
+</html>

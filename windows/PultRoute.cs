@@ -26,6 +26,7 @@ partial class Abyssa {
     // (u tvého úkolu vždy new, u návrhu od session new / agent / note), Origin = session, která úkol navrhla (mcp__gothelper__propose_session; u tvého Nového úkolu prázdné),
     // Pending = už rozhodnuto, jen čeká, až bude cílová session volná.
     sealed class RouteTask {
+        public readonly string Id=Guid.NewGuid().ToString("N").Substring(0,10);   // pro webový pult (WebPultAkce.cs „rozhodit“)
         public string Title,Target,Folder,Why,Prompt,Recommend="",Origin="",Priority="";public bool Pending;
         public TextBox Edit;public Border View;public DispatcherTimer Countdown;
         public string Account="";public ComboBox AccountBox;   // účet Claude pro novou session ("" = auto, Accounts.cs AccountBox)
@@ -43,6 +44,7 @@ partial class Abyssa {
     // kalibr – pouští workery –, nemá zůstat zapnutý omylem pro další úkoly).
     CheckBox routeCoordinator;
     ComboBox routeFolder;
+    CheckBox routeGuide;   // „Průvodce zadáním“ u Nového úkolu (SetRouteGuide)
     ComboBox routeAccount;   // účet pro úkoly z tohohle zadání; po odeslání se vrátí na auto
     // Složku vybírá Abyssa (uživatel 11. 12. 2026: „výběr složky by měla podle zadání najít Abyssa, já se v nich nevyznám“):
     // výchozí položka „podle zadání“ = text projde stejným rozdělovačem jako Rozhodit (zná běžící session a známé složky),
@@ -70,14 +72,11 @@ partial class Abyssa {
             Foreground=Brushes.Ivory,BorderBrush=PultRim,FontWeight=FontWeights.SemiBold,Background=Tone("pult-tlacitko-silne") };
         routeButton.Click+=delegate { StartRoute(); };
         // Průvodce zadáním: Claude se při rozdělení rovnou doptá na to, co v zadání chybí (connect.py ROUTE_GUIDE).
-        var guide=new CheckBox { Content=T("Průvodce zadáním – Claude se doptá, co chybí"),Foreground=PultDim,FontSize=11.5,VerticalAlignment=VerticalAlignment.Center,
+        var guide=routeGuide=new CheckBox { Content=T("Průvodce zadáním – Claude se doptá, co chybí"),Foreground=PultDim,FontSize=11.5,VerticalAlignment=VerticalAlignment.Center,
             Margin=new Thickness(12,0,0,0),IsChecked=File.Exists(routeGuidePath),
             ToolTip=T("Ke každému úkolu přidá 0–3 upřesňující otázky (cíl, kdy je hotovo, rozsah, příklad). Odpovíš na kartě a odpovědi se připojí k zadání. "+
                     "Úkol s otázkami se nepotvrdí sám, počká na tebe. Bez volání navíc – dělá to stejný Claude, který úkoly rozděluje.") };
-        guide.Click+=delegate {
-            try { if(guide.IsChecked==true) File.WriteAllText(routeGuidePath,"1");else File.Delete(routeGuidePath); } catch(IOException) {} catch(UnauthorizedAccessException) {}
-            PultSay(guide.IsChecked==true?T("Průvodce zadáním zapnutý – Claude se u Nového úkolu doptá."):T("Průvodce zadáním vypnutý."));
-        };
+        guide.Click+=delegate { SetRouteGuide(guide.IsChecked==true); };
         var under=new WrapPanel();
         under.Children.Add(routeButton);under.Children.Add(guide);
         routeCoordinator=new CheckBox { Content=T("jako koordinátor"),Foreground=PultDim,FontSize=11.5,VerticalAlignment=VerticalAlignment.Center,
@@ -86,12 +85,7 @@ partial class Abyssa {
                     "a pak pustí workery na pozadí (každý ve vlastní git worktree). Platí pro jedno zadání.") };
         routeFolder=new ComboBox { IsEditable=true,MinWidth=200,MaxWidth=300,FontSize=11.5,Margin=new Thickness(6,0,0,0),Visibility=Visibility.Collapsed,
             ToolTip=T("Kde se otevře koordinátor a jeho workeři. „Podle zadání“ = složku najde Abyssa podle textu a běžících session; jinak vyber nebo napiš cestu v Linuxu (WSL).") };
-        routeCoordinator.Click+=delegate {
-            bool on=routeCoordinator.IsChecked==true;
-            if(on) { FillFolders(routeFolder,"");routeFolder.Items.Insert(0,RouteAutoFolder);routeFolder.Text=RouteAutoFolder; }
-            routeFolder.Visibility=on?Visibility.Visible:Visibility.Collapsed;
-            routeButton.Content=on?T("Spustit koordinátora"):T("Rozhodit");
-        };
+        routeCoordinator.Click+=delegate { SetRouteCoordinator(routeCoordinator.IsChecked==true); };
         under.Children.Add(routeCoordinator);under.Children.Add(routeFolder);
         under.Children.Add(new TextBlock { Text=T("Účet:"),Foreground=PultDim,FontSize=11.5,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,5,0) });
         routeAccount=AccountBox("","");
@@ -100,6 +94,21 @@ partial class Abyssa {
         routeList=new StackPanel { Margin=new Thickness(0,6,0,0) };
         panel.Children.Add(routeList);
         return panel;
+    }
+
+    // Průvodce zadáním zapnout/vypnout – zaškrtávátko v pultu i přepínač na webovém pultu (WebPultAkce.cs „pruvodce“).
+    // Stav je soubor pult-pruvodce (čte ho connect.py route), zaškrtávátko se srovná, ať PC ukazuje totéž co mobil.
+    void SetRouteGuide(bool on) {
+        try { if(on) File.WriteAllText(routeGuidePath,"1");else File.Delete(routeGuidePath); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        if(routeGuide!=null) routeGuide.IsChecked=on;
+        PultSay(on?T("Průvodce zadáním zapnutý – Claude se u Nového úkolu doptá."):T("Průvodce zadáním vypnutý."));
+    }
+    // „jako koordinátor“ u Nového úkolu: ukáže výběr složky a přejmenuje tlačítko. Z pultu i z webu (WebPultAkce.cs „ukol“).
+    void SetRouteCoordinator(bool on) {
+        routeCoordinator.IsChecked=on;
+        if(on) { FillFolders(routeFolder,"");routeFolder.Items.Insert(0,RouteAutoFolder);routeFolder.Text=RouteAutoFolder; }
+        routeFolder.Visibility=on?Visibility.Visible:Visibility.Collapsed;
+        routeButton.Content=on?T("Spustit koordinátora"):T("Rozhodit");
     }
 
     // Distribuce WSL, ve které běží Claude: z běžící session, jinak z naposledy použitých složek.
@@ -422,12 +431,17 @@ partial class Abyssa {
     // Nabídka složek pro novou session: běžící session a naposledy použité; initial (je-li) nahoře a předvybraná,
     // jinak první z nabídky. Společné pro kartu úkolu i „jako koordinátor“ u Nového úkolu.
     void FillFolders(ComboBox box,string initial) {
-        var folders=sessions.Values.Select(i => i.Cwd).Concat(RecentFolders().Select(l => l.Split('\t')[1]))
-            .Where(f => !string.IsNullOrEmpty(f) && f.StartsWith("/")).Distinct().Take(12).ToList();
-        if(initial.Length>0 && !folders.Contains(initial)) folders.Insert(0,initial);
+        var folders=FolderChoices(initial);
         box.Items.Clear();
         foreach(string f in folders) box.Items.Add(f);
         box.Text=initial.Length>0?initial:folders.FirstOrDefault()??"";
+    }
+    // Stejná nabídka pro webový pult (WebPult.cs) – běžící session a naposledy použité složky, initial nahoře.
+    List<string> FolderChoices(string initial) {
+        var folders=sessions.Values.Select(i => i.Cwd).Concat(RecentFolders().Select(l => l.Split('\t')[1]))
+            .Where(f => !string.IsNullOrEmpty(f) && f.StartsWith("/")).Distinct().Take(12).ToList();
+        if(initial.Length>0 && !folders.Contains(initial)) folders.Insert(0,initial);
+        return folders;
     }
     // Průvodce zadáním: otázky nad zadáním, ke každé pole. Enter skočí na další otázku (Shift+Enter = nový řádek);
     // na co neodpovíš, to se do zadání nepřipíše.
@@ -570,22 +584,7 @@ partial class Abyssa {
                 });
             }
             item(T("Celá obrazovka (monitor s myší)"),delegate {
-                var screen=Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
-                pult.Hide();
-                // Pult schovaný, ať na snímku není; krátké čekání, než ho Windows opravdu sundá z obrazovky.
-                After(250,delegate {
-                    string path=null;
-                    try {
-                        path=ShotFile();
-                        using(var bmp=new System.Drawing.Bitmap(screen.Width,screen.Height))
-                        using(var g=System.Drawing.Graphics.FromImage(bmp)) {
-                            g.CopyFromScreen(screen.Location,System.Drawing.Point.Empty,screen.Size);
-                            bmp.Save(path,System.Drawing.Imaging.ImageFormat.Png);
-                        }
-                    } catch(Exception ex) { RecordError("snímek obrazovky",ex);path=null; }
-                    ShowPult();
-                    if(path!=null) PhotoDone(box,path);else PultSay(T("Obrazovku vyfotit nešlo."));
-                });
+                ShootScreenSoon(delegate(string path) { if(path!=null) PhotoDone(box,path);else PultSay(T("Obrazovku vyfotit nešlo.")); });
             });
             menu.PlacementTarget=camera;menu.IsOpen=true;
         };

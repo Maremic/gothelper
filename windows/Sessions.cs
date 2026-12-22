@@ -220,6 +220,11 @@ partial class Abyssa {
         double minutes=(DateTime.UtcNow-utc).TotalMinutes;
         return minutes<1?T("teď"):minutes<60?T("před {0} min",(int)minutes):T("před {0} h",(int)(minutes/60));
     }
+    // Stav session slovy (svitek, webový pult WebPult.cs): „pracuje – čte soubory“, „čeká na tebe“, „hotovo“.
+    string SessionStateText(SessionInfo s) {
+        return s.State=="working"?T(ActivityText.ContainsKey(s.Activity)?ActivityText[s.Activity]:ActivityText["think"]):
+            s.State=="waiting"?T("čeká na tebe"):s.State=="background"?(s.BriefKind=="agents"?T("čeká na agenty"):T("pomocník běží")):T("hotovo");
+    }
     List<SessionInfo> ShownSessions() {
         // A session already handed over to a new one stays open, but its scroll would only add noise.
         return sessions.Values.Where(s => !s.Handed || s.State!="idle").OrderBy(s => StateOrder(s.State)).ThenBy(s => s.Folder).ThenBy(s => s.Key).ToList();
@@ -361,8 +366,7 @@ partial class Abyssa {
             var bottle=new Image { Source=bottleArt,Height=40,Margin=new Thickness(6,-8,0,-8) };ArtScaling(bottle,bottleArt);head.Children.Add(bottle);
         }
         // State in words right on the scroll (instead of a caption and a number next to Abyssa).
-        string brief=s.State=="working"?T(ActivityText.ContainsKey(s.Activity)?ActivityText[s.Activity]:ActivityText["think"]):
-            s.State=="waiting"?T("čeká na tebe"):s.State=="background"?(s.BriefKind=="agents"?T("čeká na agenty"):T("pomocník běží")):T("hotovo");
+        string brief=SessionStateText(s);
         if(s.Children>0) brief+=" · "+(s.Children==1?T("{0} pomocník",s.Children):s.Children<5?T("{0} pomocníci",s.Children):T("{0} pomocníků",s.Children));
         // Ve velínu je stav plný barevný štítek, ať jde svitky přejet očima (uživatel 15. 12. 2026: „je míň vidět, že svitek čeká“).
         if(VelinDocked) head.Children.Add(new Border { Background=StateBrush(s.State),CornerRadius=new CornerRadius(8),Padding=new Thickness(7,0,7,1),Margin=new Thickness(7,0,0,0),
@@ -635,6 +639,42 @@ partial class Abyssa {
     bool CanContinue(SessionInfo s) {
         return SafeArg(s.Key,"^[0-9a-f]{1,64}$") && SafeArg(s.Distro,"^[A-Za-z0-9._-]+$") && SafeArg(s.Cwd,"^/[^\"';&|`$]*$");
     }
+    // Akce svitku session na jednom místě: svitek na ploše (HandoffButtons) i webový pult z mobilu (WebPultAkce.cs, uživatel
+    // 20. 12. 2026: „na mobilu nevidím akce svitku sessions“). Jen ty, které teď jdou, v pořadí, v jakém je svitek ukazuje.
+    // PcOnly = má smysl jen u PC (otevře okno na ploše), web ji nenabízí. Confirm = nevratné, chce druhé klepnutí / potvrzení.
+    internal class SessionAction { public string Id,Label,Tip;public bool Confirm,PcOnly;public Action Run; }
+    List<SessionAction> SessionScrollActions(SessionInfo s) {
+        var list=new List<SessionAction>();
+        string key=s.Key;
+        Action<string,string,string,bool,bool,Action> add=(id,label,tip,confirm,pcOnly,run) =>
+            list.Add(new SessionAction { Id=id,Label=label,Tip=tip,Confirm=confirm,PcOnly=pcOnly,Run=run });
+        bool busy=s.Handoff=="writing" || handoffWaiting.Contains(s.Key) || handoffRequested.Contains(s.Key);
+        // A scroll can outlive its session (window killed, computer switched off before Claude said goodbye): let it be put away by hand.
+        // If the session is in fact still running, its next step brings the scroll back.
+        // „Ukončit“ opravdu ukončí session; pouhé uklizení svitku se dřív jmenovalo „Zavřít“ a pletlo se s tím (rozhodnutí 15. 12. 2026:
+        // „nejde session uzavírat ze svitku“). Uklidit zůstává jen tam, kde session nejde ukončit (neznámé okno).
+        if(CanEnd(s) && !busy) add("ukoncit",T("Ukončit"),T("Ukončí session (rozhovor zůstane v /resume). Když ještě pracuje, nejdřív ji přeruší. Druhé klepnutí do 4 s potvrdí."),
+            true,false,delegate { EndSession(key,new PultRow()); });
+        else if(s.State!="working" && !busy) add("uklidit",T("Uklidit svitek"),T("Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě."),
+            false,false,delegate { ForgetSession(key); });
+        // New task in the same window: just /clear (the user 3. 12.), the old conversation stays in /resume.
+        if(s.State=="idle" && !busy && sessionHosts.ContainsKey(key))
+            add("clear",T("Nový úkol"),T("Přepne do okna a napíše /clear – čistá konverzace pro další úkol (stará zůstane v /resume)."),
+                false,false,delegate { ClearSessions(new[]{key}); });
+        // Session ve vestavěném terminálu (tmux Abyssy): otevřít i v okně Windows Terminalu (Terminals.cs DetachToWindow, K4).
+        if(CanDetach(s)) add("odklopit",T("Odklopit"),T("Otevře tuhle session i v samostatném okně Windows Terminalu (třeba na druhý monitor). Na stole zůstane, obě místa jsou živá."),
+            false,true,delegate { SessionInfo info; if(sessions.TryGetValue(key,out info)) DetachToWindow(info); });
+        if(s.Handed || !CanContinue(s) || s.State=="waiting" || busy) return list;
+        if(s.State=="idle" && OnOtherAccount(s)) add("prevzit",T("Převzít"),TakeOverTip(s),false,false,delegate {
+            SessionInfo info; if(sessions.TryGetValue(key,out info)) TakeOver(info); });
+        if(s.State=="idle") add("navazat",T("Navázat"),ContinueInSameWindow?
+            T("V tomhle okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume). Přepnout jde v menu: Navázat na svitku."):
+            T("Otevře novou session v novém okně Windows Terminalu ve stejné složce; naváže podle paměti a předávky."),false,false,delegate {
+            SessionInfo info; if(sessions.TryGetValue(key,out info) && !TryContinueHere(info)) StartContinuation(info); });
+        add("predat",T("Předat"),s.State=="idle"?T("Session sama napíše předávku (neběží-li, napíše ji kopie na pozadí), pak se otevře nová session."):
+            T("Až dokončí tohle kolo, napíše předávku a otevře se nová session."),false,false,delegate { RequestHandoff(key); });
+        return list;
+    }
     UIElement HandoffButtons(SessionInfo s) {
         var row=new WrapPanel { MaxWidth=290,Margin=new Thickness(0,4,0,1) };
         Func<string,string,Action,Button> make=(text,tip,act) => {
@@ -642,30 +682,9 @@ partial class Abyssa {
             b.Click+=delegate { act(); };
             return b;
         };
-        string key=s.Key;
-        bool busy=s.Handoff=="writing" || handoffWaiting.Contains(s.Key) || handoffRequested.Contains(s.Key);
-        // A scroll can outlive its session (window killed, computer switched off before Claude said goodbye): let it be put away by hand.
-        // If the session is in fact still running, its next step brings the scroll back.
-        // „Ukončit“ opravdu ukončí session; pouhé uklizení svitku se dřív jmenovalo „Zavřít“ a pletlo se s tím (rozhodnutí 15. 12. 2026:
-        // „nejde session uzavírat ze svitku“). Uklidit zůstává jen tam, kde session nejde ukončit (neznámé okno).
-        if(CanEnd(s) && !busy) row.Children.Add(EndButton(key,make));
-        else if(s.State!="working" && !busy) row.Children.Add(make(T("Uklidit svitek"),T("Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě."),delegate { ForgetSession(key); }));
-        // New task in the same window: just /clear (the user 3. 12.), the old conversation stays in /resume.
-        if(s.State=="idle" && !busy && sessionHosts.ContainsKey(key))
-            row.Children.Add(make(T("Nový úkol"),T("Přepne do okna a napíše /clear – čistá konverzace pro další úkol (stará zůstane v /resume)."),delegate { ClearSessions(new[]{key}); }));
-        // Session ve vestavěném terminálu (tmux Abyssy): otevřít i v okně Windows Terminalu (Terminals.cs DetachToWindow, K4).
-        if(CanDetach(s)) row.Children.Add(make(T("Odklopit"),T("Otevře tuhle session i v samostatném okně Windows Terminalu (třeba na druhý monitor). Na stole zůstane, obě místa jsou živá."),delegate {
-            SessionInfo info; if(sessions.TryGetValue(key,out info)) DetachToWindow(info); }));
-        if(s.Handed || !CanContinue(s) || s.State=="waiting" || busy) return row.Children.Count>0?row:null;
-        if(s.State=="idle" && OnOtherAccount(s)) row.Children.Add(make(T("Převzít"),TakeOverTip(s),delegate {
-            SessionInfo info; if(sessions.TryGetValue(key,out info)) TakeOver(info); }));
-        if(s.State=="idle") row.Children.Add(make(T("Navázat"),ContinueInSameWindow?
-            T("V tomhle okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume). Přepnout jde v menu: Navázat na svitku."):
-            T("Otevře novou session v novém okně Windows Terminalu ve stejné složce; naváže podle paměti a předávky."),delegate {
-            SessionInfo info; if(sessions.TryGetValue(key,out info) && !TryContinueHere(info)) StartContinuation(info); }));
-        row.Children.Add(make(T("Předat"),s.State=="idle"?T("Session sama napíše předávku (neběží-li, napíše ji kopie na pozadí), pak se otevře nová session."):
-            T("Až dokončí tohle kolo, napíše předávku a otevře se nová session."),delegate { RequestHandoff(key); }));
-        return row;
+        foreach(var a in SessionScrollActions(s))
+            row.Children.Add(a.Id=="ukoncit"?EndButton(s.Key,make):make(a.Label,a.Tip,a.Run));   // Ukončit s druhým klepnutím (VelinQueue.cs)
+        return row.Children.Count>0?row:null;
     }
     void ForgetSession(string key) {
         foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat(new[]{"session-","handoff-","handed-"}.Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
@@ -693,10 +712,11 @@ partial class Abyssa {
     // Převzít (uživatel 9. 12. 2026: „session po přepnutí účtu zůstávají na účtu, kde vznikly – nepraktické“): nové okno na
     // zvoleném účtu pokračuje v KOPII celé konverzace (claude --resume --fork-session, connect.py takeover). Na rozdíl od
     // Navázat/Předat nic neshrnuje – nová session ví všechno, co stará. Stará session a její okno zůstanou, svitek ukáže „Předáno“.
-    void TakeOver(SessionInfo s) {
+    // account = složka účtu, na který převzít (pravidlo projektu u převzetí po limitu); null = účet zvolený v menu.
+    void TakeOver(SessionInfo s,string account=null) {
         if(!CanContinue(s)) { Say("Session nemá uloženou složku – pošli v ní další zprávu.");return; }
         PrepareHandover(s);
-        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,true);
+        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,true,null,account);
     }
     string TakeOverTip(SessionInfo s) {
         var now=ChosenAccount(ReadAccounts());
@@ -704,10 +724,10 @@ partial class Abyssa {
                " a pokračuje se vším, co session ví; stará zůstane, jak je."+
                (s.Context>=ContextWarn?"\nKontext "+s.Context+" %: nový účet ho celý načte znovu – úspornější je Předat (jen předávka).":"");
     }
-    void StartContinuation(SessionInfo s) {
+    void StartContinuation(SessionInfo s,string account=null) {
         if(!CanContinue(s)) { Say(T("Session nemá uloženou složku – pošli v ní další zprávu."));return; }
         PrepareHandover(s);
-        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key);
+        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,false,null,account);
     }
     // Pravidla pro Clauda a nastavení navazování: soubory zakládá konektor (connect.py claude_rules / continue_settings)
     // při první zprávě Claudovi, výchozí obsah tam; Notepad, ať je upraví kdokoli bez programátora.

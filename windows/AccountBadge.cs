@@ -28,8 +28,10 @@ partial class Abyssa {
     }
     static string BadgeShort(string name) { return name.Length<=5?name:name.Substring(0,4)+"."; }
 
+    // Údaje štítku účtu (jméno, barva, popisek) – pro štítek na ploše i pro webový pult (WebPult.cs).
     // null = účet neznáme (starší konektor) nebo je jen jeden.
-    FrameworkElement AccountBadge(SessionInfo s,bool full) {
+    sealed class BadgeInfo { public string Name,Tip;public Color Color; }
+    BadgeInfo AccountBadgeInfo(SessionInfo s) {
         if(s==null || s.Account.Length==0) return null;
         if(Now-badgeRead>5) {   // svitky se překreslují často, soubory stačí číst jednou za chvíli
             badgeRead=Now;badgeAccounts=ReadAccounts();
@@ -40,12 +42,17 @@ partial class Abyssa {
         if(at<0 || badgeAccounts.Count<2) return null;
         var account=badgeAccounts[at];
         var parts=SettingIn(badgesPath,Path.GetFileName(account.Folder),"").Split('|').Select(p => p.Trim()).ToArray();
-        string name=parts[0].Length>0?parts[0]:BadgeName(account.Folder,account.Email);
-        var color=(parts.Length>1 && parts[1].Length>0?ParseTone(parts[1]):null) ?? ParseTone(badgeColors[at%badgeColors.Length]) ?? Colors.SteelBlue;
-        return new Border { Background=new SolidColorBrush(color),BorderBrush=new SolidColorBrush(Color.FromArgb(0x90,255,255,255)),BorderThickness=new Thickness(1),
+        return new BadgeInfo { Name=parts[0].Length>0?parts[0]:BadgeName(account.Folder,account.Email),
+            Color=(parts.Length>1 && parts[1].Length>0?ParseTone(parts[1]):null) ?? ParseTone(badgeColors[at%badgeColors.Length]) ?? Colors.SteelBlue,
+            Tip=T("Účet: {0}",AccountName(account)+AccountCredits(account)) };
+    }
+    FrameworkElement AccountBadge(SessionInfo s,bool full) {
+        var b=AccountBadgeInfo(s);
+        if(b==null) return null;
+        return new Border { Background=new SolidColorBrush(b.Color),BorderBrush=new SolidColorBrush(Color.FromArgb(0x90,255,255,255)),BorderThickness=new Thickness(1),
             CornerRadius=new CornerRadius(3),Padding=new Thickness(4,0,4,1),Margin=new Thickness(0,0,6,0),VerticalAlignment=VerticalAlignment.Center,
-            ToolTip=T("Účet: {0}",AccountName(account)+AccountCredits(account)),
-            Child=new TextBlock { Text=full?name:BadgeShort(name),FontSize=full?11.5:10.5,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White } };
+            ToolTip=b.Tip,
+            Child=new TextBlock { Text=full?b.Name:BadgeShort(b.Name),FontSize=full?11.5:10.5,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White } };
     }
     void BadgesEdit() {
         try { if(!File.Exists(badgesPath)) File.WriteAllText(badgesPath,BadgesDefault,new System.Text.UTF8Encoding(true)); }

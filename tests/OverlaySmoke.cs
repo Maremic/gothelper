@@ -18,6 +18,9 @@ partial class Abyssa {
         app.Dispatcher.BeginInvoke(new Action(delegate {
             foreach(Window w in app.Windows) if(w.Title=="Abyssa · Pracovní okna") { w.Close(); break; }
         }));
+        // Jako Main (Scene.cs): skin se načte před postavou. Bez abyssa.png (veřejné repo, prémiová grafika mimo) se tak
+        // vezme první dodaný skin – dřív tu postava zůstala prázdná a test padal na „Resting sprite missing“ (quest:208).
+        LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
         var ghost=new Abyssa(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png"));
         ghost.frames.Stop();
         ghost.EnableBridge(true);Directory.CreateDirectory(ghost.bridgeDir);
@@ -61,8 +64,11 @@ partial class Abyssa {
         var greenArt=ghost.askPortrait.Source;var greenRim=ghost.askBubble.BorderBrush;
         if(greenRim!=ghost.Tone("karta-okraj")) throw new Exception("Calm question should use the palette rim");
         ghost.violetVisit=true;ghost.ShowAsk(calm,0);
-        if(greenArt!=null && ghost.askPortrait.Source==greenArt) throw new Exception("Violet palette must recolour the card picture");
-        if(ghost.askBubble.BorderBrush==greenRim || ghost.askBubble.BorderBrush!=ghost.Tone("karta-okraj")) throw new Exception("Violet palette must change the card rim");
+        // Skin s „prebarvovat = ne“ (kostlivec ve veřejném repu) se fialovou paletou záměrně nepřebarvuje.
+        if(!SkinForeign && greenArt!=null && ghost.askPortrait.Source==greenArt) throw new Exception("Violet palette must recolour the card picture");
+        // Skin s vlastní barvou okraje (barva.karta-okraj ve skin.txt) ji drží i ve fialové paletě.
+        bool ownRim=SkinValue("barva.karta-okraj","").Length>0;
+        if((!ownRim && ghost.askBubble.BorderBrush==greenRim) || ghost.askBubble.BorderBrush!=ghost.Tone("karta-okraj")) throw new Exception("Violet palette must change the card rim");
         ghost.ShowAsk(risky,0);
         if(ghost.askBubble.BorderBrush!=ghost.Tone("riziko-nebezpeci")) throw new Exception("Dangerous permission should have the risk rim");
         ghost.askCard.Hide();ghost.violetVisit=wasViolet;
@@ -206,7 +212,7 @@ partial class Abyssa {
                     for(int i=3;i<pixels.Length;i+=4) { if(pixels[i]>150) opaque++; else if(pixels[i]>0) grain++; }
                     if(step==5 && (opaque!=0 || grain<w*h/2)) throw new Exception("Warning grain missing");
                     if(step==6 && opaque<w*h*.12) throw new Exception("Large apparition missing");
-                    if((step==4 || step==7) && opaque<300) throw new Exception("Resting sprite missing");
+                    if((step==4 || step==7) && opaque<300) throw new Exception("Resting sprite missing (skin="+skinId+", aktivní="+SkinActive+", opaque="+opaque+", plátno="+w+"×"+h+", start="+visual.Start+", malá="+(visual.Small==null?"null":visual.Small.Width+"×"+visual.Small.Height)+", velká="+(visual.Large==null?"null":visual.Large.Width+"×"+visual.Large.Height)+")");
                 } else {
                     ghost.visitStart=ghost.Now-6.1;
                     if(ghost.VisitFrame() || ghost.visitWindow.IsVisible) throw new Exception("Overlay did not retire");

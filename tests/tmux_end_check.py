@@ -42,7 +42,7 @@ temp = pathlib.Path(tempfile.mkdtemp(prefix="tmux-end-"))
 exe = root / "windows" / "TmuxEndCheck.exe"
 try:
     line = next(l for l in (root / "windows" / "Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
-    line = line.replace("%fx%", r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319").replace("/target:winexe", "/target:exe")
+    line = line.replace("%fx%", r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319").replace("%wm%", r"C:\Windows\System32\WinMetadata").replace("/target:winexe", "/target:exe")
     line = re.sub(r'/win32icon:\S+ ', "", line)  # ikona (%ico% ze Spustit.cmd) zkušební exe nepotřebuje
     line = line.replace("/out:Abyssa.exe", "/main:TmuxEndCheckEntry /out:TmuxEndCheck.exe") + r" ..\tests\TmuxEndCheck.cs"
     args = [a.replace('"', "") for a in re.findall(r'(?:[^\s"]|"[^"]*")+', line)]

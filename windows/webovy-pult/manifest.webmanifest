@@ -1,0 +1,17 @@
+{
+  "name": "Pult Abyssy",
+  "short_name": "Pult",
+  "description": "Kdo na tebe čeká – pult Abyssy z pracovního PC přes Tailscale.",
+  "lang": "cs",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#16131f",
+  "theme_color": "#16131f",
+  "icons": [
+    { "src": "/ikona-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/ikona-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

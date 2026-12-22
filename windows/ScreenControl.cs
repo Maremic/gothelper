@@ -33,7 +33,9 @@ partial class Abyssa {
         public string Program,Owner,Token;
         public Bounds Frame;
         public double Scale;
+        public int OriginX,OriginY;   // levý horní roh obrázku v opravdových pixelech okna (u zvětšeného výřezu ≠ 0)
         public DateTime Taken;
+        public Dictionary<int,System.Drawing.Point> Marks=new Dictionary<int,System.Drawing.Point>();   // značka → bod v obrázku
     }
     volatile ScreenLease screenLease;
     bool screenControl;          // řádek „obrazovka = ano“ v ovladani.txt
@@ -144,6 +146,25 @@ partial class Abyssa {
 
     string ScreenStep(string op,string client,Dictionary<string,object> req,Dictionary<string,object> data,int epoch,out string detail) {
         detail="";
+        if(op=="snimek" && req.ContainsKey("oblast")) {
+            // Zvětšení: výřez posledního snímku (souřadnice v tom obrázku) znovu vyfotí v plném rozlišení okna.
+            var last=screenLease;
+            if(last==null || last.Owner!=client || last.Token!=Str(req,"snimek") || (DateTime.UtcNow-last.Taken).TotalMinutes>10) return "stary-snimek";
+            if(!InspectionTarget(last.Window,last.Pid,last.Program)) return "neexistuje";
+            if(IsIconic(last.Window)) return "minimalizovane";
+            if(!SameFrame(last)) return "posunuto";
+            var area=req["oblast"] as Dictionary<string,object>;
+            if(area==null) return "vadna-zadost";
+            int ax=Num(area,"x",-1),ay=Num(area,"y",-1),aw=Num(area,"sirka",0),ah=Num(area,"vyska",0);
+            if(ax<0 || ay<0 || aw<8 || ah<8) return "vadna-zadost";
+            var real=new System.Drawing.Rectangle(last.OriginX+(int)(ax/last.Scale),last.OriginY+(int)(ay/last.Scale),
+                (int)Math.Ceiling(aw/last.Scale),(int)Math.Ceiling(ah/last.Scale));
+            real.Intersect(new System.Drawing.Rectangle(0,0,last.Frame.Right-last.Frame.Left,last.Frame.Bottom-last.Frame.Top));
+            if(real.Width<4 || real.Height<4) return "mimo-okno";
+            detail="oblast "+ax+","+ay+" "+aw+"×"+ah;
+            ControlCue(last.Window,System.Windows.Rect.Empty,last.Program,ScreenVerb(op),false,3);
+            return TakeLeaseShot(last.Window,last.Pid,last.Program,client,data,real,req)?"ok":"nepovedlo";
+        }
         if(op=="snimek") {
             long handle;uint pid;
             string id=Str(req,"id"),program=Str(req,"program");
@@ -153,7 +174,7 @@ partial class Abyssa {
             if(!InspectionTarget(h,pid,program)) return "neexistuje";
             if(IsIconic(h)) return "minimalizovane";
             ControlCue(h,System.Windows.Rect.Empty,program,ScreenVerb(op),false,3);
-            return TakeLeaseShot(h,pid,program,client,data)?"ok":"nepovedlo";
+            return TakeLeaseShot(h,pid,program,client,data,null,req)?"ok":"nepovedlo";
         }
         var lease=screenLease;
         if(lease==null || lease.Owner!=client || lease.Token!=Str(req,"snimek") || (DateTime.UtcNow-lease.Taken).TotalMinutes>10) return "stary-snimek";
@@ -161,10 +182,16 @@ partial class Abyssa {
         if(!SameFrame(lease)) return "posunuto";
         int x=Num(req,"x",-1),y=Num(req,"y",-1);
         bool pointed=op=="klik" || op=="dvojklik" || op=="pravy_klik" || op=="posun";
+        if(pointed && req.ContainsKey("znacka")) {
+            // Značka z posledního snímku s textem (cist/znacky) = střed řádku textu, který Claude vybral podle čísla.
+            System.Drawing.Point mark;
+            if(!lease.Marks.TryGetValue(Num(req,"znacka",-1),out mark)) return "neznama-znacka";
+            x=mark.X;y=mark.Y;
+        }
         int sx=0,sy=0;
         if(pointed) {
             if(x<0 || y<0) return "vadna-zadost";
-            sx=lease.Frame.Left+(int)Math.Round(x/lease.Scale);sy=lease.Frame.Top+(int)Math.Round(y/lease.Scale);
+            sx=lease.Frame.Left+lease.OriginX+(int)Math.Round(x/lease.Scale);sy=lease.Frame.Top+lease.OriginY+(int)Math.Round(y/lease.Scale);
             if(sx>=lease.Frame.Right || sy>=lease.Frame.Bottom) return "mimo-okno";
             detail=x+","+y;
         }
@@ -247,7 +274,7 @@ partial class Abyssa {
         if(userTouched) return "preruseno";
         if(!(req.ContainsKey("po") && false.Equals(req["po"]))) {
             System.Threading.Thread.Sleep(500);   // aplikace musí stihnout překreslit
-            if(!IsIconic(lease.Window)) TakeLeaseShot(lease.Window,lease.Pid,lease.Program,client,data);
+            if(!IsIconic(lease.Window)) TakeLeaseShot(lease.Window,lease.Pid,lease.Program,client,data,null,req);
         } else data["snimek"]=lease.Token;
         return "ok";
     }
@@ -269,29 +296,69 @@ partial class Abyssa {
     }
 
     // Snímek okna pro Clauda, zmenšený na nejvýš 1280×1000 (víc pixelů = víc tokenů a model stejně pracuje se zmenšeninou).
-    // Souřadnice, které Claude pošle, jsou v tomhle zmenšeném obrázku; Scale je převede zpátky.
-    bool TakeLeaseShot(IntPtr h,uint pid,string program,string client,Dictionary<string,object> data) {
+    // Souřadnice, které Claude pošle, jsou v tomhle zmenšeném obrázku; Scale a Origin je převedou zpátky.
+    // region = výřez v pixelech okna (zvětšení, „oblast“): malý výřez se zvětší až 2× – drobné písmo je pak čitelné.
+    // req.cist / req.znacky: přečíst text (ScreenOcr.cs) a vrátit řádky s čísly; znacky je navíc nakreslí do obrázku.
+    bool TakeLeaseShot(IntPtr h,uint pid,string program,string client,Dictionary<string,object> data,
+                       System.Drawing.Rectangle? region,Dictionary<string,object> req) {
         Bounds frame;
         if(!WindowFrame(h,out frame)) return false;
-        int w=frame.Right-frame.Left,hgt=frame.Bottom-frame.Top;
-        double scale=Math.Min(1.0,Math.Min(1280.0/w,1000.0/hgt));
+        bool read=Flag(req,"cist") || Flag(req,"znacky"),draw=Flag(req,"znacky");
         string name="auto-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png";
         using(var full=CaptureWindow(h,frame)) {
             if(full==null) return false;
-            int sw=Math.Max(1,(int)Math.Round(w*scale)),sh=Math.Max(1,(int)Math.Round(hgt*scale));
-            Directory.CreateDirectory(shotDir);
-            using(var small=new System.Drawing.Bitmap(sw,sh))
-            using(var g=System.Drawing.Graphics.FromImage(small)) {
-                g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                g.DrawImage(full,0,0,sw,sh);
-                small.Save(Path.Combine(shotDir,name),System.Drawing.Imaging.ImageFormat.Png);
+            var cut=region??new System.Drawing.Rectangle(0,0,full.Width,full.Height);
+            cut.Intersect(new System.Drawing.Rectangle(0,0,full.Width,full.Height));
+            if(cut.Width<1 || cut.Height<1) return false;
+            using(var part=full.Clone(cut,full.PixelFormat)) {
+                double scale=Math.Min(region==null?1.0:2.0,Math.Min(1280.0/cut.Width,1000.0/cut.Height));
+                int sw=Math.Max(1,(int)Math.Round(cut.Width*scale)),sh=Math.Max(1,(int)Math.Round(cut.Height*scale));
+                List<OcrLine> lines=null;
+                if(read) { try { lines=ReadText(part); } catch(Exception ex) { RecordError("čtení textu ze snímku",ex);lines=null; } }
+                var lease=new ScreenLease {Window=h,Pid=pid,Program=program,Owner=client,Frame=frame,Scale=scale,
+                    OriginX=cut.X,OriginY=cut.Y,Token=Guid.NewGuid().ToString("N"),Taken=DateTime.UtcNow};
+                Directory.CreateDirectory(shotDir);
+                using(var small=new System.Drawing.Bitmap(sw,sh))
+                using(var g=System.Drawing.Graphics.FromImage(small)) {
+                    g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.DrawImage(part,0,0,sw,sh);
+                    if(lines!=null) {
+                        var found=new List<object>();
+                        int n=0;
+                        foreach(var line in lines.Take(250)) {
+                            n++;
+                            var box=new System.Drawing.Rectangle((int)(line.Box.X*scale),(int)(line.Box.Y*scale),
+                                Math.Max(1,(int)(line.Box.Width*scale)),Math.Max(1,(int)(line.Box.Height*scale)));
+                            var mid=new System.Drawing.Point(box.X+box.Width/2,box.Y+box.Height/2);
+                            lease.Marks[n]=mid;
+                            found.Add(new Dictionary<string,object> { {"n",n},{"t",line.Text.Length>200?line.Text.Substring(0,200):line.Text},
+                                {"x",mid.X},{"y",mid.Y} });
+                            if(draw) DrawMark(g,box,n);
+                        }
+                        data["text"]=found;
+                    } else if(read) data["text"]="nedostupne";
+                    small.Save(Path.Combine(shotDir,name),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                screenLease=lease;
+                data["snimek"]=lease.Token;data["soubor"]=name;data["sirka"]=sw;data["vyska"]=sh;
+                data["meritko"]=Math.Round(scale,4);
+                if(region!=null) data["oblast"]=true;
+                return true;
             }
-            var lease=new ScreenLease {Window=h,Pid=pid,Program=program,Owner=client,Frame=frame,Scale=scale,
-                Token=Guid.NewGuid().ToString("N"),Taken=DateTime.UtcNow};
-            screenLease=lease;
-            data["snimek"]=lease.Token;data["soubor"]=name;data["sirka"]=sw;data["vyska"]=sh;
-            data["meritko"]=Math.Round(scale,4);
-            return true;
+        }
+    }
+
+    // Značka: tenký rámeček kolem řádku a číslo v rohu (žlutá s černou = čitelné na světlém i tmavém pozadí).
+    // Tak to dělají agenti nad obrazovkou („set-of-marks“): model řekne číslo místo souřadnic a míň se splete.
+    static void DrawMark(System.Drawing.Graphics g,System.Drawing.Rectangle box,int n) {
+        using(var pen=new System.Drawing.Pen(System.Drawing.Color.FromArgb(200,255,140,0),1))
+            g.DrawRectangle(pen,box);
+        using(var font=new System.Drawing.Font("Segoe UI",11f,System.Drawing.FontStyle.Bold,System.Drawing.GraphicsUnit.Pixel)) {
+            string label=n.ToString();
+            var size=g.MeasureString(label,font);
+            float lx=Math.Max(0,box.X-size.Width-1),ly=Math.Max(0,box.Y-1);
+            g.FillRectangle(System.Drawing.Brushes.Yellow,lx,ly,size.Width,size.Height);
+            g.DrawString(label,font,System.Drawing.Brushes.Black,lx,ly);
         }
     }
 

@@ -1,0 +1,112 @@
+/* Webový pult Abyssy: tmavý jako pult na ploše, čitelný na mobilu. */
+:root { color-scheme: dark; --papir: #16131f; --karta: #241f33; --okraj: #3b3352; --tlumene: #a59fb8; --otazka: #e8b04b; --povoleni: #e07b39; --hotovo: #6fbf8a; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--papir); color: ivory;
+  padding: env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 12px); }
+header { position: sticky; top: 0; background: var(--papir); padding: 10px 0 6px; z-index: 1; }
+h1 { font-size: 1.3rem; margin: 0; }
+.tlumene { color: var(--tlumene); font-size: .9rem; margin: 2px 0; }
+.chyba { color: var(--povoleni); font-size: .9rem; margin: 2px 0; }
+.karta { background: var(--karta); border: 1px solid var(--okraj); border-left: 4px solid var(--hotovo); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.karta.perm { border-left-color: var(--povoleni); }
+/* Řádek fronty „Po jednom“: čekající jako odkazy, akutní červeně s ❗, nové tučně. */
+#fronta { margin: 8px 0 0; line-height: 2; }
+#fronta .odkaz { background: transparent; border: 0; padding: 0 2px; min-height: 0; color: var(--otazka); text-decoration: underline; font: inherit; }
+#fronta .odkaz.akutni { color: var(--povoleni); }
+#fronta .odkaz.nove { font-weight: bold; }
+#fronta .prepni { float: right; }
+.karta.ask, .karta.question { border-left-color: var(--otazka); }
+.hlava { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.stitek { color: var(--otazka); font-size: .9rem; }
+.karta.perm .stitek { color: var(--povoleni); }
+.otazka { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.kontext { white-space: pre-wrap; overflow-wrap: anywhere; }
+.volby { margin: 6px 0 0; padding-left: 22px; }
+details { margin-top: 14px; }
+summary { font-weight: 600; cursor: pointer; padding: 6px 0; }
+ul { list-style: none; padding: 0; margin: 0; }
+li.session, #questy li { padding: 7px 0; border-bottom: 1px solid var(--okraj); display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.session .jmeno { font-weight: 600; }
+.session .stav { color: var(--tlumene); }
+.session.working .stav { color: var(--hotovo); }
+.session.waiting .stav { color: var(--otazka); }
+.session .kde { flex-basis: 100%; }
+footer { margin-top: 20px; }
+
+/* Krok 2: ovládání (velká tlačítka na prst, pole na odpověď). */
+#hlaska { margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; font-size: .95rem; }
+#hlaska.ok { background: #1f3a2a; color: #cdeed8; }
+#hlaska.chyba { background: #4a2516; color: #ffd9c4; }
+button { font: inherit; color: ivory; background: #332b48; border: 1px solid var(--okraj); border-radius: 8px; padding: 9px 14px; min-height: 44px; cursor: pointer; }
+button.silne { background: #4b3d6e; font-weight: 600; }
+button.varovani { background: var(--povoleni); color: #1a1010; }
+button.male { min-height: 36px; padding: 2px 10px; }
+#questy button.male { margin-left: auto; }
+button:disabled { opacity: .5; }
+.tlacitka { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.pole { display: flex; gap: 8px; margin-top: 8px; }
+.pole textarea { flex: 1; min-width: 0; font: inherit; color: ivory; background: #1b1728; border: 1px solid var(--okraj); border-radius: 8px; padding: 9px; resize: vertical; }
+li.session { display: block; }
+li.session summary { display: flex; flex-wrap: wrap; gap: 2px 10px; font-weight: normal; list-style: none; }
+li.session summary::-webkit-details-marker { display: none; }
+li.session details { margin: 0; }
+li.session .telo { padding: 4px 0 6px 10px; border-left: 2px solid var(--okraj); margin-top: 4px; }
+#questy li { align-items: center; }
+#zaznam li { display: block; }
+
+/* Terminál session (výtah z přepisu). */
+.terminal { margin-top: 8px; }
+.term-hlava { margin-left: 0; background: transparent; border-color: var(--okraj); }
+.term-telo { margin-top: 4px; max-height: 45vh; overflow-y: auto; background: #0e0c14; border: 1px solid var(--okraj); border-radius: 8px;
+  padding: 8px; font: 13px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term-telo > div { margin-bottom: 4px; }
+.t-you { color: #e8b04b; }
+.t-tool { color: #8fb3e0; }
+.t-result { color: var(--tlumene); }
+.t-error { color: var(--povoleni); }
+
+/* Živá postava z PC v hlavičce a obrazovka terminálu. */
+.hlavicka { display: flex; align-items: center; gap: 10px; }
+#postava { height: 64px; width: auto; max-width: 96px; object-fit: contain; transition: opacity .3s; }
+#postava.odpojeno { opacity: .3; filter: grayscale(1); }
+#novy-ukol .pole { margin: 8px 0 4px; }
+.term-zdroj { color: var(--hotovo); font-size: .8rem; margin-bottom: 4px; }
+.obrazovka { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; color: #dcdfe4; }
+
+.karta.ukol { border-left-color: #8fb3e0; }
+.karta textarea { width: 100%; font: inherit; color: ivory; background: #1b1728; border: 1px solid var(--okraj); border-radius: 8px; padding: 8px; margin-top: 6px; }
+.karta select { margin-top: 8px; font: inherit; color: ivory; background: #332b48; border: 1px solid var(--okraj); border-radius: 8px; padding: 9px; min-height: 44px; }
+.klavesy button { min-width: 44px; }
+
+/* Štítky projektu a účtu (jako v pultu na PC), náhled změn */
+.pecet { display: inline-flex; align-items: center; justify-content: center; width: 1.35em; height: 1.35em; border-radius: 50%;
+  color: ivory; font: bold .8rem Georgia, serif; margin-right: 6px; vertical-align: middle; }
+.ucet { color: #fff; font-size: .75rem; font-weight: 600; border-radius: 3px; padding: 0 5px 1px; margin-right: 6px; vertical-align: middle; }
+.nezapsano { margin-left: 6px; }
+.zmena summary { font-size: .85rem; cursor: pointer; padding: 3px 0; word-break: break-all; }
+.diff { font-size: .72rem; overflow-x: auto; background: #111; color: #ccc; padding: 6px; border-radius: 4px; max-height: 60vh; }
+.diff .plus { color: #7ec97e; } .diff .minus { color: #e07a7a; } .diff .hunk { color: #7aaee0; }
+/* Komunikace: odkaz vypadá jako malé tlačítko; potvrzení odeslání je zvýrazněné, ať je jasné, co a kam odejde. */
+a.tlacitko-odkaz { display: inline-flex; align-items: center; min-height: 36px; padding: 2px 10px; color: ivory; background: #332b48;
+  border: 1px solid var(--okraj); border-radius: 8px; text-decoration: none; }
+.karta.zprava { border-left-color: #5b8fd6; }
+.karta.prod { border-left-color: #d65b5b; }
+.karta.prod.tlumene-karta { border-left-color: #888; opacity: .8; }
+.karta.zprava textarea { width: 100%; box-sizing: border-box; margin-top: 6px; }
+.potvrzeni { border: 1px solid var(--povoleni); border-radius: 8px; padding: 6px 10px; margin-top: 8px; }
+.potvrzeni .kontext { white-space: pre-wrap; }
+/* Volby Nového úkolu a karty úkolu (složka, účet, jako koordinátor, průvodce) a pomocníci na pozadí. */
+.volby-ukolu { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; align-items: center; }
+.volby-ukolu select { font: inherit; color: ivory; background: #332b48; border: 1px solid var(--okraj); border-radius: 8px; padding: 7px; min-height: 40px; max-width: 100%; margin-top: 0; }
+.popsane { display: flex; align-items: center; gap: 4px; max-width: 100%; }
+.zaskrtnout { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.zaskrtnout input { width: 22px; height: 22px; }
+.stitek.vysoka { color: var(--povoleni); }
+.pomocnici-koord { margin: 10px 0 4px; font-size: .95rem; }
+.karta.pomocnik { border-style: dashed; }
+.ton-otazka { color: var(--otazka); }
+.ton-riziko { color: var(--povoleni); }
+.ton-hotovo { color: var(--hotovo); }
+.ton-nic { color: var(--tlumene); }
+#questy li.pripominka { background: #3a2f1a; border-radius: 6px; padding: 7px 6px; }
+#questy-hotove li { padding: 5px 0; border-bottom: 1px solid var(--okraj); display: flex; flex-wrap: wrap; gap: 2px 10px; opacity: .8; }

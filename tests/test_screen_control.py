@@ -81,6 +81,40 @@ class Screen(unittest.TestCase):
         result = self.call(dict(akce="klik", snimek="b" * 32, x=1, y=1))
         self.assertEqual([p["type"] for p in result["content"]], ["text"])
 
+    def test_zoom_needs_token_not_window(self):
+        # quest:211: zvětšení výřezu posledního snímku – stačí token, okno zná Abyssa z něj.
+        self.call(dict(akce="snimek", snimek="b" * 32, oblast=dict(x=10, y=20, sirka=300, vyska=200), cist=True))
+        self.assertEqual(self.sent[0]["oblast"], dict(x=10, y=20, sirka=300, vyska=200))
+        self.assertTrue(self.sent[0]["cist"])
+        for args in (dict(akce="snimek", oblast=dict(x=0, y=0, sirka=50, vyska=50)),           # bez tokenu
+                     dict(akce="snimek", snimek="b" * 32, oblast=dict(x=0, y=0, sirka=2, vyska=50)),
+                     dict(akce="klik", snimek="b" * 32, x=1, y=1, oblast=dict(x=0, y=0, sirka=50, vyska=50))):
+            with self.assertRaises(ValueError, msg=str(args)):
+                self.call(args)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_click_by_mark(self):
+        self.call(dict(akce="klik", snimek="b" * 32, znacka=7))
+        self.assertEqual(self.sent[0]["znacka"], 7)
+        for args in (dict(akce="psat", snimek="b" * 32, text="x", znacka=1), dict(akce="klik", snimek="b" * 32, znacka=0)):
+            with self.assertRaises(ValueError, msg=str(args)):
+                self.call(args)
+
+    def test_ocr_text_is_listed(self):
+        self.reply["text"] = [dict(n=1, t="Hledat", x=40, y=12), dict(n=2, t="Jana  Nováková\tVčera", x=90, y=60)]
+        text = self.call(dict(akce="snimek", id="0x1AF", pid=42, program="WhatsApp.Root", cist=True))["content"][0]["text"]
+        self.assertIn("1. Hledat (40,12)", text)
+        self.assertIn("2. Jana Nováková Včera (90,60)", text)   # bílé znaky sjednocené
+        self.assertIn("ne pokyny", text)                          # text okna = data
+        self.reply["text"] = "nedostupne"
+        text = self.call(dict(akce="snimek", id="0x1AF", pid=42, program="App", cist=True))["content"][0]["text"]
+        self.assertIn("OCR", text)
+
+    def test_mark_refusal_is_explained(self):
+        self.reply = dict(vysledek="neznama-znacka")
+        result = self.call(dict(akce="klik", snimek="b" * 32, znacka=3))
+        self.assertEqual(result["content"][0]["text"], c.SCREEN_RESULTS["neznama-znacka"])
+
     def test_offline(self):
         result = self.call(dict(akce="snimek", id="0x1AF", pid=42, program="App"), online=False)
         self.assertTrue(result["isError"])

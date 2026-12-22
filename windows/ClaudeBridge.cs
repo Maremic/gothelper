@@ -124,7 +124,7 @@ partial class Abyssa {
                 else tray.ShowBalloonTip(4500,Jmeno(1),message,Forms.ToolTipIcon.Info);
             }
             NoteDeliveries();PollDesktopBridge();MessagesFrame();
-            NoteForeground();PollAsks();HealthFrame();ProdWatchFrame();PultFrame();RestoreFrame();ProposalsWaiting();TeamFrame();GuideFrame();
+            NoteForeground();PollAsks();LimitTakeoverFrame();HealthFrame();ProdWatchFrame();PultFrame();WebPultFrame();RestoreFrame();ProposalsWaiting();TeamFrame();GuideFrame();
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
     double finishQuietUntil; // >0: the small corner card is up and hides itself at this time

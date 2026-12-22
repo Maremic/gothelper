@@ -58,6 +58,28 @@ partial class Abyssa {
         return Path.Combine(shotDir,"snimek-"+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".png");
     }
 
+    // Celá obrazovka (monitor, na kterém je myš) – z fotoaparátu u pole v pultu i z karty „Claude chce vidět“ na webovém
+    // pultu. Pult se na chvilku schová, ať na snímku není, a když byl vidět, zase se ukáže. done dostane cestu, nebo null.
+    void ShootScreenSoon(Action<string> done) {
+        var screen=Forms.Screen.FromPoint(Forms.Cursor.Position).Bounds;
+        bool shown=pult!=null && pult.IsVisible;
+        if(shown) pult.Hide();
+        // Krátké čekání, než ho Windows opravdu sundá z obrazovky.
+        After(shown?250:0,delegate {
+            string path=null;
+            try {
+                path=ShotFile();
+                using(var bmp=new System.Drawing.Bitmap(screen.Width,screen.Height))
+                using(var g=System.Drawing.Graphics.FromImage(bmp)) {
+                    g.CopyFromScreen(screen.Location,System.Drawing.Point.Empty,screen.Size);
+                    bmp.Save(path,System.Drawing.Imaging.ImageFormat.Png);
+                }
+            } catch(Exception ex) { RecordError("snímek obrazovky",ex);path=null; }
+            if(shown) ShowPult();
+            done(path);
+        });
+    }
+
     // The window itself, without what lies over it (Abyssa, scrolls): PrintWindow with "full content" also draws Chrome and Terminal.
     string ShootWindow(IntPtr h) {
         if(h==IntPtr.Zero || !IsWindow(h) || IsIconic(h)) return null;

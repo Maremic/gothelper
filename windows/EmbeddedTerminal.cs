@@ -84,12 +84,22 @@ partial class Abyssa {
 
         // Stůl ve velínu přepnul na jinou session (K2). Běží-li připojení, tmux jen přepne tohoto klienta na jiný panel
         // (switch-client, okamžité, bez nového okna); spadlo-li (session skončila), připojí se znovu rovnou k nové.
+        // Klient tmuxu ale může skončit, aniž se to dozvíme: 21. 12. 2026 převzetí po limitu zavřelo starou tmux session,
+        // na stole zůstalo „[exited]“ a konec připojení nedorazil, takže switch-client mířil na klienta, který už nebyl,
+        // a stůl dál ukazoval „[exited]“, i když nová session běžela. Proto: switch-client selže → připojit se znovu.
         public void SwitchTo(string newTarget) {
             if(closed || newTarget==target) return;
             target=newTarget;
             if(pty!=null && !ended) {
+                var current=pty;
                 // Kterého klienta přepnout: ten náš si při připojení zapsal svůj terminál (tty) do volby @abyssa-stul (Start).
-                RunTmux("tmux -L abyssa switch-client -c \"$(tmux -L abyssa show -gv @abyssa-stul)\" -t '"+target+"'");
+                string script="tmux -L abyssa switch-client -c \"$(tmux -L abyssa show -gv @abyssa-stul)\" -t '"+target+"'";
+                Task.Run((Action)delegate {
+                    if(RunTmux(script)==0) return;
+                    View.Dispatcher.BeginInvoke((Action)delegate {
+                        if(!closed && pty==current && web!=null) Start(cols,rows);   // mezitím nikdo nepřepojil → připojit znovu
+                    });
+                });
             } else if(web!=null) Start(cols,rows);
         }
 
@@ -106,12 +116,17 @@ partial class Abyssa {
             try { if(web!=null) { ((UIElement)web).Focus();web.CoreWebView2.ExecuteScriptAsync("window.focus()"); } } catch(Exception) { }
         }
 
-        void RunTmux(string script) {
+        // Spustí příkaz tmuxu ve WSL a počká na výsledek (nejvýš 10 s): 0 = povedlo se, jinak tmux skončil chybou.
+        // Nejde-li wsl.exe spustit nebo nestihne doběhnout, vrátí 0 (nevíme → nic nepřepojovat). Volat mimo vlákno okna.
+        int RunTmux(string script) {
             try {
                 var start=new System.Diagnostics.ProcessStartInfo("wsl.exe",(Distro.Length>0?"-d "+Distro+" ":"")+"-e sh -c \""+script.Replace("\"","\\\"")+"\"") {
                     UseShellExecute=false,CreateNoWindow=true };
-                using(System.Diagnostics.Process.Start(start)) { }
-            } catch(Exception) { }
+                using(var process=System.Diagnostics.Process.Start(start)) {
+                    if(!process.WaitForExit(10000)) return 0;
+                    return process.ExitCode;
+                }
+            } catch(Exception) { return 0; }
         }
 
         void Fail(string text) {
