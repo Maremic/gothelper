@@ -186,14 +186,14 @@ partial class Abyssa {
             if(wish[0].Trim()=="provadet") {
                 try { File.Delete(Path.Combine(bridgeDir,"continue-"+info.Key+".txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
                 Say(ScrollLabel(info)+" navazuje v nové session"+(wish.Length>1 && wish[1].Trim().Length>0?": "+wish[1].Trim():"")+".");
-                if(!TryContinueHere(info)) StartContinuation(info);
+                if(!TryContinueHere(info,true)) StartContinuation(info,auto:true);
             }
             else continueOffered.Add(info.Key);
         }
         foreach(string key in handoffRequested.ToList()) {
             SessionInfo info;
             if(!sessions.TryGetValue(key,out info)) { handoffRequested.Remove(key);continue; }
-            if(info.Handoff=="ready") { handoffRequested.Remove(key);OfferHandoff(info);StartContinuation(info); }
+            if(info.Handoff=="ready") { handoffRequested.Remove(key);OfferHandoff(info);StartContinuation(info,auto:true); }
             else if(info.Handoff=="failed") { handoffRequested.Remove(key);Say(T("Předávka se nepovedla: {0}",info.HandoffNote)); }
         }
         foreach(string key in sessions.Keys.ToList()) {
@@ -713,10 +713,10 @@ partial class Abyssa {
     // zvoleném účtu pokračuje v KOPII celé konverzace (claude --resume --fork-session, connect.py takeover). Na rozdíl od
     // Navázat/Předat nic neshrnuje – nová session ví všechno, co stará. Stará session a její okno zůstanou, svitek ukáže „Předáno“.
     // account = složka účtu, na který převzít (pravidlo projektu u převzetí po limitu); null = účet zvolený v menu.
-    void TakeOver(SessionInfo s,string account=null) {
+    void TakeOver(SessionInfo s,string account=null,bool auto=false) {
         if(!CanContinue(s)) { Say("Session nemá uloženou složku – pošli v ní další zprávu.");return; }
         PrepareHandover(s);
-        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,true,null,account);
+        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,true,null,account,auto);
     }
     string TakeOverTip(SessionInfo s) {
         var now=ChosenAccount(ReadAccounts());
@@ -724,10 +724,10 @@ partial class Abyssa {
                " a pokračuje se vším, co session ví; stará zůstane, jak je."+
                (s.Context>=ContextWarn?"\nKontext "+s.Context+" %: nový účet ho celý načte znovu – úspornější je Předat (jen předávka).":"");
     }
-    void StartContinuation(SessionInfo s,string account=null) {
+    void StartContinuation(SessionInfo s,string account=null,bool auto=false) {
         if(!CanContinue(s)) { Say(T("Session nemá uloženou složku – pošli v ní další zprávu."));return; }
         PrepareHandover(s);
-        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,false,null,account);
+        OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,false,null,account,auto);
     }
     // Pravidla pro Clauda a nastavení navazování: soubory zakládá konektor (connect.py claude_rules / continue_settings)
     // při první zprávě Claudovi, výchozí obsah tam; Notepad, ať je upraví kdokoli bez programátora.

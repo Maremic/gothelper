@@ -392,6 +392,8 @@ partial class Abyssa {
     bool pultRefocus;
     void PultRefocus(TextBox was) {
         if(!pultRefocus || !PultOpen) return;
+        // Mezitím jsi klikl do terminálu na stole: kurzor nebrat. Přeskočil by do první karty a s ním i session na stole.
+        if(deskTerm!=null && deskTerm.HasKeyboard) { pultRefocus=false;return; }
         var now=Keyboard.FocusedElement as TextBox;
         if(pult.IsActive && now!=null && now.IsVisible && pult.IsKeyboardFocusWithin && (was==null || now==was)) { pultRefocus=false;return; }
         TextBox target=was!=null && was.IsVisible?was:null;

@@ -22,6 +22,7 @@ using Microsoft.Win32.SafeHandles;
 partial class Abyssa {
     EmbeddedTerminal trialTerminal;
     // Pro tests/StulShodaCheck.cs (EmbeddedTerminal je vnitřní třída).
+    internal static int TerminalInputKind(string data) { return EmbeddedTerminal.InputKind(data); }
     public static string DeskSwitchScript(string server,string mark,string pane) { return EmbeddedTerminal.SwitchScript(server,mark,pane); }
 
     void OpenTrialTerminal() {
@@ -96,6 +97,7 @@ partial class Abyssa {
         public void SwitchTo(string newTarget) {
             if(closed || newTarget==target) return;
             target=newTarget;syncMisses=0;
+            draft=false;lastInput=DateTime.MinValue;   // rozepsané bylo v předchozí session, ne v téhle
             Sync();
         }
 
@@ -142,6 +144,29 @@ partial class Abyssa {
             return visual!=null && (visual==View || View.IsAncestorOf(visual));
         }
 
+        // Pracuje uživatel zrovna v terminálu? Podle toho pult pozná, že mu nesmí vyměnit session pod rukama (VelinDesk.cs DeskBusy).
+        DateTime lastInput=DateTime.MinValue;   // poslední klávesa nebo myš v terminálu
+        bool draft;                             // napsal text a ještě ho neodeslal (Enter) ani nesmazal (Ctrl+C, Ctrl+U)
+        public double QuietSeconds { get { return (DateTime.UtcNow-lastInput).TotalSeconds; } }
+        public bool Draft { get { return draft; } }
+        public bool HasKeyboard { get { return View.IsKeyboardFocusWithin; } }
+        void NoteInput(string data) {
+            int kind=InputKind(data);
+            if(kind==0) return;
+            lastInput=DateTime.UtcNow;
+            if(kind==2) draft=true;else if(kind==3) draft=false;
+        }
+        // Co terminál poslal: 0 = odpověděl sám (hlášení fokusu, dotaz na vlastnosti nebo polohu kurzoru) – uživatel nic neudělal,
+        // 1 = uživatel něco dělá (šipky, kolečko, mazání), 2 = píše nebo vkládá text, 3 = odeslal nebo smazal řádek.
+        internal static int InputKind(string data) {
+            if(data.Length==0 || data=="\x1b[I" || data=="\x1b[O") return 0;
+            if(System.Text.RegularExpressions.Regex.IsMatch(data,"^\x1b(\\[[?>=][0-9;]*\\$?[a-zA-Z]|\\[[0-9]+;[0-9]+R|\\[[0-9]*n|\\[[0-9;]+t|\\]|P)")) return 0;
+            if(data.StartsWith("\x1b[200~")) return 2;   // vložený blok; Enter uvnitř nic neodesílá
+            if(data[0]=='\x1b') return 1;
+            if(data.EndsWith("\r") || data=="\x03" || data=="\x15") return 3;
+            return data[0]<' ' || data[0]=='\x7f'?1:2;
+        }
+
         // Klávesnice do terminálu (pult ho dal na stůl, ať se dá hned psát).
         public void FocusTerminal() {
             try { if(web!=null) { ((UIElement)web).Focus();web.CoreWebView2.ExecuteScriptAsync("window.focus()"); } } catch(Exception) { }
@@ -171,7 +196,7 @@ partial class Abyssa {
             try { text=((dynamic)e).TryGetWebMessageAsString(); } catch(Exception) { return; }
             if(string.IsNullOrEmpty(text) || closed) return;
             char kind=text[0];string body=text.Substring(1);
-            if(kind=='i') { if(pty!=null && !ended) pty.Write(body); }
+            if(kind=='i') { NoteInput(body);if(pty!=null && !ended) pty.Write(body); }
             else if(kind=='r') {
                 string[] parts=body.Split(',');int c,r;
                 if(parts.Length!=2 || !int.TryParse(parts[0],out c) || !int.TryParse(parts[1],out r)) return;

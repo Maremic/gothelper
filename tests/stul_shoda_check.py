@@ -57,6 +57,8 @@ try:
     subprocess.run([str(CSC), *args[1:]], cwd=root / "windows", check=True)
     exe.chmod(0o755)
     assert subprocess.run([str(exe), "kam"]).returncode == 0   # tmux, nebo okno
+    done = subprocess.run([str(exe), "prace"]).returncode   # nová session nebere stůl, když v něm pracuješ
+    assert done == 0, "prace: %d" % done
 
     # Volba v nabídce přepíše jen své řádky, poznámky a ostatní nastavení nechá.
     setting = root / "windows" / "StulShodaCheck.txt"

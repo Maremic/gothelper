@@ -53,6 +53,8 @@ partial class Abyssa {
         // Pořadí: řádek, ve kterém máš kurzor (píšeš, klikáš) → session vytažená klikem na svitek → dosavadní aktuální,
         // dokud je v pultu vidět (povolení jiné session ji násilím nepřebírá, 2ae5f91) → session, která chce povolení
         // (volba povolit / zamítnout hned pod terminálem) → první řádek se session.
+        // Session bez řádku (začala pracovat, předala práci) se drží, dokud v ní pracuješ nebo dokud se neozve její nástupce.
+        // Předaná session přijde o řádek hned, nástupce se ale ozve až za 6–12 s; stůl mezitím skákal na cizí session.
         PultItem pick=null;int rank=0;string focusKey=null;
         var rowsByKey=new Dictionary<string,PultItem>();
         foreach(var i in shown) {
@@ -63,9 +65,11 @@ partial class Abyssa {
             int score=IsPermItem(i)?2:1;
             if(score>rank) { rank=score;pick=i; }
         }
+        deskHeld=false;
         if(focusKey!=null) { deskKey=focusKey;deskByClick=false; }
         else if(deskByClick && deskKey!=null && sessions.ContainsKey(deskKey)) {}
         else if(deskKey!=null && rowsByKey.ContainsKey(deskKey)) deskByClick=false;
+        else if(deskKey!=null && sessions.ContainsKey(deskKey) && (DeskBusy(DeskCalm) || DeskAwaitsSuccessor())) deskHeld=true;
         else { deskKey=pick!=null?pick.Key:null;deskByClick=false; }
         PultItem item=null;PultRow row=null;
         if(deskKey!=null && rowsByKey.TryGetValue(deskKey,out item)) row=pultRows[deskKey];
