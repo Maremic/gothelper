@@ -21,16 +21,20 @@ Gothelper puts an animated familiar on your Windows desktop and gives you one pl
 
 ## What it does
 
-- **Control room (the "pult"):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech).
-- **Coordinating several sessions:** background workers in separate Git worktrees, continuing work in a new session, switching between Claude accounts and watching plan limits.
+- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech).
+- **Coordinating several sessions:** background workers in separate Git worktrees, continuing work in a new session, a review queue of finished results, several Claude accounts, plan limits and taking a session over on another of your accounts after a limit.
+- **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.
+- **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/webovy-pult.md](docs/webovy-pult.md), Czech).
 - **Command guard:** review and revoke "Always allow" permission rules, detect stalled sessions and repeated failures.
 - **Watchtower:** group errors from Laravel logs, local or over SSH, without spending AI credits.
 - **Desktop helpers:** quests and reminders in a plain Markdown file, window and region captures with your approval, window layouts, desktop tidying with undo, focus sessions.
+- **Desktop control for Claude:** optional and off by default; reading windows, clicking and typing, with an emergency stop shortcut.
+- **Academy:** short lessons about the change you are working on, on request; saving them needs the optional SQLite storage (Czech for now).
 - **Skins and wallpapers:** several animated characters and matching wallpapers for one or two monitors.
 
 ## Companions
 
-The picture below is a project wallpaper, not a screenshot of the application.
+The picture below is a project wallpaper. For a real screenshot see [Installation](#installation).
 
 | Hřbetník — Skeleton (free) |
 |:---:|
@@ -64,7 +68,9 @@ For maintainers: the premium artwork lives outside the repository in a folder na
 
 1. Get the application: download a ZIP from [Releases](https://github.com/Maremic/gothelper/releases) and unpack it into `C:\Programs`, or build from source by cloning the repository on Windows (`git clone https://github.com/Maremic/gothelper.git`) and running `windows\Spustit.cmd` (it compiles `windows\Abyssa.exe` and starts it). Builds are not code-signed.
 2. Enter your name; the setup guide then opens (also in the tray menu: *Tools → First setup and connections…*). Turn on the local connector for Claude Code there.
-3. In a terminal inside **your project**, install the connector (adjust the path):
+
+   <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/first-setup.png" alt="The setup guide with the installation command and a test message" width="420">
+3. In a terminal inside **your project**, paste the command from the guide. It looks like this:
 
    ```bash
    # WSL
@@ -74,18 +80,18 @@ For maintainers: the premium artwork lives outside the repository in a folder na
    ```
 
    `--bez-skills` leaves your shared Claude skills untouched; omit it to add the coordinator and setup skills.
-4. Start a new Claude Code session. `/mcp` should list `gothelper` and `/hooks` should show entries with `connect.py`.
-5. Check the setup with `python3 ~/.gothelper/connect.py doctor`.
+4. Start a new Claude Code session and paste the test message from the guide. `/mcp` should list `gothelper` and `/hooks` should show entries with `connect.py`.
+5. Check the setup with `python3 ~/.gothelper/connect.py doctor`. To disconnect a project, run `python3 ~/.gothelper/connect.py uninstall` in its folder.
 
 More detail, including privacy notes, unofficial parts of Claude Code the project relies on, and uninstalling: [START-HERE.md](START-HERE.md), [docs/instalace.md](docs/instalace.md) (the latter Czech for now) and [connector/README.md](connector/README.md). With skills installed, `/gothelper-nastaveni` in Claude Code runs a guided setup ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
 
 ## On the horizon
 
-Ideas under consideration (not finished features): visual verification after desktop actions, contextual learning tips, a personal library of learned knowledge and reusable workflows.
+Ideas under consideration (not finished features): visual verification after desktop actions, a map of what you have learned, reusable workflows and shareable skin packages.
 
 ## Project status
 
-**Early alpha / developer preview.** Features are evolving and some are experimental. Part of the integration depends on unofficial behaviour of Claude Code, so an update of Claude Code can break it. Much of the interface and documentation is still in Czech.
+**Early alpha / developer preview.** Features are evolving and some are experimental. Part of the integration depends on unofficial behaviour of Claude Code, so an update of Claude Code can break it. The application is in English or Czech, following Windows. Most of the documentation, Academy and the instructions Claude receives are still in Czech. Known limitations: [START-HERE.md](START-HERE.md#known-limitations-of-the-alpha).
 
 ## Repository layout
 

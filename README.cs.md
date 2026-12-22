@@ -19,15 +19,19 @@ Gothelper dá na plochu Windows animovanou pomocnici a jedno místo, odkud sledu
 ## Co dělá
 
 - **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)).
-- **Koordinace více session:** workeři na pozadí v samostatných git worktree, navázání práce v nové session, přepínání účtů Claude a hlídání limitů.
+- **Koordinace více session:** workeři na pozadí v samostatných git worktree, navázání práce v nové session, fronta hotových výsledků ke kontrole, více účtů Claude, hlídání limitů a převzetí session na jiném tvém účtu po vyčerpání limitu.
+- **Průvodce nastavením:** najde Claude Code ve Windows, WSL i Dockeru, dá ti instalační příkaz a potvrdí, že spojení funguje.
+- **Pult v mobilu:** volitelná webová stránka přes tvoji síť Tailscale, ve výchozím stavu vypnutá ([docs/webovy-pult.md](docs/webovy-pult.md)).
 - **Hlídač příkazů:** přehled a rušení pravidel „Vždy povolit“, odhalení zaseknutých session a opakovaných chyb.
 - **Strážní věž:** seskupené chyby z logů Laravelu, místních nebo přes SSH, bez spotřeby AI kreditů.
 - **Pomocníci na ploše:** questy a připomínky v obyčejném Markdownu, snímky oken a výřezů po tvém souhlasu, rozložení oken, úklid plochy s možností vrácení, soustředění.
+- **Ovládání plochy Claudem:** volitelné, ve výchozím stavu vypnuté; čtení oken, klikání a psaní s nouzovou zkratkou.
+- **Academy:** krátké lekce ke změně, na které pracuješ, na vyžádání; ukládání potřebuje volitelnou databázi SQLite.
 - **Skiny a tapety:** několik animovaných postav a tapety pro jeden i dva monitory.
 
 ## Postavy
 
-Obrázek je tapeta projektu, ne snímek aplikace.
+Obrázek je tapeta projektu. Skutečný snímek aplikace najdeš v [Instalaci](#instalace).
 
 | Hřbetník — kostlivec (volný) |
 |:---:|
@@ -59,30 +63,32 @@ Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHE
 
 ## Instalace
 
-1. Aplikace: stáhni ZIP z **Releases**, je-li vydaný, a rozbal ho, nebo naklonuj repozitář ve Windows (`git clone https://github.com/Maremic/gothelper.git`) a spusť `windows\Spustit.cmd` (přeloží `windows\Abyssa.exe` a spustí ho). Sestavení není podepsané.
+1. Aplikace: stáhni ZIP z [Releases](https://github.com/Maremic/gothelper/releases) a rozbal ho do `C:\Programs`, nebo naklonuj repozitář ve Windows (`git clone https://github.com/Maremic/gothelper.git`) a spusť `windows\Spustit.cmd` (přeloží `windows\Abyssa.exe` a spustí ho). Sestavení není podepsané.
 2. Zadej jméno; pak se otevře průvodce (i v nabídce u hodin: *Nástroje → První nastavení a připojení…*). Zapni v něm místní konektor pro Claude Code.
-3. V terminálu **svého projektu** nainstaluj konektor (cestu uprav):
+
+   <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/first-setup.png" alt="Průvodce s instalačním příkazem a zkušební zprávou (anglická verze)" width="420">
+3. V terminálu **svého projektu** vlož příkaz z průvodce. Vypadá takhle:
 
    ```bash
    # WSL
-   python3 /mnt/c/Programy/Abyssa/connector/connect.py install --bez-skills
+   python3 /mnt/c/Programs/Abyssa/connector/connect.py install --bez-skills
    # Windows
-   py -3 C:\Programy\Abyssa\connector\connect.py install --bez-skills
+   py -3 C:\Programs\Abyssa\connector\connect.py install --bez-skills
    ```
 
    `--bez-skills` nechá sdílené skilly Claude beze změny; bez něj se přidá koordinátor a průvodce nastavením.
-4. Otevři novou session Claude Code. V `/mcp` má být `gothelper`, v `/hooks` položky s `connect.py`.
-5. Kontrola: `python3 ~/.gothelper/connect.py doctor`.
+4. Otevři novou session Claude Code a vlož do ní zkušební zprávu z průvodce. V `/mcp` má být `gothelper`, v `/hooks` položky s `connect.py`.
+5. Kontrola: `python3 ~/.gothelper/connect.py doctor`. Projekt odpojíš příkazem `python3 ~/.gothelper/connect.py uninstall` v jeho složce.
 
 Podrobnosti, soukromí, neoficiální části Claude Code a odinstalace: [START-HERE.cs.md](START-HERE.cs.md), [docs/instalace.md](docs/instalace.md) a [connector/README.md](connector/README.md). Po instalaci se skilly spustí `/gothelper-nastaveni` v Claude Code průvodce ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
 
 ## Na obzoru
 
-Nápady, ne hotové funkce: vizuální ověření po akcích na ploše, kontextové tipy k učení, osobní knihovna získaných znalostí a opakovatelné postupy.
+Nápady, ne hotové funkce: vizuální ověření po akcích na ploše, mapa toho, co ses naučil(a), opakovatelné postupy a skiny jako balíčky ke sdílení.
 
 ## Stav projektu
 
-**Raná alfa / náhled pro vývojáře.** Funkce se mění a některé jsou pokusné. Část napojení stojí na neoficiálním chování Claude Code, takže jeho aktualizace ho může rozbít.
+**Raná alfa / náhled pro vývojáře.** Funkce se mění a některé jsou pokusné. Část napojení stojí na neoficiálním chování Claude Code, takže jeho aktualizace ho může rozbít. Aplikace je česky nebo anglicky podle Windows. Známá omezení: [START-HERE.cs.md](START-HERE.cs.md#známá-omezení-alfy).
 
 ## Složky
 
