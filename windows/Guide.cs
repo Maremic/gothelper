@@ -68,6 +68,7 @@ partial class Abyssa {
         GuideHealth(live);
         GuideProdWatch(live);
         GuideDoctor(live);
+        GuideSetup(live);
         GuideTips(live);
         // Rady, jejichž důvod pominul, zmizí.
         foreach(var gone in guideHints.Keys.Where(k => !live.Contains(k)).ToList()) guideHints.Remove(gone);

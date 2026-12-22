@@ -221,6 +221,122 @@ zkus: /fast
         };
     }
 
+    const string AcademyInstruction =
+        "Připrav mi krátkou praktickou lekci v češtině podle tohoto projektu. Nic v projektu neměň. "+
+        "U balíčku Composer, npm nebo Claude Code ověř verzi přes mcp__gothelper__academy (inspect). "+
+        "Jinak zjisti verzi z projektu a popiš, odkud ji znáš. Při nejistotě se zeptej. "+
+        "Otevři oficiální dokumentaci nebo poznámky k vydání pro tuto verzi. Do hledání patří jen veřejný název technologie, verze a obecný pojem. "+
+        "Pokud zdroj neověříš, řekni to a nic neukládej. Popiš problém, malý příklad, riziko a test. "+
+        "Uveď verzi, odkaz a datum kontroly. Na konci mi polož jednu otázku a počkej. "+
+        "Pouze pokud je dostupná SQLite a podporovaná verze, ulož přes mcp__gothelper__academy (save) obecnou lekci bez kódu projektu, cest a interních údajů. "+
+        "Pro stejné téma zachovej ID. Hodnocení (feedback) zapiš jen po mé výslovné volbě.";
+
+    static string AcademyFlag { get { return Path.Combine(ToolboxHome,"academy-auto"); } }
+
+    void ShowAcademy(Window owner,string sessionKey=null) {
+        var dialog=new Window { Title="Abyssa · Academy",Owner=owner,Width=650,Height=560,
+            MinHeight=330,MinWidth=380,WindowStartupLocation=WindowStartupLocation.CenterOwner };
+        var panel=new StackPanel { Margin=new Thickness(18) };
+        dialog.Content=new ScrollViewer { Content=panel,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+        panel.Children.Add(new TextBlock { Text="Co chceš pochopit?",FontSize=20,FontWeight=FontWeights.Bold });
+        var topic=new TextBox { Margin=new Thickness(0,10,0,8),Padding=new Thickness(6),MaxLength=180 };
+        panel.Children.Add(topic);
+        panel.Children.Add(new TextBlock { Text="Napiš téma nebo pole nech prázdné a Claude vybere jednu věc z poslední změny. Pro konkrétní řádek použij Academy v okně Změny.",
+            TextWrapping=TextWrapping.Wrap });
+        var level=new ComboBox { Margin=new Thickness(0,8,0,0),ItemsSource=new[] {
+            "Přizpůsob vysvětlení mým odpovědím.", "Začínám. Vysvětli pojmy a ukaž malý příklad.",
+            "Ukaž mi praktické řešení a test.", "Zajímají mě kompromisy, výkon a architektura." },SelectedIndex=0 };
+        panel.Children.Add(level);
+        var automatic=new CheckBox { Content="Nabídnout lekci po třech selháních stejného nástroje (SQLite)",
+            ToolTip="Na tomto počítači pro všechny projekty. Nejvýše jednou za 24 hodin na profil a projekt. Nic se neodešle.",
+            Margin=new Thickness(0,10,0,0),IsChecked=File.Exists(AcademyFlag) };
+        panel.Children.Add(automatic);
+        var actions=new WrapPanel { Margin=new Thickness(0,12,0,8) };
+        panel.Children.Add(actions);
+        var preview=new TextBox { IsReadOnly=true,TextWrapping=TextWrapping.Wrap,Height=122,Padding=new Thickness(6),
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
+        panel.Children.Add(preview);
+        var note=new TextBlock { TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,0) };
+        panel.Children.Add(note);
+        automatic.Click+=delegate {
+            try {
+                if(automatic.IsChecked==true) File.WriteAllText(AcademyFlag,"on"); else File.Delete(AcademyFlag);
+                note.Text=automatic.IsChecked==true?"Nabídky zapnuté pro tento počítač.":"Nabídky vypnuté.";
+            } catch(Exception error) {
+                if(!(error is IOException || error is UnauthorizedAccessException)) throw;
+                automatic.IsChecked=File.Exists(AcademyFlag);note.Text="Nastavení se nepodařilo uložit.";
+            }
+        };
+        Func<string> style=()=> " "+Convert.ToString(level.SelectedItem);
+        Action<bool> prepare=refresh => {
+            var subject=topic.Text.Trim();
+            preview.Text=refresh?
+                "Přes mcp__gothelper__academy (list) zkontroluj lekce tohoto projektu. Vyber jednu zastaralou lekci nebo téma k opakování. "+
+                "Při změně verze vysvětli rozdíl. Aktuální lekci k opakování jen procvič. Pokud nic nečeká, skonči. Pro aktualizaci platí: "+AcademyInstruction:
+                AcademyInstruction+"\r\n"+(subject.Length==0?"Vyber téma z poslední změny.":"Téma: "+subject);
+            preview.Text+=style();
+            note.Text="Zkontroluj návrh a vlož ho do správné session. Až odeslání Claudovi může čerpat kredity a při zapnuté SQLite uložit lekci.";
+        };
+        var lesson=new Button { Content="Nová lekce",Padding=new Thickness(8,4,8,4) };
+        var refreshButton=new Button { Content="Aktualizovat a procvičit",Margin=new Thickness(6,0,6,0),Padding=new Thickness(8,4,8,4) };
+        var updates=new Button { Content="Co se změnilo?",Padding=new Thickness(8,4,8,4) };
+        var copy=new Button { Content="Kopírovat zadání",Padding=new Thickness(8,4,8,4) };
+        var suggest=new Button { Content="Z dnešní práce",Padding=new Thickness(8,4,8,4) };
+        var book=new Button { Content="Grimoár",Padding=new Thickness(8,4,8,4) };
+        actions.Children.Add(lesson);actions.Children.Add(refreshButton);actions.Children.Add(updates);
+        actions.Children.Add(suggest);actions.Children.Add(book);
+        var footer=new WrapPanel { Margin=new Thickness(0,10,0,0) };
+        panel.Children.Add(footer);footer.Children.Add(copy);
+        suggest.Click+=delegate {
+            prepare(false);
+            preview.Text="Použij mcp__gothelper__academy (suggest) pro dnešní projekt. Souhrn ber jen jako podnět. "+
+                "Zkontroluj kontext této session. Selhání nástroje nemusí být chyba člověka. "+
+                "Pokud chybí konkrétní příklad, zeptej se. Jinak vyber jedno téma. "+AcademyInstruction+style();
+        };
+        book.Click+=delegate {
+            prepare(false);
+            preview.Text="Použij mcp__gothelper__academy (progress a list). Ukaž stručnou mapu témat tohoto projektu. "+
+                "Odděl moje vlastní hodnocení, lekce čekající na ověření a termíny opakování. "+
+                "Neodvozuj znalosti z počtu použití nástroje. Nic neupravuj.";
+        };
+        if(sessionKey!=null) {
+            var draft=new Button { Content="Do odpovědi této session",Margin=new Thickness(6,0,0,0),Padding=new Thickness(8,4,8,4) };
+            footer.Children.Add(draft);
+            draft.Click+=delegate {
+                PultRow row;SessionInfo current;
+                if(pult==null || !sessions.TryGetValue(sessionKey,out current) || current.Handed || current.State!="idle" ||
+                   openAsks.Any(a=>AskOfSession(a,sessionKey)) || !pultRows.TryGetValue(sessionKey,out row) ||
+                   !row.SessionReply || row.Input==null || !row.Input.IsVisible || !row.Input.IsEnabled ||
+                   row.Input.IsReadOnly || row.Input.Text.Length>0) {
+                    note.Text="Otevři prázdnou odpověď původní session nebo zkopíruj zadání.";return;
+                }
+                row.Input.AppendText(preview.Text);dialog.Close();pult.Activate();row.Input.Focus();
+            };
+            suggest.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        topic.TextChanged+=delegate { prepare(false); };
+        lesson.Click+=delegate { prepare(false); };
+        refreshButton.Click+=delegate { prepare(true); };
+        updates.Click+=delegate {
+            prepare(false);
+            preview.Text="I když je uložená lekce čerstvá, zkontroluj nyní oficiální changelog k vybranému tématu. "+
+                "Odděl novinky dostupné v projektu od těch, které vyžadují upgrade. Neprováděj upgrade. "+
+                "Pokud se nic relevantního nezměnilo, stačí stručný závěr s odkazem a datem. "+preview.Text;
+        };
+        copy.Click+=delegate {
+            try { Clipboard.SetText(preview.Text);note.Text="Zkopírováno. Vlož zadání do session projektu."; }
+            catch(System.Runtime.InteropServices.ExternalException) { note.Text="Schránka je obsazená. Zkus to znovu."; }
+        };
+        level.SelectionChanged+=(sender,choice) => {
+            if(choice.RemovedItems.Count==0) return;
+            string oldStyle=" "+Convert.ToString(choice.RemovedItems[0]);
+            if(preview.Text.EndsWith(oldStyle,StringComparison.Ordinal))
+                preview.Text=preview.Text.Substring(0,preview.Text.Length-oldStyle.Length)+style();
+        };
+        if(sessionKey==null) prepare(false);
+        dialog.Show();topic.Focus();
+    }
+
     void ShowToolbox() {
         if(toolboxWindow!=null) { toolboxWindow.Close();toolboxWindow=null; }
         var entries=LoadToolbox();
@@ -238,6 +354,8 @@ zkus: /fast
         var buttons=new WrapPanel { Margin=new Thickness(0,10,0,0) };
         DockPanel.SetDock(buttons,Dock.Bottom);panel.Children.Add(buttons);
         Func<string,Button> button=text => { var b=new Button { Content=text,Padding=new Thickness(10,4,10,4),Margin=new Thickness(0,0,8,0) };buttons.Children.Add(b);return b; };
+        var academy=button("Academy…");
+        academy.Click+=delegate { ShowAcademy(dialog); };
         var edit=button("Upravit toolbox…");
         var close=button("Zavřít");close.IsCancel=true;
         edit.Click+=delegate { try { Process.Start("notepad.exe","\""+toolboxPath+"\""); } catch(System.ComponentModel.Win32Exception) {} };
@@ -325,6 +443,29 @@ zkus: /fast
     // session, která ještě pracuje, a teprve když doběhne (nebo skončí), dá všechny její rady do jedné malé karty
     // „Abyssa radí“ (Otevřít Toolbox / Přečteno / Později / ✕). Rady bez session (starší konektor) zůstávají jen v Toolboxu.
     // Vypínač: %LOCALAPPDATA%\Gothelper\rady.txt, řádek „po_dokonceni = ne“ → jen Toolbox jako dřív (výchozí = ano).
+    void GuideAcademy(HashSet<string> live) {
+        foreach(var session in sessions.Values) {
+            if(session.State!="idle" || session.Handed || !Regex.IsMatch(session.Key,"^[a-f0-9]{32}$")) continue;
+            string key=session.Key;
+            string path=Path.Combine(bridgeDir,"academy-"+key+".txt");
+            try {
+                if(!File.Exists(path)) continue;
+                var stamp=File.GetLastWriteTimeUtc(path);
+                if(DateTime.UtcNow-stamp>TimeSpan.FromHours(2)) { File.Delete(path);continue; }
+                var card=Hint(live,"academy-"+key+"-"+stamp.Ticks,19,ScrollLabel(session)+
+                    " · Jeden nástroj několikrát selhal. Chceš probrat, co se stalo?");
+                if(card==null) continue;
+                Action remove=delegate {
+                    try { File.Delete(path); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                };
+                card.Actions.Add(new KeyValuePair<string,Action>("Academy",delegate {
+                    remove();ShowAcademy(pult!=null && pult.IsVisible?pult:null,key);
+                }));
+                card.Actions.Add(new KeyValuePair<string,Action>("Přeskočit",remove));
+            } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        }
+    }
+
     double tipsSettingRead=-1;bool tipsAfterWork=true;
     void GuideTips(HashSet<string> live) {
         if(Now-tipsSettingRead>30 || tipsSettingRead<0) {
@@ -339,6 +480,7 @@ zkus: /fast
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
         if(!tipsAfterWork) return;
+        if(File.Exists(AcademyFlag)) GuideAcademy(live);
         var ready=UnreadTips().Where(t => {
             if(t.Session.Length==0) return false;
             SessionInfo s;

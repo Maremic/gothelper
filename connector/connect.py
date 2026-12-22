@@ -792,6 +792,9 @@ def hook(root, event):
         # Session jede dál (nástroj proběhl, nový pokyn, konec): povolení se vyřídilo v terminálu, karta už neplatí.
         for card in root.glob("ask-perm" + key + "-*.txt"):
             card.unlink(missing_ok=True)
+    if event in ("UserPromptSubmit","SessionEnd"):
+        with contextlib.suppress(OSError):
+            (root/("academy-"+key+".txt")).unlink(missing_ok=True)
     if action in ("child", "child_done"):
         agent = data.get("agent_id")
         if not isinstance(agent, str) or not agent:
@@ -839,6 +842,7 @@ def hook(root, event):
             waits = session_lines(root / ("brief-" + key + ".txt"))[0].split("|")[0] == "agents"
             if not any(root.glob("child-" + key + "-*.txt")) and not waits:
                 atomic(root / ("done-" + uuid.uuid4().hex + ".txt"), "done\n" + key)
+                after_turn_offer(root,key,data)
         else:
             retire_session(root, path)
     if event == "UserPromptSubmit" and not machine:   # značka řetězu nebo workera v cizí zprávě nic nemění
@@ -1275,8 +1279,7 @@ OTEL_DIR_ENV = "GOTHELPER_OTEL_DIR"
 
 def otel_records(folder, day):
     """Záznamy (název události, atributy) z logs*.jsonl (i rotovaných záloh) pro místní den RRRR-MM-DD."""
-    start = time.mktime(time.strptime(day, "%Y-%m-%d"))
-    end = start + 86400
+    start, end = observatory_module().day_bounds(day)
     for path in sorted(folder.glob("logs*.jsonl")):
         try:
             if path.stat().st_mtime < start:
@@ -1290,20 +1293,29 @@ def otel_records(folder, day):
                     batch = json.loads(line)
                 except ValueError:
                     continue
-                for res in batch.get("resourceLogs") or []:
-                    for scope in res.get("scopeLogs") or []:
-                        for rec in scope.get("logRecords") or []:
+                if not isinstance(batch,dict):
+                    continue
+                for res in otel_objects(batch,"resourceLogs"):
+                    for scope in otel_objects(res,"scopeLogs"):
+                        for rec in otel_objects(scope,"logRecords"):
                             try:
                                 stamp = int(rec.get("timeUnixNano") or 0) / 1e9
-                            except ValueError:
+                            except (ValueError,TypeError,OverflowError):
                                 continue
-                            if not start <= stamp < end:
+                            body = rec.get("body")
+                            if not start <= stamp < end or not isinstance(body,dict):
                                 continue
                             attrs = {}
-                            for item in rec.get("attributes") or []:
-                                value = item.get("value") or {}
-                                attrs[item.get("key")] = next(iter(value.values()), None) if value else None
-                            yield (rec.get("body") or {}).get("stringValue") or "", attrs
+                            for item in otel_objects(rec,"attributes"):
+                                key, value = item.get("key"),item.get("value")
+                                if isinstance(key,str) and isinstance(value,dict):
+                                    attrs[key] = next(iter(value.values()),None)
+                            yield body.get("stringValue") or "",attrs
+
+
+def otel_objects(record,key):
+    values = record.get(key)
+    return (v for v in values if isinstance(v,dict)) if isinstance(values,list) else ()
 
 
 def otel_summary(folder, day):
@@ -4224,6 +4236,69 @@ def state_module():
     return worker_store
 
 
+def observatory_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0,str(BASE))
+    import observatory
+    return observatory
+
+
+def project_observatory(root, day=None):
+    if not events_settings(root, create=False)[0] or (root.parent/"profil-claude-off").exists():
+        raise ValueError("Profil nebo zaznamenávání událostí je vypnuté.")
+    store = worker_db(root)
+    if not store:
+        raise ValueError("Observatory vyžaduje místní SQLite.")
+    day = day or time.strftime("%Y-%m-%d")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",day):
+        raise ValueError("Datum ve tvaru RRRR-MM-DD.")
+    folder = Path(os.environ.get(OTEL_DIR_ENV) or Path.home()/".gothelper"/"otel")
+    return observatory_module().snapshot(store,journal_scope(),day,otel_records(folder,day))
+
+
+def after_turn_offer(root, key, data):
+    # The Stop hook only checks the short local history. OTel JSONL is read on demand.
+    if not (root.parent/"academy-auto").is_file() or (root.parent/"profil-claude-off").exists():
+        return
+    with optional_journal(root) as store:
+        settings = root.parent/"rady.txt"
+        if settings.is_file() and any(line.partition("=")[0].strip()=="po_dokonceni" and
+                line.partition("=")[2].strip()=="ne" for line in settings.read_text(encoding="utf-8-sig").splitlines()):
+            return
+        if not store or not events_settings(root, create=False)[0]:
+            return
+        with store.open(timeout=0.15) as db:
+            if db.execute("SELECT 1 FROM worker WHERE session_key=?",(key,)).fetchone():
+                return
+        cwd = data.get("cwd")
+        if isinstance(cwd,str) and cwd and observatory_module().offer(store,journal_scope(cwd),key,time.time()):
+            atomic(root/("academy-"+key+".txt"),"tool_failures")
+
+
+def review_workers(root):
+    key = own_session_key()
+    if not key:
+        raise ValueError("Spusť v session koordinátora.")
+    rows = worker_lines(root,key)
+    return observatory_module().review_queue(rows,lambda row:read_result(root,key,row),result_head)
+
+
+def academy_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0,str(BASE))
+    import academy
+    return academy
+
+
+def academy_version():
+    try:
+        version = subprocess.run([claude_cli(),"--version"],capture_output=True,text=True,
+                                 timeout=5,check=True).stdout.split()
+        return version[0] if version else None
+    except (OSError,subprocess.SubprocessError):
+        return None
+
+
 def worker_db(root):
     directory = state_dir()
     try:
@@ -6137,7 +6212,7 @@ def session_start(root):
     # After /clear the conversation is gone on purpose (no handoff, unlike mcp__gothelper__continue). Say so in the terminal,
     # so an empty session reads as "waiting for the next task", not as a failed continuation.
     cleared = isinstance(data, dict) and data.get("source") == "clear"
-    reminder = None
+    reminder = notice = None
     if isinstance(session, str) and session and not os.environ.get("GOTHELPER_QUIET"):
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
         record_activity(root, "hook", "SessionStart", "", hashlib.sha256(session.encode()).hexdigest()[:32], cwd)
@@ -6149,6 +6224,8 @@ def session_start(root):
                 with optional_journal(root) as store:
                     if store:
                         reminder = state_module().reminder(store, journal_scope(cwd), time.time())
+                        if not reminder:
+                            notice = academy_module().notice(store, journal_scope(cwd), time.time())
     if cleared:
         contexts.append(CLEAR_CONTEXT)
     out = {}
@@ -6156,6 +6233,8 @@ def session_start(root):
         out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": "\n\n".join(contexts)[:9000]}
     if cleared and not os.environ.get("GOTHELPER_QUIET"):
         out["systemMessage"] = CLEAR_MESSAGE
+    elif notice:
+        out["systemMessage"] = notice
     elif reminder:
         out["systemMessage"] = "Academy · #" + str(reminder[0]) + " · " + reminder[1]
     if out:
@@ -7383,7 +7462,7 @@ def dispatch_request(request, root):
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": TOOLS}
+        return {"tools": TOOLS + [academy_module().TOOL]}
     if method != "tools/call":
         raise KeyError(method)
     name = params.get("name")
@@ -7494,6 +7573,17 @@ def dispatch_request(request, root):
         text, failed = activate_window(root, params.get("arguments", {}), state)
         if failed:
             return {"content": [{"type": "text", "text": text}], "isError": True}
+    elif name == "academy":
+        try:
+            args = params.get("arguments") or {}
+            if isinstance(args,dict) and args.get("action")=="suggest":
+                result = project_observatory(root)
+            else:
+                result = academy_module().run(worker_db(root),journal_scope(),Path.cwd(),
+                                              args,academy_version,SECRET)
+            text = json.dumps(result,ensure_ascii=False)
+        except (ValueError,RuntimeError,sqlite3.Error,OSError,TypeError) as err:
+            return {"content":[{"type":"text","text":str(err)}],"isError":True}
     elif name == "tip":
         text = " ".join(str(params.get("arguments", {}).get("text", "")).split())
         if not 10 <= len(text) <= 400:
@@ -8044,6 +8134,8 @@ def install(root, everywhere=False, force=False, skills=True):
         guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.resolve() != Path(__file__).resolve():
+        atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
+        atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
         atomic(target, Path(__file__).read_text(encoding="utf-8"))
         atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
@@ -8077,7 +8169,7 @@ def install(root, everywhere=False, force=False, skills=True):
     perms.append(perm_entry)
     # startup i compact a clear (8. 12. 2026): pravidla-claude.md musí Claude dostat znovu po kompaktaci a po /clear
     # (Navázat ve stejném okně), jinak by je po první kompaktaci zapomněl. Starý záznam jen se „startup“ se nahradí.
-    start_entry = {"matcher": "startup|compact|clear", "hooks": [{"type": "command", "command": command + " hook SessionStart", "timeout": 5}]}
+    start_entry = {"matcher": "startup|resume|compact|clear", "hooks": [{"type": "command", "command": command + " hook SessionStart", "timeout": 5}]}
     starts = data["hooks"].setdefault("SessionStart", [])
     starts[:] = [e for e in starts if not any(str(h.get("command", "")) == command + " hook SessionStart" for h in e.get("hooks", []))]
     starts.append(start_entry)
@@ -8884,7 +8976,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py")),
+                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9250,6 +9342,12 @@ if __name__ == "__main__":
         sys.path.insert(0, str(BASE))
         import messages
         messages.main(shared(), sys.argv[2:], pult_env(shared()))
+    elif (action == ["worker-review"] and len(sys.argv)==2) or (action == ["observatory"] and len(sys.argv)<=3):
+        try:
+            result = review_workers(shared()) if action==["worker-review"] else project_observatory(shared(),*sys.argv[2:])
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+        except DB_ERRORS + (ValueError,OverflowError) as err:
+            sys.exit(str(err))
     elif action == ["workers"]:
         list_workers(shared())
     elif action == ["wait-workers"]:

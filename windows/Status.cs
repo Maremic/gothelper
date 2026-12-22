@@ -127,7 +127,10 @@ partial class Abyssa {
         };
         var mist=SavedSwitch("Kouřové efekty","smoke-enabled.txt",true,delegate(bool value) {fogEnabled=value;if(!value) RestFog();});
         panel.Children.Add(mist);
-        panel.Children.Add(SavedSwitch("Místní konektor pro Claude Code","claude-bridge.txt",false,EnableBridge));
+        EnableBridge(ReadSetting(SetupFile("claude-bridge"))=="on");
+        var connectButton=new Button { Content=T("První nastavení a připojení…"),Margin=new Thickness(0,4,0,2) };
+        connectButton.Click+=delegate { OpenSetup(); };
+        panel.Children.Add(connectButton);
         panel.Children.Add(SavedSwitch("Vapík a výdech přes monitory","vape-enabled.txt",true,delegate(bool value) {vapeEnabled=value;if(!value) RestFog();}));
         panel.Children.Add(SavedSwitch("Tančit podle hlasitosti výstupu Windows (i Brave)","output-dance.txt",false,delegate(bool value) {
             systemDance=value;nextDevice=0;if(!value) ReleaseMeter();

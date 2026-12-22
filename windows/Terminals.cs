@@ -143,9 +143,10 @@ partial class Abyssa {
         foreach(string line in lines) {
             string[] parts=line.Split('\t');
             string distro=parts[0],cwd=parts[1];
-            menu.DropDownItems.Add(cwd,null,delegate { OpenClaude(distro,cwd,Path.GetFileName(cwd.TrimEnd('/')),null); });
+            menu.DropDownItems.Add(cwd,null,delegate { LaunchFromMenu(distro,cwd); });
         }
         if(menu.DropDownItems.Count>0) menu.DropDownItems.Add(new Forms.ToolStripSeparator());
+        menu.DropDownItems.Add("První nastavení a připojení…",null,delegate { OpenSetup(); });
         menu.DropDownItems.Add("Vybrat nebo založit složku…",null,delegate { ChooseClaudeFolder(lines); });
         FillAccountMenu(menu);
     }
@@ -154,6 +155,10 @@ partial class Abyssa {
     void ChooseClaudeFolder(List<string> known) {
         string distro=known.Count>0?known[0].Split('\t')[0]:"";
         string start=known.Count>0?@"\\wsl.localhost\"+distro+known[0].Split('\t')[1].Replace('/','\\'):@"\\wsl.localhost\";
+        string preferred=ReadSetting(SetupFile("claude-wsl"));
+        if(ClaudeDiscovery.ValidName(preferred) && preferred!=distro) {
+            distro=preferred;start=@"\\wsl.localhost\"+distro+@"\";
+        }
         using(var dialog=new Forms.FolderBrowserDialog { Description="Složka pro nového Clauda (tlačítkem níž jde i založit novou)",
                 ShowNewFolderButton=true,SelectedPath=start }) {
             if(dialog.ShowDialog()!=Forms.DialogResult.OK) return;
@@ -162,12 +167,63 @@ partial class Abyssa {
             if(wsl.Success) { distro=wsl.Groups[1].Value;cwd=wsl.Groups[2].Value.Replace('\\','/');if(cwd.Length==0) cwd="/"; }
             else if(chosen.Length>=2 && chosen[1]==':') cwd="/mnt/"+char.ToLowerInvariant(chosen[0])+chosen.Substring(2).Replace('\\','/');
             else { Say("Tuhle složku neumím otevřít.");return; }
-            if(distro.Length==0) { Say("Nevím, ve kterém Linuxu (WSL) Clauda spustit – vyber složku přes \\\\wsl.localhost.");return; }
             cwd=cwd.TrimEnd('/');if(cwd.Length==0) cwd="/";
-            RememberFolder(distro,cwd);
-            OpenClaude(distro,cwd,Path.GetFileName(cwd),null);
+            LaunchFromMenu(distro,cwd);
         }
     }
+    void ClaudeSetupProblem(string message) {
+        if(MessageBox.Show(T(message)+"\n\n"+T("Otevřít první nastavení a připojení?"),"Abyssa · "+T("Nový Claude"),
+                MessageBoxButton.YesNo,MessageBoxImage.Information)==MessageBoxResult.Yes) OpenSetup();
+    }
+
+    // Jen ručně otevřené nové okno. Předání a workery mají vlastní životní cyklus.
+    void LaunchFromMenu(string distro,string cwd) {
+        bool standalone=!bridgeEnabled;
+        if(standalone) {
+            var answer=MessageBox.Show(T("Konektor je vypnutý. Otevřít nastavení? Volba Ne spustí Clauda bez pultu."),
+                "Abyssa · Nový Claude",MessageBoxButton.YesNoCancel,MessageBoxImage.Question);
+            if(answer==MessageBoxResult.Yes) OpenSetup();
+            if(answer!=MessageBoxResult.No) return;
+        }
+        string environment=ReadSetting(SetupFile("claude-prostredi"));
+        if((environment=="1" || environment=="2") && MessageBox.Show(
+            (environment=="1"?"V Dockeru spusť claude uvnitř kontejneru.":"Ve Windows spusť claude přes PowerShell.")+
+            " Tato volba otevírá přímo WSL. Pokračovat do WSL?","Abyssa · Nový Claude",
+            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes) return;
+        if((distro.Length>0 && !SafeArg(distro,@"\A[A-Za-z0-9._-]+\z")) ||
+           !SafeArg(cwd,"\\A/[^\\x00-\\x1f\\\\\"';&|`$]*\\z")) {
+            ClaudeSetupProblem("Cestu neumím bezpečně předat terminálu. Otevři projekt ručně.");return;
+        }
+        var ui=Application.Current.Dispatcher;
+        Say("Ověřuji složku a příkaz claude ve WSL…");
+        System.Threading.ThreadPool.QueueUserWorkItem(delegate {
+            string problem=null;
+            try {
+                string args=(distro.Length==0?"":"-d "+distro+" ")+"--cd \""+cwd+"\" -- bash -lc \"command -v claude >/dev/null || exit 42; printenv WSL_DISTRO_NAME\"";
+                using(var p=Process.Start(new ProcessStartInfo("wsl.exe",args) {
+                    CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true })) {
+                    p.BeginErrorReadLine();
+                    var output=p.StandardOutput.ReadToEndAsync();
+                    if(!p.WaitForExit(15000)) {
+                        try { p.Kill(); } catch(InvalidOperationException) {}
+                        problem="WSL do 15 sekund neodpovědělo. Ověř distribuci pomocí wsl -l -v.";
+                    } else if(p.ExitCode==42) problem="Bash ve WSL nenašel claude. Ověř PATH pro bash -lc. Pokud běží jen v Dockeru, otevři ho v kontejneru.";
+                    else if(p.ExitCode!=0 || !output.Wait(1000)) problem="WSL neotevřelo "+cwd+". Zkontroluj distribuci a cestu ve složkách Linuxu v Průzkumníku.";
+                    else if(distro.Length==0) {
+                        distro=output.Result.Trim().Split('\n').Last().Trim();
+                        if(!SafeArg(distro,@"\A[A-Za-z0-9._-]+\z")) problem="Neznám výchozí distribuci. Vyber projekt přímo přes Linux v Průzkumníku.";
+                    }
+                }
+            } catch(Exception ex) { problem="Kontrola WSL selhala. "+ex.Message; }
+            ui.BeginInvoke(new Action(delegate {
+                if(problem!=null) { ClaudeSetupProblem(problem);return; }
+                if(!standalone && !bridgeEnabled) return;
+                RememberFolder(distro,cwd);
+                OpenClaude(distro,cwd,Path.GetFileName(cwd.TrimEnd('/')),null);
+            }));
+        });
+    }
+
     // New Windows Terminal window running claude (with a first prompt built by connect.py, or empty for a fresh session).
     // begin = zadání z pultu (PultRoute.cs, begin-<id>.txt v mostu): nová session ho dostane jako první zprávu.
     // spread=false: okno umístí někdo jiný (Rozmístit rozložení).
@@ -193,7 +249,7 @@ partial class Abyssa {
             WatchNewTerminal(spread);
             if(restore==null) Say(key==null?"Otevírám nového Clauda.":"Otevírám novou session ve Windows Terminalu.");
             if(key!=null) SwimAway();
-        } catch(System.ComponentModel.Win32Exception ex) { Say("Nepodařilo se otevřít Windows Terminal: "+ex.Message); }
+        } catch(System.ComponentModel.Win32Exception ex) { ClaudeSetupProblem("Nepodařilo se otevřít Windows Terminal (wt.exe). "+ex.Message); }
     }
     // Vestavěný terminál K4 – Odklopit: tutéž session z tmuxu Abyssy otevře i v samostatném okně Windows Terminalu
     // (třeba na druhý monitor). Obě místa jsou živě zároveň – tmux k jedné session pustí víc „klientů“, co napíšeš

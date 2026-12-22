@@ -75,6 +75,34 @@ class Pilot(unittest.TestCase):
         self.assertEqual(saved.read_bytes(), b"my previous skill\r\n")
         self.assertEqual(path.read_text(encoding="utf-8"),(ROOT/"connector/skills/koordinator/SKILL.md").read_text(encoding="utf-8"))
 
+    def test_setup_prompt_through_shared_bridge(self):
+        message = "Odpověz pouze OK bez použití nástrojů. Test Abyssy 4d46d26a93"
+        env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
+                   GOTHELPER_BRIDGE_DIR=str(self.bridge), GOTHELPER_QUIET="", PYTHONUTF8="1")
+        def submit(text):
+            subprocess.run([sys.executable, str(ROOT/"connector"/"connect.py"), "hook", "UserPromptSubmit"],
+                           env=env, input=json.dumps(dict(prompt=text, session_id="demo", cwd=str(self.project))),
+                           capture_output=True, text=True, check=True, timeout=15)
+        submit("offline")
+        self.assertFalse(list(self.bridge.glob("session-*.txt")))
+        (self.bridge/"status.txt").write_text("0\n0\n0\nidle\n0\n")
+        submit(message)
+        session, = self.bridge.glob("session-*.txt")
+        lines = c.session_lines(session)
+        self.assertEqual(lines[3],message)
+        self.assertEqual(lines[5],str(self.project))
+
+    def test_setup_menu_matches_packaged_guides(self):
+        label = "První nastavení a připojení…"
+        for name in ("windows/DesktopTidy.cs","windows/Terminals.cs","START-HERE.cs.md",
+                     "docs/instalace.md","connector/konektory-katalog.md","connector/README.md",
+                     "connector/skills/gothelper-nastaveni/SKILL.md"):
+            self.assertIn(label,(ROOT/name).read_text(encoding="utf-8"),name)
+        # Anglický návod musí jmenovat položku přesně tak, jak ji ukáže anglická nabídka.
+        words = (ROOT/"windows/lang/en/setup.txt").read_text(encoding="utf-8")
+        english = next(l.split("\t")[1] for l in words.splitlines() if l.startswith(label+"\t"))
+        self.assertIn(english,(ROOT/"START-HERE.md").read_text(encoding="utf-8"))
+
     def test_colleague_defaults(self):
         # Kolega nemá přístup na produ: hlídač chyb z produ musí být po instalaci vypnutý (soubor i parser bez řádku rezim).
         prod = (ROOT/"windows"/"ProdWatch.cs").read_text(encoding="utf-8")

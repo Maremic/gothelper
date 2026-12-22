@@ -22,8 +22,8 @@ You can stop here if you do not use Claude Code.
 
 ## 2. Connect Claude Code
 
-1. In the menu open *Appearance* and turn on the local connector for Claude Code. Leave desktop control and team sharing off.
-2. Open a terminal in an **empty test folder** and run:
+1. After you enter your name, the setup guide opens. You can reopen it any time from the menu: *Tools → First setup and connections…*. Click **Find Claude on this computer** or choose where you run Claude Code, and tick the local connector. Leave desktop control and team sharing off.
+2. Open a terminal in an **empty test folder** and paste the installation command from the guide. It looks like this:
 
    ```bash
    # WSL
@@ -34,7 +34,7 @@ You can stop here if you do not use Claude Code.
 
    This adds an MCP server, hooks and possibly a status line for this folder only. `--bez-skills` ("without skills") leaves your shared Claude skills alone.
 3. Start a new Claude Code session in that folder. `/mcp` should list `gothelper`, `/hooks` should show entries with `connect.py`.
-4. Ask Claude: "Reply only with the word done. Do not use any tools." The session should appear on the desk and turn to finished. Send a second short message straight from the desk and check that it arrives.
+4. Paste the test message from the guide into the session. The guide confirms that it arrived, and the session appears on the desk. Send a second short message straight from the desk and check that it arrives.
 5. If something does not work, run `python3 ~/.gothelper/connect.py doctor` (its output is in Czech for now).
 
 Good to know:

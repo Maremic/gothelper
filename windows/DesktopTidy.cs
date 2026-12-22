@@ -206,6 +206,8 @@ Installers = .exe .msi
     }
     void CreateTidyMenu(Forms.ContextMenuStrip menu) {
         var tools=new Forms.ToolStripMenuItem("Nástroje");
+        tools.DropDownItems.Add("První nastavení a připojení…",null,delegate { OpenSetup(); });
+        tools.DropDownItems.Add(new Forms.ToolStripSeparator());
         tools.DropDownItems.Add("Uklidit plochu…",null,delegate { ShowTidy(); });
         var undo=new Forms.ToolStripMenuItem("Vrátit poslední úklid plochy");
         undo.Click+=delegate { Say(UndoTidy()); };

@@ -144,3 +144,51 @@ Zkontroluj nezměněný čas aktivity a druhou session. Zopakuj po /clear, po uk
 a při přepnutí účtu. Ověř i pád WSL, starý proces se nesmí objevit v pultu.
 Před zkouškou zálohuj profil, most a databázi. Testovací registr v automatických
 testech nenahrazuje zkoušku s konkrétní verzí Claude Code.
+
+## Dynamické lekce Academy
+
+Aktualizuj aplikaci i konektor včetně academy.py a otevři novou session. Nové lekce vznikají na vyžádání v chatu. Původní tipy v db-academy jsou vedené samostatně. Pro lekce slouží MCP nástroj `mcp__gothelper__academy`.
+
+- `inspect` zjistí konkrétní verzi přes `composer:vendor/balíček`, `npm:název` nebo `claude-code`. Používej skutečná jména balíčků, například `composer:laravel/framework`. Konektor čte composer.lock a package-lock.json v pracovní složce MCP. Neprochází nadřazené složky ani symlinky, limit souboru je 16 MiB. Zámek určuje verzi v projektu, nasazený server může mít jinou. Pro Claude Code použije místní `claude --version`. Bez rozpoznané verze nelze lekci uložit.
+- `save` vyžaduje téma, shodnou verzi, název, výklad, otázku a HTTPS zdroj bez parametrů. Přečtení správné oficiální dokumentace je úkol Clauda. Konektor ověřuje formát odkazu a verzi, sám stránku nestahuje. Datum v databázi je čas zápisu. Při změně obsahu nebo verze se zvýší číslo revize, stará odpověď se odmítne a zachová se počet chyb. Předchozí výklad se přepíše.
+- `list` zkontroluje posledních 50 lekcí účtu a složky. Pro konkrétní balíček vrať výklad zadáním target. Při neznámé nebo změněné verzi a po 30 dnech se starý obsah nezobrazuje. Start a obnovení session kontrolují lokální zámky a stáří, verzi Claude Code porovnává až výslovný dotaz MCP. Nové vydání bez změny zámku zjistí Claude na vyžádání přes „Co se změnilo?“.
+- `feedback` vyžaduje výslovnou volbu a aktuální revizi. Znám a Uložit vypnou opakování. Připomenout a Chyba nastaví termín za den, Chyba navíc zvýší počítadlo. V běžné session může přijít jedno upozornění za 24 hodin na profil a projekt. Při /clear, vypnutém profilu a tichém režimu se neukazuje. Samotné upozornění nespouští web ani model.
+
+Databáze je místní, obsah je čitelný pro uživatele s přístupem k souboru. Do lekcí nevkládej citlivé údaje ani firemní kód. Chceš-li ověřit chování, změň v testovací kopii verzi závislosti a zkontroluj, že list vrátí version_changed a nezobrazí původní výklad.
+
+## Observatory a fronta revizí
+
+Ve WSL po aktualizaci konektoru spusť ve složce projektu:
+
+```bash
+python3 ~/.gothelper/connect.py observatory
+python3 ~/.gothelper/connect.py observatory 2026-12-15
+```
+
+Souhrn počítá události aktuálního účtu a přesné pracovní složky v místním dni.
+Potřebuje SQLite, zapnutý profil a záznam událostí. Údaje z volitelného OTel
+přiřazuje přes celý uložený klíč session. Pokud se stejná session během dne objevila
+i v jiné složce nebo pod jiným účtem, její OTel se vynechá. Neúplný deník ani
+chybějící záznamy nelze rekonstruovat. Počet pokrytých sessions je otel_sessions.
+Hodnota null znamená nedostupná data. Cena je odhad z událostí, čas čekání součet
+délky hooků PermissionRequest. Chyby z hooků a OTel se nesčítají.
+
+`mcp__gothelper__academy` umí dvě další akce. `suggest` dává Claudovi dnešní souhrn, včetně
+odhadovaných nákladů, pokud jsou dostupné. `progress` seskupuje vlastní hodnocení
+posledních 50 lekcí podle technologie a odděluje neaktuální revize. Tyto akce
+nevracejí zadání, přepisy, názvy projektů, ID sessions ani obsah výstupů nástrojů.
+Přehled `analytika` má nadále jiný rozsah a může obsahovat názvy sessions.
+
+Nabídky po dokončení zapíná přepínač v Toolboxu → Academy pro celý místní profil Windows.
+Vypnuté rady po dokončení, vypnutý profil, vypnutá historie a tichý režim nabídku potlačí.
+Při třech hlášeních PostToolUseFailure stejného nástroje od posledního zadání do jedné
+hodiny může po Stop vzniknout karta, nejvýše jednou za 24 hodin na účet a složku.
+Hook čte lokální deník. Nečte objemné soubory OTel a nevolá model.
+V mostu vznikne dočasný signál bez textu nástroje. Přeskočení ho odstraní.
+Zadání lze vložit jen do prázdné dostupné odpovědi původní nečinné session.
+
+V session koordinátora použij `python3 ~/.gothelper/connect.py worker-review`.
+Výstup řadí výsledky podle počtu přímých čekajících následníků. `repair` označuje
+selhání, otázky, chybějící důkaz nebo změnu worktree, `review` čeká na nezávislou kontrolu.
+Výsledek se může po vypsání změnit. Příkaz nic neschvaluje, nespouští testy ani opravy.
+Kontrola worktree používá git status a HEAD. Přesný commit znovu ověří verify-worker.

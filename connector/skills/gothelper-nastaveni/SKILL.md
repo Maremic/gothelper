@@ -39,6 +39,7 @@ Zadání od uživatele (může být prázdné): $ARGUMENTS
 2. Když nástroj `mcp__gothelper__profile` vůbec není, konektor Abyssy není zapojený. Začni krokem 1 a profil zapisuj až potom.
 
 ## 1. Kontrola instalace
+- Přímo v aplikaci zvol **Nástroje → První nastavení a připojení…**. Zjisti, kde skutečně běží příkaz claude. Pokud až v kontejneru, vyber Docker. Instalace patří do prostředí Clauda a pracovní složky projektu. Ověř přesnou zprávu z průvodce i stav gothelper v /mcp. Varianta --bez-skills tento příkaz průvodce do Clauda nepřidává.
 - `python3 ~/.gothelper/connect.py doctor`. Ve Windows bez WSL použij `py -3`. Výsledek shrň jednou větou.
 - Když hlásí nesoulad, nejdřív ho vyřeš podle jeho rady, nebo zapiš quest (`mcp__gothelper__quest_add`) a jdi dál.
 - Když `~/.gothelper` neexistuje, proveď ho instalací podle katalogu (položka „Abyssa“). Pak musí otevřít novou session

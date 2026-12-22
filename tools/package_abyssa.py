@@ -23,7 +23,7 @@ import premium_art
 FIXED = {
     "README.md", "ASSETS.md", "START-HERE.md", "START-HERE.cs.md", "windows/ART-CREDITS.txt", "LICENSE", "NOTICE", "LICENSE-ART.md",
     "docs/instalace.md", "docs/prvni-nastaveni.md", "docs/sqlite-koordinator.md",
-    "connector/README.md", "connector/connect.py", "connector/worker_store.py",
+    "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py",
     "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md",
     "connector/skills/koordinator/SKILL.md", "connector/skills/rozhod/SKILL.md",
     "connector/skills/gothelper-nastaveni/SKILL.md",
@@ -91,7 +91,7 @@ def smoke(archive, premium=False):
                                 input='{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n',
                                 text=True, encoding="utf-8", capture_output=True, timeout=30, check=True)
         names = {t["name"] for t in json.loads(result.stdout)["result"]["tools"]}
-        if not {"status", "tip", "windows", "pin"} <= names:
+        if not {"status", "academy", "tip", "windows", "pin"} <= names:
             raise ValueError("Unexpected MCP tool list")
         subprocess.run([sys.executable, "-B", "connect.py", "db-status"], cwd=folder,
                        env=env, check=True, timeout=30)

@@ -63,7 +63,7 @@ For maintainers: the premium artwork lives outside the repository in a folder na
 ## Installation
 
 1. Get the application: download a ZIP from [Releases](https://github.com/Maremic/gothelper/releases) and unpack it into `C:\Programs`, or build from source by cloning the repository on Windows (`git clone https://github.com/Maremic/gothelper.git`) and running `windows\Spustit.cmd` (it compiles `windows\Abyssa.exe` and starts it). Builds are not code-signed.
-2. In the menu of the tray icon, open the appearance section (*Vzhled*) and enable the local connector for Claude Code.
+2. Enter your name; the setup guide then opens (also in the tray menu: *Tools → First setup and connections…*). Turn on the local connector for Claude Code there.
 3. In a terminal inside **your project**, install the connector (adjust the path):
 
    ```bash

@@ -42,6 +42,8 @@ jobs:
         working-directory: windows
         shell: cmd
         run: Spustit.cmd /build
+      - name: Hledání Clauda (jen Windows)
+        run: python -m unittest discover -s tests -p "test_claude_discovery.py"
       - name: Sestavit a ověřit ZIP
         shell: pwsh
         run: |
@@ -64,6 +66,11 @@ jobs:
           $i=New-Object Drawing.Bitmap $b.Width,$b.Height
           [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size)
           $i.Save("$pwd\first-run.png")
+          # Zadat jméno → má se otevřít průvodce prvním nastavením; druhý snímek je pro kontrolu očima.
+          [Windows.Forms.SendKeys]::SendWait('Test{ENTER}')
+          Start-Sleep 5
+          [Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size)
+          $i.Save("$pwd\first-run-setup.png")
           if ($p.HasExited) { throw "Abyssa.exe skončila hned po startu, kód $($p.ExitCode)" }
           $lang=Get-Content "$env:LOCALAPPDATA\Gothelper\jazyk.txt"
           if ($lang -ne 'en') { throw "Jazyk na anglických Windows: $lang" }
@@ -80,7 +87,7 @@ jobs:
         if: always()
         with:
           name: first-run
-          path: first-run.png
+          path: first-run*.png
       - uses: actions/upload-artifact@v4
         with:
           name: abyssa-zip

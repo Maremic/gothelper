@@ -32,7 +32,7 @@ jen ty (firemní systém, vlastní skript), zapiš do svého profilu.
 ### Abyssa (gothelper)
 - **K čemu:** Claude vidí questy, posílá karty s otázkami, předává soubory do Stažených, navazuje v nové session. Bez něj
   Abyssa nevidí, co session dělají.
-- **Zapojení:** v Abysse menu → *Vzhled* → zapnout **Místní konektor pro Claude Code**. Pak v terminálu projektu
+- **Zapojení:** v Abysse menu → *Nástroje → První nastavení a připojení…* → zapnout **Místní konektor pro Claude Code**. Pak v terminálu projektu
   `python3 <složka Abyssy>/connector/connect.py install` (pro všechny projekty najednou přidej `--global`). Nová session Claude Code.
 - **Ověření:** `python3 ~/.gothelper/connect.py doctor` skončí „Všechno sedí“; v `/mcp` je `gothelper`.
 - **Pozor:** běží jen na tvém počítači, nic neposílá ven (výjimky popisuje README, oddíl „Co Abyssa čte, zapisuje a posílá“).
