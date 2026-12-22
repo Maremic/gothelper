@@ -21,6 +21,7 @@ Gothelper dá na plochu Windows animovanou pomocnici a jedno místo, odkud sledu
 - **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)).
 - **Koordinace více session:** workeři na pozadí v samostatných git worktree, navázání práce v nové session, fronta hotových výsledků ke kontrole, více účtů Claude, hlídání limitů a převzetí session na jiném tvém účtu po vyčerpání limitu.
 - **Průvodce nastavením:** najde Claude Code ve Windows, WSL i Dockeru, dá ti instalační příkaz a potvrdí, že spojení funguje.
+- **Komunikace:** nové zprávy ze Slacku a pošta z Gmailu nebo jakékoli schránky IMAP v jednom okně; Claude navrhne odpověď, nic neodejde bez tvého potvrzení ([docs/komunikace.md](docs/komunikace.md)).
 - **Pult v mobilu:** volitelná webová stránka přes tvoji síť Tailscale, ve výchozím stavu vypnutá ([docs/webovy-pult.md](docs/webovy-pult.md)).
 - **Hlídač příkazů:** přehled a rušení pravidel „Vždy povolit“, odhalení zaseknutých session a opakovaných chyb.
 - **Strážní věž:** seskupené chyby z logů Laravelu, místních nebo přes SSH, bez spotřeby AI kreditů.

@@ -24,6 +24,7 @@ Gothelper puts an animated familiar on your Windows desktop and gives you one pl
 - **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech).
 - **Coordinating several sessions:** background workers in separate Git worktrees, continuing work in a new session, a review queue of finished results, several Claude accounts, plan limits and taking a session over on another of your accounts after a limit.
 - **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.
+- **Messages:** new Slack messages and mail from Gmail or any IMAP mailbox in one window; Claude can draft a reply, nothing is sent until you confirm it ([docs/komunikace.md](docs/komunikace.md), Czech).
 - **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/webovy-pult.md](docs/webovy-pult.md), Czech).
 - **Command guard:** review and revoke "Always allow" permission rules, detect stalled sessions and repeated failures.
 - **Watchtower:** group errors from Laravel logs, local or over SSH, without spending AI credits.
