@@ -42,6 +42,7 @@ partial class Abyssa {
         velin.Click+=delegate { SetVelin(!VelinOn); };
         menu.Items.Add(velin);
         menu.Opening+=delegate { velin.Checked=VelinOn; };
+        CreateTerminalModeMenu(menu);
     }
     void FillLayoutMenu(Forms.ToolStripMenuItem menu) {
         while(menu.DropDownItems.Count>0) menu.DropDownItems[0].Dispose();

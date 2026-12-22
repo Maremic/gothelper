@@ -259,14 +259,18 @@ partial class Abyssa {
         return SafeArg(s.TmuxPane,"^%[0-9]+$") && SafeArg(s.Distro,"^[A-Za-z0-9._-]+$");
     }
     void DetachToWindow(SessionInfo s) {
-        if(!CanDetach(s)) return;
+        if(OpenDetached(s)) Say("Odklápím session do okna Windows Terminalu – na stole zůstává taky.");
+    }
+    // Jen otevře okno, bez hlášky (Odklopit všechny, TerminalMode.cs). false = nejde.
+    bool OpenDetached(SessionInfo s) {
+        if(!CanDetach(s)) return false;
         string title=System.Text.RegularExpressions.Regex.Replace(SessionName(s),"[^\\p{L}0-9._ -]","");
         try {
             // attach -t %12 = připoj se k session, ve které je ten panel (a ukaž jeho okno); -u = UTF-8 i bez LANG.
             Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \"Claude · "+title+"\" wsl.exe -d "+s.Distro+
                 " -e tmux -u -L abyssa attach -t "+s.TmuxPane) { UseShellExecute=true });
-            Say("Odklápím session do okna Windows Terminalu – na stole zůstává taky.");
-        } catch(System.ComponentModel.Win32Exception ex) { Say("Nepodařilo se otevřít Windows Terminal: "+ex.Message); }
+            return true;
+        } catch(System.ComponentModel.Win32Exception ex) { Say("Nepodařilo se otevřít Windows Terminal: "+ex.Message);return false; }
     }
     // Vestavěný terminál K3 (plán docs/plan-vestaveny-terminal.md): při velin.txt „nove-session = tmux“ se nová session
     // (Nový Claude, Navázat, Převzít, nový úkol z pultu) nespustí v novém okně Windows Terminalu, ale na pozadí v tmuxu

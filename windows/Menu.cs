@@ -37,7 +37,7 @@ partial class Abyssa {
         top.Add(null);
         add(group("Claude a svitky",new[]{"Jak tě oslovuji","Povolení Clauda a hlídač","Přehled dne","-","Svitky session","Navázat na svitku","Pokyny pro Předat a navázat"}));
         add(group("Questy – nastavení",new[]{"Questy v Notepadu","Svitek s questy","Claude vidí otevřené questy"}));
-        add(group("Okna",new[]{"Připnout okna","Vrátit připnuté okno","Rozložení oken","Velín","-","Režim soustředění","Pracovní okna a nastavení"}));
+        add(group("Okna",new[]{"Připnout okna","Vrátit připnuté okno","Rozložení oken","Velín","Terminály session","-","Režim soustředění","Pracovní okna a nastavení"}));
         add(group("Video",new[]{"YouTube nad prací","Náhodné video","Titulky vedle "+Jmeno(2)}));
         add(take("Nástroje"));
         add(group("Vzhled",new[]{"Jazyk / Language","-","Postava (skin)","Barva postavy","S postavou měnit i tapetu","Pozadí pultu","Efekt technické verze","Barva technické verze","Vzhled · barva","-","Připnutá okna: kouř nebo neon","Rámeček kolem terminálů","Velikost rámečku","Chapadla kolem monitoru",
