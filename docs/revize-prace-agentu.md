@@ -69,3 +69,16 @@ Dosavadní fronta, pořadí položek, zkratky, koncepty a odesílání zůstáva
 ### Zbývá ověřit na Windows
 
 Spusť ChangesCheck s výstupem base_check.py --dump. V pultu otevři dvě session se stejně pojmenovaným souborem, rozepsanou odpovědí a změnou v jiném repu. Zkontroluj příjemce, původní koncept, přechod na povolení během čtení, tichého workera, opakované Obnovit a přepnutí session při pomalé odpovědi WSL. Zkontroluj, že žádný klik do diffu nic neodeslal.
+
+## Prověřit – skeptik (pokus od 23. 12. 2026)
+
+Tlačítko **Prověřit** u doběhlé session pustí novou session Claude bez historie, jen pro čtení. Dostane zadání, závěr a diff
+a vrátí nejvýš 3 nálezy s citací kódu. Nález, jehož citace v kódu ani v diffu není, konektor zahodí. Nic se nespouští, neopravuje
+ani neodesílá samo. Kód: `connector/skeptik.py`, `windows/PultSkeptik.cs`; testy `tests/skeptik_check.py`, `tests/SkeptikCheck.cs`.
+
+- **K opravě** = skutečná chyba, vloží se do rozepsané odpovědi session. **Planý poplach** = jen se zapíše.
+- Nastavení `%LOCALAPPDATA%\Gothelper\skeptik.txt`: vypnuto, model, denní strop, čas, velikost diffu.
+- Vyhodnocení: `python3 ~/.gothelper/connect.py skeptik-prehled`. Po 10 kontrolách: aspoň 3 z 10 se skutečnou chybou a planých
+  méně než polovina → navrhovat kontrolu automaticky u rizikových změn. Jinak zahodit a zůstat u `/code-review`.
+- Skeptik kód nespouští a je to stejný model, takže nenahrazuje testy ani kontrolu člověkem. Ve sdílené složce může diff
+  obsahovat i cizí změny.

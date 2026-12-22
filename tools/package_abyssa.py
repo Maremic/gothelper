@@ -23,7 +23,7 @@ import premium_art
 FIXED = {
     "README.md", "ASSETS.md", "START-HERE.md", "START-HERE.cs.md", "windows/ART-CREDITS.txt", "LICENSE", "NOTICE", "LICENSE-ART.md",
     "docs/instalace.md", "docs/prvni-nastaveni.md", "docs/sqlite-koordinator.md",
-    "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py",
+    "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py", "connector/skeptik.py",
     "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md",
     "connector/skills/koordinator/SKILL.md", "connector/skills/rozhod/SKILL.md",
     "connector/skills/gothelper-nastaveni/SKILL.md",

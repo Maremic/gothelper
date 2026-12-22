@@ -2230,8 +2230,8 @@ def review_status(root, key):
     return ""
 
 
-def changes(root, key):
-    out = sys.stdout.buffer
+def changes(root, key, out=None):
+    out = out or sys.stdout.buffer   # jiný výstup = diff pro skeptika (skeptik_run)
     review = review_status(root, key)
     if review:
         out.write(("@result\t" + review + "\n").encode("utf-8"))
@@ -2286,6 +2286,32 @@ def changes(root, key):
             out.write("".join("|" + l + "\n" for l in body).encode("utf-8"))
         if len(files) > CHANGES_FILES:
             out.write(("@more\t" + str(len(files) - CHANGES_FILES) + "\n").encode("utf-8"))
+
+
+def skeptik_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import skeptik
+    return skeptik
+
+
+def skeptik_run(root, key):
+    """Tlačítko „Prověřit“ v pultu (connector/skeptik.py): nezávislá kontrola práce session, jen čtení. Běží minuty.
+    Jede na účtu kontrolované session; má-li vyčerpaný limit, nezačne."""
+    import io
+    try:
+        lines = known_session(root, key)
+        folder = Path(lines[11]) if lines[11] else Path.home() / ".claude"
+        if account_exhausted(root, folder, time.time()):
+            raise RuntimeError("Účet téhle session má vyčerpaný limit, zkus to po obnovení.")
+        out = io.BytesIO()
+        changes(root, key, out)
+        module = skeptik_module()
+        text = module.lines_of(module.review(root, key, out.getvalue().decode("utf-8"), transcript_tail(lines[8], 8_000_000),
+                                             folder, claude_cli(), mask_secrets))
+    except (SystemExit, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+        text = "@chyba\t" + " ".join(str(error).split()) + "\n"
+    sys.stdout.buffer.write(text.encode("utf-8"))
 
 
 def collision_warning(root, key, place):
@@ -8135,6 +8161,7 @@ def install(root, everywhere=False, force=False, skills=True):
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.resolve() != Path(__file__).resolve():
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
+        atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
         atomic(target, Path(__file__).read_text(encoding="utf-8"))
@@ -8976,7 +9003,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py")),
+                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9290,6 +9317,12 @@ if __name__ == "__main__":
                     ["here"], ["relay"]) and len(sys.argv) == 3:
         {"handoff": handoff, "start": start, "takeover": takeover, "prompt": print_prompt, "humanize": humanize, "route": route,
          "begin": begin, "send": send, "bang": bang, "changes": changes, "here": print_here, "relay": relay}[action[0]](shared(), sys.argv[2])
+    elif action == ["skeptik"] and len(sys.argv) == 3:
+        skeptik_run(shared(), sys.argv[2])
+    elif action == ["skeptik-verdikt"] and len(sys.argv) == 5:
+        skeptik_module().mark(*sys.argv[2:])
+    elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
+        print(skeptik_module().summary())
     elif action == ["dialog-uctu"] and len(sys.argv) == 3:
         watch_account_dialog(sys.argv[2])
     elif action == ["zavirani"] and len(sys.argv) == 2:
