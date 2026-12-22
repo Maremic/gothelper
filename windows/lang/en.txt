@@ -124,6 +124,9 @@ auto → {0}	auto → {0}
 odhlášený	signed out
 Účet:	Account:
 ⚠ {0} – vyber jiný účet, nebo počkej na obnovu.	⚠ {0} – choose another account or wait for the reset.
+Nová session na {0}	New session on {0}
+ (projekt má přidělený účet {0})	 (the project is assigned to account {0})
+„{0}“ čeká na kartě: účet teď nejde použít, vyber jiný.	“{0}” is waiting on its card: the account cannot be used right now, choose another.
 Otevírám novou session ve složce {0} na účtu {1}.	Opening a new session in {0} on account {1}.
  – samo se nic neotevře, na kartě vyber účet.	 – nothing opens by itself, choose an account on the card.
 Účet: {0}	Account: {0}

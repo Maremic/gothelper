@@ -153,8 +153,13 @@ partial class Abyssa {
                 {"account",t.AccountBox!=null?AccountPicked(t.AccountBox):t.Account},
                 {"coordinator",t.Coordinator!=null && t.Coordinator.IsChecked==true},
                 {"trouble",RouteAccountTrouble(t,RouteNewFolder(t))},
+                {"offer",WebPultOffer(t)},   // účet s rezervou na jedno klepnutí (PultRoute.cs RouteOffer), null = nic
             };
         }).ToList();
+    }
+    Dictionary<string,object> WebPultOffer(RouteTask t) {
+        var offer=RouteOffer(t);
+        return offer==null?null:new Dictionary<string,object> { {"id",offer.Folder},{"label",RouteOfferText(t,offer)} };
     }
     // Volby pod polem Nový úkol (PultRoute.cs BuildRouteInput): průvodce zadáním, „jako koordinátor“ se složkou, účet.
     Dictionary<string,object> WebPultNewTask() {
@@ -396,7 +401,9 @@ partial class Abyssa {
                 FillAccountBox(routeAccount,"",account);
                 if(AccountPicked(routeAccount)!=account) return "chyba\tTen účet teď vybrat nejde (odhlášený?).";
                 routeInput.Text=t;
+                int cards=routeTasks.Count;
                 StartRoute();
+                if(routeTasks.Count>cards) return "ok\tÚčet teď nejde použít – úkol čeká na kartě, vyber jiný účet.";
                 if(routeWaiting!=null) return "ok\t"+(coordinator?"Abyssa hledá složku pro koordinátora (pár sekund).":"Claude úkol rozděluje (pár sekund); nová session se otevře sama – sleduj hlášky.");
                 return routeInput.Text.Length==0?"ok\tOtevírám koordinátora ve složce "+folder+".":"chyba\tÚkol se nepodařilo předat – viz hlášky.";
             }

@@ -131,13 +131,23 @@ partial class Abyssa {
         }
         string distro=RouteDistro();
         if(!SafeArg(distro,"^[A-Za-z0-9._-]+$")) { PultSay(T("Nevím, ve kterém Linuxu (WSL) běží Claude – spusť nejdřív aspoň jednu session."));return; }
+        // Rozdělení samo volá Clauda: na účtu bez limitu by spadlo dřív, než by se ukázala karta s nabídkou jiného účtu
+        // (22. 12. 2026). Pak se nerozděluje a celý text jde rovnou na jednu kartu, kde vybereš účet i složku.
+        var all=ReadAccounts();
+        string chosen=AccountPicked(routeAccount);
+        var splitter=all.FirstOrDefault(a => a.Folder==chosen) ?? ChosenAccount(all);
+        if(AccountTrouble(splitter).Length>0) {
+            RouteAccountCard("",RouteShortTitle(text),(routeCoordinator.IsChecked==true?"/koordinator ":"")+text,chosen);
+            RouteCoordinatorReset();
+            return;
+        }
         string id=Guid.NewGuid().ToString("N").Substring(0,12);
         try { File.WriteAllText(Path.Combine(bridgeDir,"route-in-"+id+".txt"),text,new UTF8Encoding(false)); }
         catch(IOException ex) { PultSay(T("Text se nepodařilo předat: {0}",ex.Message));return; }
         catch(UnauthorizedAccessException ex) { PultSay(T("Text se nepodařilo předat: {0}",ex.Message));return; }
-        // Rozdělení běží na účtu zvoleném v Abysse jako nové okno (Accounts.cs), ne na výchozím ~/.claude.
+        // Rozdělení běží na účtu vybraném u úkolu, jinak zvoleném v Abysse (Accounts.cs), ne na výchozím ~/.claude.
         try {
-            Process.Start(new ProcessStartInfo("wsl.exe","-d "+distro+" -- bash -lc \""+AccountPrefix()+"python3 ~/.gothelper/connect.py route "+id+"\"") {
+            Process.Start(new ProcessStartInfo("wsl.exe","-d "+distro+" -- bash -lc \""+AccountPrefix(splitter)+"python3 ~/.gothelper/connect.py route "+id+"\"") {
                 UseShellExecute=false,CreateNoWindow=true });
         } catch(System.ComponentModel.Win32Exception ex) { PultSay(T("Nepodařilo se spustit rozdělení: {0}",ex.Message));return; }
         routeCoordinatorText=routeCoordinator.IsChecked==true?text:null;   // „podle zadání“: složku najde rozdělovač (RouteFrame)
@@ -289,6 +299,31 @@ partial class Abyssa {
         string picked=t.AccountBox!=null?AccountPicked(t.AccountBox):t.Account;
         return AccountTrouble(picked.Length>0?ReadAccounts().FirstOrDefault(a => a.Folder==picked):AutoAccount(folder));
     }
+    // Účet s rezervou, který karta (i webový pult) nabídne tlačítkem, když ten její teď nejde použít. null = nic nenabízet.
+    ClaudeAccount RouteOffer(RouteTask t) {
+        var all=ReadAccounts();
+        string picked=t.AccountBox!=null?AccountPicked(t.AccountBox):t.Account;
+        var blocked=picked.Length>0?all.FirstOrDefault(a => a.Folder==picked):
+            RuleAccount(all,ProjectAccountRule(RouteNewFolder(t))) ?? ChosenAccount(all);
+        return AccountTrouble(blocked).Length>0?FreeAccount(all,blocked,AccountReserve()):null;
+    }
+    // Popisek nabídky. Projekt s přiděleným účtem to připomene: na jiném (třeba firemním) účtu úkol uvidí i jeho správci.
+    string RouteOfferText(RouteTask t,ClaudeAccount offer) {
+        string rule=ProjectAccountRule(RouteNewFolder(t));
+        return T("Nová session na {0}",AccountName(offer))+AccountCredits(offer)+(rule.Length>0?T(" (projekt má přidělený účet {0})",rule):"");
+    }
+    // Karta místo tichého otevření session na účtu, na kterém teď nejde začít. „/koordinator “ na začátku = zaškrtnout koordinátora.
+    bool RouteAccountCard(string folder,string title,string prompt,string account) {
+        if(routeList==null) ShowPult();   // seznam karet vzniká s oknem pultu
+        if(routeList==null) return false;
+        const string lead="/koordinator ";
+        bool coordinator=prompt.StartsWith(lead,StringComparison.Ordinal);
+        var t=new RouteTask { Title=title,Target="new",Folder=folder??"",Why="",Prompt=coordinator?prompt.Substring(lead.Length):prompt,Account=account,Recommend="new" };
+        routeTasks.Add(t);BuildRouteRow(t,0);
+        t.Coordinator.IsChecked=coordinator;
+        PultSay(T("„{0}“ čeká na kartě: účet teď nejde použít, vyber jiný.",title));
+        return true;
+    }
     string RouteNewFolder(RouteTask t) {
         SessionInfo o;
         if(t.FolderBox!=null && t.FolderBox.Text.Trim().Length>0) return t.FolderBox.Text.Trim();
@@ -323,16 +358,28 @@ partial class Abyssa {
         body.Children.Add(WithPhoto(t.Edit));
         body.Children.Add(BuildRouteOptions(t));
         var trouble=new TextBlock { Foreground=Tone("riziko-nebezpeci"),FontSize=12,TextWrapping=TextWrapping.Wrap };
+        // Jedno kliknutí místo hledání v seznamu účtů: otevře session rovnou na účtu s rezervou.
+        var offerButton=new Button { Padding=new Thickness(10,2,10,2),Margin=new Thickness(0,4,0,0),Cursor=Cursors.Hand,HorizontalAlignment=HorizontalAlignment.Left,
+            Foreground=Brushes.Ivory,BorderBrush=PultRim,FontWeight=FontWeights.SemiBold,Background=Tone("pult-tlacitko-silne") };
+        ClaudeAccount offer=null;
+        offerButton.Click+=delegate {
+            if(offer==null) return;
+            FillAccountBox(t.AccountBox,RouteNewFolder(t),offer.Folder);
+            if(AccountPicked(t.AccountBox).Length>0) RouteDecide(t,"new",null);
+        };
         Action check=delegate {
             string why=RouteAccountTrouble(t,RouteNewFolder(t));
             trouble.Text=why.Length>0?T("⚠ {0} – vyber jiný účet, nebo počkej na obnovu.",why):"";
             trouble.Visibility=why.Length>0?Visibility.Visible:Visibility.Collapsed;
+            offer=why.Length>0?RouteOffer(t):null;
+            if(offer!=null) offerButton.Content=new TextBlock { Text=RouteOfferText(t,offer),TextWrapping=TextWrapping.Wrap };
+            offerButton.Visibility=offer!=null?Visibility.Visible:Visibility.Collapsed;
         };
         t.AccountBox.SelectionChanged+=delegate { if(t.AccountBox.SelectedItem!=null) check(); };
         check();
         // Složka se mohla doplnit až v poli na kartě (úkol bez složky), a s ní i účet projektu: rozhoduje to, co karta ukazuje.
         if(trouble.Text.Length>0) autoSeconds=0;
-        body.Children.Add(trouble);
+        body.Children.Add(trouble);body.Children.Add(offerButton);
         var buttons=new WrapPanel { Margin=new Thickness(0,6,0,0) };
         var made=new Dictionary<string,Button>();
         Action stop=delegate { if(t.Countdown!=null) { t.Countdown.Stop();t.Countdown=null;foreach(var b in made) b.Value.Content=b.Value.Tag; } };
@@ -492,7 +539,7 @@ partial class Abyssa {
         if(coordinator && action!="new") { PultSay(T("Koordinátor je vždy nová session – klikni Nová session."));return; }
         // Koordinátor = nová session se skillem /koordinator (connector/skills): rozpis ke schválení, pak workery na pozadí.
         if(coordinator) prompt="/koordinator "+prompt;
-        if(action=="new") { if(RouteNewSession(RouteNewFolder(t),t.Title,prompt,AccountPicked(t.AccountBox))) RouteRemove(t);return; }
+        if(action=="new") { if(RouteNewSession(RouteNewFolder(t),t.Title,prompt,AccountPicked(t.AccountBox),true)) RouteRemove(t);return; }
         SessionInfo s;
         if(key==null || !sessions.TryGetValue(key,out s)) { PultSay(T("Ta session už neběží – vyber jinou volbu."));return; }
         if(action=="agent")
@@ -510,7 +557,8 @@ partial class Abyssa {
     }
 
     // Nová session s hotovým zadáním: zadání do begin-<id>.txt, nové okno terminálu spustí `connect.py begin <id>` → claude "zadání".
-    bool RouteNewSession(string folder,string title,string prompt,string account="") {
+    // confirmed = klikl jsi na kartě, která na limit upozorňuje. Jinak se na účtu bez limitu nic neotevře a úkol dostane kartu.
+    bool RouteNewSession(string folder,string title,string prompt,string account="",bool confirmed=false) {
         string distro="",cwd=folder;
         var match=sessions.Values.FirstOrDefault(i => i.Cwd==folder && !string.IsNullOrEmpty(i.Distro));
         if(match!=null) distro=match.Distro;
@@ -523,6 +571,8 @@ partial class Abyssa {
             if(first==null) { PultSay(T("Nevím, ve které složce session založit – vyber Jinam… → Nová session."));return false; }
             cwd=first;
         }
+        if(!confirmed && AccountTrouble(account.Length>0?ReadAccounts().FirstOrDefault(a => a.Folder==account):AutoAccount(cwd)).Length>0)
+            return RouteAccountCard(cwd,title,prompt,account);
         string id=Guid.NewGuid().ToString("N").Substring(0,12);
         try { File.WriteAllText(Path.Combine(bridgeDir,"begin-"+id+".txt"),prompt,new UTF8Encoding(false)); }
         catch(IOException ex) { PultSay(T("Zadání se nepodařilo předat: {0}",ex.Message));return false; }

@@ -41,7 +41,7 @@ Vytvoří se samo, změny platí hned bez restartu.
   Karta úkolu je i na mobilu se stejnými volbami (Nová session · Vypustit agenta · Jen zapsat · Zahodit · Předat session…),
   zadání a odpovědi na doplňující otázky jdou upravit; „Zastavit“ zastaví odpočet. Na kartě jako na PC i **priorita**,
   **Složka** (běžící a naposledy použité, „Jiná složka…“ = napsat cestu), **Účet** (odhlášený nejde vybrat, varování,
-  když účtu došel limit) a **jako koordinátor**. Pod polem Nový úkol: **jako koordinátor** (se složkou, nebo „podle zadání“),
+  když účtu došel limit; účet s rezervou pak nabídne tlačítko **Nová session na …**) a **jako koordinátor**. Pod polem Nový úkol: **jako koordinátor** (se složkou, nebo „podle zadání“),
   **Účet** a přepínač **Průvodce zadáním** (platí i pro PC – je to stejné nastavení).
 - **Pomocníci na pozadí** (workeři koordinátora): pro každého koordinátora jeho pomocníci se stavem (pracuje / hotovo /
   stojí N min / chce povolení…), modelem a začátkem závěru. Sekce se sama rozbalí, když se pomocník ptá nebo stojí.
