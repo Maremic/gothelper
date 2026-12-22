@@ -63,8 +63,11 @@ partial class Abyssa {
     }
 
     // Called from the Navázat click (our process may bring a window to the front only right after the click).
-    bool TryContinueHere(SessionInfo s) {
+    // auto = navazuje session sama. Bere to klávesnici na ~3 s, takže jen když u počítače zrovna nikdo nepracuje; jinak
+    // false → nové okno vzadu (OpenClaude auto).
+    bool TryContinueHere(SessionInfo s,bool auto=false) {
         IntPtr host;
+        if(auto && IdleSeconds()<DeskCalm) return false;
         // Vestavěný terminál (K3): navazující session jde do tmuxu na stůl, staré okno se /clear nečistí (rozhodnutí 15. 12. 2026).
         // Kdo chce postaru navazovat ve stejném okně, zvolí Okna → Terminály session → okna kolem.
         if(NewSessionsInTmux) return false;

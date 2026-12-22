@@ -77,7 +77,7 @@ partial class Abyssa {
                 SayLong(T("Limit účtu: „{0}“ nepřebírám – projekt má účet {1}, který teď nejde použít. Počká na obnovu.",SessionName(info),rule));
                 continue;
             }
-            if(way=="navazat") StartContinuation(info,own!=null?own.Folder:null); else TakeOver(info,own!=null?own.Folder:null);
+            if(way=="navazat") StartContinuation(info,own!=null?own.Folder:null,true); else TakeOver(info,own!=null?own.Folder:null,true);
             SayLong(T("Limit účtu: přebírám „{0}“ na druhém účtu ({1}).",SessionName(info),way=="navazat"?T("z předávky"):T("celou konverzaci")));
         }
     }

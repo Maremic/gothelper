@@ -71,12 +71,13 @@ partial class Abyssa {
     // spread=false: okno umístí někdo jiný (Rozmístit rozložení), jen se zapamatuje.
     // claim=false: okno je jen další pohled na session z pultu (Odklopit všechny, TerminalMode.cs), žádná nová session si ho
     // nesmí vzít za své. done = zavolá se jednou, až okno dostane místo (nebo se do 20 s neobjeví).
-    void WatchNewTerminal(bool spread,bool claim=true,List<Bounds> reserved=null,Action done=null) {
+    // back = okno, ve kterém uživatel pracoval, když se session otevřela sama: nové okno mu nesmí zůstat před ním.
+    void WatchNewTerminal(bool spread,bool claim=true,List<Bounds> reserved=null,Action done=null,IntPtr back=default(IntPtr)) {
         spread=spread && !File.Exists(spreadOffPath);
         var known=new HashSet<IntPtr>(CurrentLayout().Where(o => IsTerminalExe(o.Value.Exe)).Select(o => o.Key));
         var older=new HashSet<string>(sessions.Keys);   // session, které běžely už před otevřením okna, ho nedostanou
         double until=Now+20;
-        var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(400) };
+        var timer=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(back==IntPtr.Zero?400:150) };
         timer.Tick+=delegate {
             var fresh=CurrentLayout().FirstOrDefault(o => IsTerminalExe(o.Value.Exe) && !known.Contains(o.Key));
             if(fresh.Key!=IntPtr.Zero) {
@@ -84,6 +85,7 @@ partial class Abyssa {
                 var h=fresh.Key;
                 if(claim) freshTerminals[h]=new FreshTerminal { Opened=Now,Older=older };
                 if(!work.ContainsKey(h)) { work[h]=Owner(h);SaveWork(); }
+                if(back!=IntPtr.Zero) { GiveFocusBack(h,back);After(400,delegate { GiveFocusBack(h,back); }); }   // Terminal se umí přihlásit o fokus i chvíli po otevření
                 var spot=spread?FreeSpot(h,reserved):null;
                 if(spot==null) { if(done!=null) done();return; }
                 if(reserved!=null) reserved.Add(spot.Value);
@@ -91,7 +93,7 @@ partial class Abyssa {
                     if(!IsWindow(h)) return;
                     var place=new Placement { length=Marshal.SizeOf(typeof(Placement)) };
                     GetWindowPlacement(h,ref place);
-                    place.show=1;place.normal=spot.Value;
+                    place.show=back==IntPtr.Zero?1:4;place.normal=spot.Value;   // 4 = SW_SHOWNOACTIVATE: jen umístit, nebrat fokus
                     SetWindowPlacement(h,ref place);
                 };
                 put();
@@ -103,6 +105,12 @@ partial class Abyssa {
             } else if(Now>until) { timer.Stop();if(done!=null) done(); }
         };
         timer.Start();
+    }
+    // Vrátí dopředu okno, ve kterém uživatel pracoval – jen když ho opravdu vystřídalo to nové (jinam přepnul sám).
+    void GiveFocusBack(IntPtr fresh,IntPtr back) {
+        if(back==fresh || !IsWindow(back) || GetForegroundWindow()!=fresh) return;
+        Send(KeyEvent(0x87,0,0),KeyEvent(0x87,0,2));   // neškodná F24 = náš vstup, Windows pak přepnutí dovolí
+        SetForegroundWindow(back);
     }
     // Okna terminálů, která Abyssa sama otevřela, a kdy. Session bez okna si vezme nejnovější z nich, které ještě
     // nemá žádnou session (nejdéle 3 minuty od otevření – pak už platí běžné hledání podle popředí a titulku).

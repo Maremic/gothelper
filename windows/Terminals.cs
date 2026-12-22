@@ -229,7 +229,8 @@ partial class Abyssa {
     // spread=false: okno umístí někdo jiný (Rozmístit rozložení).
     // takeover: místo navázání se shrnutím převezme celou konverzaci session key na zvoleném účtu (connect.py takeover).
     // restore = klíč session z obnova.json (Restore.cs): `connect.py obnovit` ji vrátí přes claude --resume (nebo z předávky).
-    void OpenClaude(string distro,string cwd,string folder,string key,string begin=null,bool spread=true,bool takeover=false,string restore=null,string account=null) {
+    // auto = session se otevírá sama (navázání, předávka, převzetí po limitu), ne tvým klikem: nesmí si vzít klávesnici.
+    void OpenClaude(string distro,string cwd,string folder,string key,string begin=null,bool spread=true,bool takeover=false,string restore=null,string account=null,bool auto=false) {
         if(!SafeArg(distro,"^[A-Za-z0-9._-]+$") || !SafeArg(cwd,"^/[^\"';&|`$]*$") || (key!=null && !SafeArg(key,"^[0-9a-f]{1,64}$"))
            || (begin!=null && !SafeArg(begin,"^[0-9a-f]{6,32}$")) || (restore!=null && !SafeArg(restore,"^[0-9a-f]{32}$"))) {
             Say("Tuhle složku neumím otevřít.");return;
@@ -241,12 +242,13 @@ partial class Abyssa {
         string command=(picked!=null?AccountPrefix(picked):key==null && restore==null?AccountPrefix(AutoAccount(cwd)):AccountPrefix())+(restore!=null?"python3 ~/.gothelper/connect.py obnovit "+restore:
             begin!=null?"python3 ~/.gothelper/connect.py begin "+begin:key==null?"claude":"python3 ~/.gothelper/connect.py "+(takeover?"takeover ":"start ")+key);
         // Obnovené session si stůl nebere (byla by jich řada a přeskakovaly by) – zůstanou na svitcích.
-        if(spread && OpenClaudeInTmux(distro,cwd,title,command,restore==null)) { if(key!=null) SwimAway();return; }
+        if(spread && OpenClaudeInTmux(distro,cwd,title,command,restore==null,key,auto)) { if(key!=null) SwimAway();return; }
+        IntPtr back=auto?GetForegroundWindow():IntPtr.Zero;   // kde právě pracuješ; Windows dají nové okno samy dopředu
         try {
             // Own window per session: Abyssa remembers it at the first prompt, so the scroll and frame find exactly this session.
             Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \"Claude · "+title+"\" wsl.exe -d "+distro+" --cd \""+cwd+
                 "\" -- bash -lc \""+command+"\"") { UseShellExecute=true });
-            WatchNewTerminal(spread);
+            WatchNewTerminal(spread,back:back);
             if(restore==null) Say(key==null?"Otevírám nového Clauda.":"Otevírám novou session ve Windows Terminalu.");
             if(key!=null) SwimAway();
         } catch(System.ComponentModel.Win32Exception ex) { ClaudeSetupProblem("Nepodařilo se otevřít Windows Terminal (wt.exe). "+ex.Message); }
@@ -281,7 +283,10 @@ partial class Abyssa {
     // Rozhoduje nastavení, ne to, jestli je pult zrovna otevřený: zavřený nebo složený pult (třeba hned po přeinstalaci)
     // dřív potichu pouštěl okna na plochu. Session teď počká na svitku a na stole je, jakmile pult otevřeš.
     // Vrací false = nejde, volající otevře okno.
-    readonly Dictionary<string,double> deskPending=new Dictionary<string,double>();   // panel tmuxu (%12) → kdy se session spustila
+    // Session spuštěná v tmuxu, která se ještě neozvala: kdy se spustila, po které session navazuje (null = nová),
+    // jestli sama, a co v tu chvíli leželo na stole.
+    sealed class DeskPending { public double Started; public string From,Desk; public bool Auto; }
+    readonly Dictionary<string,DeskPending> deskPending=new Dictionary<string,DeskPending>();   // klíč = panel tmuxu (%12)
     // Výchozí je tmux (uživatel 15. 12. 2026: „default bych dal tmux“); okno Windows Terminalu zůstává jako volba nove-session = okno.
     bool NewSessionsInTmux {
         get { return SessionGoesToTmux(VelinOn,VelinSetting("nove-session","tmux"),VelinSetting("stul-terminal","okno"),
@@ -291,7 +296,7 @@ partial class Abyssa {
     internal static bool SessionGoesToTmux(bool velin,string newSession,string deskTerminal,bool columnsFit) {
         return velin && newSession=="tmux" && deskTerminal=="vestaveny" && columnsFit;
     }
-    bool OpenClaudeInTmux(string distro,string cwd,string title,string command,bool pull=true) {
+    bool OpenClaudeInTmux(string distro,string cwd,string title,string command,bool pull=true,string from=null,bool auto=false) {
         if(!NewSessionsInTmux) return false;
         // Jméno session v tmuxu: složka + čas (stejná složka dvakrát = dvě session); tečka a dvojtečka v tmuxu oddělují okno a panel.
         string name=System.Text.RegularExpressions.Regex.Replace(title,"[^A-Za-z0-9_-]","-").Trim('-');
@@ -310,7 +315,7 @@ partial class Abyssa {
             }
             if(!SafeArg(pane,"^%[0-9]+$")) { Say("Session v tmuxu se nespustila"+(error.Length>0?": "+error:"")+" – otevírám okno.");return false; }
             if(!pull) return true;
-            deskPending[pane]=Now;
+            deskPending[pane]=new DeskPending { Started=Now,From=from,Desk=deskKey,Auto=auto };
             Say(DeskAvailable?"Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.":
                 "Spouštím session ve vestavěném terminálu – uvidíš ji na stole, až otevřeš pult.");
             return true;
@@ -321,19 +326,34 @@ partial class Abyssa {
     // Nepřebije ale session, která na stole leží s přednostkou (uživatel 15. 12. 2026: „navázalo, ale vyhraje pak nad oknem,
     // co mělo prio“): když stůl ukazuje session, která v pultu na tebe čeká (má řádek – otázka, povolení), nebo ve které
     // právě píšeš, nová session zůstane jen na svitku a postava řekne, že je připravená. Na stůl ji dá klik na svitek.
+    // Do 22. 12. 2026 se hlídala jen ta čekající; do pracující session šlo psát a nová ji stejně vyměnila i s klávesnicí.
     void DeskPullNew(string key,SessionInfo info) {
         if(deskPending.Count==0) return;
-        foreach(var old in deskPending.Where(p => Now-p.Value>180).Select(p => p.Key).ToList()) deskPending.Remove(old);
+        foreach(var old in deskPending.Where(p => Now-p.Value.Started>180).Select(p => p.Key).ToList()) deskPending.Remove(old);
         if(!DeskAvailable) return;   // pult je zavřený: počkat, až bude stůl (do 3 minut, pak klik na svitek)
-        if(info.TmuxPane.Length==0 || !deskPending.ContainsKey(info.TmuxPane)) return;
+        DeskPending start;
+        if(info.TmuxPane.Length==0 || !deskPending.TryGetValue(info.TmuxPane,out start)) return;
         deskPending.Remove(info.TmuxPane);
-        PultRow busy;
-        if(deskKey!=null && deskKey!=key && pultRows.TryGetValue(deskKey,out busy) && busy.Body!=null) {
+        PultRow row;
+        bool empty=deskKey==null || deskKey==key || !sessions.ContainsKey(deskKey);
+        bool waits=!empty && pultRows.TryGetValue(deskKey,out row) && row.Body!=null;
+        // Rozepsaný text v poli pultu (odpověď, Nový úkol) je taky rozdělaná práce.
+        var field=pult.IsActive?System.Windows.Input.Keyboard.FocusedElement as TextBox:null;
+        // Otevřel-li jsi ji sám, počítá se jen to, co děláš od té chvíle (kliknutí na Navázat hned po psaní není „pracuje jinde“).
+        bool busy=(field!=null && field.Text.Trim().Length>0) || DeskBusy(start.Auto?DeskCalm:Math.Min(DeskCalm,Now-start.Started));
+        if(!NewSessionTakesDesk(empty,waits,busy,start.From!=null && start.From==deskKey,!start.Auto && start.Desk==deskKey)) {
             Say("Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.");
             return;
         }
-        DeskTake(key);
+        DeskTake(key,!start.Auto && pult.IsActive && field==null);
     }
+    // Smí nová session na stůl? Prázdný stůl ano. Obsazený jen, když tam nic nečeká a nikdo nepracuje, a to nástupce místo
+    // své předchůdkyně (successor), nebo session, kterou sis otevřel a od té doby stůl nepřepnul (asked). Samostatně kvůli testu.
+    internal static bool NewSessionTakesDesk(bool empty,bool waits,bool busy,bool successor,bool asked) {
+        return empty || (!waits && !busy && (successor || asked));
+    }
+    // Session na stole právě předala práci a nástupce se ještě neozval.
+    bool DeskAwaitsSuccessor() { return deskPending.Values.Any(p => p.From!=null && p.From==deskKey && Now-p.Started<=180); }
     void SetFrames(bool on) {
         framesEnabled=on;
         try { if(on) File.Delete(framesOffPath);else File.WriteAllText(framesOffPath,"1"); } catch(IOException) {} catch(UnauthorizedAccessException) {}

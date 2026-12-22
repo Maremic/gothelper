@@ -10,6 +10,20 @@ static class StulShodaCheckEntry {
             return Abyssa.SessionGoesToTmux(true,"tmux","vestaveny",true) && !Abyssa.SessionGoesToTmux(false,"tmux","vestaveny",true)
                 && !Abyssa.SessionGoesToTmux(true,"okno","vestaveny",true) && !Abyssa.SessionGoesToTmux(true,"tmux","okno",true)
                 && !Abyssa.SessionGoesToTmux(true,"tmux","vestaveny",false)?0:1;
+        // „prace“: nová session nesmí vyměnit stůl pod rukama; co je psaní a co jen odpověď terminálu.
+        if(a[0]=="prace") {
+            Func<bool,bool,bool,bool,bool,bool> takes=Abyssa.NewSessionTakesDesk;   // prázdný stůl, něco čeká, pracuješ, nástupce, otevřel sis ji
+            if(!takes(true,false,true,false,false)) return 1;                                              // prázdný stůl vždy
+            if(takes(false,false,false,false,false)) return 2;                                             // cizí session, která přišla sama
+            if(!takes(false,false,false,true,false) || !takes(false,false,false,false,true)) return 3;     // klid: nástupce i otevřená tebou
+            if(takes(false,false,true,true,true) || takes(false,true,false,true,true)) return 4;           // píšeš / něco čeká: nikdo
+            foreach(string own in new[] { "\x1b[I","\x1b[O","\x1b[?1;2c","\x1b[>0;276;0c","\x1b[12;40R","\x1b[0n","\x1b]11;rgb:0f0f/0d0d/1414\x1b\\","\x1b[?2026;2$y","\x1bP1$r0m\x1b\\" })
+                if(Abyssa.TerminalInputKind(own)!=0) return 5;
+            foreach(string act in new[] { "\x1b[A","\x1b[<64;10;5M","\x7f","\t","\x1b" }) if(Abyssa.TerminalInputKind(act)!=1) return 6;
+            foreach(string text in new[] { "a","ž","ahoj","\x1b[200~dva\rřádky\x1b[201~" }) if(Abyssa.TerminalInputKind(text)!=2) return 7;
+            foreach(string sent in new[] { "\r","ano\r","\x03","\x15" }) if(Abyssa.TerminalInputKind(sent)!=3) return 8;
+            return 0;
+        }
         // „rezim“ soubor pult|okna: zápis volby Okna → Terminály session do kopie velin.txt.
         if(a[0]=="rezim") { Abyssa.WriteTerminalMode(a[1],a[2]=="pult");return 0; }
         // „bez-okna“ / „vratit“: skripty Odklopit všechny a Vrátit odklopená okna (TerminalMode.cs). Jinak přepnutí stolu.

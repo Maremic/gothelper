@@ -29,6 +29,7 @@ partial class Abyssa {
     bool deskByClick;          // vytažená klikem na svitek: drží se, i když v pultu nečeká, dokud nepřejdeš do řádku jiné
     Placement deskSaved;       // kde bylo, než přišlo na stůl (návrat)
     Bounds deskApplied;
+    bool deskHeld;             // drží se, protože v ní pracuješ nebo čeká na svého nástupce (PultTerminal.cs) – pustí se sama
     double deskNext;
     EmbeddedTerminal deskTerm; // vestavěný terminál na stole (jeden, přepíná se v něm session)
     bool deskShowsTerm;        // na stole je teď vestavěný terminál (ne okno)
@@ -151,10 +152,11 @@ partial class Abyssa {
     // Klik na svitek session (uživatel 7. 12. 2026: „když kliknu na svitek, mohl by mi terminál s tou session skočit na stůl“):
     // ve velínu v režimu Okno přesune její okno na stůl hned; FocusSession ho pak jen dá dopředu (na stole ho nepřesouvá).
     // Vrací true, když session leží ve vestavěném terminálu (pak se už žádné okno dopředu nedává, FocusSession netřeba).
-    bool DeskTake(string key) {
+    // focus=false: session přišla sama (DeskPullNew) – klávesnice zůstane, kde je.
+    bool DeskTake(string key,bool focus=true) {
         SessionInfo s;
         if(!DeskAvailable || TermMode()!="okno" || !velinLive || !sessions.TryGetValue(key,out s)) return false;
-        if(DeskEmbedded(s)) { deskKey=key;deskByClick=true;deskTerm.FocusTerminal();return true; }
+        if(DeskEmbedded(s)) { deskKey=key;deskByClick=true;if(focus) deskTerm.FocusTerminal();return true; }
         var host=TermTextHost(s);
         if(host==IntPtr.Zero) return false;   // okno neznám / vpředu jiná záložka: zůstane původní chování
         deskKey=key;deskByClick=true;
@@ -162,10 +164,24 @@ partial class Abyssa {
         return false;
     }
 
+    // Pracuje uživatel zrovna v session na stole? (22. 12. 2026: „nová session mi vymění svitek pod rukou“.) Ano = psal nebo
+    // posouval v ní před chvílí (velin.txt „klid-stolu“ = vteřiny, výchozí 60), nebo v ní má rozepsaný text. Rozepsané drží
+    // nejvýš 10 minut: klávesu volby v dialogu („1“) od začátku věty poznat nejde a stůl by jinak zůstal stát napořád.
+    double DeskCalm {
+        get {
+            double v;   // vlastní rozsah: VelinNumber je na šířky a hodnoty pod 200 zahazuje
+            return double.TryParse(VelinSetting("klid-stolu",""),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v) && v>=0 && v<=3600?v:60;
+        }
+    }
+    bool DeskBusy(double calm) {
+        if(deskShowsTerm && deskTerm!=null) return deskTerm.QuietSeconds<calm || (deskTerm.Draft && deskTerm.QuietSeconds<600);
+        return deskHost!=IntPtr.Zero && GetForegroundWindow()==deskHost && IdleSeconds()<calm;
+    }
+
     // Pult zrovna neukazuje žádný řádek se session (nic na tebe nečeká): okno ze stolu odejde, kromě vytaženého svitkem.
     void DeskKeep() {
         SessionInfo s;
-        if(deskByClick && TermMode()=="okno" && velinLive && deskKey!=null && sessions.TryGetValue(deskKey,out s) && (DeskEmbedded(s) || DeskFrame(TermTextHost(s)))) return;
+        if((deskByClick || deskHeld) && TermMode()=="okno" && velinLive && deskKey!=null && sessions.TryGetValue(deskKey,out s) && (DeskEmbedded(s) || DeskFrame(TermTextHost(s)))) return;
         deskKey=null;deskByClick=false;
         DeskRelease();
     }
