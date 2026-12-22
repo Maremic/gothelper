@@ -68,7 +68,7 @@ partial class Abyssa {
         var seal=DecorArt("pult-pecet.png");
         if(seal!=null) {
             titles.Children.Add(new Image { Source=seal,Width=24,Height=24,Margin=new Thickness(12,0,0,0),IsHitTestVisible=false });
-            title.Text=JmenoPrivl+" pult  ☾";
+            title.Text=T("{0} pult  ☾",JmenoPrivl);
         }
         titles.Children.Add(title);titles.Children.Add(pultTitleCount);
         bar.Children.Add(titles);

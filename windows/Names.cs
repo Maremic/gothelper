@@ -17,7 +17,8 @@ partial class Abyssa {
     }
     // Jméno postavy v daném pádu (1 = kdo, 2 = koho/čeho, 3 = komu, 4 = koho/co, 5 = oslovení, 6 = o kom, 7 = s kým).
     static string Jmeno(int pad) { return NameForms[Math.Max(1,Math.Min(7,pad))-1]; }
-    static string JmenoPrivl { get { return NameForms==abyssaForms?"Abyssin":SkinValue("jmeno-privl",Jmeno(1)); } }
+    // Jinde než v češtině jen jméno: překlad si přivlastnění dělá sám („{0}'s desk“).
+    static string JmenoPrivl { get { return Language!="cs"?Jmeno(1):NameForms==abyssaForms?"Abyssin":SkinValue("jmeno-privl",Jmeno(1)); } }
     static bool CharacterMale { get { return NameForms!=abyssaForms && SkinValue("rod","z").StartsWith("m",StringComparison.OrdinalIgnoreCase); } }
     // Tvar podle rodu postavy: Rod("udělala","udělal").
     static string Rod(string zena,string muz) { return CharacterMale?muz:zena; }

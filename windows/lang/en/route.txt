@@ -104,6 +104,7 @@ hotovo · *	done · *
 startuje	starting
 # průběh pomocníků a čas bez kroku (quest:206)
 doběhlo {0}/{1}	finished {0}/{1}
+krok před *	no step for *
 stojí *	stalled *
 stojí	stalled
 skončil	ended

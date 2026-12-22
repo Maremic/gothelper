@@ -250,7 +250,7 @@ partial class Abyssa {
         var text=new TextBlock { TextWrapping=TextWrapping.Wrap };
         text.Inlines.Add(new System.Windows.Documents.Run(w.Name) { FontWeight=FontWeights.SemiBold,Foreground=Tone("pult-kontext"),FontSize=12 });
         if(w.Model.Length>0) text.Inlines.Add(new System.Windows.Documents.Run(" · "+char.ToUpper(w.Model[0])+w.Model.Substring(1)) { Foreground=PultDim,FontSize=11 });
-        text.Inlines.Add(new System.Windows.Documents.Run("  "+T(label)) { Foreground=brush,FontSize=12 });
+        text.Inlines.Add(new System.Windows.Documents.Run("  "+string.Join(" · ",label.Split(new[]{" · "},StringSplitOptions.None).Select(part => T(part)))) { Foreground=brush,FontSize=12 });
         // Výsledek: začátek závěru z brief-<klíč>.txt (connect.py) – celý si přečte koordinátor (connect.py workers).
         if(s!=null && s.State=="idle" && (s.BriefQuestion.Length>0 || s.BriefContext.Length>0)) {
             string result=(s.BriefQuestion.Length>0?s.BriefQuestion:s.BriefContext).Replace("\n"," ");
