@@ -42,7 +42,7 @@ Session spuštěné postaru (mimo tmux) dál jdou cestou Okno / Obraz / Text / P
    Ověřit: barvy, diakritika, Shift+Enter, Esc, myš, kopírování, změna velikosti, výkon při rychlém výpisu.
 2. **K2 – na stůl:** terminál ve stole velínu, přepínání aktuální session přes switch-client; session mimo tmux → dnešní Okno.
    Hotovo i párování: connect.py zapisuje 13. řádek svitku = `$TMUX_PANE` (jen na serveru `-L abyssa`), Abyssa ho čte
-   jako SessionInfo.TmuxPane. Klient stolu si při připojení zapíše svůj tty do `@abyssa-stul` (cíl switch-client).
+   jako SessionInfo.TmuxPane. Klient stolu si při připojení zapíše číslo svého procesu do volby `@abyssa-klient-…` (cíl switch-client).
 3. **K3 – spouštění v tmuxu:** Nový Claude / Navázat / Převzít / nová session z pultu startují `tmux new-session -d -P` (velin.txt `nove-session = tmux`, výchozí od 15. 12.; jen se `stul-terminal = vestaveny`, jinak okno; Navázat pak nečistí staré okno /clear, ale spustí novou session na stůl; postaru `nove-session = okno`), pult je sám vytáhne na stůl;
    (párování `$TMUX_PANE` už je z K2).
 4. **K4 – Odklopit (hotovo 15. 12.):** tlačítko Odklopit pod svitkem otevře tutéž session i ve Windows Terminalu
