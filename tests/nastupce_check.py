@@ -1,9 +1,10 @@
-"""Jeden nástupce na session (connector/connect.py: claim_successor, running_successor, handoff_in_session).
+"""Jeden nástupce na session (connector/connect.py: claim_successor, running_successor, handoff_in_session, similar_quests).
 Spuštění: python3 tests/nastupce_check.py  → NASTUPCE-OK. Běží v dočasné složce (vlastní HOME, most a falešný claude).
 
 Proč (quest:231, 23. 12. 2026): Předat, mcp__gothelper__continue a převzetí po limitu otevíraly každý svého nástupce – dvě session pak
 dělaly totéž. Teď smí naráz vzniknout jen jeden, další později jen se souhlasem na kartě."""
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -135,4 +136,23 @@ with tempfile.TemporaryDirectory() as tmp:
     check(not connect.handoff_request(root, {"prompt": connect.pult_prefix() + "pokračuj tady"}), "text z pultu je uživatelův")
     check(connect.machine_prompt({"prompt": "<task-notification> <task-id>x</task-id>"}), "hlášení o úloze je strojové")
     check(not connect.machine_prompt({"prompt": "pokračuj tady"}), "uživatelův text není strojový")
+
+    # 7) Questy: podobný otevřený se nezapíše podruhé, upřesnění a jiná věc ano; hlášení kontroly drží jeden quest.
+    first = connect.add_quest(root, "Pult: tlačítko u návrhu session nereaguje na klik, zjistit proč a opravit")
+    same = "Tlačítko u návrhu session v pultu na klik nereaguje – opravit"
+    check([q[3] for q in connect.similar_quests(root, same)] == [first], "podobný quest: " + str(connect.similar_quests(root, same)))
+    check(not connect.similar_quests(root, "quest:" + str(first) + " upřesnění: " + same), "upřesnění má projít")
+    check(not connect.similar_quests(root, "Večer nastavit itch.io pro Abyssu"), "jiná věc má projít")
+    call = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "quest_add", "arguments": {"text": same}}}
+    before = len(connect.quests(root))
+    check("quest:" + str(first) in json.dumps(connect.dispatch(call, root), ensure_ascii=False), "nástroj má vrátit podobný quest")
+    check(len(connect.quests(root)) == before, "podobný quest se nemá zapsat")
+    call["params"]["arguments"]["new"] = True
+    connect.dispatch(call, root)
+    check(len(connect.quests(root)) == before + 1, "new=true má zapsat")
+    one = connect.doctor_quest(root, connect.DOCTOR_QUEST + "2.1.1 nesedí A")
+    check(connect.doctor_quest(root, connect.DOCTOR_QUEST + "2.1.2 nesedí B") == one, "kontrola má přepsat svůj quest")
+    check([q[2] for q in connect.quests(root) if q[3] == one] == [connect.DOCTOR_QUEST + "2.1.2 nesedí B (Claude)"], "znění questu kontroly")
+    connect.quest_done(root, "quest:" + str(one))
+    check(connect.doctor_quest(root, connect.DOCTOR_QUEST + "2.1.3 nesedí C") != one, "odškrtnutý quest se nepřepisuje")
 print("NASTUPCE-OK")

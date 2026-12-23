@@ -6120,6 +6120,49 @@ def add_quest(root, text):
     """Připíše quest s dalším id; vrátí id (0, když soubor nejde zapsat)."""
     return number_quests(root, text + " (Claude)")
 
+
+def quest_words(text):
+    """Významová slova questu pro porovnání: bez diakritiky, dat a čísel, jen začátky slov (skloňování: předávka / předávky)."""
+    return {word[:6] for word in re.findall(r"[a-z]{4,}", fold(text)) if word not in ("claude", "quest")}
+
+
+def similar_quests(root, text):
+    """Otevřené questy, které nejspíš říkají totéž: společných je aspoň 5 slov a 28 % slov kratšího z nich
+    (změřeno 23. 12. 2026: dvě session popsaly tutéž vadu jinými slovy a sdílely jen 29 %; upozornění navíc stojí jedno volání). Více session si jinak
+    zapíše tutéž vadu každá zvlášť (quest:229 a quest:231). Zmiňuje-li text id podobného questu, je to záměrné upřesnění."""
+    words, found = quest_words(text), []
+    for done, stamp, other, ident in quests(root):
+        if done or re.search(r"quest:" + str(ident) + r"\b", text):
+            continue
+        known = quest_words(other)
+        common = len(words & known)
+        if common >= 5 and common >= 0.28 * min(len(words), len(known)):
+            found.append((common, (done, stamp, other, ident)))
+    return [item for _, item in sorted(found, key=lambda pair: -pair[0])[:3]]
+
+
+DOCTOR_QUEST = "Abyssa: po aktualizaci na Claude Code "
+
+
+def doctor_quest(root, text):
+    """Hlášení kontroly po aktualizaci drží jediný otevřený quest: nové znění přepíše staré (id zůstane), ať se nehromadí."""
+    number_quests(root)
+    path = quest_file(root)
+    with workers_lock("questy"):
+        try:
+            lines = path.read_bytes().decode("utf-8-sig").split("\n")
+        except (OSError, UnicodeDecodeError):
+            lines = []
+        for at, line in enumerate(lines):
+            match = QUEST_LINE.match(line.strip())
+            numbered = QUEST_ID.match(match.group(3).strip()) if match and match.group(1) == " " else None
+            if numbered and match.group(3).strip()[numbered.end():].startswith(DOCTOR_QUEST):
+                lines[at] = ("- [ ] " + time.strftime("%Y-%m-%d %H:%M") + " · quest:" + numbered.group(1) + " · " + text + " (Claude)"
+                             + ("\r" if line.endswith("\r") else ""))
+                atomic(path, "\n".join(lines))
+                return int(numbered.group(1))
+    return add_quest(root, text)
+
 def fold(text):
     """Pro hledání: bez diakritiky a malými písmeny („Koordinátor“ najde i „koordinator“)."""
     import unicodedata
@@ -6432,8 +6475,10 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"include_done": {"type": "boolean"}}, "additionalProperties": False}},
     {"name": "quest_add", "description": "Add a quest (one short line) to the user's quest scroll in Abyssa. "
                                                 "Use only for things they asked to note or a reminder they want; "
-                                                "\"@10:00\" in the text = remind daily at 10, \"@2h\" = every 2 hours.",
-     "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 300}},
+                                                "\"@10:00\" in the text = remind daily at 10, \"@2h\" = every 2 hours. "
+                                                "If a similar open quest exists, nothing is written and it is returned; new=true writes anyway.",
+     "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 300},
+                                                       "new": {"type": "boolean"}},
                      "required": ["text"], "additionalProperties": False}},
     {"name": "quest_done", "description": "Tick off (mark done) one of the user's open quests in Abyssa when the thing it tracks is "
                                                  "finished. `match` = its id (\"quest:12\"), a distinctive part of its text or its time (\"2026-12-11 13:20\"); "
@@ -7651,6 +7696,11 @@ def dispatch_request(request, root):
         text = params.get("arguments", {}).get("text", "")
         if not isinstance(text, str) or not 1 <= len(" ".join(text.split())) <= 300:
             raise ValueError("Text musí mít 1 až 300 znaků.")
+        similar = [] if params["arguments"].get("new") is True else similar_quests(root, text)
+        if similar:
+            return {"content": [{"type": "text", "text": "Nezapsáno, podobný otevřený quest už je:\n" + quest_text(similar) +
+                    "\nJe-li to totéž, nech ho být. Doplňuješ-li ho, začni text jeho id (quest:<n> upřesnění: …). "
+                    "Je-li to opravdu jiná věc, zavolej znovu s new=true."}]}
         ident = add_quest(root, " ".join(text.split()))
         text = ("Quest quest:" + str(ident) + " zapsán do " if ident else "Quest se nepodařilo zapsat do ") + str(quest_file(root)) + "."
     elif name == "quest_done":
@@ -9199,7 +9249,7 @@ def doctor_auto_run(root, version):
     doctor_save(results)
     problems = [text for ok, text in results if ok is False]
     if problems:
-        add_quest(root, "Abyssa: po aktualizaci na Claude Code " + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
+        doctor_quest(root, DOCTOR_QUEST + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
                   + " – spusť connect.py doctor")
 
 
