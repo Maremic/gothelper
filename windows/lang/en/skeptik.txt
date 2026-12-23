@@ -1,0 +1,27 @@
+# Prověřit (PultSkeptik.cs)
+Prověřit	Verify
+Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a hledá skutečné chyby. Jen čte; trvá minuty a stojí tokeny z limitu účtu.	Independent check: a fresh Claude with no history compares the task with the changes and looks for real bugs. Read-only; takes minutes and uses tokens from the account limit.
+Kontrola „{0}“ se nepovedla.	The check of “{0}” failed.
+Kontrola „{0}“ doběhla, nálezů: {1}.	The check of “{0}” finished, findings: {1}.
+Konektor neodpověděl. Ověř WSL a verzi konektoru.	The connector did not answer. Check WSL and the connector version.
+Prověřuji… Trvá to pár minut. Okno můžeš zavřít: až kontrola doběhne, ozve se okénko a výsledek zůstane na tlačítku u session.	Checking… It takes a few minutes. You can close this window: a notice appears when the check finishes and the result stays on the session’s button.
+Prověřuji…	Checking…
+Kontrola selhala	Check failed
+Výsledek kontroly ({0})	Check result ({0})
+Klepni sem a ukážu výsledek.	Click here to see the result.
+Nic závažného jsem nenašel. Testy to nenahrazuje.	Nothing serious found. This does not replace tests.
+Nálezů: {0}. Může se mýlit, rozhodni u každého.	Findings: {0}. It can be wrong, so decide on each one.
+⚠ Změna byla moc velká, celý rozdíl se do kontroly nevešel.	⚠ The change was too large; the full diff did not fit into the check.
+K opravě	Needs fixing
+Nález platí: vloží ho do rozepsané odpovědi této session. Neodešle ho.	The finding is valid: adds it to the draft reply of this session. Does not send it.
+Planý poplach	False alarm
+Nález neplatí. Jen se zapíše do vyhodnocení pokusu.	The finding is not valid. It is only recorded for evaluating the trial.
+✓ skutečná chyba	✓ real bug
+✕ planý poplach	✕ false alarm
+{0} s · {1} tokenů · vyřazeno bez důkazu: {2}	{0} s · {1} tokens · dropped without evidence: {2}
+Prověřit znovu	Verify again
+Nová kontrola současného stavu, zase stojí tokeny.	A new check of the current state; uses tokens again.
+Session už skončila.	The session has ended.
+Verdikt se nepodařilo zapsat.	Could not save the verdict.
+Nález je v rozepsané odpovědi, odešli ho z pultu.	The finding is in the draft reply; send it from the desk.
+Pole odpovědi teď není dostupné, nález je ve schránce.	The reply field is not available now; the finding is on the clipboard.

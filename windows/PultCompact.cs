@@ -70,6 +70,10 @@ partial class Abyssa {
         // Zobrazit změny (PultChanges.cs): co session změnila v repu proti stavu, kdy na něj poprvé sáhla. Jen čtení, jde i během práce.
         button(T("Zobrazit změny"),T("Co session změnila v repu (diff proti stavu, kdy na něj poprvé sáhla) – jen pro čtení, bez PhpStormu."),false,
             delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowChanges(info); });
+        // Prověřit (PultSkeptik.cs, pokus 23. 12. 2026): nová session jen pro čtení zkusí hotovou práci vyvrátit. Jen na klepnutí.
+        var skeptic=button(SkepticLabel(key),T("Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a hledá skutečné chyby. Jen čte; trvá minuty a stojí tokeny z limitu účtu."),false,
+            delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowSkeptic(info); });
+        if(s.State!="idle" && !SkepticKnown(key)) off(skeptic,T("Jde, až session doběhne."));
         string note=LaterNote(s);
         button(T("Na později"),T("Zapíše připomínku do questů a řádek schová. Session se nic neposílá."),false,
             delegate { AddQuest(note);PutAway(itemKey,stable);pultRows.Remove(itemKey);PultSay(T("Zapsáno do questů."));PultFrame(); });

@@ -132,7 +132,7 @@ partial class Abyssa {
             string sick=health!=null?health.Kind:"";
             items.Add(new PultItem { Key=s.Key,Session=s,Ask=ask,Order=order,Since=ask!=null?ask.Created:repeat?s.BriefAsked:done?s.BriefTime:s.Changed,
                 Stable=repeat?"repeat|"+s.BriefAsked.Ticks:s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.PromptStamp+"|"+sick,
-                Signature=s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count });
+                Signature=s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+SkepticLabel(s.Key) });
         }
         // Otázky přes mcp__gothelper__ask nevědí, ze které session jsou (MCP server session nezná): samostatný řádek se složkou.
         foreach(var ask in openAsks.Where(a => !attached.Contains(a.Key)))

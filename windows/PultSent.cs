@@ -17,7 +17,9 @@ partial class Abyssa {
     DispatcherTimer sentToastTimer;
 
     // kind: "sending" / "ok" / "fail"
-    void SentToast(string kind,string title,string text) {
+    // open = co udělá klik na okénko (výsledek kontroly, PultSkeptik.cs); takové okénko drží 20 s, ať se klik stihne.
+    Action sentToastOpen;
+    void SentToast(string kind,string title,string text,Action open=null) {
         if(sentToast==null) {
             sentToastTitle=new TextBlock { FontSize=17,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap };
             sentToastText=new TextBlock { FontSize=13,Foreground=PultDim,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0),
@@ -28,12 +30,13 @@ partial class Abyssa {
             sentToast=new Window { WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ResizeMode=ResizeMode.NoResize,
                 ShowInTaskbar=false,Topmost=true,ShowActivated=false,Width=420,SizeToContent=SizeToContent.Height,Content=sentToastFrame,
                 Cursor=System.Windows.Input.Cursors.Hand };
-            sentToast.MouseLeftButtonUp+=delegate { sentToast.Hide(); };
+            sentToast.MouseLeftButtonUp+=delegate { var act=sentToastOpen;sentToastOpen=null;sentToast.Hide();if(act!=null) act(); };
             var handle=new WindowInteropHelper(sentToast).EnsureHandle();
             WriteStyle(handle,-20,ReadStyle(handle,-20)|0x08000000|0x80);   // GWL_EXSTYLE: WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
             sentToastTimer=new DispatcherTimer();
             sentToastTimer.Tick+=delegate { sentToastTimer.Stop();sentToast.Hide(); };
         }
+        sentToastOpen=open;
         sentToastTitle.Text=title;
         sentToastText.Text=text;sentToastText.Visibility=text.Length>0?Visibility.Visible:Visibility.Collapsed;
         sentToastFrame.BorderBrush=kind=="ok"?Tone("stav-hotovo"):kind=="fail"?Tone("riziko-nebezpeci"):PultRim;
@@ -48,7 +51,7 @@ partial class Abyssa {
         }
         if(!sentToast.IsVisible) sentToast.Show();
         sentToastTimer.Stop();
-        sentToastTimer.Interval=TimeSpan.FromSeconds(kind=="ok"?4:kind=="fail"?10:8);
+        sentToastTimer.Interval=TimeSpan.FromSeconds(open!=null?20:kind=="ok"?4:kind=="fail"?10:8);
         sentToastTimer.Start();
     }
 
