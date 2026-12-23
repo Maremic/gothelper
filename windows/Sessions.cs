@@ -176,7 +176,18 @@ partial class Abyssa {
         foreach(string key in handoffWaiting.ToList()) {
             SessionInfo info;
             if(!sessions.TryGetValue(key,out info)) { handoffWaiting.Remove(key);continue; }
-            if(info.State=="idle") { handoffWaiting.Remove(key);RunHandoff(info); }
+            if(info.State!="idle") continue;
+            handoffWaiting.Remove(key);
+            // Než kolo doběhlo, napsal si předávku Claude sám (continue-), nebo session přebírá limit (prevzeti-, LimitWake.cs).
+            // Druhá předávka by otevřela druhého nástupce na tutéž práci (quest:231), proto platí ta, která už je.
+            if(File.Exists(Path.Combine(bridgeDir,"prevzeti-"+key+".txt"))) continue;
+            if(ReadMarker("continue-"+key+".txt").Length>0) {
+                try { File.Delete(Path.Combine(bridgeDir,"continue-"+key+".txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                continueOffered.Remove(key);
+                StartContinuation(info,auto:true);
+                continue;
+            }
+            RunHandoff(info);
         }
         // mcp__gothelper__continue (connect.py continue_new): Claude sám napsal předávku a chce navázat v nové session. Až kolo doběhne:
         // „provadet“ = otevřít hned jako klik na Navázat, „navrhnout“ = rada v průvodci s tlačítkem Navázat (Guide.cs GuideContinue).
@@ -194,6 +205,8 @@ partial class Abyssa {
             SessionInfo info;
             if(!sessions.TryGetValue(key,out info)) { handoffRequested.Remove(key);continue; }
             if(info.Handoff=="ready") { handoffRequested.Remove(key);OfferHandoff(info);StartContinuation(info,auto:true); }
+            // Nástupce se mezitím otevřel jinou cestou (connect.py handoff to pozná a předávku nepíše): už není na co čekat.
+            else if(info.Handed && info.Handoff.Length==0) handoffRequested.Remove(key);
             else if(info.Handoff=="failed") { handoffRequested.Remove(key);Say(T("Předávka se nepovedla: {0}",info.HandoffNote)); }
         }
         foreach(string key in sessions.Keys.ToList()) {
@@ -701,6 +714,9 @@ partial class Abyssa {
     }
     void RunHandoff(SessionInfo s) {
         if(!CanContinue(s)) return;
+        // Stará hotová předávka se nesmí splést s tou, která se teprve píše: nová session by se otevřela hned a ze staré (quest:231).
+        try { File.Delete(Path.Combine(bridgeDir,"handoff-"+s.Key+".txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        s.Handoff="writing";s.HandoffNote="";
         // Předávku píše Claude na účtu zvoleném v Abysse (Accounts.cs) – po přepnutí účtu ne na starém, který už může být bez kreditů.
         try {
             Process.Start(new ProcessStartInfo("wsl.exe","-d "+s.Distro+" -- bash -lc \""+AccountPrefix()+"python3 ~/.gothelper/connect.py handoff "+s.Key+"\"") {

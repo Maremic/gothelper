@@ -501,6 +501,9 @@ def restore_open(root, key):
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
     when = time.strftime("%d. %m. %H:%M", time.localtime(float(entry.get("changed") or time.time())))
     if entry.get("group") == "retez" and entry.get("prompt"):
+        if not claim_successor(root, key):
+            print(t("Na tuhle session už navázala jiná, druhá se neotvírá."))
+            return
         args = [cli, str(entry["prompt"])]
     else:
         args = [cli, "--resume", entry["id"]]
@@ -727,12 +730,22 @@ def machine_prompt(data):
     """Přišlo „zadání“ od stroje (jiná session, probuzení, pokračování po limitu)? Hook UserPromptSubmit se spustí i u něj, ale
     uživatel tím na nic neodpověděl: otázka na něj, značka převzetí ani počítadla se kvůli takové zprávě nesmí smazat."""
     text = str(data.get("prompt") or "")
-    return bool(LIMIT_CONTINUE.match(text)) or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip()))
+    # <task-notification> = Claude Code hlásí doběhlou úlohu na pozadí (quest:189).
+    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip()))
 
 
 # Převzatá nebo navázaná session („práci má jiná“). Značka handed-<klíč>.txt v mostě zmizí s koncem procesu (SessionEnd), jenže
 # worker na pozadí o proces přijde i sám a jeho úloha zůstane k probuzení. Druhá značka tady proto konec procesu přežije.
 HANDED_DIR = Path.home() / ".gothelper" / "prevzate"
+
+
+def handoff_request(root, data):
+    """Je „zadání“ jen výzva z tlačítka Předat (pokyny/predat-session.txt)? Posílá ji Abyssa jménem uživatele, ale on sám v session
+    nic nenapsal: kdyby zrušila značku „předáno“, šla by už předaná session předat podruhé (quest:231)."""
+    def plain(text):
+        return " ".join(text.split())
+    start = plain(texts(root)["predat-session.txt"])[:60]
+    return bool(start) and start in plain(str(data.get("prompt") or ""))[:400]
 
 
 def mark_handed(root, key):
@@ -778,7 +791,7 @@ def hook(root, event):
         except Exception:  # noqa: BLE001 – maskování nesmí shodit hook (pult by o session nevěděl)
             pass
     path = root / ("session-" + key + ".txt")
-    machine = event == "UserPromptSubmit" and machine_prompt(data)
+    machine = event == "UserPromptSubmit" and (machine_prompt(data) or handoff_request(root, data))
     if event == "UserPromptSubmit" and stop_taken_over(root, key, data):
         return
     if event == "UserPromptSubmit" and not machine:
@@ -2735,6 +2748,11 @@ def handoff_in_session(root, key, marker):
                 return True
         except OSError:
             pass
+        # Vyřízeno i bez „ready“: značku predat- maže continue_new() po uložení předávky a start() při otevření nástupce. Ten si
+        # „ready“ vezme (smaže) často dřív, než se sem podíváme – dřív se pak čekalo celých 10 minut a předávku zbytečně
+        # psala znovu placená kopie; po ní zůstala stará předávka, ze které šlo otevřít druhého nástupce (quest:231).
+        if not flag.exists():
+            return True
         time.sleep(2)
     flag.unlink(missing_ok=True)
     continue_log(root, "predat", key[:8], "kopie", "session předávku nenapsala do " + str(wait) + " s")
@@ -2746,6 +2764,9 @@ def handoff(root, key):
     která původní session nechá být. Výsledek ve značce handoff-<klíč>.txt: writing / ready + cesta / failed + důvod."""
     lines = known_session(root, key)
     marker = root / ("handoff-" + key + ".txt")
+    if fresh_claim(key):
+        continue_log(root, "predat-zruseno", key[:8], "nástupce se právě otevřel jinou cestou")
+        return
     atomic(marker, "writing")
     if handoff_in_session(root, key, marker):
         return
@@ -2783,8 +2804,10 @@ def continuation_prompt(root, key):
         chain = None  # bez řetězu se navazuje postaru, jen s předávkou
     if chain:
         ident, part, folder = chain
-        prompt += ("\n\n" + words["navazat-retez.txt"].replace("{retez}", ident).replace("{dil}", str(part + 1))
-                   .replace("{slozka}", str(folder)) + "\n" + chain_mark(ident, part + 1))
+        # Číslo dílu je v řetězu jedinečné (nejvyšší + 1): dvě větve téhož řetězu by si jinak přepisovaly predavka-<n>.md.
+        part = max(part, close_later_part(chain)) + 1
+        prompt += ("\n\n" + words["navazat-retez.txt"].replace("{retez}", ident).replace("{dil}", str(part))
+                   .replace("{slozka}", str(folder)) + "\n" + chain_mark(ident, part, key))
     try:
         prompt += worker_handover(root, key, words)
     except OSError:
@@ -2792,8 +2815,109 @@ def continuation_prompt(root, key):
     return prompt
 
 
+# ---- Jeden nástupce na session (quest:231, 23. 12. 2026) ----
+# Co dělá pro firmu: session jde předat třemi cestami (tlačítko Předat / Navázat, Claude sám přes mcp__gothelper__continue, převzetí
+# po limitu účtu). Když se sešly, otevřely se dvě session na tutéž práci. Všechny cesty proto procházejí tudy, těsně před spuštěním
+# Clauda. Kdo přijde první, zapíše se do ~/.gothelper/nastupci/<klíč staré session>.txt (číslo procesu – po spuštění je to
+# přímo proces nového Clauda, takže se pozná, jestli ještě běží). Druhý v téže chvíli se tiše zavře. Přijde-li někdo později a
+# práce ještě někde běží, rozhodne uživatel na kartě. Proti dvěma současným zápisům chrání zámek souboru.
+SUCCESSORS = Path.home() / ".gothelper" / "nastupci"
+TWIN_SECONDS = 120        # do kdy je druhé otevření jen souběh dvou cest, ne nové rozhodnutí uživatele
+SUCCESSOR_KEEP = "Nechat běžet tu, co už navázala"
+SUCCESSOR_BRANCH = "Přesto otevřít druhou větev"
+
+
+def process_start(pid):
+    """Kdy proces začal (/proc, 22. pole); "" = neběží. Samo číslo procesu nestačí, systém ho časem přidělí jinému programu."""
+    try:
+        return Path("/proc/" + str(int(pid)) + "/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[19]
+    except (OSError, ValueError, IndexError):
+        return ""
+
+
+def successor_claim(key):
+    """Čas (epoch), kdy se otevřel nástupce, jehož proces ještě běží; jinak 0."""
+    try:
+        pid, began, at = (SUCCESSORS / (key + ".txt")).read_text(encoding="utf-8").split()
+        return float(at) if began == process_start(pid) else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def fresh_claim(key):
+    at = successor_claim(key)
+    return bool(at) and time.time() - at < TWIN_SECONDS
+
+
+def chain_heirs(chain, key):
+    """[(díl, začátek klíče)] všech session, které v řetězu pokračují po session `key` (nástupci, jejich nástupci…). Kdo po kom
+    navázal, říká 5. sloupec dily.tsv; starší řádky ho nemají, u nich platí „o jeden vyšší díl“. Samotné číslo dílu nestačí:
+    řetěz může mít dvě větve a vyšší číslo v té druhé neznamená, že práci téhle session někdo převzal."""
+    if not chain:
+        return []
+    try:
+        rows = [(line.split("\t") + [""] * 5)[:5] for line in (chain[2] / "dily.tsv").read_text(encoding="utf-8").splitlines()]
+    except OSError:
+        return []
+    rows = [row for row in rows if row[0].isdigit() and row[1]]
+    todo, seen, heirs = [(key[:8], chain[1])], {key[:8]}, []
+    while todo:
+        parent, part = todo.pop(0)
+        for number, child, _when, _title, after in rows:
+            if child not in seen and (after == parent if after else int(number) == part + 1):
+                seen.add(child)
+                todo.append((child, int(number)))
+                heirs.append((int(number), child))
+    return heirs
+
+
+def running_successor(root, key):
+    """Popis běžící session, která pokračuje v práci téhle (chain_heirs), jinak ""."""
+    for part, child in chain_heirs(chain_of(root, key), key):
+        for path in root.glob("session-" + child + "*.txt"):
+            name = " ".join((session_lines(path)[9] or "").split())
+            return "díl " + str(part) + (" „" + name + "“" if name else "")
+    return "nová session" if successor_claim(key) else ""
+
+
+def claim_successor(root, key, ask=None):
+    """Smí se teď otevřít nástupce session `key`? True = ano a je zapsaný. False = práce už běží jinde, nic neotvírat."""
+    def write():
+        atomic(SUCCESSORS / (key + ".txt"), str(os.getpid()) + " " + (process_start(os.getpid()) or "-") + " " + str(time.time()))
+    with workers_lock("nastupci"):
+        SUCCESSORS.mkdir(parents=True, exist_ok=True)
+        for old in SUCCESSORS.glob("*.txt"):
+            with contextlib.suppress(OSError):
+                if time.time() - old.stat().st_mtime > 30 * 86400:
+                    old.unlink()
+        if fresh_claim(key):
+            continue_log(root, "dvojity-start", key[:8], "nástupce se otevřel před chvílí, druhý se neotvírá")
+            return False
+        running = running_successor(root, key)
+        if not running:
+            write()
+            return True
+    title = " ".join((session_lines(root / ("session-" + key + ".txt"))[9] or key[:8]).split())
+    question = ("Na „" + title + "“ už navázala jiná session (" + running + ") a ještě běží. Druhá by dělala na tomtéž.\n"
+                "Otevřít i přesto druhou?")
+    choice = (ask or takeover_card)(root, question, 10, [SUCCESSOR_KEEP, SUCCESSOR_BRANCH], "navázání")
+    continue_log(root, "druhy-nastupce", key[:8], running, choice or "bez odpovědi")
+    if choice == SUCCESSOR_BRANCH:
+        with workers_lock("nastupci"):
+            write()
+        return True
+    if choice == SUCCESSOR_KEEP:
+        mark_handed(root, key)   # svitek zase ukáže Předáno a tlačítka zmizí
+        (root / ("handoff-" + key + ".txt")).unlink(missing_ok=True)
+    return False
+
+
 def start(root, key):
     """Runs inside the new terminal tab: build the first prompt and replace this process with claude."""
+    if not claim_successor(root, key):
+        print(t("Na tuhle session už navázala jiná, druhá se neotvírá."))
+        return
+    (root / ("predat-" + key + ".txt")).unlink(missing_ok=True)   # nástupce je tu: Předat už na nic nečeká
     prompt = continuation_prompt(root, key)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -3094,7 +3218,7 @@ def context_note(root, key):
 # konektor používá na předávky a stav. Obsah:
 #   kontext.md         – živý kontext řetězu, každá session ho doplňuje/přepisuje (nástupce ho čte jako první),
 #   predavka-<n>.md    – předávka, kterou napsal n. díl (historie),
-#   dily.tsv           – kdo byl kolikátý díl (číslo, začátek klíče session, čas, název),
+#   dily.tsv           – kdo byl kolikátý díl (číslo, začátek klíče session, čas, název, po kom navázal),
 #   cokoli dalšího     – pracovní soubory, které si session odloží (výstupy, měření, seznamy).
 # Propojení: most má u každé session v řetězu retez-<klíč>.txt (id, díl, složka) – čte ho i pult. Nástupce dostane v prvním
 # promptu značku „[Abyssa · řetěz <id> · díl <n>]“; hook UserPromptSubmit nové session ji pozná a zapíše jí retez-<klíč>.txt.
@@ -3102,7 +3226,7 @@ def context_note(root, key):
 # Úklid: SessionStart jednou denně smaže složky, na které nikdo nesáhl retez_uklid_dni dní (navazovani.txt, 0 = nemazat).
 CHAINS = Path.home() / ".gothelper" / "retezy"
 CHAIN_ID = re.compile(r"[a-z0-9][a-z0-9-]{2,79}")
-CHAIN_MARK = re.compile(r"\[Abyssa · řetěz ([a-z0-9][a-z0-9-]{2,79}) · díl (\d{1,4})\]")
+CHAIN_MARK = re.compile(r"\[Abyssa · řetěz ([a-z0-9][a-z0-9-]{2,79}) · díl (\d{1,4})(?: · po ([0-9a-f]{1,8}))?\]")
 CHAIN_CONTEXT = """# Řetěz {id} – živý kontext
 <!-- Každá session v řetězu tenhle soubor průběžně doplňuje a přepisuje (aktuální stav, ne deník). Předávky jsou v predavka-<n>.md,
      díly v dily.tsv. Složka se smaže po {dni} dnech bez úpravy – trvalé věci patří do repa nebo paměti. -->
@@ -3121,8 +3245,9 @@ CHAIN_CONTEXT = """# Řetěz {id} – živý kontext
 """
 
 
-def chain_mark(ident, part):
-    return "[Abyssa · řetěz " + ident + " · díl " + str(part) + "]"
+def chain_mark(ident, part, after=""):
+    """after = klíč session, po které se navazuje (do dily.tsv jde jeho začátek: kdo pokračuje po kom, i když má řetěz dvě větve)."""
+    return "[Abyssa · řetěz " + ident + " · díl " + str(part) + (" · po " + after[:8] if after else "") + "]"
 
 
 def chain_slug(text):
@@ -3148,7 +3273,7 @@ def chain_of(root, key, create=False):
     return join_chain(root, key, ident, 1, new=True)
 
 
-def join_chain(root, key, ident, part, new=False):
+def join_chain(root, key, ident, part, new=False, after=""):
     """Zapíše session do řetězu (most retez-<klíč>.txt + řádek v dily.tsv). Cizí/neexistující řetěz (new=False) se nepřijme."""
     folder = CHAINS / ident
     if new:
@@ -3162,7 +3287,7 @@ def join_chain(root, key, ident, part, new=False):
     record_activity(root, "hook", "ChainJoin", ident + "/" + str(part), key)
     title = session_lines(root / ("session-" + key + ".txt"))[9]
     with open(folder / "dily.tsv", "a", encoding="utf-8") as handle:
-        handle.write("\t".join([str(part), key[:8], time.strftime("%Y-%m-%d %H:%M"), " ".join(title.split())]) + "\n")
+        handle.write("\t".join([str(part), key[:8], time.strftime("%Y-%m-%d %H:%M"), " ".join(title.split())] + ([after] if after else [])) + "\n")
     return ident, part, folder
 
 
@@ -3172,7 +3297,7 @@ def chain_adopt(root, key, data):
     if (root / ("retez-" + key + ".txt")).exists():
         return
     found = CHAIN_MARK.search(str(data.get("prompt") or ""))
-    if found and join_chain(root, key, found.group(1), int(found.group(2))):
+    if found and join_chain(root, key, found.group(1), int(found.group(2)), after=found.group(3) or ""):
         continue_log(root, "retez", key[:8], found.group(1), "díl " + found.group(2))
         chain_claims(root, key, CHAINS / found.group(1))
 
@@ -3317,6 +3442,12 @@ def continue_new(root, args, state):
             pass
         return ("Předávka uložena (" + str(target) + "), Abyssa teď otevře novou session. Odpověz jednou větou a ukonči "
                 "odpověď řádkem „Stav: navazuji v nové session – Předat z pultu“."), False
+    # Práci už má nástupce a uživatel sem od té doby nic nenapsal (jinak by značka „předáno“ nebyla): nic dalšího neotvírat.
+    running = running_successor(root, key) if taken_over(root, key) else ""
+    if running:
+        continue_log(root, "nova-session-zrusena", key[:8], running)
+        return ("Na tuhle session už navázala jiná (" + running + "), další se neotevře a předávka se neukládá. Nic dalšího nedělej "
+                "a ukonči odpověď řádkem „Stav: hotovo“."), False
     _, _, mode, per_hour = continue_settings(root)
     if mode == "vypnuto":
         return "Navazování v nové session je vypnuté (navazovani.txt). Napiš to uživateli v odpovědi.", True
@@ -3961,13 +4092,13 @@ def context_percent(root, key):
         return -1
 
 
-def takeover_card(root, question, minutes):
+def takeover_card(root, question, minutes, options=None, label="limit účtu"):
     """Karta u Abyssy (stejný soubor jako mcp__gothelper__ask); vrací zvolenou volbu, nebo "" (bez odpovědi / v terminálu)."""
     card = uuid.uuid4().hex
     ask_file, answer_file = root / ("ask-" + card + ".txt"), root / ("answer-" + card + ".txt")
-    options = [TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT]
+    options = options or [TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT]
     deadline = time.time() + minutes * 60
-    atomic(ask_file, "\n".join([str(int(deadline)), "limit účtu", str(len(options))] + options + [question[:700]]))
+    atomic(ask_file, "\n".join([str(int(deadline)), label, str(len(options))] + options + [question[:700]]))
     try:
         while time.time() < deadline:
             if answer_file.exists():
@@ -5776,11 +5907,15 @@ def takeover(root, key):
     if not lines[8] or not Path(lines[8]).exists():
         start(root, key)
         return
+    if not claim_successor(root, key):
+        print(t("Na tuhle session už navázala jiná, druhá se neotvírá."))
+        return
+    (root / ("predat-" + key + ".txt")).unlink(missing_ok=True)
     prompt = texts(root)["prevzit.txt"].replace("{ucet}", lines[11] or "jiném účtu")
     chain = chain_of(root, key)
     if chain:
         # Převzatá session je týž díl řetězu (celá konverzace jde s ní), jen s novým klíčem: značka ji do řetězu zapíše.
-        prompt += "\n" + chain_mark(chain[0], chain[1])
+        prompt += "\n" + chain_mark(chain[0], chain[1], key)
     (root / ("handoff-" + key + ".txt")).unlink(missing_ok=True)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -9187,7 +9322,8 @@ def close_successor(root, key, chain):
     except OSError:
         return False
     since = time.strftime("%Y-%m-%d %H:%M", time.localtime(handed_at))   # dily.tsv má čas jen na minuty
-    return any(len(row) > 2 and row[0] in (str(chain[1]), str(chain[1] + 1)) and row[1] != key[:8] and row[2] >= since for row in rows)
+    return any(len(row) > 2 and row[1] != key[:8] and row[2] >= since and
+               (row[4] == key[:8] if len(row) > 4 and row[4] else row[0] in (str(chain[1]), str(chain[1] + 1))) for row in rows)
 
 
 def close_verdict(root, key, settings):
@@ -9225,7 +9361,7 @@ def close_verdict(root, key, settings):
         unsaved = []
     chain = chain_of(root, key)
     handed = (root / ("handed-" + key + ".txt")).exists()
-    later = close_later_part(chain) if chain else 0
+    later = max([part for part, _ in chain_heirs(chain, key)] or [0])
 
     def written():
         """Důvod, proč stav NENÍ zapsaný (pak se nezavírá), nebo ""."""

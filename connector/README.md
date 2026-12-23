@@ -97,6 +97,8 @@ název někde zůstal, `connect.py doctor` ho nahlásí. Běžící session dost
   `retez-<klíč>.txt` do mostu (pult: „řetěz · n. díl“ v podrobnostech, klik otevře složku). Zápis do složky řetězu počítá
   hlídač předávky jako zápis kontextu. Úklid: SessionStart jednou denně smaže složky bez úpravy déle než `retez_uklid_dni`
   (výchozí 14, 0 = nemazat; řetěz živé session zůstane), záznam `uklid-retezu` v `navazovani.log`.
+- Na jednu session smí naráz navázat jen jedna další, ať jde o Předat, `mcp__gothelper__continue`, nebo převzetí po limitu (záznam v
+  `~/.gothelper/nastupci/`). Když nástupce ještě běží a chceš dalšího, zeptá se karta; druhá větev dostane vlastní číslo dílu.
 
 ## Dva účty Claude
 

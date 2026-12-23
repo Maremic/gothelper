@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as tmp:
     prompt = connect.continuation_prompt(root, key_of("s1"))
     check(str(folder / "predavka-1.md") in prompt, "prompt nemá předávku: " + prompt)
     check("2. díl" in prompt and str(folder) + "/kontext.md" in prompt, "prompt nemá text řetězu: " + prompt)
-    check(prompt.rstrip().endswith("[Abyssa · řetěz " + ident + " · díl 2]"), "prompt nemá značku řetězu: " + prompt[-120:])
+    check(prompt.rstrip().endswith("[Abyssa · řetěz " + ident + " · díl 2 · po " + key_of("s1")[:8] + "]"), "prompt nemá značku řetězu: " + prompt[-120:])
 
     # 2. díl: hook UserPromptSubmit nové session pozná značku a zapíše ji do řetězu.
     session_file("s2", "Řetěz kontextu – zkouška")
@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
     connect.continue_new(root, {"handoff": "Krátká předávka, detail je v kontext.md řetězu (cíl, hotovo, zbývá)."}, {"online": True})
     check((folder / "predavka-2.md").exists(), "druhá předávka chybí")
     prompt = connect.continuation_prompt(root, key_of("s2"))
-    check("[Abyssa · řetěz " + ident + " · díl 3]" in prompt and "3. díl" in prompt, "třetí díl: " + prompt[-200:])
+    check("[Abyssa · řetěz " + ident + " · díl 3 · po " in prompt and "3. díl" in prompt, "třetí díl: " + prompt[-200:])
 
     # Zápis do složky řetězu = zápis kontextu pro hlídač předávky (Write i příkazem).
     _, context = connect.handoff_settings(root)
