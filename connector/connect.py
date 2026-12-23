@@ -5123,10 +5123,33 @@ def claim_row(root, step, key, branch, title, take=False):
     return None
 
 
+USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout]")
+
+CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
+  connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
+  connect.py uvolnit KROK [--hotovo]               pustí krok, s --hotovo ho označí jako dokončený
+  connect.py zabrane                               vypíše, kdo co drží
+KROK = id z plánu nebo úkolu, např. G4, quest:231, #1434. Jde to spustit z libovolné složky; větev se bere z té aktuální,
+mimo repo ji dej přes --vetev."""
+
+
+def command_help(args):
+    """Text nápovědy, když si o ni volající řekl (`connect.py [PŘÍKAZ] --help` nebo -h), jinak None. Ptá se na to jako první,
+    dřív než se cokoli spustí: `zabrat --help` jinak bralo „--help“ jako id kroku a založilo na něj zámek (23. 12. 2026)."""
+    claims = args[:1] in (["zabrat"], ["uvolnit"], ["zabrane"])
+    # U ostatních příkazů jen hned za jménem: dál už může být text, který „--help“ jen zmiňuje.
+    if not any(arg in ("--help", "-h") for arg in (args if claims else args[:2])):
+        return None
+    return CLAIM_HELP if claims else USAGE + "\n\n" + CLAIM_HELP
+
+
 def claim_step(root, step, branch=None, take=False):
     """`connect.py zabrat KROK [--vetev X] [--prevzit]`: zapíše, že na kroku pracuje tahle session. Je-li krok zabraný
     jinou session nebo hotový, skončí kódem 1 a vypíše kým (bez --prevzit nic nepřepíše)."""
     step = " ".join(step.split())
+    if step.startswith("-"):   # přepínač místo id kroku (překlep, přehozené pořadí) nesmí založit zámek
+        sys.exit("Chybí id kroku, „" + step + "“ je přepínač.\n" + CLAIM_HELP)
     if not CLAIM_STEP.fullmatch(step):
         sys.exit("Id kroku: 1–80 znaků na jednom řádku (např. G4 nebo #1434).")
     key = own_session_key() or "ruka"
@@ -9493,7 +9516,9 @@ def close_brief_kind(root, key):
 
 if __name__ == "__main__":
     action = sys.argv[1:2]
-    if action == ["install"]:
+    if command_help(sys.argv[1:]):
+        print(command_help(sys.argv[1:]))
+    elif action == ["install"]:
         install(shared(), "--global" in sys.argv[2:], "--prepsat" in sys.argv[2:], skills="--bez-skills" not in sys.argv[2:])
     elif action == ["uninstall"]:
         uninstall("--global" in sys.argv[2:])
@@ -9634,4 +9659,4 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError, IndexError):
             pass
     else:
-        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout]")
+        sys.exit(USAGE)

@@ -94,4 +94,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check(told and "HOTOVÝ" in told, "hotový krok bez upozornění")
     check((home / ".gothelper" / "zabrane.log").exists(), "chybí záznam")
 
+    # Nápověda ani přepínač místo id kroku nesmí založit zámek (23. 12. 2026: v registru ležel krok „--help“).
+    before = connect.read_claims()
+    env = dict(os.environ, LOCALAPPDATA=str(tmp))
+    for args, code in ((["zabrat", "--help"], 0), (["uvolnit", "-h"], 0), (["zabrat", "G4", "--help"], 0), (["--help"], 0),
+                       (["install-app", "--help"], 0), (["zabrat", "--vetev", "x"], 1)):
+        done = subprocess.run(["python3", str(here / "connector" / "connect.py"), *args], capture_output=True, text=True, env=env,
+                              cwd=str(tmp))
+        check(done.returncode == code and "zabrat KROK" in done.stdout + done.stderr, " ".join(args) + ": " + done.stdout + done.stderr)
+    check(connect.read_claims() == before, "nápověda založila zámek")
+    check(not (tmp / "--help").exists(), "install-app --help vzal přepínač jako složku")
+
 print("ZABIRANI-OK")
