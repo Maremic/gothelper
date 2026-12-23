@@ -334,9 +334,8 @@ partial class Abyssa {
         DeskPending start;
         if(info.TmuxPane.Length==0 || !deskPending.TryGetValue(info.TmuxPane,out start)) return;
         deskPending.Remove(info.TmuxPane);
-        PultRow row;
         bool empty=deskKey==null || deskKey==key || !sessions.ContainsKey(deskKey);
-        bool waits=!empty && pultRows.TryGetValue(deskKey,out row) && row.Body!=null;
+        bool waits=!empty && deskWaiting.Contains(deskKey);
         // Rozepsaný text v poli pultu (odpověď, Nový úkol) je taky rozdělaná práce.
         var field=pult.IsActive?System.Windows.Input.Keyboard.FocusedElement as TextBox:null;
         // Otevřel-li jsi ji sám, počítá se jen to, co děláš od té chvíle (kliknutí na Navázat hned po psaní není „pracuje jinde“).
@@ -345,9 +344,7 @@ partial class Abyssa {
             Say("Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.");
             return;
         }
-        // Stihl-li jsi na její svitek mezitím kliknout sám, zůstává vytažená klikem.
-        bool clicked=deskKey==key && deskByClick && !deskArrived;
-        DeskTake(key,!start.Auto && pult.IsActive && field==null,!clicked);
+        DeskTake(key,!start.Auto && pult.IsActive && field==null);
     }
     // Smí nová session na stůl? Prázdný stůl ano. Obsazený jen, když tam nic nečeká a nikdo nepracuje, a to nástupce místo
     // své předchůdkyně (successor), nebo session, kterou sis otevřel a od té doby stůl nepřepnul (asked). Samostatně kvůli testu.

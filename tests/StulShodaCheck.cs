@@ -24,14 +24,15 @@ static class StulShodaCheckEntry {
             foreach(string sent in new[] { "\r","ano\r","\x03","\x15" }) if(Abyssa.TerminalInputKind(sent)!=3) return 8;
             return 0;
         }
-        // „odchod“: session, která na stůl přišla sama, ho po doběhnutí pustí (dřív tam poslední terminál zůstal viset).
+        // „odchod“: session na stole ho po doběhnutí a chvíli klidu pustí (dřív tam poslední terminál zůstal viset).
         if(a[0]=="odchod") {
-            Func<bool,bool,bool,int,double,bool> stays=Abyssa.DeskArrivedStays;   // řádek v pultu, dostala zadání, doběhla, pomocníci, vteřin od doběhnutí
-            if(stays(false,true,true,0,60)) return 1;                                     // doběhla a nic nechce: pryč
-            if(!stays(true,true,true,0,3600)) return 2;                                   // má řádek: zůstane
-            if(!stays(false,true,false,0,3600) || !stays(false,true,true,1,3600)) return 3; // pracuje sama / přes pomocníky
-            if(!stays(false,false,true,0,3600)) return 4;                                 // prázdný Claude čeká na první zadání
-            if(!stays(false,true,true,0,1)) return 5;                                     // řádek se teprve zapisuje
+            Func<bool,bool,bool,int,double,double,bool> stays=Abyssa.DeskStays;   // něco chce, dostala zadání, doběhla, pomocníci, vteřin klidu, práh
+            if(stays(false,true,true,0,61,60)) return 1;                                  // doběhla a nic nechce: pryč
+            if(!stays(true,true,true,0,3600,60)) return 2;                                // čeká na tebe: zůstane
+            if(!stays(false,true,false,0,3600,60) || !stays(false,true,true,1,3600,60)) return 3; // pracuje sama / přes pomocníky
+            if(!stays(false,false,true,0,300,60) || stays(false,false,true,0,601,60)) return 4;   // prázdný Claude: nejvýš 10 minut
+            if(!stays(false,true,true,0,30,60)) return 5;                                 // ještě ji čteš
+            if(!stays(false,true,true,0,1,0)) return 6;                                   // řádek se teprve zapisuje
             return 0;
         }
         // „rezim“ soubor pult|okna: zápis volby Okna → Terminály session do kopie velin.txt.

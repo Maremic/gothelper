@@ -148,6 +148,15 @@ partial class Abyssa {
         DateTime lastInput=DateTime.MinValue;   // poslední klávesa nebo myš v terminálu
         bool draft;                             // napsal text a ještě ho neodeslal (Enter) ani nesmazal (Ctrl+C, Ctrl+U)
         public double QuietSeconds { get { return (DateTime.UtcNow-lastInput).TotalSeconds; } }
+        // Je myš nad terminálem? IsMouseOver to u WebView2 nepozná (je to vlastní okno Windows), proto podle polohy kurzoru.
+        public bool MouseOver {
+            get {
+                if(!View.IsVisible || PresentationSource.FromVisual(View)==null) return false;
+                var c=System.Windows.Forms.Cursor.Position;
+                var p=View.PointFromScreen(new Point(c.X,c.Y));
+                return p.X>=0 && p.Y>=0 && p.X<View.ActualWidth && p.Y<View.ActualHeight;
+            }
+        }
         public bool Draft { get { return draft; } }
         public bool HasKeyboard { get { return View.IsKeyboardFocusWithin; } }
         void NoteInput(string data) {
