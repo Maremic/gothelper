@@ -27,6 +27,7 @@ partial class Abyssa {
     IntPtr deskHost;           // okno, které teď leží na stole
     string deskKey;            // aktuální session pultu: jen její okno smí ležet na stole a jen její výpis je pod jejím řádkem
     bool deskByClick;          // vytažená klikem na svitek: drží se, i když v pultu nečeká, dokud nepřejdeš do řádku jiné
+    bool deskArrived;          // platí s deskByClick: na stůl přišla sama (DeskPullNew), neklikl jsi na ni – po doběhnutí se pustí
     Placement deskSaved;       // kde bylo, než přišlo na stůl (návrat)
     Bounds deskApplied;
     bool deskHeld;             // drží se, protože v ní pracuješ nebo čeká na svého nástupce (PultTerminal.cs) – pustí se sama
@@ -153,15 +154,25 @@ partial class Abyssa {
     // ve velínu v režimu Okno přesune její okno na stůl hned; FocusSession ho pak jen dá dopředu (na stole ho nepřesouvá).
     // Vrací true, když session leží ve vestavěném terminálu (pak se už žádné okno dopředu nedává, FocusSession netřeba).
     // focus=false: session přišla sama (DeskPullNew) – klávesnice zůstane, kde je.
-    bool DeskTake(string key,bool focus=true) {
+    // arrived=true: nevytáhl ji klik, dal ji sem pult (DeskArrivedStays ji po doběhnutí pustí).
+    bool DeskTake(string key,bool focus=true,bool arrived=false) {
         SessionInfo s;
         if(!DeskAvailable || TermMode()!="okno" || !velinLive || !sessions.TryGetValue(key,out s)) return false;
-        if(DeskEmbedded(s)) { deskKey=key;deskByClick=true;if(focus) deskTerm.FocusTerminal();return true; }
+        if(DeskEmbedded(s)) { deskKey=key;deskByClick=true;deskArrived=arrived;if(focus) deskTerm.FocusTerminal();return true; }
         var host=TermTextHost(s);
         if(host==IntPtr.Zero) return false;   // okno neznám / vpředu jiná záložka: zůstane původní chování
-        deskKey=key;deskByClick=true;
+        deskKey=key;deskByClick=true;deskArrived=arrived;
         DeskFrame(host);
         return false;
+    }
+
+    // Má na stole zůstat session, která na něj přišla sama? (uživatel 23. 12. 2026: „dřív, když žádná session neběžela, zmizely
+    // z pultu, teď tam vidím pořád poslední terminál“.) Dřív se držela jako vytažená klikem, tedy dokud existovala.
+    // Drží se, dokud má v pultu řádek (něco od tebe chce), pracuje (i přes pomocníky) nebo teprve čeká na první zadání.
+    // Po doběhnutí 5 vteřin počkáme: shrnutí odpovědi, a tím i řádek, zapisuje connect.py o chvilku později než stav.
+    // Že v ní právě píšeš nebo se čeká na nástupce, hlídá až PultTerminalFrame. Samostatně kvůli testu.
+    internal static bool DeskArrivedStays(bool hasRow,bool prompted,bool idle,int children,double idleSeconds) {
+        return hasRow || !prompted || !idle || children>0 || idleSeconds<5;
     }
 
     // Pracuje uživatel zrovna v session na stole? (22. 12. 2026: „nová session mi vymění svitek pod rukou“.) Ano = psal nebo

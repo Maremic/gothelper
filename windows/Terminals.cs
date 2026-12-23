@@ -345,7 +345,9 @@ partial class Abyssa {
             Say("Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.");
             return;
         }
-        DeskTake(key,!start.Auto && pult.IsActive && field==null);
+        // Stihl-li jsi na její svitek mezitím kliknout sám, zůstává vytažená klikem.
+        bool clicked=deskKey==key && deskByClick && !deskArrived;
+        DeskTake(key,!start.Auto && pult.IsActive && field==null,!clicked);
     }
     // Smí nová session na stůl? Prázdný stůl ano. Obsazený jen, když tam nic nečeká a nikdo nepracuje, a to nástupce místo
     // své předchůdkyně (successor), nebo session, kterou sis otevřel a od té doby stůl nepřepnul (asked). Samostatně kvůli testu.

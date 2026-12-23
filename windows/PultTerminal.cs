@@ -66,6 +66,10 @@ partial class Abyssa {
             if(score>rank) { rank=score;pick=i; }
         }
         deskHeld=false;
+        // Session, která na stůl přišla sama a doběhla, už stůl nedrží; dál o ní rozhodne běžné pořadí níž.
+        SessionInfo came;
+        if(deskByClick && deskArrived && deskKey!=null && sessions.TryGetValue(deskKey,out came) &&
+           !DeskArrivedStays(rowsByKey.ContainsKey(deskKey),came.PromptStamp>0,came.State=="idle",came.Children,(DateTime.UtcNow-came.Changed).TotalSeconds)) deskByClick=false;
         if(focusKey!=null) { deskKey=focusKey;deskByClick=false; }
         else if(deskByClick && deskKey!=null && sessions.ContainsKey(deskKey)) {}
         else if(deskKey!=null && rowsByKey.ContainsKey(deskKey)) deskByClick=false;

@@ -59,6 +59,8 @@ try:
     assert subprocess.run([str(exe), "kam"]).returncode == 0   # tmux, nebo okno
     done = subprocess.run([str(exe), "prace"]).returncode   # nová session nebere stůl, když v něm pracuješ
     assert done == 0, "prace: %d" % done
+    done = subprocess.run([str(exe), "odchod"]).returncode   # doběhlá session, která přišla sama, stůl pustí
+    assert done == 0, "odchod: %d" % done
 
     # Volba v nabídce přepíše jen své řádky, poznámky a ostatní nastavení nechá.
     setting = root / "windows" / "StulShodaCheck.txt"

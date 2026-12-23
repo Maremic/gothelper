@@ -39,6 +39,9 @@ Od té chvíle:
   zprávy nepřeskočí na jinou čekající session.
 - Session, která naváže sama (předávka, převzetí po limitu), smí na stole vystřídat jen svou předchůdkyni a nikdy si
   nevezme klávesnici. V režimu „okna kolem“ se její okno otevře za tím, ve kterém pracuješ.
+- Session, která na stůl přišla sama, ho zase pustí, jakmile doběhne a nemá v pultu řádek (vyřídíš ho nebo žádný
+  nedostala). Dokud pracuje, čeká na první zadání nebo v ní píšeš, zůstane. Session vytaženou klikem na svitek drží
+  stůl dál, dokud neklikneš jinam v pultu.
 - Session spuštěné postaru (ručně otevřený terminál) jdou na stůl dál jako okno – nic se nerozbije.
 
 Vrácení: volba „okna kolem“, nebo ručně `nove-session = okno`. Starší chování celého stolu vrátí `stul-terminal = okno`.
