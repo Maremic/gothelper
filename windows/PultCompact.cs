@@ -71,7 +71,7 @@ partial class Abyssa {
         button(T("Zobrazit změny"),T("Co session změnila v repu (diff proti stavu, kdy na něj poprvé sáhla) – jen pro čtení, bez PhpStormu."),false,
             delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowChanges(info); });
         // Prověřit (PultSkeptik.cs, pokus 23. 12. 2026): nová session jen pro čtení zkusí hotovou práci vyvrátit. Jen na klepnutí.
-        var skeptic=button(T("Prověřit"),T("Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a hledá skutečné chyby. Jen čte; trvá minuty a stojí tokeny z limitu účtu."),false,
+        var skeptic=button(SkepticLabel(key),T("Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a hledá skutečné chyby. Jen čte; trvá minuty a stojí tokeny z limitu účtu."),false,
             delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowSkeptic(info); });
         if(s.State!="idle" && !SkepticKnown(key)) off(skeptic,T("Jde, až session doběhne."));
         string note=LaterNote(s);

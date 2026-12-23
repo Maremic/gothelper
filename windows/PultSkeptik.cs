@@ -15,7 +15,9 @@ using System.Windows.Media;
 //  • „K opravě“ = člověk nález uznal: vloží ho do rozepsané odpovědi té session, odešle se až z pultu.
 //    „Planý poplach“ = nález neplatí. Obojí se zapisuje, podle toho se pozná, jestli se skeptik vyplatí
 //    (connect.py skeptik-prehled).
-//  • Zavřené okno kontrolu nepřeruší. Výsledek zůstane v paměti, další klepnutí ho ukáže.
+//  • Zavřené okno kontrolu nepřeruší. Po doběhnutí se ukáže okénko nad pultem (klik otevře výsledek) a výsledek zůstane na
+//    tlačítku u session („Výsledek kontroly (2)“). První ostrá zkouška 23. 12.: samotnou hlášku dole v pultu uživatel přehlédl.
+//    Okno se samo neotevírá, ať nevezme klávesnici rozdělané práci. Restart Abyssy výsledek z tlačítka smaže (zůstane v záznamu).
 partial class Abyssa {
     sealed class SkepticFinding { public int Number,Line;public string Weight="",File="",Title="",Quote="",Scenario="",Impact="",Verdict=""; }
     sealed class SkepticRun {
@@ -32,6 +34,13 @@ partial class Abyssa {
 
     bool SkepticKnown(string key) { return skepticRuns.ContainsKey(key); }
 
+    // Text tlačítka u session = stav kontroly. Je i v podpisu řádku (Pult.cs PultItems), takže se řádek po změně překreslí.
+    string SkepticLabel(string key) {
+        SkepticRun run;
+        if(skepticRuns==null || !skepticRuns.TryGetValue(key,out run)) return T("Prověřit");
+        return run.Running?T("Prověřuji…"):run.Error.Length>0?T("Kontrola selhala"):T("Výsledek kontroly ({0})",run.Findings.Count);
+    }
+
     void ShowSkeptic(SessionInfo s) {
         skepticKey=s.Key;
         if(skepticWindow==null) {
@@ -46,6 +55,7 @@ partial class Abyssa {
         FillSkeptic();
         skepticWindow.Owner=pult!=null && pult.IsVisible?pult:null;
         skepticWindow.Show();skepticWindow.Activate();
+        PultFrame();   // tlačítko hned ukáže „Prověřuji…“
     }
 
     void StartSkeptic(SessionInfo s) {
@@ -53,8 +63,13 @@ partial class Abyssa {
         skepticRuns[key]=new SkepticRun { Running=true };
         Task.Factory.StartNew(() => RunSkeptic(distro,"skeptik "+key),TaskCreationOptions.LongRunning).ContinueWith(task => skepticWindow.Dispatcher.BeginInvoke((Action)delegate {
             var run=skepticRuns[key]=ParseSkeptic(task.Result);
-            PultSay(run.Error.Length>0?T("Kontrola „{0}“ se nepovedla.",name):T("Kontrola „{0}“ doběhla, nálezů: {1}.",name,run.Findings.Count));
+            string done=run.Error.Length>0?T("Kontrola „{0}“ se nepovedla.",name):T("Kontrola „{0}“ doběhla, nálezů: {1}.",name,run.Findings.Count);
+            PultSay(done);
             if(skepticKey==key) FillSkeptic();
+            if(!(skepticKey==key && skepticWindow.IsVisible)) SentToast(run.Error.Length>0?"fail":"ok",done,T("Klepni sem a ukážu výsledek."),delegate {
+                SessionInfo now;ShowSkeptic(sessions.TryGetValue(key,out now)?now:s);
+            });
+            PultFrame();
         }));
     }
 
@@ -114,7 +129,7 @@ partial class Abyssa {
         SkepticRun run;
         if(key==null || !skepticRuns.TryGetValue(key,out run)) return;
         if(run.Running) {
-            say(T("Prověřuji… Trvá to pár minut. Okno můžeš zavřít, výsledek ohlásí pult."),Brushes.Ivory,14);return;
+            say(T("Prověřuji… Trvá to pár minut. Okno můžeš zavřít: až kontrola doběhne, ozve se okénko a výsledek zůstane na tlačítku u session."),Brushes.Ivory,14);return;
         }
         if(run.Error.Length>0) say(run.Error,Tone("zmeny-varovani"),14);
         else {
@@ -151,7 +166,7 @@ partial class Abyssa {
             SessionInfo s;
             if(!sessions.TryGetValue(key,out s)) { PultSay(T("Session už skončila."));return; }
             if(s.State!="idle") { PultSay(T("Jde, až session doběhne."));return; }
-            StartSkeptic(s);FillSkeptic();
+            StartSkeptic(s);FillSkeptic();PultFrame();
         };
         skepticBody.Children.Add(again);
     }

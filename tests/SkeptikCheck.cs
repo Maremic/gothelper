@@ -23,6 +23,7 @@ partial class Abyssa {
         var app=(Abyssa)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Abyssa));
         typeof(Abyssa).GetField("skepticRuns",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)
             .SetValue(app,new Dictionary<string,SkepticRun> { { "k",run },{ "bezi",new SkepticRun { Running=true } },{ "chyba",ParseSkeptic(null) } });
+        check(app.SkepticLabel("bezi")!=app.SkepticLabel("neznama") && app.SkepticLabel("k").Contains("1") && app.SkepticLabel("chyba")!=app.SkepticLabel("k"),"tlačítko ukazuje stav");
         app.skepticBody=new StackPanel { Width=700,Background=app.PultPaper };
         app.skepticKey="bezi";app.FillSkeptic();check(app.skepticBody.Children.Count==1,"běžící kontrola");
         app.skepticKey="chyba";app.FillSkeptic();check(app.skepticBody.Children.Count==2,"chyba a Prověřit znovu");

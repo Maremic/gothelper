@@ -74,7 +74,7 @@ Spusť ChangesCheck s výstupem base_check.py --dump. V pultu otevři dvě sessi
 
 Tlačítko **Prověřit** u doběhlé session pustí novou session Claude bez historie, jen pro čtení. Dostane zadání, závěr a diff
 a vrátí nejvýš 3 nálezy s citací kódu. Nález, jehož citace v kódu ani v diffu není, konektor zahodí. Nic se nespouští, neopravuje
-ani neodesílá samo. Kód: `connector/skeptik.py`, `windows/PultSkeptik.cs`; testy `tests/skeptik_check.py`, `tests/SkeptikCheck.cs`.
+ani neodesílá samo. Po doběhnutí se ozve okénko nad pultem a výsledek zůstane na tlačítku u session. Kód: `connector/skeptik.py`, `windows/PultSkeptik.cs`; testy `tests/skeptik_check.py`, `tests/SkeptikCheck.cs`.
 
 - **K opravě** = skutečná chyba, vloží se do rozepsané odpovědi session. **Planý poplach** = jen se zapíše.
 - Nastavení `%LOCALAPPDATA%\Gothelper\skeptik.txt`: vypnuto, model, denní strop, čas, velikost diffu.

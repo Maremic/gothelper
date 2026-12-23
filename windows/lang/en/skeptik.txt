@@ -4,7 +4,11 @@ Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a 
 Kontrola „{0}“ se nepovedla.	The check of “{0}” failed.
 Kontrola „{0}“ doběhla, nálezů: {1}.	The check of “{0}” finished, findings: {1}.
 Konektor neodpověděl. Ověř WSL a verzi konektoru.	The connector did not answer. Check WSL and the connector version.
-Prověřuji… Trvá to pár minut. Okno můžeš zavřít, výsledek ohlásí pult.	Checking… It takes a few minutes. You can close this window; the desk will report the result.
+Prověřuji… Trvá to pár minut. Okno můžeš zavřít: až kontrola doběhne, ozve se okénko a výsledek zůstane na tlačítku u session.	Checking… It takes a few minutes. You can close this window: a notice appears when the check finishes and the result stays on the session’s button.
+Prověřuji…	Checking…
+Kontrola selhala	Check failed
+Výsledek kontroly ({0})	Check result ({0})
+Klepni sem a ukážu výsledek.	Click here to see the result.
 Nic závažného jsem nenašel. Testy to nenahrazuje.	Nothing serious found. This does not replace tests.
 Nálezů: {0}. Může se mýlit, rozhodni u každého.	Findings: {0}. It can be wrong, so decide on each one.
 ⚠ Změna byla moc velká, celý rozdíl se do kontroly nevešel.	⚠ The change was too large; the full diff did not fit into the check.
