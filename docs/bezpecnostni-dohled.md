@@ -21,3 +21,11 @@ Externí služba nebo vlastní oddělený runner provádí schválené scénář
 ## Ověření prototypu
 
 Importovat postupně úspěch, selhání, duplikát selhání a úspěšný retest. Očekáváme jedinou kartu s historií obnovy. Ověřit i neznámou kontrolu, chybějící spojení a vypnutý model. Nedostupný výsledek se nikdy nesmí zobrazit jako úspěch.
+
+## Správa více klientů
+
+- Každá zakázka má vlastní seznam schválených domén, služeb, prostředí, kontrol, intervalů, kontaktů a platnosti souhlasu. Při vypršení pozastavit plánování u poskytovatele a upozornit správce. Samostatný pentest vyžaduje zvlášť dohodnutý rozsah.
+- Izolovat přístupy, historii, úkoly i kontext modelu podle klienta a projektu. ID klienta odvodit z nastavení konektoru. Deduplikaci vázat na klienta, projekt, zdroj a ID běhu.
+- Oddělit externí dostupnost od interních dokladů o aktualizacích serveru a poslední ověřené obnově zálohy. Chybějící údaje označit jako neověřené.
+- Měsíční report uvede pokrytí, výpadky, opravy, výsledky opakovaných kontrol a otevřené úkoly s odpovědnou osobou. Před odesláním vyžádat kontrolu správce. Zelený stav platí pouze pro uvedené kontroly.
+- Test izolace použije dva klienty se stejným ID běhu. Výsledky se nesmějí sloučit ani objevit v cizím reportu. Při ukončení správy zrušit přístupy a uplatnit sjednanou dobu uchování.
