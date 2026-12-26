@@ -9440,6 +9440,19 @@ def close_successor(root, key, chain):
                (row[4] == key[:8] if len(row) > 4 and row[4] else row[0] in (str(chain[1]), str(chain[1] + 1))) for row in rows)
 
 
+def handover_covers(root, key, chain):
+    """Je předávka session napsaná až po jejím posledním nezapsaném kroku (commit, push…)? Pak je sama tím zápisem stavu.
+    Hlídač milníků zápis kontextu někdy nepozná (třeba soubor zapsaný skriptem v Pythonu, 26. 12. 2026) a předaná session by se
+    kvůli tomu nikdy nezavřela (quest:239). Krok udělaný až po předávce v ní není, ten zavření dál brání."""
+    if not chain:
+        return False
+    try:
+        handover = (chain[2] / ("predavka-" + str(chain[1]) + ".md")).stat()
+        return handover.st_size > 0 and handover.st_mtime >= (root / ("unsaved-" + key + ".txt")).stat().st_mtime
+    except OSError:
+        return False
+
+
 def close_verdict(root, key, settings):
     """(verdikt, důvod) pro jednu session: zavrit / nechat / nejiste. Viz pravidla nahoře."""
     lines = session_lines(root / ("session-" + key + ".txt"))
@@ -9479,7 +9492,7 @@ def close_verdict(root, key, settings):
 
     def written():
         """Důvod, proč stav NENÍ zapsaný (pak se nezavírá), nebo ""."""
-        if unsaved:
+        if unsaved and not (handed and handover_covers(root, key, chain)):
             return "chybí zápis stavu po: " + "; ".join(unsaved[-3:])
         if chain and not (chain[2] / "kontext.md").exists():
             return "řetěz nemá kontext.md"

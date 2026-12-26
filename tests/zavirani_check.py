@@ -90,6 +90,22 @@ with tempfile.TemporaryDirectory() as tmp:
     verdict("nejiste", connect.close_verdict(root, "b1", settings), "nedokončený worker")
     workers.write_text("\t".join(["w-x", "bg1", "", "/tmp/x", "0", "", "hotovo", "", ""]) + "\n", encoding="utf-8")
     verdict("zavrit", connect.close_verdict(root, "b1", settings), "dokončený worker")
+    # Nezapsaný krok: předávka novější než on ho obsahuje (zavřít), krok udělaný až po předávce ne (nechat).
+    handover, pending = connect.CHAINS / "retez-n" / "predavka-1.md", root / "unsaved-b1.txt"
+    pending.write_text("1\ncommit: abc", encoding="utf-8")
+    now = time.time()
+    os.utime(pending, (now - 60, now - 60))
+    os.utime(handover, (now, now))
+    verdict("zavrit", connect.close_verdict(root, "b1", settings), "předávka novější než nezapsaný krok")
+    os.utime(pending, (now + 60, now + 60))
+    verdict("nechat", connect.close_verdict(root, "b1", settings), "krok až po předávce")
+    os.utime(pending, (now - 60, now - 60))
+    (root / "handed-b1.txt").rename(root / "handed-b1.bak")
+    (root / "brief-b1.txt").write_text("done\n\n", encoding="utf-8")
+    verdict("nechat", connect.close_verdict(root, "b1", settings), "předávka bez předání nestačí")
+    (root / "handed-b1.bak").rename(root / "handed-b1.txt")
+    (root / "brief-b1.txt").write_text("continue-new\n\n", encoding="utf-8")
+    pending.unlink()
     # Převzít na jiném účtu: nástupce je týž díl pod jiným klíčem.
     session("b8", brief="continue-new\n\n", handed=True, chain=("retez-p", 3))
     verdict("nejiste", connect.close_verdict(root, "b8", settings), "vlastní řádek není nástupce")
