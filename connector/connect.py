@@ -2366,7 +2366,54 @@ def self_watch(root, force=False):
     return samohlidani_module().run(root, {
         "quests": quests, "zapis": doctor_quest, "mask": mask_secrets,
         "karta": lambda root, question, minutes, options: takeover_card(root, question, minutes, options, "samohlídání")
-        if status(root)["online"] else ""}, force)
+        if status(root)["online"] else "", "predavka": handoff_state, "otevrit": handoff_reopen}, force)
+
+
+def handoff_state(root, key, asked, target):
+    """Pro samohlídání: (stav, název) předávky, kterou session (začátek klíče) napsala v čase asked do souboru target.
+    vyrizeno = nástupce se otevřel, nebo uživatel v session od té doby psal dál; ceka = session pracuje nebo na otevření čeká
+    Abyssa; lze = nic nebrání otevřít nástupce znovu; zavrena = session už není v pultu."""
+    spot = re.fullmatch(r"predavka-(\d+)\.md", Path(target).name)
+    if spot and chain_heirs((Path(target).parent.name, int(spot.group(1)), Path(target).parent), key):
+        return "vyrizeno", key
+    for claim in SUCCESSORS.glob(key + "*.txt"):   # zapsaný při otevření, platí i když řetěz nejde přečíst
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            if float(claim.read_text(encoding="utf-8").split()[2]) >= asked:
+                return "vyrizeno", key
+    path = next(iter(root.glob("session-" + key + "*.txt")), None)
+    if path is None:
+        return "zavrena", key
+    full, lines = path.stem[len("session-"):], session_lines(path)
+    name = " ".join((lines[9] or lines[2] or key).split())
+    if taken_over(root, full) or (lines[4].isdigit() and int(lines[4]) > asked):
+        return "vyrizeno", name
+    if lines[0] != "idle" or (root / ("continue-" + full + ".txt")).exists():
+        return "ceka", name
+    try:
+        ready = (root / ("handoff-" + full + ".txt")).read_text(encoding="utf-8").startswith("ready")
+    except OSError:
+        ready = False
+    return ("lze" if ready else "ceka"), name
+
+
+def handoff_reopen(root, key):
+    """Samohlídání: znovu požádá Abyssu o nástupce stejnou značkou, jakou nechává mcp__gothelper__continue. False = Abyssa neběží
+    (po startu si nedokončené předání najde sama, Sessions.cs ResumeHandoffs)."""
+    path = next(iter(root.glob("session-" + key + "*.txt")), None)
+    if path is None or not status(root)["online"]:
+        return False
+    atomic(root / ("continue-" + path.stem[len("session-"):] + ".txt"), "provadet\nsamohlídání: předávka zůstala bez nástupce")
+    continue_log(root, "predavka-znovu", key, "nová session se po předávce neotevřela")
+    return True
+
+
+def hook_watch(event, *swallow):
+    """Obal hooku, po kterém zůstane záznam o pádu a nestíhání limitu (samohlidani.py watched). V testech a pracovních kopiích
+    repa a bez souboru hlídače jen polkne, co hook polykal vždycky."""
+    if BASE == Path.home() / ".gothelper" and not os.environ.get("GOTHELPER_BRIDGE_DIR"):
+        with contextlib.suppress(ImportError):
+            return samohlidani_module().watched("hook " + event, swallow)
+    return contextlib.suppress(*swallow)
 
 
 def self_watch_spawn():
@@ -9754,11 +9801,9 @@ if __name__ == "__main__":
         except (ValueError, OSError, TypeError):
             pass
     elif action == ["hook"] and sys.argv[2:] == ["SessionStart"]:
-        hook_ran("SessionStart")
-        try:
+        with hook_watch("SessionStart", ValueError, OSError):
+            hook_ran("SessionStart")
             session_start(shared())
-        except (ValueError, OSError):
-            pass
     elif action == ["guard"]:
         guard()   # bez hook_ran a bez try: chyby si guard() řeší sám a raději se zeptá
     elif action == ["hook"] and sys.argv[2:] == ["PermissionRequest"]:
@@ -9768,10 +9813,8 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError):
             pass
     elif action == ["hook"] and len(sys.argv) == 3 and sys.argv[2] in EVENTS:
-        hook_ran(sys.argv[2])
-        try:
+        with hook_watch(sys.argv[2], ValueError, OSError, KeyError, IndexError):
+            hook_ran(sys.argv[2])
             hook(shared(), sys.argv[2])
-        except (ValueError, OSError, KeyError, IndexError):
-            pass
     else:
         sys.exit(USAGE)

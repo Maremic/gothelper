@@ -113,7 +113,87 @@ with tempfile.TemporaryDirectory() as tmp:
         events[:] = [hang]
         check(c.self_watch(root, True) == [] and events and "do" not in s.load(), "režim " + mode)
 
-    # 10. z pracovní kopie repa ani z testů se nic na pozadí nespouští
+    # 10. předávka bez nástupce
+    config.write_text("rezim = provadet\n", encoding="utf-8")
+    events[:] = []
+    history = root.parent / "navazovani.log"
+    old, chain = "a1b2c3d4" + "0" * 24, tmp / "home" / ".gothelper" / "retezy" / "20261226-0314-zkouska-a1b2c3"
+    chain.mkdir(parents=True)
+    (chain / "dily.tsv").write_text("1\ta1b2c3d4\t2026-12-26 03:14\tZkouška\n", encoding="utf-8")
+    session, wish = root / ("session-" + old + ".txt"), root / ("continue-" + old + ".txt")
+
+    def handed(minutes, kind="nova-session", mode="provadet", state="idle", prompt=60):
+        """Předávka napsaná před `minutes` minutami, poslední zpráva uživatele `prompt` minut před ní."""
+        at = time.time() - minutes * 60
+        history.write_text("\t".join([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at)), kind, old[:8], mode,
+                                      str(chain / "predavka-1.md")]) + "\n", encoding="utf-8")
+        session.write_text("\n".join([state, "think", "x", "zadání", str(int(at - prompt * 60)), "/x", "id", "", "", "Zkouška předání"]),
+                           encoding="utf-8")
+        (root / ("handoff-" + old + ".txt")).write_text("ready\n" + str(chain / "predavka-1.md"), encoding="utf-8")
+        wish.unlink(missing_ok=True)
+        found = [f for f in c.self_watch(root, True) if f["druh"] == "predavka"]
+        return len(found), wish.exists()
+
+    check(handed(2) == (0, False), "čerstvá předávka: ještě čekat")
+    check(handed(8, state="working") == (0, False), "session ještě pracuje")
+    check(handed(8, mode="navrhnout") == (0, False), "nabídnuté navázání není slib")
+    check(handed(8, prompt=-3) == (0, False), "uživatel v session pokračuje sám")
+    check(handed(8) == (0, True), "poprvé otevřít znovu, bez nálezu")
+    check(not [f for f in c.self_watch(root, True) if f["druh"] == "predavka"], "otevření čeká na Abyssu")
+    wish.unlink()   # Abyssa si ho vzala, ale nástupce nikde
+    found = [f for f in c.self_watch(root, True) if f["druh"] == "predavka"]
+    check(len(found) == 1 and "Zkouška předání" in found[0]["popis"] and not wish.exists(), "podruhé už jen nález: " + str(found))
+    check(not [f for f in c.self_watch(root, True) if f["druh"] == "predavka"], "stejná předávka se hlásí jednou")
+    check(handed(40, "predat-hotovo", "session") == (1, False), "stará předávka se neotvírá, jen hlásí")
+    c.status = lambda root: {"online": False}
+    check(handed(9) == (0, False), "Abyssa neběží: nic nezapisovat, najde si to po startu")
+    c.status = lambda root: {"online": True}
+    c.SUCCESSORS.mkdir(parents=True, exist_ok=True)
+    claim = c.SUCCESSORS / (old + ".txt")
+    claim.write_text("1 - " + str(time.time()), encoding="utf-8")
+    check(handed(40) == (0, False), "nástupce se otevřel (nastupci)")
+    claim.unlink()
+    (chain / "dily.tsv").write_text("1\ta1b2c3d4\t-\tZkouška\n2\tffff0000\t-\t\ta1b2c3d4\n", encoding="utf-8")
+    check(handed(41) == (0, False), "nástupce je v řetězu")
+    (chain / "dily.tsv").write_text("1\ta1b2c3d4\t-\tZkouška\n", encoding="utf-8")
+    session.unlink()
+    config.write_text("rezim = navrhnout\n", encoding="utf-8")
+    answer = s.SKIP
+    check(handed(10) == (1, False), "navrhnout: neotvírat, jen navrhnout quest")
+    config.write_text("rezim = provadet\n", encoding="utf-8")
+    history.unlink()
+
+    # 11. konektor: polknutá i nepolknutá chyba a nestíhaný limit nechají řádek bez textu chyby
+    errors = lambda: [f for f in c.self_watch(root, True) if f["druh"] == "konektor"]
+    for _ in range(2):
+        with s.watched("hook Stop", (ValueError,)):
+            int("tajny obsah")
+    check(not errors(), "dvě chyby ještě nejsou opakování")
+    try:
+        with s.watched("hook Stop", (ValueError,)):
+            raise TypeError("tajny obsah")
+        check(False, "neznámá chyba musí projít ven")
+    except TypeError:
+        pass
+    found = errors()
+    check(len(found) == 1 and "hook Stop spadl 3× za 24 h" in found[0]["popis"], str(found))
+    check("tajny" not in (s.folder() / "konektor.jsonl").read_text(encoding="utf-8"), "text chyby do záznamu nepatří")
+    check(not errors(), "stejná potíž nejvýš jednou za den")
+    s.SLOW_SECONDS = 0
+    for _ in range(3):
+        with s.watched("hook Stop", ()):
+            time.sleep(0.4)
+    found = errors()
+    check(len(found) == 1 and "nestihl limit 3×" in found[0]["popis"], str(found))
+    s.SLOW_SECONDS = 60
+    with s.watched("hook Stop", ()):
+        pass
+    check(not errors(), "hook, který stihl limit, se nezapisuje")
+    with c.hook_watch("Stop", ValueError):
+        raise ValueError   # z pracovní kopie se jen polkne
+    check(all(len(text) <= 300 for text, _ in opened()), "délka questu")
+
+    # 12. z pracovní kopie repa ani z testů se nic na pozadí nespouští
     popen = c.subprocess.Popen
     c.subprocess.Popen = lambda *a, **k: check(False, "test nesmí spustit kontrolu na pozadí")
     c.self_watch_spawn()

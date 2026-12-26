@@ -1,4 +1,5 @@
-"""Samohlídání: Abyssa si sama všimne, že zamrzla, spadla nebo že počítači dochází paměť (quest:237, 26. 12. 2026).
+"""Samohlídání: Abyssa si sama všimne, že zamrzla, spadla, že počítači dochází paměť, že hotová předávka nemá nástupce
+nebo že opakovaně selhává konektor (quest:237, 26. 12. 2026).
 
 Proč: 26. 12. 2026 ve 3:21 Windows ukončily zamrzlou Abyssu, dvě hotové předávky práce se neotevřely a nikdo se to
 nedozvěděl. Hlídač proto běží tady v konektoru, mimo okno Abyssy: kdyby byl v ní, zamrzl by s ní.
@@ -6,8 +7,10 @@ nedozvěděl. Hlídač proto běží tady v konektoru, mimo okno Abyssy: kdyby b
 Jak: hooky Claude Code (session něco dělá) nejvýš jednou za `kontrola_min` pustí na pozadí `connect.py samohlidani`. Ten
  1. přečte z Prohlížeče událostí Windows zamrznutí a pády Abyssa.exe od minulé kontroly,
  2. změří paměť WSL (linuxové části počítače, ve které běží session) a podívá se, jestli ji jádro někomu neodmítlo dát,
- 3. nález zapíše do záznamu a do questu. Na každý druh nálezu je jen jeden otevřený quest, opakování v něm zvedne počet.
-Nic neopravuje, nerestartuje ani neukončuje. Když nic neběží, nekontroluje se; události Windows ale počkají a najdou se
+ 3. najde předávky, na které nikdo nenavázal, a jednou zkusí novou session otevřít znovu (viz lost_handoffs),
+ 4. spočítá, kolikrát hooky konektoru spadly nebo nestihly svůj časový limit (zapisuje je watched),
+ 5. nález zapíše do záznamu a do questu. Na každý druh nálezu je jen jeden otevřený quest, opakování v něm zvedne počet.
+Kromě toho jednoho otevření nic neopravuje, nerestartuje ani neukončuje. Když nic neběží, nekontroluje se; události Windows ale počkají a najdou se
 při příští práci.
 
 Proč ne hotová služba (Sentry, Windows Error Reporting): hlášení by odcházela ven z počítače a do questů by se nedostala.
@@ -21,12 +24,17 @@ import os
 import re
 import shutil
 import subprocess
+import sys
+import threading
 import time
+import traceback
 from pathlib import Path
 
-SETTINGS = """# Abyssa hlídá sama sebe: zamrznutí a pády Abyssy, docházející paměť WSL. Změny platí do pár minut.
+SETTINGS = """# Abyssa hlídá sama sebe: zamrznutí a pády Abyssy, docházející paměť WSL, předávky bez nástupce, chyby konektoru.
+# Změny platí do pár minut.
 # rezim = vypnuto | navrhnout (nález jde do záznamu a karta se zeptá, jestli z něj udělat quest) | provadet (quest zapíše sama)
-# Nic jiného než zápis nedělá: neopravuje, nerestartuje ani neukončuje session.
+# Kromě zápisu dělá jedinou věc, a jen v režimu provadet: předávku, na kterou nikdo nenavázal, zkusí jednou otevřít znovu.
+# Nic nerestartuje ani neukončuje.
 rezim = provadet
 # Jak často nejvýš kontrolovat (minuty); kontroluje se, jen když nějaká session pracuje.
 kontrola_min = 10
@@ -34,12 +42,19 @@ kontrola_min = 10
 volno_mb = 1000
 # … nebo když je odkládací prostor (swap) plný aspoň z tolika procent.
 swap_procent = 95
+# Za kolik minut bez nové session je hotová předávka ztracená.
+predavka_min = 5
+# Kolikrát za 24 hodin musí stejná část konektoru selhat, aby se z toho stal nález.
+konektor_opakovani = 3
 """
-NUMBERS = {"kontrola_min": 10, "volno_mb": 1000, "swap_procent": 95}
+NUMBERS = {"kontrola_min": 10, "volno_mb": 1000, "swap_procent": 95, "predavka_min": 5, "konektor_opakovani": 3}
+REOPEN_MINUTES = 30   # starší předávka se sama neotvírá, mezitím ses mohl rozhodnout jinak (stejně Sessions.cs SuccessorMinutes)
+SLOW_SECONDS = 4      # hook má od Claude Code 5 s; tady se zapíše, kde zrovna stojí, než ho Claude Code ukončí
 MODES = ("vypnuto", "navrhnout", "provadet")
 PREFIX = "Abyssa (samohlídání): "
 # Začátek questu pro každý druh nálezu; podle něj se pozná už otevřený quest, proto ho neměnit bez převodu starých.
-KINDS = {"zamrzla": PREFIX + "zamrzla", "spadla": PREFIX + "spadla", "pamet": PREFIX + "WSL dochází paměť"}
+KINDS = {"zamrzla": PREFIX + "zamrzla", "spadla": PREFIX + "spadla", "pamet": PREFIX + "WSL dochází paměť",
+         "predavka": PREFIX + "předávka bez nástupce", "konektor": PREFIX + "konektor opakovaně selhává"}
 WRITE, SKIP = "Zapsat quest", "Nezapisovat"
 
 # Události: 1002 = zamrzla a byla ukončena, 1001 AppHangTransient = zamrzla a zase se rozběhla, 1000 = pád,
@@ -236,6 +251,150 @@ def memory_finding(now_memory, state, options, when):
         + (", jádro %d× odmítlo paměť" % count if count else "") + "; nejvíc berou " + eaters()}
 
 
+# ---- Předávky bez nástupce ----
+
+def read_log(path, size=200_000):
+    """Řádky konce záznamu rozdělené na sloupce; [] když chybí."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(max(0, path.stat().st_size - size))
+            return [line.lstrip("\ufeff").split("\t") for line in handle.read().decode("utf-8", "replace").splitlines()]
+    except OSError:
+        return []
+
+
+def lost_handoffs(root, state, options, tools, now=None):
+    """Session napsala předávku a měla po ní začít nová, ale nezačala (26. 12. 2026 takhle zůstala ležet práce na webu).
+    Poprvé, dokud je předávka čerstvá, požádá Abyssu o otevření znovu; teprve když to nepomůže, je to nález.
+    Dvě session na tutéž práci z toho nevzniknou: otevření jde přes stejnou pojistku jako tlačítko Navázat (claim_successor).
+
+    state = {předávka: "znovu" / "hlaseno"}; tools["predavka"](klíč, kdy, soubor) řekne, jak na tom předávka je."""
+    now, asked = now or time.time(), {}
+    for row in read_log(root.parent / "navazovani.log"):
+        if len(row) < 4:
+            continue
+        if row[1] == "predat-hotovo" or (row[1] == "nova-session" and row[3] == "provadet"):
+            asked[row[2]] = row
+        elif row[1] in ("druhy-nastupce", "dvojity-start", "nova-session-zrusena"):
+            asked.pop(row[2], None)   # nástupce existuje, nebo o něm uživatel rozhodl na kartě
+    found, seen = [], set()
+    for key, row in asked.items():
+        try:
+            age = (now - stamp(row[0])) / 60
+        except (ValueError, OverflowError):
+            continue
+        if not options["predavka_min"] <= age <= 1440:
+            continue
+        mark = key + " " + row[0]
+        seen.add(mark)
+        if state.get(mark) == "hlaseno":
+            continue
+        how, name = tools["predavka"](root, key, stamp(row[0]), row[-1])
+        if how == "vyrizeno":
+            continue
+        if how == "lze" and age <= REOPEN_MINUTES:
+            if state.get(mark) != "znovu" and options["rezim"] == "provadet":
+                if tools["otevrit"](root, key):
+                    state[mark] = "znovu"
+                    log({"druh": "predavka-znovu", "cas": row[0], "popis": name + ": " + row[-1]})
+                continue
+        elif age <= REOPEN_MINUTES:
+            continue   # session ještě pracuje, otevření už čeká, nebo je okno zavřené a obnova ho může vrátit
+        state[mark] = "hlaseno"
+        found.append({"druh": "predavka", "cas": row[0], "popis": "„" + name + "“, předávka " + row[-1]
+                      + (" (druhé otevření nepomohlo)" if how == "lze" and age <= REOPEN_MINUTES else "")})
+    for mark in set(state) - seen:
+        del state[mark]
+    return found
+
+
+# ---- Chyby konektoru ----
+
+def running_seconds():
+    """Jak dlouho už tenhle proces běží (i s překladem connect.py, ten je při plném počítači znát). 0 = nejde zjistit."""
+    try:
+        began = int(Path("/proc/self/stat").read_text().rpartition(")")[2].split()[19]) / os.sysconf("SC_CLK_TCK")
+        return max(0.0, float(Path("/proc/uptime").read_text().split()[0]) - began)
+    except (OSError, ValueError, IndexError):
+        return 0.0
+
+
+def place(stack):
+    """Kde v konektoru to bylo: „git_text ř. 2161 ← session_text“. Jen názvy funkcí, nikdy text chyby – mohl by v něm být obsah práce."""
+    ours = [frame for frame in stack if Path(frame.filename).parent == Path(__file__).parent
+            and frame.name not in ("<module>", "watched")]
+    if not ours:
+        return "mimo konektor"
+    return ours[-1].name + " ř. " + str(ours[-1].lineno) + (" ← " + ours[-2].name if len(ours) > 1 else "")
+
+
+def note(row):
+    """Řádek do ~/.gothelper/samohlidani/konektor.jsonl. Chyba zápisu nesmí shodit hook."""
+    try:
+        folder().mkdir(parents=True, exist_ok=True)
+        with open(folder() / "konektor.jsonl", "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(dict(row, t=round(time.time(), 1)), ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def watched(where, swallow=()):
+    """Obal kolem hooku: zapíše jeho pád a to, že nestíhá limit. Dřív obojí zmizelo beze stopy – od 14. do 26. 12. 2026 limit
+    vypršel 137×, z toho 104× u odeslané zprávy, a pult o té zprávě nevěděl.
+    swallow = chyby, které hook odjakživa polyká, aby nerušil session; polknou se dál, jen už po nich zůstane řádek.
+    Limit hlídá vedlejší vlákno, protože hlavní může zrovna stát na disku nebo na gitu."""
+    main = threading.main_thread().ident
+
+    def slow():
+        frame = sys._current_frames().get(main)
+        note({"kde": where, "druh": "limit", "misto": place(traceback.extract_stack(frame)) if frame else "",
+              "start": started, "zatez": round(os.getloadavg()[0], 1) if hasattr(os, "getloadavg") else None})
+    started = round(running_seconds(), 1)
+    timer = threading.Timer(max(0.1, SLOW_SECONDS - started), slow)
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    except Exception as error:
+        note({"kde": where, "druh": "chyba", "misto": type(error).__name__ + " " + place(traceback.extract_tb(error.__traceback__))})
+        if not isinstance(error, tuple(swallow)):
+            raise
+    finally:
+        timer.cancel()
+
+
+def connector_findings(state, options, now=None):
+    """Selhala stejná část konektoru za 24 hodin aspoň konektor_opakovani×? Hlásí se nejvýš jednou za 24 hodin, s počtem."""
+    now, path, groups = now or time.time(), folder() / "konektor.jsonl", {}
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    if len(lines) > 2000:   # ať soubor neroste věčně; řádek připsaný přesně v tu chvíli se může ztratit, na počtu nesejde
+        temp = path.with_suffix(".tmp")
+        temp.write_text("\n".join(lines[-1000:]) + "\n", encoding="utf-8")
+        os.replace(temp, path)
+    for line in lines:
+        try:
+            row = json.loads(line)
+            if now - 86400 < row["t"] < now + 60:
+                groups.setdefault((row["kde"], row["druh"]), []).append(row)
+        except (ValueError, KeyError, TypeError):
+            continue
+    found = []
+    for (where, kind), rows in sorted(groups.items()):
+        mark = where + " " + kind
+        if len(rows) < options["konektor_opakovani"] or now - state.get(mark, 0) < 86400:
+            continue
+        state[mark] = now
+        spots = [row.get("misto") or "?" for row in rows]
+        found.append({"druh": "konektor", "cas": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(rows[-1]["t"])),
+                      "popis": "%s %s %d× za 24 h, nejčastěji %s" % (
+                          where, "nestihl limit" if kind == "limit" else "spadl", len(rows), max(spots, key=spots.count))})
+    return found
+
+
 # ---- Zápis ----
 
 def load():
@@ -308,7 +467,8 @@ def alone():
 
 
 def run(root, tools, force=False):
-    """Jedna kontrola, vrací nálezy. tools (z connect.py): quests, zapis (quest podle začátku textu), karta, mask.
+    """Jedna kontrola, vrací nálezy. tools (z connect.py): quests, zapis (quest podle začátku textu), karta, mask,
+    predavka (jak je na tom předávka), otevrit (požádat Abyssu o novou session).
     force = ručně z příkazové řádky, nečeká se na plán; vypnuto platí i tak."""
     with alone() as mine:
         if not mine or not (force or due()):
@@ -335,6 +495,10 @@ def run(root, tools, force=False):
         when = time.strftime("%Y-%m-%d %H:%M:%S")
         shortage = memory_finding(memory(), state.setdefault("pamet", {}), options, when)
         found += [shortage] if shortage else []
+        for finding in (lost_handoffs(root, state.setdefault("predavky", {}), options, tools)
+                        + connector_findings(state.setdefault("konektor", {}), options)):
+            finding["popis"] = tools["mask"](finding["popis"])
+            found.append(finding)
         for finding in found:
             log(finding)
         state["naposledy"] = when
