@@ -256,3 +256,5 @@ Odklápím do oken: {0}. V pultu zůstávají taky.	Opening in windows: {0}. The
 Vestavěný terminál neodpověděl, okna zůstala.	The built-in terminal did not answer, the windows stayed open.
 Žádné odklopené okno tu není.	There are no opened windows.
 Zavřená odklopená okna: {0}. Session běží dál v pultu.	Windows closed: {0}. The sessions keep running in the desk.
+Přepínám na vybranou session – WSL zatím neodpovídá, zkouším to dál. Pod tímto řádkem může být ještě předchozí session; klávesy se teď neposílají.	Switching to the selected session – WSL is not responding yet, still trying. The previous session may still be shown below; keystrokes are not being sent.
+Tahle session v tmuxu už skončila. Vyber v pultu jinou.	This tmux session has already ended. Pick another one on the desk.

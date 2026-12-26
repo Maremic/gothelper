@@ -92,6 +92,9 @@ try:
     desk.wait()
     time.sleep(0.5)
     assert switch("@abyssa-klient-1", a) != 0 and shown() == {str(other.pid): b}, shown()
+    # Skutečný terminál stolu: jedno spojení na všechna přepnutí, výpadek WSL ohlásí a po něm session sám dožene.
+    code = subprocess.run([str(exe), "spojeni", distro, SERVER, a, b], timeout=700).returncode
+    assert code == 0, "spojeni: %d" % code
     print("stul_shoda_check: OK")
 finally:
     subprocess.run(["tmux", "-L", SERVER, "kill-server"], capture_output=True)

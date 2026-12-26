@@ -46,25 +46,49 @@ partial class Abyssa {
         // který už běží (%12 = panel, ve kterém běží Claude dané session; tmux z něj najde session i okno).
         string target;
         readonly bool existing;
+        readonly string server;   // server tmuxu; jiný než „abyssa“ jen v testu
         readonly TextBlock info;
         dynamic web;
         Pty pty;
         bool closed,flushQueued,ended;
         bool syncing,syncAgain;   // srovnání terminálu s cílem právě běží / má se po doběhnutí zopakovat
-        int syncMisses;           // kolikrát za sebou se WSL neozvalo včas
+        int syncMisses;           // kolikrát za sebou se srovnání nepovedlo (podle toho roste pauza před dalším pokusem)
+        string shownTarget;       // co terminál prokazatelně ukazuje (potvrdil tmux); jiné než target = ještě se přepíná
+        DateTime started;         // kdy se spustilo současné připojení (Start)
+        readonly StringBuilder held=new StringBuilder();   // klávesy napsané během přepínání (OnMessage)
+        readonly DispatcherTimer retry=new DispatcherTimer(),late=new DispatcherTimer { Interval=TimeSpan.FromSeconds(1.5) };
+        readonly TextBlock notice;   // proužek nad terminálem: přepnutí se zdrželo, pod ním je ještě předchozí session
+        readonly WslShell shell;     // stálé spojení do WSL pro příkazy tmuxu
         string clientMark;        // volba tmuxu, kam si náš klient při připojení zapsal číslo svého procesu (Start)
         int cols=120,rows=30;
         readonly StringBuilder pending=new StringBuilder();
 
-        public EmbeddedTerminal(string distro,string target,bool existing) {
-            Distro=distro;this.target=target;this.existing=existing;
+        public EmbeddedTerminal(string distro,string target,bool existing,string server="abyssa") {
+            Distro=distro;this.server=server;this.target=target;this.existing=existing;
             View=new DockPanel { Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0f,0x0d,0x14)) };
             info=new TextBlock { Text=T("Připravuji terminál (WebView2)…"),Margin=new Thickness(12),TextWrapping=TextWrapping.Wrap,
                 Foreground=System.Windows.Media.Brushes.Gainsboro };
-            View.Children.Add(info);
+            notice=new TextBlock { Padding=new Thickness(10,5,10,5),TextWrapping=TextWrapping.Wrap,Visibility=Visibility.Collapsed,
+                Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x5a,0x3a,0x12)),
+                Foreground=System.Windows.Media.Brushes.White };
+            DockPanel.SetDock(notice,Dock.Top);
+            View.Children.Add(notice);View.Children.Add(info);
+            shell=new WslShell(distro);
+            retry.Tick+=delegate { retry.Stop();Sync(); };
+            late.Tick+=delegate { late.Stop();if(!closed && shownTarget!=target) Notice(T("Přepínám na vybranou session – WSL zatím neodpovídá, zkouším to dál. Pod tímto řádkem může být ještě předchozí session; klávesy se teď neposílají.")); };
+        }
+        void Notice(string text) {
+            if(text==null) { notice.Visibility=Visibility.Collapsed;return; }
+            held.Clear();   // po delší prodlevě už by dopsané klávesy přišly nečekaně
+            notice.Text=text;notice.Visibility=Visibility.Visible;
         }
 
         public bool Closed { get { return closed; } }
+        // Pro tests/StulShodaCheck.cs: potvrdil tmux vybranou session, svítí proužek, kolikrát se otevřelo spojení, přerušit ho.
+        internal bool Settled { get { return shownTarget==target; } }
+        internal bool NoticeShown { get { return notice.Visibility==Visibility.Visible; } }
+        internal int ShellStarts { get { return shell.Starts; } }
+        internal void BreakShell(string program) { WslShell.Program=program;shell.Break(); }
 
         public async void Open() {
             try {
@@ -96,7 +120,9 @@ partial class Abyssa {
         // Pult (karta, dráha) podle deskKey ukazuje novou session hned, terminál ji musí dohnat – o to se stará Sync.
         public void SwitchTo(string newTarget) {
             if(closed || newTarget==target) return;
-            target=newTarget;syncMisses=0;
+            target=newTarget;syncMisses=0;held.Clear();
+            shownTarget="";   // než tmux přepnutí potvrdí, nevíme, kam by klávesa došla
+            Notice(null);late.Stop();late.Start();   // běžné přepnutí trvá desítky ms; proužek se ukáže, jen když se zdrží
             draft=false;lastInput=DateTime.MinValue;   // rozepsané bylo v předchozí session, ne v téhle
             Sync();
         }
@@ -106,34 +132,53 @@ partial class Abyssa {
         // vlastní wsl.exe (start trvá 200–300 ms, pokaždé jinak) a klik na svitek přepíná často dvakrát hned po sobě
         // (stisk myši = session, kterou pult ukazuje; puštění = kliknutá). Když první příkaz doběhl až druhý, zůstal
         // v terminálu někdo jiný než na svitku a už se to nesrovnalo (22. 12. 2026).
+        // Nepovedené přepnutí se zkouší dál, dokud se nepovede. Do 26. 12. 2026 to Abyssa po třech pokusech potichu vzdala a na
+        // stole zůstala předchozí session (WSL při plné paměti odmítalo nová spojení); psaní přitom šlo do ní.
         void Sync() {
             if(closed || web==null) return;
-            if(pty==null || ended) { Start(cols,rows);return; }
+            if(pty==null) { Start(cols,rows);return; }
             if(syncing) { syncAgain=true;return; }
+            retry.Stop();
             syncing=true;syncAgain=false;
-            var current=pty;string wanted=target,script=SwitchScript("abyssa",clientMark,wanted);
+            var current=pty;string wanted=target,script=SwitchScript(server,clientMark,wanted);
             Task.Run((Action)delegate {
-                int code=RunTmux(script);
+                int code=shell.Run(script,10000);
                 View.Dispatcher.BeginInvoke((Action)delegate {
                     syncing=false;
                     if(closed) return;
-                    if(syncAgain || wanted!=target || pty!=current) { syncAgain=false;if(!ended) Sync();else if(wanted!=target) Start(cols,rows);return; }
-                    if(code<0) { if(++syncMisses<3) Sync();return; }   // WSL neodpovědělo: zkusit znovu, ale ne donekonečna
-                    syncMisses=0;
-                    if(code!=0) Start(cols,rows);   // náš klient nebo přepnutí selhalo → připojit znovu
+                    if(syncAgain || wanted!=target || pty!=current) { syncAgain=false;Sync();return; }
+                    if(code==0 && !ended) { Synced();return; }
+                    if(code==3) {   // panel už neexistuje: session skončila, další pokusy nemají smysl
+                        late.Stop();Notice(T("Tahle session v tmuxu už skončila. Vyber v pultu jinou."));return;
+                    }
+                    syncMisses++;
+                    // Připojení skončilo, nebo se ani za půl minuty neohlásilo → připojit znovu. Jinak jen počkat a zkusit to zas.
+                    bool lost=ended || code==2 || (code==1 && (DateTime.UtcNow-started).TotalSeconds>30);
+                    if(lost && syncMisses==1) { Start(cols,rows);return; }
+                    if(lost) { pty=null;Task.Run((Action)current.Dispose); }   // Sync po pauze spustí nové
+                    Again();
                 });
             });
         }
+        void Again() { retry.Stop();retry.Interval=TimeSpan.FromSeconds(Math.Min(15,Math.Max(1,syncMisses*2)));retry.Start(); }
+        // tmux potvrdil, že terminál ukazuje vybranou session: sundat proužek a poslat klávesy, které mezitím čekaly.
+        void Synced() {
+            syncMisses=0;shownTarget=target;late.Stop();
+            string keys=held.ToString();held.Clear();
+            notice.Visibility=Visibility.Collapsed;
+            if(keys.Length>0 && pty!=null && !ended) pty.Write(keys);
+        }
 
         // Přepne na panel jen klienta, který patří tomuto terminálu (podle čísla procesu, ne podle tty: tty po skončeném
-        // klientovi dostane klidně jiné okno). Na zápis čísla po připojení chvíli počká. 0 = klient panel opravdu ukazuje.
+        // klientovi dostane klidně jiné okno). Na zápis čísla po připojení chvíli počká. 0 = klient panel opravdu ukazuje,
+        // 1 = klient se ještě nepřipojil, 2 = klient skončil nebo přepnutí selhalo, 3 = panel už neexistuje.
         // server = jméno serveru tmuxu; test tests/stul_shoda_check.py ho pouští nad vlastním.
         internal static string SwitchScript(string server,string mark,string pane) {
             string tmux="tmux -L "+server+" ";
             return "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do p=$("+tmux+"show -gqv "+mark+"); [ -n \"$p\" ] && break; sleep 0.2; done; "+
-                "[ -n \"$p\" ] || exit 1; on() { "+tmux+"list-clients -F '#{client_pid} #{pane_id}' | grep -qx \"$p "+pane+"\"; }; on && exit 0; "+
-                "c=$("+tmux+"list-clients -F '#{client_pid} #{client_tty}' | sed -n \"s/^$p //p\"); [ -n \"$c\" ] || exit 1; "+
-                tmux+"switch-client -c \"$c\" -t '"+pane+"' || exit 1; on";
+                tmux+"list-panes -a -F '#{pane_id}' | grep -qx '"+pane+"' || exit 3; [ -n \"$p\" ] || exit 1; on() { "+tmux+"list-clients -F '#{client_pid} #{pane_id}' | grep -qx \"$p "+pane+"\"; }; on && exit 0; "+
+                "c=$("+tmux+"list-clients -F '#{client_pid} #{client_tty}' | sed -n \"s/^$p //p\"); [ -n \"$c\" ] || exit 2; "+
+                tmux+"switch-client -c \"$c\" -t '"+pane+"' || exit 2; on || exit 2";
         }
 
         // Přišla klávesa z tohoto terminálu? WebView2 posílá „zkratkové“ klávesy (Esc, F1–F12, Ctrl+…) i do WPF jako KeyDown,
@@ -181,19 +226,6 @@ partial class Abyssa {
             try { if(web!=null) { ((UIElement)web).Focus();web.CoreWebView2.ExecuteScriptAsync("window.focus()"); } } catch(Exception) { }
         }
 
-        // Spustí příkaz tmuxu ve WSL a počká na výsledek (nejvýš 10 s): 0 = povedlo se, jinak tmux skončil chybou.
-        // Nejde-li wsl.exe spustit nebo nestihne doběhnout, vrátí -1 (nevíme → nic nepřepojovat). Volat mimo vlákno okna.
-        int RunTmux(string script) {
-            try {
-                var start=new System.Diagnostics.ProcessStartInfo("wsl.exe",(Distro.Length>0?"-d "+Distro+" ":"")+"-e sh -c \""+script.Replace("\"","\\\"")+"\"") {
-                    UseShellExecute=false,CreateNoWindow=true };
-                using(var process=System.Diagnostics.Process.Start(start)) {
-                    if(!process.WaitForExit(10000)) { process.Kill();return -1; }   // opožděný příkaz by přepnul na starý cíl
-                    return process.ExitCode;
-                }
-            } catch(Exception) { return -1; }
-        }
-
         void Fail(string text) {
             if(closed) return;
             View.Children.Clear();info.Text=text;View.Children.Add(info);
@@ -205,7 +237,12 @@ partial class Abyssa {
             try { text=((dynamic)e).TryGetWebMessageAsString(); } catch(Exception) { return; }
             if(string.IsNullOrEmpty(text) || closed) return;
             char kind=text[0];string body=text.Substring(1);
-            if(kind=='i') { NoteInput(body);if(pty!=null && !ended) pty.Write(body); }
+            if(kind=='i') {
+                NoteInput(body);
+                // Připojení ještě ukazuje předchozí session: klávesa patří až té vybrané. Krátce počká, za proužkem se zahodí.
+                if(existing && shownTarget!=null && shownTarget!=target) { if(notice.Visibility!=Visibility.Visible) held.Append(body); }
+                else if(pty!=null && !ended) pty.Write(body);
+            }
             else if(kind=='r') {
                 string[] parts=body.Split(',');int c,r;
                 if(parts.Length!=2 || !int.TryParse(parts[0],out c) || !int.TryParse(parts[1],out r)) return;
@@ -222,16 +259,18 @@ partial class Abyssa {
         }
 
         void Start(int c,int r) {
-            var old=pty;pty=null;ended=false;
+            var old=pty;pty=null;ended=false;started=DateTime.UtcNow;
+            shownTarget=null;   // nové připojení míří rovnou na target; klávesy a odpovědi terminálu potřebuje tmux hned
             clientMark="@abyssa-klient-"+Guid.NewGuid().ToString("N");   // každé připojení má svou, ať se terminály nepřepisují
             if(old!=null) Task.Run((Action)old.Dispose);
             // tmux -u = vždy UTF-8 (wsl -e nespouští přihlašovací shell, takže LANG může chybět a diakritika by se rozpadla).
             // new-session -A = připojit se k existující session, jinak ji založit; attach -t = jen k existující (stůl velínu).
-            // source-file = konfigurace platí i pro už běžící server; clientMark = číslo procesu tohoto klienta pro Sync.
+            // source-file = konfigurace platí i pro už běžící server; clientMark = číslo procesu tohoto klienta pro Sync;
+            // zapisuje se první, protože po chybě (nečitelná konfigurace) tmux další příkazy přeskočí.
             string conf=WslPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terminal","abyssa-tmux.conf"));
-            string command="wsl.exe"+(Distro.Length>0?" -d "+Distro:"")+" --cd ~ -e tmux -u -L abyssa -f \""+conf+"\" "+
+            string command="wsl.exe"+(Distro.Length>0?" -d "+Distro:"")+" --cd ~ -e tmux -u -L "+server+" -f \""+conf+"\" "+
                 (existing?"attach -t "+target:"new-session -A -s "+target)+
-                " ; source-file \""+conf+"\" ; set -gF "+clientMark+" \"#{client_pid}\"";
+                " ; set -gF "+clientMark+" \"#{client_pid}\" ; source-file \""+conf+"\"";
             Pty created;
             try { created=new Pty(command,c,r); }
             catch(Exception ex) { Fail("Nepodařilo se spustit WSL v pseudokonzoli: "+ex.Message);return; }
@@ -240,9 +279,11 @@ partial class Abyssa {
             created.Exited+=delegate { View.Dispatcher.BeginInvoke((Action)delegate {
                 if(closed || pty!=created) return;
                 ended=true;
+                if(existing) { Sync();return; }   // zjistit, jestli session skončila, nebo se jen přerušilo spojení (připojí se znovu)
                 Post("\r\n\x1b[2m[odpojeno – session v tmuxu běží dál, pokud neskončila; přepni v pultu na session nebo okno zavři a otevři znovu]\x1b[0m\r\n");
             }); };
             created.Begin();
+            if(existing) { late.Stop();late.Start();Sync(); }   // ověřit, že se připojení povedlo
         }
 
         // Výstup chodí z vlákna čtení po kouscích; slepíme je a pošleme stránce najednou (rychlý výpis tak nezahltí okno).
@@ -267,6 +308,7 @@ partial class Abyssa {
         public void Close() {
             if(closed) return;
             closed=true;
+            retry.Stop();late.Stop();Task.Run((Action)shell.Dispose);
             var p=pty;pty=null;
             // Zavření pseudokonzole ukončí jen připojení (klienta tmuxu); session v tmuxu běží dál.
             if(p!=null) Task.Run((Action)p.Dispose);
@@ -281,6 +323,63 @@ partial class Abyssa {
             if(full.Length<3 || full[1]!=':') return full.Replace('\\','/');
             return "/mnt/"+char.ToLowerInvariant(full[0])+full.Substring(2).Replace('\\','/');
         }
+    }
+
+    // Stálé spojení do WSL: jeden skrytý shell, kterému se příkazy posílají po řádcích. Proč ne nové wsl.exe na každý příkaz:
+    // start trvá 200–500 ms a jádro WSL pro něj potřebuje kus souvislé paměti; když je paměť plná, start visí nebo selže
+    // (26. 12. 2026: většina pokusů, „page allocation failure“ ve vmbus_alloc_ring), i když tmux sám odpovídá za 10 ms.
+    // Spadne-li spojení, další příkaz otevře nové.
+    internal sealed class WslShell : IDisposable {
+        internal static string Program="wsl.exe";   // test sem dá program, který hned skončí (= WSL neodpovídá)
+        readonly string arguments;
+        readonly object gate=new object();
+        System.Diagnostics.Process process;
+        System.Collections.Concurrent.BlockingCollection<string> lines;
+        volatile bool disposed;
+        int number;
+        internal int Starts;   // kolikrát se spojení otevřelo (test)
+
+        public WslShell(string distro) { arguments=(distro.Length>0?"-d "+distro+" ":"")+"-e sh"; }
+
+        // Vrátí návratový kód příkazu; -1 = WSL neodpovědělo (nevíme). Volat mimo vlákno okna.
+        public int Run(string script,int timeout) {
+            lock(gate) {
+                if(disposed) return -1;
+                try {
+                    if(process==null || process.HasExited) Open();
+                    string mark="abyssa-"+(++number)+":";
+                    // Závorky = vlastní podshell, aby „exit“ ve skriptu neukončil celé spojení.
+                    byte[] data=new UTF8Encoding(false).GetBytes("( "+script+" ) </dev/null >/dev/null 2>&1; echo "+mark+"$?\n");
+                    var pipe=process.StandardInput.BaseStream;
+                    pipe.Write(data,0,data.Length);pipe.Flush();
+                    var until=DateTime.UtcNow.AddMilliseconds(timeout);
+                    while(true) {
+                        int left=(int)(until-DateTime.UtcNow).TotalMilliseconds;string line;int code;
+                        if(left<=0 || !lines.TryTake(out line,left) || line==null) break;
+                        if(line.StartsWith(mark) && int.TryParse(line.Substring(mark.Length),out code)) return code;
+                    }
+                } catch(IOException) { } catch(InvalidOperationException) { } catch(System.ComponentModel.Win32Exception) { }
+                Drop();   // zavřít: opožděný příkaz by přepnul na starý cíl
+                return -1;
+            }
+        }
+        void Open() {
+            Drop();
+            var fresh=new System.Collections.Concurrent.BlockingCollection<string>();
+            var p=new System.Diagnostics.Process { StartInfo=new System.Diagnostics.ProcessStartInfo(Program,arguments) {
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true } };
+            p.OutputDataReceived+=delegate(object sender,System.Diagnostics.DataReceivedEventArgs e) { fresh.Add(e.Data??""); if(e.Data==null) fresh.CompleteAdding(); };
+            p.Start();process=p;lines=fresh;Starts++;
+            p.BeginOutputReadLine();
+        }
+        void Drop() {
+            var p=process;process=null;
+            if(p==null) return;
+            try { if(!p.HasExited) p.Kill(); } catch(InvalidOperationException) { } catch(System.ComponentModel.Win32Exception) { }
+            p.Dispose();
+        }
+        internal void Break() { lock(gate) Drop(); }
+        public void Dispose() { disposed=true;lock(gate) Drop(); }
     }
 
     // ConPTY: pseudokonzole Windows (CreatePseudoConsole, od Windows 10 1809). Program běží „v terminálu“,
