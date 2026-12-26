@@ -131,3 +131,17 @@ Otevírám novou session ve složce {0} na účtu {1}.	Opening a new session in 
  – samo se nic neotevře, na kartě vyber účet.	 – nothing opens by itself, choose an account on the card.
 Účet: {0}	Account: {0}
 Odznaky účtů (jména, barvy)…	Account badges (names, colours)…
+# -- ranní přehled (DayOverview.cs)
+Ranní přehled je připravený	The morning overview is ready
+Klepni sem a ukážu, co čeká a co stojí.	Click here to see what is waiting and what is stuck.
+První krok: {0}	First step: {0}
+Nezapsalo se: {0}	Not saved: {0}
+✓ zapsáno do questů	✓ added to quests
+✕ příště nenabídnu	✕ will not be offered again
+Zkusit	Try it
+Zapíše quest s prvním krokem a odkazem. Nic nenainstaluje.	Adds a quest with the first step and the link. Installs nothing.
+Ne…	No…
+Zeptá se proč. Důvod si přečte příští výběr novinek.	Asks why. The next news selection will read the reason.
+Zdroj	Source
+Abyssa · proč ne	Abyssa · why not
+Proč to nechceš? Stačí pár slov, můžeš nechat prázdné.	Why not? A few words are enough, or leave it empty.
