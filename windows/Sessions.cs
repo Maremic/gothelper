@@ -173,6 +173,7 @@ partial class Abyssa {
         // Odpověď končí „Stav: čekám na agenty“ (connect.py answer_status, rozhodnutí 9. 12. 2026): agenti na pozadí Clauda probudí
         // sami, takže session není hotová ani se neptá – pracuje dál, jen čeká na pomocníky (pult ji neukáže jako otázku ani Hotovo).
         foreach(var info in sessions.Values) if(info.State=="idle" && info.BriefKind=="agents") info.State="background";
+        ResumeHandoffs();
         foreach(string key in handoffWaiting.ToList()) {
             SessionInfo info;
             if(!sessions.TryGetValue(key,out info)) { handoffWaiting.Remove(key);continue; }
@@ -721,7 +722,7 @@ partial class Abyssa {
         try {
             Process.Start(new ProcessStartInfo("wsl.exe","-d "+s.Distro+" -- bash -lc \""+AccountPrefix()+"python3 ~/.gothelper/connect.py handoff "+s.Key+"\"") {
                 UseShellExecute=false,CreateNoWindow=true });
-            handoffRequested.Add(s.Key);reelSignature="";
+            handoffRequested.Add(s.Key);reelSignature="";NoteSuccessorDue(s.Key);
             Say(T("Píšu předávku na pozadí, pak otevřu novou session."));
         } catch(System.ComponentModel.Win32Exception ex) { Say(T("Nepodařilo se spustit WSL: {0}",ex.Message)); }
     }
@@ -740,8 +741,37 @@ partial class Abyssa {
                " a pokračuje se vším, co session ví; stará zůstane, jak je."+
                (s.Context>=ContextWarn?"\nKontext "+s.Context+" %: nový účet ho celý načte znovu – úspornější je Předat (jen předávka).":"");
     }
+    // Slíbený nástupce: predani-<klíč>.txt v mostu trvá, dokud se nová session opravdu neotevře (značka handed-). Čekání
+    // v paměti (handoffRequested) zmizí, když Abyssa spadne nebo ji Windows ukončí – hotová předávka pak zůstala ležet a nikdo
+    // nenavázal (26. 12. 2026 dvakrát, quest:238). Po startu Abyssy se proto nedokončené předání zkusí ještě jednou.
+    // Dvakrát tutéž práci neotevře: hlídá to connect.py claim_successor.
+    const double SuccessorMinutes=30;   // starší předání už se samo neotvírá, mezitím ses mohl rozhodnout jinak
+    bool handoffsResumed;
+    string SuccessorFile(string key) { return Path.Combine(bridgeDir,"predani-"+key+".txt"); }
+    void NoteSuccessorDue(string key) {
+        try { File.WriteAllText(SuccessorFile(key),"ceka"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    void ResumeHandoffs() {
+        foreach(string file in Directory.GetFiles(bridgeDir,"predani-*.txt")) {
+            string key=Path.GetFileNameWithoutExtension(file).Substring("predani-".Length);SessionInfo info;
+            bool known=sessions.TryGetValue(key,out info);
+            string next=SuccessorStep(known,known && info.Handed,known?info.Handoff:"",(DateTime.UtcNow-File.GetLastWriteTimeUtc(file)).TotalMinutes,handoffsResumed);
+            if(next=="smazat") try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            if(next!="navazat") continue;
+            handoffRequested.Add(key);   // hotovou předávku otevře smyčka v EndSessions, rozepsanou, až bude
+            Say(T("Dokončuji předání, které se před restartem nestihlo otevřít."));
+        }
+        handoffsResumed=true;
+    }
+    // Co se slíbeným nástupcem: smazat (otevřel se, předávka selhala, session zmizela, je to staré), navazat (jen poprvé po startu), nic.
+    // Samostatně kvůli testu (tests/tmux_start_check.py).
+    internal static string SuccessorStep(bool known,bool handed,string handoff,double minutes,bool resumed) {
+        if(!known || handed || handoff=="failed" || minutes>SuccessorMinutes) return "smazat";
+        return !resumed && (handoff=="ready" || handoff=="writing")?"navazat":"";
+    }
     void StartContinuation(SessionInfo s,string account=null,bool auto=false) {
         if(!CanContinue(s)) { Say(T("Session nemá uloženou složku – pošli v ní další zprávu."));return; }
+        NoteSuccessorDue(s.Key);
         PrepareHandover(s);
         OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,false,null,account,auto);
     }
