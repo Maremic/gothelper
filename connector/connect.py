@@ -2317,7 +2317,7 @@ def rano_module():
 
 
 def rano_run(root, args):
-    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-casovac`, `rano-prehled`."""
+    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-casovac`, `rano-prehled`."""
     module, connect = rano_module(), sys.modules[__name__]
     try:
         if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky"}:
@@ -2325,12 +2325,14 @@ def rano_run(root, args):
         elif args[0] == "rano-volba" and len(args) in (3, 4):
             # Důvod jde z okna v base64, ať v něm můžou být uvozovky a háčky.
             module.choose(connect, root, args[1], args[2], base64.b64decode(args[3]).decode("utf-8") if len(args) == 4 else "")
+        elif args[0] == "rano-quest" and len(args) == 3:
+            module.settle(connect, root, args[1], args[2])
         elif args[0] == "rano-casovac" and len(args) == 2:
             print(module.timer(connect, root, args[1], Path(__file__).resolve()))
         elif args == ["rano-prehled"]:
             print(module.summary())
         else:
-            sys.exit("Použití: rano [--vypis] [--novinky] | rano-volba ID zkusit|ne | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
+            sys.exit("Použití: rano [--vypis] [--novinky] | rano-volba ID zkusit|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         sys.exit(" ".join(str(error).split()))
 
@@ -6272,7 +6274,7 @@ def fold(text):
     return unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
 
 
-def quest_done(root, match):
+def quest_done(root, match, note="hotovo: Claude"):
     """mcp__gothelper__quest_done: odškrtne JEDEN otevřený quest, jehož text (nebo „čas · text“) obsahuje `match` – bez ohledu na
     diakritiku a velikost písmen. Víc shod nebo žádná = nic se nemění a vrátí se kandidáti; cizí quest se naslepo neodškrtne.
     Řádek se jen přepíše z „[ ]“ na „[x]“ a připíše se „(hotovo: Claude, datum)“ – Abyssa soubor sama znovu načte
@@ -6299,7 +6301,7 @@ def quest_done(root, match):
                 "Víc questů obsahuje „" + match + "“ – nic neodškrtnuto, upřesni text:\n" + "\n".join(shown))
     line = lines[hits[0]]
     box = line.index("[ ]")
-    lines[hits[0]] = line[:box] + "[x]" + line[box + 3:].rstrip("\r") + " (hotovo: Claude, " + time.strftime("%Y-%m-%d %H:%M") + ")" + ("\r" if line.endswith("\r") else "")
+    lines[hits[0]] = line[:box] + "[x]" + line[box + 3:].rstrip("\r") + " (" + note + ", " + time.strftime("%Y-%m-%d %H:%M") + ")" + ("\r" if line.endswith("\r") else "")
     atomic(path, "\n".join(lines))
     return "Odškrtnuto: " + lines[hits[0]].strip()
 
@@ -9644,7 +9646,7 @@ if __name__ == "__main__":
         skeptik_module().mark(*sys.argv[2:])
     elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
         print(skeptik_module().summary())
-    elif action and action[0] in ("rano", "rano-volba", "rano-casovac", "rano-prehled"):
+    elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-casovac", "rano-prehled"):
         rano_run(shared(), sys.argv[1:])
     elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
         for row in self_watch(shared(), "--ted" in sys.argv[2:]):

@@ -2,7 +2,11 @@
 
 Jednou denně sepíše, co na tebe čeká, které session stojí, jaké termíny z questů se blíží nebo prošly, co zůstalo ve větvích
 a PR a co se od včerejška udělalo. Jednou týdně přidá nejvýš dvě novinky, které by u tebe něco řešily. Najdeš ho v menu
-*Přehled dne*; nový se ozve okénkem. **Výchozí je vypnuto.**
+*Přehled dne*. **Výchozí je vypnuto.**
+
+Nový přehled se ozve proužkem nahoře na obrazovce. Ukáže se, až jsi u počítače, nebere klávesnici a zůstane, dokud ho neotevřeš nebo
+nezavřeš. V okně jsou nahoře novinky a nejvýš tři questy bez termínu (`questu`): přijaté novinky, pak nejstarší. **Hotovo** a **Zahodit**
+quest odškrtnou s poznámkou (nic se nemaže), **Za týden** ho jen odloží. Nesloučené větve jsou sbalené dole.
 
 ## Zapnutí
 1. V `%LOCALAPPDATA%\Gothelper\prehled-ranni.txt` nastav `rezim` (soubor vznikne při prvním `connect.py rano`):
@@ -17,6 +21,7 @@ Vypnutí: `rezim = vypnuto`, nebo `rano-casovac vypnout` (smaže i soubory časo
 | `rano` | přehled teď, uloží se do Přehledu dne |
 | `rano --vypis` | jen vypíše |
 | `rano --novinky` | i s výběrem novinek (stojí tokeny, platí týdenní strop) |
+| `rano-quest ČÍSLO hotovo\|tyden\|zahodit` | totéž co tlačítka u questu |
 | `rano-casovac stav\|ukaz\|zapnout\|vypnout` | časovač; `ukaz` jen vypíše jeho soubory |
 | `rano-prehled` | kolik doporučení jsi vzal a co to stálo |
 
