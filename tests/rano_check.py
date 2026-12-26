@@ -1,0 +1,231 @@
+"""Kontrola ranního přehledu (connector/rano.py) s falešným claude a gh, bez Abyssy, bez sítě a bez tokenů.
+Spuštění: python3 tests/rano_check.py [obrázek.png]  → RANO-OK. Nic mimo dočasnou složku nemění a časovač nezapíná.
+Kde je překladač .NET (Windows/WSL), ověří i okno Přehled dne (tests/RanoCheck.cs)."""
+import base64
+import datetime
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+here = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("connect", here / "connector" / "connect.py")
+connect = importlib.util.module_from_spec(spec)
+sys.modules["connect"] = connect   # rano_run si modul najde podle jména
+spec.loader.exec_module(connect)
+rano = connect.rano_module()
+CSC = Path("/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
+
+
+def check(ok, what):
+    if not ok:
+        raise SystemExit("rano_check: " + what)
+
+
+def git(folder, *args):
+    return subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+def commit(repo, name, text):
+    (repo / name).write_text(text)
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", name)
+
+
+# Termíny z questů: jen datum pozdější než vznik questu, historická data v poznámkách se nehlásí.
+today = datetime.date(2026, 12, 26)
+quests = [(False, "2026-12-14 10:00", "Zeptat se v týdnu od 14. 12. 2026 na zálohy", 1), (False, "2026-12-10 10:00", "Vada (10. 12.) opravit do 12. 12.", 2),
+          (False, "2026-12-10 10:00", "Oprava zapsaná (Claude, 17. 12.)", 3), (False, "2026-12-20 10:00", "Obrázky do 2. 1.", 4),
+          (False, "2026-12-20 10:00", "Až koncem ledna 28. 1. 2027", 5), (True, "2026-12-20 10:00", "Hotové do 27. 12.", 6),
+          (False, "2026-12-22 14:50", "Večer (22. 12. 2026) nastavit", 7), (False, "2026-12-20 10:00", "Adresa 127.0.0.1 a verze 2.5.1", 8), (False, "", "do 27. 12.", 9)]
+terms = [(str(when), text.split(" ")[0]) for when, text in rano.quest_terms(quests, today, 7)]
+check(terms == [("2026-12-12", "quest:2"), ("2026-12-22", "quest:7"), ("2027-01-02", "quest:4")], "termíny " + str(terms))
+
+# Nastavení: překlep nic nezapne, háčky nevadí, smazané zdroje znamenají žádné stahování.
+check(rano.parse_settings(rano.SETTINGS)["rezim"] == "vypnuto" and len(rano.parse_settings(rano.SETTINGS)["zdroj"]) == 4, "výchozí nastavení")
+check(rano.parse_settings("rezim = zapnuto")["rezim"] == "vypnuto", "překlep v režimu")
+odd = rano.parse_settings("Režim = provádět\nden_novinek = Pátek\ncas = 25:00\nzdroj = file:///etc/passwd\nmodel = a; rm\nminut = 0\n# rezim = vypnuto")
+check(odd == {"zdroj": [], "rezim": "provadet", "den_novinek": "patek"}, "nastavení " + str(odd))
+
+# Kdy pustit novinky (26. 12. 2026 je sobota).
+now = time.mktime((2026, 12, 26, 8, 0, 0, 0, 0, -1))
+options = dict(rano.parse_settings(rano.SETTINGS))
+run_ok, run_bad = {"druh": "novinky", "cas": now - 86400, "doporuceni": []}, {"druh": "chyba", "cas": now - 86400}
+check(rano.news_due(options, now, []), "zmeškané pondělí se má dohnat")
+check(not rano.news_due(dict(options, den_novinek="nedele"), now, []) and not rano.news_due(dict(options, den_novinek="nikdy"), now, []), "den novinek")
+check(not rano.news_due(options, now, [run_ok]) and rano.news_due(options, now, [run_bad]) and not rano.news_due(options, now, [run_bad] * 2), "strop běhů")
+check(rano.news_due(options, now, [dict(run_ok, cas=now - 7 * 86400)]), "další týden")
+
+fresh = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)   # novější než první běh v tomhle testu
+atom = ("<feed xmlns='http://www.w3.org/2005/Atom'><entry><title>Nová věc</title><link rel='alternate' href='https://a.example/1'/><updated>"
+        + fresh.isoformat() + "</updated><content type='html'>&lt;p&gt;Umí hlídat paměť sama &amp;amp; hlásí to.&lt;/p&gt;</content></entry>"
+        "<entry><title>Stará</title><link href='https://a.example/0'/><updated>2020-01-01T00:00:00Z</updated></entry>"
+        "<entry><title>Program</title><link href='file:///c:/x.exe'/><updated>" + fresh.isoformat() + "</updated></entry></feed>")
+rss = ("<rss><channel><item><title>Druhá</title><link>https://b.example/2</link><pubDate>" + fresh.strftime("%a, %d %b %Y %H:%M:%S +0000")
+       + "</pubDate><description>Popis druhé novinky</description></item></channel></rss>")
+feeds = {"https://a": atom, "https://b": rss, "https://c": "<html>", "https://d": "<!DOCTYPE x [<!ENTITY a 'b'>]><rss/>"}
+items, failed = rano.collect_news(list(feeds), time.time() - 86400, feeds.__getitem__)
+check([i[1] for i in items] == ["https://a.example/1", "https://b.example/2"] and failed == ["https://c", "https://d"], "zdroje " + str((items, failed)))
+check(items[0][3] == "Umí hlídat paměť sama & hlásí to.", "text položky " + items[0][3])
+
+with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp)), patch.dict(os.environ):
+    tmp = Path(tmp)
+    root = tmp / "data" / "most"
+    root.mkdir(parents=True)
+    tools = tmp / "bin"
+    tools.mkdir()
+    os.environ["GOTHELPER_BRIDGE_DIR"] = str(root)
+    os.environ["PATH"] = str(tools) + os.pathsep + os.environ["PATH"]
+    connect.HANDED_DIR = tmp / "prevzate"
+
+    # Git: sloučená, přenesená rebasem, sloučená squashem (pozná se z PR), navazující dvojice a hlavní větev.
+    repo = tmp / "prace"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    commit(repo, "a", "1")
+    for name, start in (("rebase", "main"), ("squash", "main"), ("prvni", "main"), ("druha", "prvni"), ("s-pr", "main")):
+        git(repo, "checkout", "-q", "-b", name, start)
+        commit(repo, name, name)
+    git(repo, "checkout", "-q", "main")
+    commit(repo, "posun", "x")
+    git(repo, "cherry-pick", "rebase")
+    git(repo, "branch", "slouceno")
+    git(repo, "remote", "add", "origin", "https://github.com/x/prace.git")
+    git(repo, "worktree", "add", "-q", str(tmp / "wt-prvni"), "prvni")
+    (tmp / "wt-prvni" / "a").write_text("rozdělané")
+    prs = [{"number": 1, "title": "Squash", "headRefName": "squash", "state": "MERGED", "isDraft": False, "headRefOid": git(repo, "rev-parse", "squash")},
+           {"number": 2, "title": "Otevřené", "headRefName": "s-pr", "state": "OPEN", "isDraft": True, "headRefOid": "x"}]
+    (tools / "gh").write_text("#!/bin/sh\ncat <<'X'\n" + json.dumps(prs) + "\nX\n")
+    (tools / "gh").chmod(0o755)
+    before = git(repo, "for-each-ref")
+    check(rano.repositories("auto") == [repo], "worktree není samostatné repo")
+    state = rano.repo_state(repo, 14, time.time())
+    check([(name, n) for name, n, _ in state["vetve"]] == [("druha", 2)], "větve " + str(state))
+    check(state["pr"] == [(2, "Otevřené", True)] and state["zmeny"] == ["wt-prvni"] and state["gh"], "PR a změny " + str(state))
+    (tools / "gh").write_text("#!/bin/sh\nexit 1\n")
+    check(not rano.repo_state(repo, 14, time.time())["gh"], "výpadek GitHubu se má přiznat")
+    check(rano.repo_state(repo, 14, time.time() + 30 * 86400) is None and rano.repo_state(tmp, 14, time.time()) is None, "stará nebo žádná repa")
+    check(git(repo, "for-each-ref") == before, "sběr nesmí nic změnit")
+
+    # Svitky session: otázka, předaná session, zaseklá práce, slíbené pokračování.
+    def session(key, state, title, brief=None, old=0):
+        path = root / ("session-" + key * 32 + ".txt")
+        path.write_text("\n".join([state, "", "prace", "", "1", "", "uuid", "", "", title, "", "", ""]))
+        if brief:
+            (root / ("brief-" + key * 32 + ".txt")).write_text(brief)
+        os.utime(path, (time.time() - old,) * 2)
+
+    session("a", "idle", "Ptá se", "question|ai\nMám to sloučit?\n")
+    session("b", "idle", "Ptá se dlouho", "repeat:" + str(int(time.time()) - 5 * 3600 - 60) + "|ai\nKterý návrh?\n")
+    session("c", "idle", "Předaná", "question\nStará otázka?\n")
+    (root / ("handed-" + "c" * 32 + ".txt")).write_text("handed")
+    session("d", "working", "Zaseklá", old=2 * 3600)
+    session("e", "working", "Pracuje")
+    session("f", "idle", "Slíbila", "continue\n\n→ dál", old=2 * 3600)
+    waiting, stalled = rano.session_items(connect, root, time.time())
+    check([w.split(":")[0] for w in waiting] == ["Ptá se dlouho", "Ptá se"] and "(před 5 h)" in waiting[0], "čeká " + str(waiting))
+    check(sorted(s.split(":")[0] for s in stalled) == ["Slíbila", "Zaseklá"], "stojí " + str(stalled))
+
+    day = root.parent / "prehled"
+    day.mkdir()
+    (day / (time.strftime("%Y-%m-%d") + ".tsv")).write_text("08:00\tPráce\tcommit\tx\n08:01\tPráce\tcommit\ty\n08:02\tPráce\tkontext\tz\n")
+    root.parent.joinpath("questy.md").write_text("- [ ] 2026-01-01 10:00 · quest:1 · Abyssa: hlídat paměť\n- [ ] 2026-01-01 10:00 · quest:2 · Číslo účtu 123\n")
+
+    # Vypnuto: časovač nic neudělá a nic nezapíše.
+    check("vypnutý" in rano.morning(connect, root, scheduled=True) and not list(day.glob("*-rano.txt")) and not rano.rows(), "vypnuto")
+    setting = root.parent / "prehled-ranni.txt"
+    check(setting.read_text(encoding="utf-8") == rano.SETTINGS, "založené nastavení")
+    text = rano.morning(connect, root, only_print=True)
+    check(not list(day.glob("*-rano.txt")), "--vypis nesmí zapisovat")
+    check(all(part in text for part in ("ČEKÁ NA TEBE (2)", "STOJÍ (2)", "NESLOUČENÉ · prace", "Práce: 2× commit", "GitHub neodpověděl")), "přehled:\n" + text)
+
+    # Novinky: model nemá žádné nástroje, soukromé questy bez klíčového slova nedostane a vymyšlená citace neprojde.
+    secret = "ghp_" + "aB3" * 12
+    setting.write_text("rezim = navrhnout\nden_novinek = pondeli\nzdroj = https://a\nzdroj = https://b\npopis = pult " + secret + "\n", encoding="utf-8")
+    good = {"polozka": 1, "nazev": "Hlídání\tpaměti", "prinos": "U nás by to řešilo pády.", "prvni_krok": "Zkusit na jedné session.", "citace": "Umí hlídat paměť sama"}
+    (tmp / "odpoved.json").write_text(json.dumps({"usage": {"input_tokens": 100, "output_tokens": 20}, "structured_output": {"doporuceni": [
+        good, dict(good, polozka=2)]}}))
+    (tools / "claude").write_text("#!" + sys.executable + "\nimport json,os,sys\nb=" + repr(str(tmp)) + "\n"
+                                  "json.dump([sys.argv[1:],sys.stdin.read(),os.environ.get('CLAUDE_CONFIG_DIR')],open(b+'/dostal.json','w'))\nprint(open(b+'/odpoved.json').read())\n")
+    (tools / "claude").chmod(0o755)
+    usage = {".claude": (80.0, time.time() + 999, 5.0, 0.0), ".claude-b": (20.0, time.time() + 999, 5.0, 0.0)}
+    patches = [patch.object(connect, "account_folders", lambda: [tmp / name for name in usage]), patch.object(connect, "account_email", lambda f: "x@y.cz"),
+               patch.object(connect, "account_logged_out", lambda f: False), patch.object(connect, "account_usage", lambda r, f: usage[f.name]),
+               patch.object(connect, "stuck_on_limit", lambda r, n: {}), patch.object(rano, "download", feeds.__getitem__)]
+    for p in patches:
+        p.start()
+    row = rano.news(connect, root, rano.settings(root), fetch=feeds.__getitem__)
+    check(len(row["doporuceni"]) == 1 and row["vyrazeno"] == 1 and row["doporuceni"][0]["odkaz"] == "https://a.example/1" and row["tokeny"] == 120, "novinky " + str(row))
+    args, prompt, account = json.loads((tmp / "dostal.json").read_text())
+    check(args[args.index("--tools") + 1] == "" and "--safe-mode" in args and "--strict-mcp-config" in args, "model nesmí mít nástroje")
+    check(account == str(tmp / ".claude-b"), "účet s rezervou")
+    check("hlídat paměť" in prompt and "Číslo účtu" not in prompt and secret not in prompt and "CP-SAT" in prompt, "co model dostal")
+    rano.publish(connect, root)
+    ident = row["doporuceni"][0]["id"]
+    check((day / "novinky.tsv").read_text().split("\t")[:2] == [ident, "Hlídání paměti"], "soubor pro okno")
+    dump = (day / "novinky.tsv").read_text(encoding="utf-8")
+
+    # Rozhodnutí z okna: důvod v base64, quest jen jednou, neznámé id nebo volba neprojde.
+    with patch("builtins.print"):
+        connect.rano_run(root, ["rano-volba", ident, "ne", base64.b64encode("už máme „jinak“".encode()).decode()])
+    check(rano.recommendations()[0]["duvod"] == "už máme „jinak“" and not (day / "novinky.tsv").read_text(), "zamítnutí")
+    check("(ne: už máme „jinak“)" in rano.news_prompt(items, connect, root, rano.settings(root), rano.recommendations()), "důvod v dalším výběru")
+    for _ in range(2):
+        rano.choose(connect, root, ident, "zkusit")
+    found = [q for q in connect.quests(root) if q[2].startswith("Zkusit: ")]
+    check(len(found) == 1 and "https://a.example/1" in found[0][2], "quest " + str(found))
+    for bad in (("nic", "zkusit"), (ident, "smazat")):
+        try:
+            rano.choose(connect, root, *bad)
+            check(False, "neplatná volba prošla")
+        except ValueError:
+            pass
+
+    # Strop: druhý běh ještě smí (a selže), třetí už ne; chyba modelu přehled nezastaví.
+    (tmp / "odpoved.json").write_text(json.dumps({"is_error": True, "result": "limit"}))
+    text = rano.morning(connect, root, with_news=True)
+    check("Výběr novinek selhal: limit" in text and "ČEKÁ NA TEBE" in text and list(day.glob("*-rano.txt")), "chyba novinek")
+    check("Strop 2" in rano.morning(connect, root, with_news=True), "strop")
+    check("Doporučení: 1 · zkusit 1" in rano.summary() and "nepovedených: 1" in rano.summary(), rano.summary())
+    usage[".claude-b"] = (75.0, time.time() + 999, 5.0, 0.0)
+    check(rano.pick_account(connect, root, 70, time.time()) is None, "bez rezervy žádný účet")
+    usage[".claude-b"] = (75.0, time.time() - 1, 5.0, 0.0)
+    check(rano.pick_account(connect, root, 70, time.time()) == tmp / ".claude-b", "po obnově staré procento neplatí")
+
+    # Režim provadet zapíše quest sám.
+    (tmp / "odpoved.json").write_text(json.dumps({"structured_output": {"doporuceni": [dict(good, polozka=2, citace="Popis druhé novinky")]}}))
+    (rano.home() / "zaznam.jsonl").unlink()
+    setting.write_text(setting.read_text(encoding="utf-8").replace("navrhnout", "provadet"), encoding="utf-8")
+    rano.news(connect, root, rano.settings(root), fetch=feeds.__getitem__)
+    check(rano.recommendations()[0]["volba"] == "zkusit" and any("https://b.example/2" in q[2] for q in connect.quests(root)), "provadet")
+
+    # Časovač: jen ukázka, nic se nezapisuje. Cesty s mezerou musí být v uvozovkách.
+    shown = rano.timer(connect, root, "ukaz", tmp / "s mezerou" / "connect.py")
+    check("OnCalendar=*-*-* 07:30:00" in shown and "Persistent=true" in shown and '/s mezerou/connect.py" rano --casovac' in shown, "časovač\n" + shown)
+    check(not (tmp / ".config").exists(), "ukázka nesmí zapsat časovač")
+    for p in patches:
+        p.stop()
+
+if CSC.exists():
+    exe, data = here / "windows" / "RanoCheck.exe", here / "windows" / "RanoCheck.tsv"
+    try:
+        data.write_text(dump + "zlé id\tx\tx\tx\tx\n" + "abcd\tmálo polí\n", encoding="utf-8")
+        line = next(l for l in (here / "windows" / "Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
+        line = line.replace("%fx%", r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319").replace("%wm%", r"C:\Windows\System32\WinMetadata").replace("/target:winexe", "/target:exe")
+        line = re.sub(r"/win32icon:\S+ ", "", line).replace("/out:Abyssa.exe", "/main:RanoCheckEntry /out:RanoCheck.exe") + r" ..\tests\RanoCheck.cs"
+        subprocess.run([str(CSC), *[a.replace('"', "") for a in re.findall(r'(?:[^\s"]|"[^"]*")+', line)][1:]], cwd=here / "windows", check=True)
+        exe.chmod(0o755)
+        done = subprocess.run([str(exe), data.name] + (["RanoCheck.png"] if len(sys.argv) > 1 else []), cwd=here / "windows", capture_output=True, text=True, timeout=60)
+        check(done.returncode == 0, "okno: " + done.stdout + done.stderr)
+        if len(sys.argv) > 1:
+            Path(sys.argv[1]).write_bytes((here / "windows" / "RanoCheck.png").read_bytes())
+    finally:
+        for leftover in (exe, data, here / "windows" / "RanoCheck.png"):
+            leftover.unlink(missing_ok=True)
+print("RANO-OK" + ("" if CSC.exists() else " (bez okna, chybí .NET)"))
