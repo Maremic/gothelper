@@ -85,6 +85,7 @@ partial class Abyssa {
 
         public bool Closed { get { return closed; } }
         // Pro tests/StulShodaCheck.cs: potvrdil tmux vybranou session, svítí proužek, kolikrát se otevřelo spojení, přerušit ho.
+        public string Target { get { return target; } }   // panel, který má terminál ukazovat (Chains.cs LeaveDesk)
         internal bool Settled { get { return shownTarget==target; } }
         internal bool NoticeShown { get { return notice.Visibility==Visibility.Visible; } }
         internal int ShellStarts { get { return shell.Starts; } }

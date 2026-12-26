@@ -275,7 +275,7 @@ partial class Abyssa {
     // Jen otevře okno, bez hlášky (Odklopit všechny, TerminalMode.cs). false = nejde.
     bool OpenDetached(SessionInfo s) {
         if(!CanDetach(s)) return false;
-        string title=System.Text.RegularExpressions.Regex.Replace(SessionName(s),"[^\\p{L}0-9._ -]","");
+        string title=System.Text.RegularExpressions.Regex.Replace(s.Title.Length>0?s.Title:s.Folder,"[^\\p{L}0-9._ -]","");
         try {
             // attach -t %12 = připoj se k session, ve které je ten panel (a ukaž jeho okno); -u = UTF-8 i bez LANG.
             Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \"Claude · "+title+"\" wsl.exe -d "+s.Distro+

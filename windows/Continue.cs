@@ -188,7 +188,7 @@ partial class Abyssa {
     // programs); that one is skipped and reported, nothing is typed elsewhere.
     // afterEach (zavírání nepotřebných session, SessionClose.cs): po každém okně dostane klíč, okno a jestli se napsalo;
     // musí zavolat next, až bude hotový (třeba zavře i záložku s holým shellem). Bez něj se po 1,5 s jde na další okno.
-    void ClearSessions(string[] keys,string command="/clear",Action<string,IntPtr,bool,Action> afterEach=null) {
+    void ClearSessions(string[] keys,string command="/clear",Action<string,IntPtr,bool,Action> afterEach=null,bool careful=false) {
         if(continuing) { Say("Ještě dokončuji předchozí krok.");return; }
         var queue=new Queue<string>(keys);
         int done=0,skipped=0;
@@ -201,7 +201,7 @@ partial class Abyssa {
                 // Vestavěný terminál nemá okno: /exit jde rovnou do jeho panelu (TmuxEnd.cs), nic se nepřepíná. /clear tudy nejde.
                 if(command=="/exit" && sessions.TryGetValue(key,out s) && s.State=="idle" && EndableInTmux(s)) {
                     EndInTmux(s,ended => { if(ended) done++; else skipped++;
-                        if(afterEach!=null) afterEach(key,IntPtr.Zero,ended,next); else next(); });
+                        if(afterEach!=null) afterEach(key,IntPtr.Zero,ended,next); else next(); },careful);
                     return;
                 }
                 if(!sessions.TryGetValue(key,out s) || s.State!="idle" || !sessionHosts.TryGetValue(key,out host) || !IsWindow(host) || WrongTab(s,host)!=null) {

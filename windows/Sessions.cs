@@ -45,7 +45,8 @@ partial class Abyssa {
         public List<string> Unsaved=new List<string>();
         public int LoopCount;
         // Řetěz session (connect.py chain_of, retez-<klíč>.txt): id řetězu, kolikátý díl, složka ve WSL (kontext.md, předávky).
-        public string Chain="",ChainFolder="";
+        // ChainParent = začátek klíče session, po které navázala; ChainName = společný název všech dílů (Chains.cs).
+        public string Chain="",ChainFolder="",ChainParent="",ChainName="";
         public int ChainPart;
     }
     const int MaxScrolls=6;
@@ -111,7 +112,7 @@ partial class Abyssa {
         info.Handed=File.Exists(Path.Combine(bridgeDir,"handed-"+key+".txt"));
         string[] chain=ReadMarker("retez-"+key+".txt");int part;
         info.Chain=chain.Length>2?chain[0].Trim():"";info.ChainPart=chain.Length>2 && int.TryParse(chain[1].Trim(),out part)?part:0;
-        info.ChainFolder=chain.Length>2?chain[2].Trim():"";
+        info.ChainFolder=chain.Length>2?chain[2].Trim():"";info.ChainParent=chain.Length>3?chain[3].Trim():"";info.ChainName=chain.Length>4?chain[4].Trim():"";
         string[] brief=ReadMarker("brief-"+key+".txt");
         // Druh „question|ai“ = shrnutí napsal Haiku (connect.py humanize), jinak je bez AI.
         string kind=brief.Length>0?brief[0].Trim():"";info.BriefAi=kind.EndsWith("|ai");
@@ -223,6 +224,7 @@ partial class Abyssa {
         }
         foreach(string key in sessionHosts.Keys.ToList()) if(!sessions.ContainsKey(key)) sessionHosts.Remove(key);
         SaveHosts();
+        CloseHandedNow();   // předaná session se zavře pár vteřin po tom, co se ozve její nástupce (Chains.cs)
     }
 
     static readonly Dictionary<string,string> StateText=new Dictionary<string,string> {
@@ -242,8 +244,7 @@ partial class Abyssa {
             s.State=="waiting"?T("čeká na tebe"):s.State=="background"?(s.BriefKind=="agents"?T("čeká na agenty"):T("pomocník běží")):T("hotovo");
     }
     List<SessionInfo> ShownSessions() {
-        // A session already handed over to a new one stays open, but its scroll would only add noise.
-        return sessions.Values.Where(s => !s.Handed || s.State!="idle").OrderBy(s => StateOrder(s.State)).ThenBy(s => s.Folder).ThenBy(s => s.Key).ToList();
+        return OrderScrolls(sessions.Values);   // díly jednoho řetězu u sebe (Chains.cs)
     }
     // Kde session pracuje (uživatel 4. 12. 2026: „vidět na pultu i u okna a svitku, v jaké složce a větvi co pracuje“):
     // repo, kam naposledy zapisovala (řádek 11 = hlídač srážek), jinak složka, kde začala; větev se čte živě z .git/HEAD
@@ -299,7 +300,7 @@ partial class Abyssa {
     // Collapsed label: the folder; several sessions in one folder are told apart by the start of their prompt.
     string ScrollLabel(SessionInfo s) {
         // Claude Code names each session itself ("Gothelper chapadla jako sessions"); that says more than the folder.
-        if(!string.IsNullOrEmpty(s.Title)) return s.Title;
+        if(!string.IsNullOrEmpty(s.Title) || s.ChainName.Length>0) return SessionName(s);
         string folder=s.Folder.Length>0?s.Folder:"session";
         bool shared=sessions.Values.Count(o => o.Folder==s.Folder)>1;
         return shared && s.Prompt.Length>0?folder+" · "+s.Prompt:folder;
@@ -359,7 +360,7 @@ partial class Abyssa {
         bool front=s.Key==frontSession;
         var dot=new Border { Width=9,Height=9,CornerRadius=new CornerRadius(5),Background=StateBrush(s.State),
             Margin=new Thickness(0,0,6,0),VerticalAlignment=VerticalAlignment.Center };
-        var title=new TextBlock { Text=(front?"▶ ":"")+ScrollLabel(s),FontSize=13,FontWeight=FontWeights.SemiBold,
+        var title=new TextBlock { Text=(front?"▶ ":"")+(s.ChainPart>0?ChainTitle(s):ScrollLabel(s)),FontSize=13,FontWeight=FontWeights.SemiBold,
             Foreground=Tone("svitek-inkoust"),TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150 };
         var head=new StackPanel { Orientation=Orientation.Horizontal };
         head.Children.Add(dot);
@@ -367,6 +368,8 @@ partial class Abyssa {
         if(project!=null) head.Children.Add(ProjectSeal(project,18));   // pečeť projektu (Projects.cs)
         var badge=AccountBadge(s,false);
         if(badge!=null) head.Children.Add(badge);   // účet Claude (AccountBadge.cs)
+        var part=ChainTag(s,11.5);
+        if(part!=null) head.Children.Add(part);   // „díl N“ před názvem: dlouhý název se ořízne, štítek nikdy (Chains.cs)
         head.Children.Add(title);
         string tangled=CollisionText(s);
         if(tangled!=null) head.Children.Add(new TextBlock { Text="  "+T("🪢 zamotaná"),FontSize=12,FontWeight=FontWeights.Bold,ToolTip=tangled,
@@ -399,7 +402,7 @@ partial class Abyssa {
         string doing=s.State=="working"?T(ActivityText.ContainsKey(s.Activity)?ActivityText[s.Activity]:ActivityText["think"]):StateText.ContainsKey(s.State)?T(StateText[s.State]):s.State;
         var detail=new StackPanel { Margin=new Thickness(15,2,0,0),Visibility=Visibility.Collapsed };
         detail.Children.Add(new TextBlock { FontSize=12,Foreground=Tone("svitek-detail"),TextWrapping=TextWrapping.Wrap,MaxWidth=260,
-            Text=doing+" · "+Ago(s.Changed)+"\n📁 "+SessionWhere(s)+(s.Prompt.Length>0?"\n„"+s.Prompt+"“":"")+
+            Text=doing+" · "+Ago(s.Changed)+"\n📁 "+SessionWhere(s)+(s.ChainPart>0 && s.Title.Length>0 && s.Title!=ChainTitle(s)?"\n"+T("Claude ji pojmenoval: {0}",s.Title):"")+(s.Prompt.Length>0?"\n„"+s.Prompt+"“":"")+
                  (tangled!=null?"\n"+tangled:"")+
                  (sessionHosts.ContainsKey(s.Key)?"":"\n"+T("Okno zatím neznám – pošli v session další zprávu."))+
                  (s.Context>=ContextWarn?"\n"+T("Kontext {0} %: Předat = nová session s předávkou, dřív než ji zkrátí kompaktace.",s.Context):"")+HandoffText(s) });
@@ -414,7 +417,7 @@ partial class Abyssa {
         var paper=new Border { Child=body,Padding=new Thickness(8,3,10,4),Margin=new Thickness(0,0,0,4),CornerRadius=TechMode?new CornerRadius(1):new CornerRadius(3,9,9,3),
             Background=scrollArt??(Brush)Tone("svitek-papir"),
             BorderBrush=Tone("svitek-okraj"),BorderThickness=new Thickness(reelRight?2.5:1,1,reelRight?1:2.5,1),
-            Opacity=s.State=="idle"?.78:1,Cursor=Cursors.Hand,HorizontalAlignment=VelinDocked?HorizontalAlignment.Stretch:reelRight?HorizontalAlignment.Left:HorizontalAlignment.Right };
+            Opacity=ScrollOpacity(s,front),Cursor=Cursors.Hand,HorizontalAlignment=VelinDocked?HorizontalAlignment.Stretch:reelRight?HorizontalAlignment.Left:HorizontalAlignment.Right };
         // The user 3. 12.: unrolling right on hover made the scrolls jump under the mouse and picking one was hard.
         // Hover only lights the scroll up (you see which one you are on); it unrolls after 0.8 s of resting on it
         // and rolls up 0.3 s after you leave (time to reach its buttons).
@@ -434,7 +437,7 @@ partial class Abyssa {
         };
         paper.MouseLeave+=delegate {
             if(ownBorder!=null) { paper.BorderBrush=ownBorder;ownBorder=null; }
-            unroll.Stop();paper.Effect=ownGlow;paper.Opacity=s.State=="idle" && !front?.78:1;
+            unroll.Stop();paper.Effect=ownGlow;paper.Opacity=ScrollOpacity(s,front);
             if(detail.Visibility==Visibility.Visible) rollUp.Start();
         };
         if(scrollBitmap!=null) { paper.Child=null;paper.Child=OnParchment(body);Unframe(paper); }
@@ -572,7 +575,7 @@ partial class Abyssa {
         // The terminal you are in right now (the user 3. 12.: tab titles often say "abyssa", so the scroll must show it).
         frontSession=SessionOfWindow(GetForegroundWindow());
         if(VelinDocked && frontSession==null) frontSession=pultCurrentKey;   // ve velínu jsi v pultu: svítí jeho aktuální session
-        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+
+        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
             handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
         // Not while the mouse is over a scroll: rebuilding would collapse the one you are reading or clicking.
         if(signature!=reelSignature && (reelForce || !mouseOver)) {

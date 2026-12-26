@@ -5,6 +5,6 @@ using System.Diagnostics;
 // (TmuxEnd.cs TmuxEndArgs, včetně uvozovek pro wsl.exe), nad zkušebním tmuxem. Návratový kód = kód skriptu.
 static class TmuxEndCheckEntry {
     static int Main(string[] a) {
-        using(var p=Process.Start(new ProcessStartInfo("wsl.exe",Abyssa.TmuxEndArgs(a[0],a[1],a[2],a[3]=="idle")) { UseShellExecute=false })) { p.WaitForExit();return p.ExitCode; }
+        using(var p=Process.Start(new ProcessStartInfo("wsl.exe",Abyssa.TmuxEndArgs(a[0],a[1],a[2],a[3]!="working",a[3]=="sama")) { UseShellExecute=false })) { p.WaitForExit();return p.ExitCode; }
     }
 }

@@ -3348,12 +3348,25 @@ def join_chain(root, key, ident, part, new=False, after=""):
                 "{dni}", str(continue_number(root, "retez_uklid_dni", CHAIN_CLEANUP_DAYS, 0, 3650))))
     elif not folder.is_dir():
         return None
-    atomic(root / ("retez-" + key + ".txt"), ident + "\n" + str(part) + "\n" + str(folder))
     record_activity(root, "hook", "ChainJoin", ident + "/" + str(part), key)
     title = session_lines(root / ("session-" + key + ".txt"))[9]
     with open(folder / "dily.tsv", "a", encoding="utf-8") as handle:
         handle.write("\t".join([str(part), key[:8], time.strftime("%Y-%m-%d %H:%M"), " ".join(title.split())] + ([after] if after else [])) + "\n")
+    chain_note(root, key, ident, part, folder)
     return ident, part, folder
+
+
+def chain_note(root, key, ident, part, folder):
+    """retez-<klíč>.txt v mostu: id, díl, složka, po kom navázala (začátek klíče) a společný název řetězu = název nejstaršího
+    dílu bez čísla. Podle posledních dvou Abyssa kreslí díly u sebe a pod jedním jménem (windows/Chains.cs, quest:239)."""
+    try:
+        rows = [(line.split("\t") + [""] * 5)[:5] for line in (folder / "dily.tsv").read_text(encoding="utf-8").splitlines()]
+    except OSError:
+        rows = []
+    after = next((row[4] for row in reversed(rows) if row[1] == key[:8]), "")
+    title = next((row[3] for row in rows if row[3].strip()), "")
+    name = re.sub(r"[\s,·–-]*\(?\b(\d+\.\s*díl|díl\s*\d+)\)?\s*$", "", title, flags=re.IGNORECASE).strip() or title.strip()
+    atomic(root / ("retez-" + key + ".txt"), "\n".join([ident, str(part), str(folder), after, name]))
 
 
 def chain_adopt(root, key, data):
@@ -9372,12 +9385,16 @@ def doctor_auto_spawn():
 # nevím, jestli správně poznáváme, jestli ještě čeká“): session, jejíž poslední odpověď je pořád předání do nové session
 # (Stav: navazuji v nové session) a nová session opravdu vznikla, zavře Abyssa sama i v režimu navrhnout (navazane =
 # provadet). Jakmile po předání odpoví na cokoli dalšího, už to „čistě navázaná“ není a jde jen do návrhu.
+CLOSE_QUICK = """# Předaná ve vestavěném terminálu na to nečeká: zavře se tolik vteřin po ozvání nástupce, i když na počítači pracuješ.
+# Leží-li na stole, stůl nejdřív přejde na nástupce. Rozepsaný text ji podrží otevřenou.
+navazane_klid_s = 10
+"""
 CLOSE_HANDED = """# Session, která jen předala práci nové session (Stav: navazuji v nové session) a nová se ozvala: provadet = zavře ji sama
 # i při rezim = navrhnout | navrhnout = jen nabídne jako ostatní. Při rezim = vypnuto se nezavírá nic.
 navazane = provadet
 # … po tolika minutách klidu (nová session už běží, stará nemá co dělat). Platí při rezim = navrhnout, jinak klid_min.
 navazane_klid_min = 2
-"""
+""" + CLOSE_QUICK
 CLOSE_DEFAULT = """# Zavírání session, které už nejsou potřeba (Abyssa). Řádky s # jsou poznámky. Po uložení platí hned.
 # Zavírá se šetrně: Abyssa napíše do okna /exit (proběhne SessionEnd), konverzace zůstane – vrátíš ji `claude --resume`.
 # Každé zavření se zapíše do zavirani.log vedle tohoto souboru (čas, název, složka, důvod).
@@ -9400,7 +9417,7 @@ CLOSE_PR = re.compile(r"(?:\bPR\s*#?|\bpull request\s*#?|#)(\d{1,6})\b", re.IGNO
 
 def close_settings(root):
     values = {"rezim": "navrhnout", "kontrola_min": "10", "klid_min": "20", "necinnost_min": "3", "kontrolovat_pr": "ano", "zavrit_shell": "ano",
-              "navazane": "provadet", "navazane_klid_min": "2"}
+              "navazane": "provadet", "navazane_klid_min": "2", "navazane_klid_s": "10"}
     path = root.parent / "zavirani.txt"
     text = ensure_text(path, CLOSE_DEFAULT)
     if not re.search(r"^\s*navazane\s*=", text, re.MULTILINE):
@@ -9411,6 +9428,9 @@ def close_settings(root):
         except OSError:
             values["navazane"] = "navrhnout"   # volbu nejde ukázat → radši nic nezavírat samo
             return close_values(values, text.replace("navazane = provadet", "navazane = navrhnout"))
+    elif not re.search(r"^\s*navazane_klid_s\s*=", text, re.MULTILINE):
+        with contextlib.suppress(OSError):   # nová volba s výchozí hodnotou, ať je vidět a jde změnit
+            atomic(path, (text.rstrip("\n") + "\n" + CLOSE_QUICK).replace("\n", "\r\n"))
     return close_values(values, text)
 
 
@@ -9458,10 +9478,11 @@ def close_successor(root, key, chain):
     if not chain:
         return False
     try:
-        handed_at = (root / ("handed-" + key + ".txt")).stat().st_mtime
-        handover = chain[2] / ("predavka-" + str(chain[1]) + ".md")
-        if handover.exists():
-            handed_at = max(handed_at, handover.stat().st_mtime)
+        # Napsal-li jsi předané session ještě zprávu, značka handed- zmizela; předání pak dokládá samotná předávka (26. 12. 2026).
+        marks = [mark for mark in (root / ("handed-" + key + ".txt"), chain[2] / ("predavka-" + str(chain[1]) + ".md")) if mark.exists()]
+        if not marks:
+            return False
+        handed_at = max(mark.stat().st_mtime for mark in marks)
         rows = [row.split("\t") for row in (chain[2] / "dily.tsv").read_text(encoding="utf-8").splitlines()]
     except OSError:
         return False
@@ -9581,8 +9602,13 @@ def close_candidates(root):
             continue
         verdict, reason = close_verdict(root, key, settings)
         chain = chain_of(root, key)
+        if chain and len((root / ("retez-" + key + ".txt")).read_text(encoding="utf-8").split("\n")) < 5:
+            chain_note(root, key, *chain)   # session z doby před společným názvem řetězu
         handed_only = verdict == "zavrit" and (
-            (close_brief_kind(root, key) == "continue-new" and close_successor(root, key, chain))
+            # Navázala sama, nebo jsi po „hotovo“ klikl na Předat / Navázat a od té doby v ní nic nenapsal (značka handed-).
+            # Převzatá otázka ne: ta jde jen do návrhu.
+            ((close_brief_kind(root, key) == "continue-new" or
+              close_brief_kind(root, key) == "done" and (root / ("handed-" + key + ".txt")).exists()) and close_successor(root, key, chain))
             # Převzatá po limitu účtu (quest:212): nástupce se už ozval (řetěz), nebo bez řetězu stačí značka předání.
             or (limit_taken(root, key) and (root / ("handed-" + key + ".txt")).exists() and (not chain or close_successor(root, key, chain))))
         print("\t".join([key, verdict, str(quiet)] + [" ".join(str(value).split()) for value in (reason, lines[9] or lines[2], lines[5], lines[6])]

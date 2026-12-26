@@ -145,3 +145,7 @@ Zeptá se proč. Důvod si přečte příští výběr novinek.	Asks why. The ne
 Zdroj	Source
 Abyssa · proč ne	Abyssa · why not
 Proč to nechceš? Stačí pár slov, můžeš nechat prázdné.	Why not? A few words are enough, or leave it empty.
+předáno → díl {0}	handed over → part {0}
+díl {0}	part {0}
+Díl řetězu: session, která navazuje na předchozí. Stejný název = stejná práce, nejvyšší číslo pokračuje.	Part of a chain: a session that continues the previous one. Same name = same work, the highest number goes on.
+Claude ji pojmenoval: {0}	Claude named it: {0}

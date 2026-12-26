@@ -364,7 +364,7 @@ partial class Abyssa {
         foreach(var i in others.Take(5)) {
             if(!first) pultQueue.Inlines.Add(new System.Windows.Documents.Run(", "));
             first=false;
-            string name=i.Session!=null?(i.Session.Title.Length>0?i.Session.Title:i.Session.Folder):T("otázka");
+            string name=i.Session!=null?SessionName(i.Session):T("otázka");
             var link=new System.Windows.Documents.Hyperlink { Foreground=i.Order==0?Tone("riziko-nebezpeci"):Tone("stav-otazka"),Cursor=Cursors.Hand,
                 ToolTip=T("Ukázat teď – rozepsaný text u té, kterou máš otevřenou, zůstane schovaný a vrátí se.") };
             if(i.Order==0) link.Inlines.Add(new System.Windows.Documents.Run("❗"));
@@ -457,11 +457,13 @@ partial class Abyssa {
         // shrnutí, kontext % a Haiku jsou pod „podrobnosti“ (rozbalí klik; soubor pult-podrobnosti = vždy rozbalené),
         // akce Navázat, Předat, Na později, Ukončit jako tlačítka, vzácné pod „⋯“ (PultCompact.cs).
         var head=new WrapPanel();
-        string name=s!=null?(s.Title.Length>0?s.Title:s.Folder):ask.Folder;
+        string name=s!=null?ChainTitle(s):ask.Folder;
         var project=ProjectOf(s);
         if(project!=null) head.Children.Add(ProjectSeal(project,20));   // ke kterému projektu patří (Projects.cs)
         var badge=AccountBadge(s,true);
         if(badge!=null) head.Children.Add(badge);   // na kterém účtu Claude běží (AccountBadge.cs)
+        var part=s!=null?ChainTag(s,12):null;
+        if(part!=null) head.Children.Add(part);   // kolikátý díl řetězu (Chains.cs)
         head.Children.Add(new TextBlock { Text=name.Length>0?name:"session",FontWeight=FontWeights.Bold,FontSize=paper?13.5:15,Foreground=ink,
             VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0) });
         var chipText=new TextBlock { Text=label,FontWeight=FontWeights.SemiBold,FontSize=12,Foreground=paper?PultCard:labelBrush };   // mezi svitky plný štítek, ať je stav vidět na první pohled

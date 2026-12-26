@@ -106,6 +106,37 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / "handed-b1.bak").rename(root / "handed-b1.txt")
     (root / "brief-b1.txt").write_text("continue-new\n\n", encoding="utf-8")
     pending.unlink()
+    # Po předání jsi do ní napsal (značka handed- zmizela) a ona znovu ohlásila navázání: nástupce dál platí.
+    (root / "handed-b1.txt").rename(root / "handed-b1.bak")
+    verdict("zavrit", connect.close_verdict(root, "b1", settings), "navázaná, do které jsi ještě napsal")
+    (root / "handed-b1.bak").rename(root / "handed-b1.txt")
+
+    def alone(key):
+        """Poslední sloupec výpisu: smí ji Abyssa zavřít sama?"""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            connect.close_candidates(root)
+        return next(row for row in out.getvalue().splitlines() if row.startswith(key + "\t")).split("\t")[-1]
+
+    # Hotová, u které jsi klikl na Předat: zavře se sama. Napíšeš-li do ní potom, už jen návrh.
+    session("c1", brief="done\n\n", handed=True, chain=("retez-q", 1))
+    check(alone("c1") == "ne", "hotová bez nástupce se zavře sama")
+    successor("retez-q", 2, "novy-q")
+    check(alone("c1") == "ano", "hotová a předaná se sama nezavře")
+    (root / "handed-c1.txt").unlink()
+    check(alone("c1") == "ne", "hotová, do které jsi po předání psal, se zavře sama")
+    # Společný název řetězu a předchůdce pro svitky (windows/Chains.cs); starší záznam se doplní při kontrole.
+    connect.join_chain(root, "c2" * 16, "retez-n", 7, after="novy")
+    folder = connect.CHAINS / "retez-s"
+    folder.mkdir(parents=True)
+    (folder / "dily.tsv").write_text("1\tprvni\t2026-12-26 03:34\tAgenti v Abysse, díl 2\n", encoding="utf-8")
+    connect.join_chain(root, "c3" * 16, "retez-s", 2, after="prvni")
+    lines = (root / ("retez-" + "c3" * 16 + ".txt")).read_text(encoding="utf-8").split("\n")
+    check(lines[1] == "2" and lines[3:] == ["prvni", "Agenti v Abysse"], "řádky pro svitky: " + repr(lines))
+    session("c4", brief="done\n\n", chain=("retez-s", 3))
+    alone("c4")
+    check((root / "retez-c4.txt").read_text(encoding="utf-8").split("\n")[4] == "Agenti v Abysse", "starší záznam řetězu se nedoplnil")
+    check(connect.chain_of(root, "c4")[:2] == ("retez-s", 3), "doplněný záznam řetězu nejde přečíst")
     # Převzít na jiném účtu: nástupce je týž díl pod jiným klíčem.
     session("b8", brief="continue-new\n\n", handed=True, chain=("retez-p", 3))
     verdict("nejiste", connect.close_verdict(root, "b8", settings), "vlastní řádek není nástupce")
@@ -179,6 +210,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check(upgraded.startswith("# moje poznámka\nrezim = navrhnout\nklid_min = 45\n") and "navazane = provadet" in upgraded, "volba se nepřipsala: " + upgraded)
     path.write_text(upgraded.replace("navazane = provadet", "navazane = navrhnout"), encoding="utf-8")
     check(connect.close_settings(root)["navazane"] == "navrhnout" and path.read_text(encoding="utf-8").count("navazane =") == 1, "vypnutá volba se přepsala")
+    check(connect.close_settings(root)["navazane_klid_s"] == "10" and path.read_text(encoding="utf-8").count("navazane_klid_s =") == 1, "vteřiny se nepřipsaly jednou")
+    path.write_text("navazane = provadet\nnavazane_klid_min = 2\n", encoding="utf-8")
+    connect.close_settings(root)
+    connect.close_settings(root)
+    check(path.read_text(encoding="utf-8").count("navazane_klid_s =") == 1, "vteřiny se do staršího souboru nepřipsaly jednou")
     path.write_text("rezim = vypnuto\n", encoding="utf-8")
     out = io.StringIO()
     with contextlib.redirect_stdout(out):

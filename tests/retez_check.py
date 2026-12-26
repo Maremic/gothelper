@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                         {"online": True})
     check(not failed, "mcp__gothelper__continue selhal: " + text)
     first = chain_lines("s1")
-    check(len(first) == 3 and first[1] == "1", "1. díl nemá řetěz: " + repr(first))
+    check(len(first) == 5 and first[1] == "1", "1. díl nemá řetěz: " + repr(first))
     ident, folder = first[0], Path(first[2])
     check(ident.endswith("-retez-kontextu-zkouska-" + key_of("s1")[:6]), "čitelné id řetězu: " + ident)
     check(folder == chains / ident and (folder / "kontext.md").exists(), "složka řetězu / kontext.md chybí: " + str(folder))

@@ -110,7 +110,7 @@ partial class Abyssa {
         IntPtr host=desk || folded || live || mode=="prepis"?IntPtr.Zero:textHost;
         string source=desk?"stul":live?"obraz":host!=IntPtr.Zero?"okno":"prepis";
         if(source!=termSource) { termSource=source;termShownStamp=null;termLength=-1;termChecked=DateTime.MinValue; }
-        termHead.Text=(folded?"▸":"▾")+T("  Terminál · {0}",s.Title.Length>0?s.Title:s.Folder)+(folded?T("  (klik = rozbalit)"):desk?(deskShowsTerm?T("  · terminál nahoře na stole"):T("  · okno nahoře na stole")):live?T("  · živě"):
+        termHead.Text=(folded?"▸":"▾")+T("  Terminál · {0}",SessionName(s))+(folded?T("  (klik = rozbalit)"):desk?(deskShowsTerm?T("  · terminál nahoře na stole"):T("  · okno nahoře na stole")):live?T("  · živě"):
             source=="okno"?T("  · text z okna"):liveNote!=null && mode!="prepis"?T("  · přepis ({0})",liveNote):T("  · přepis"));
         TermLinksFrame(folded,folded?null:desk?"okno":live?"obraz":source=="okno"?"text":"prepis");
         termScroll.Visibility=folded || live || desk?Visibility.Collapsed:Visibility.Visible;

@@ -61,11 +61,12 @@ partial class Abyssa {
     }
     int CloseNumber(string name,int fallback) { int n;return int.TryParse(CloseSetting(name,""),out n) && n>=0?n:fallback; }
 
-    void CloseCheck(bool show) {
+    // now = předaná session čeká jen na verdikt (Chains.cs CloseHandedNow), neptat se až za kontrola_min.
+    void CloseCheck(bool show,bool now=false) {
         if(closeRunning) { if(show) Say("Ještě procházím session, zkus to za chvilku.");return; }
         closeSettings.Clear();   // soubor se mohl změnit; do další odpovědi konektoru platí to, co je v něm
         string mode=CloseSetting("rezim","navrhnout");
-        if(!show && (mode=="vypnuto" || DateTime.Now<closeNext || sessionLocked)) return;
+        if(!show && (mode=="vypnuto" || (!now && DateTime.Now<closeNext) || sessionLocked)) return;
         string distro=sessions.Values.Select(s => s.Distro).FirstOrDefault(d => SafeArg(d,"^[A-Za-z0-9._-]+$"));
         if(distro==null) { if(show) Say("Žádná session neběží – není co zavírat.");return; }
         closeRunning=true;
@@ -147,6 +148,7 @@ partial class Abyssa {
 
     // provadet: jen jisté (zavrit), po klid_min minutách klidu, ne ta, kterou máš vpředu nebo na stole, a jen když na počítači chvíli
     // nic neděláš (necinnost_min) – zavírání přepíná okna a píše do nich, nesmí se míchat s tvým psaním.
+    // Předané ve vestavěném terminálu na tohle nečekají, zavře je hned po ozvání nástupce CloseHandedNow (Chains.cs).
     // handedOnly: jen čistě navázané (rozhodnutí 15. 12. 2026), s vlastním kratším klidem navazane_klid_min (výchozí 2 min).
     void CloseAutomatically(bool handedOnly) {
         if(IdleSeconds()<CloseNumber("necinnost_min",3)*60 || continuing) return;
@@ -179,7 +181,7 @@ partial class Abyssa {
                 else { CloseLog(who,"zavřeno"+shellNote,c);After(800,next); }
             };
             After(600,wait);
-        });
+        },who=="samo");   // sama nikdy nesmaže rozepsaný text
         SayLong((who=="samo"?Rod("Zavřela","Zavřel")+" jsem ":"Zavírám ")+picked.Length+"× nepotřebnou session. Konverzace zůstanou v claude --resume, záznam v menu → Zavírání nepotřebných session.");
     }
 

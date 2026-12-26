@@ -4,6 +4,7 @@
 Skutečných session ani serveru tmux -L abyssa se nedotkne. Potřebuje WSL s překladačem Windows a tmux; jinde se přeskočí."""
 import os
 import pathlib
+import pty
 import re
 import shutil
 import subprocess
@@ -18,6 +19,7 @@ if not CSC.exists() or not shutil.which("tmux") or not distro:
 SERVER = "abyssa-zk%d" % os.getpid()
 FAKE = r'''import os,sys,tty
 tty.setraw(0);line="";cc=0
+sys.stdout.write("\x1b[2J\x1b[H"+(sys.argv[2].encode().decode("unicode_escape").encode("latin-1").decode() if len(sys.argv)>2 else ""));sys.stdout.flush()
 log=open(sys.argv[1],"a",buffering=1);log.write("ready\n")
 while True:
     c=os.read(0,1).decode("latin-1")
@@ -50,17 +52,28 @@ try:
     exe.chmod(0o755)
     (temp / "fake.py").write_text(FAKE)
 
-    def case(name, state, want, log_want, before=()):
+    def case(name, state, want, log_want, before=(), screen="", watched=False):
         log = temp / (name + ".log")
         pane = tmux("-f", "/dev/null", "new-session", "-d", "-P", "-F", "#{pane_id}", "-s", name,
-                    "exec -a claude python3 %s %s" % (temp / "fake.py", log) if name != "shell" else "sleep 30")
+                    "exec -a claude python3 %s %s '%s'" % (temp / "fake.py", log, screen) if name != "shell" else "sleep 30")
         for _ in range(50):
             if name == "shell" or log.exists() and "ready" in log.read_text():
                 break
             time.sleep(0.1)
         for keys in before:
             tmux(*keys, "-t", pane) if keys[0] == "copy-mode" else tmux("send-keys", "-t", pane, "-l", *keys)
+        if watched:   # druhé okno, ve kterém se na session někdo dívá
+            master, slave = pty.openpty()
+            viewer = subprocess.Popen(["tmux", "-L", SERVER, "attach", "-t", pane], stdin=slave, stdout=slave, stderr=slave,
+                                      start_new_session=True, env=dict(os.environ, TERM="xterm-256color", TMUX=""))
+            for _ in range(50):
+                if tmux("display", "-p", "-t", pane, "#{session_attached}") == "1":
+                    break
+                time.sleep(0.1)
         code = subprocess.run([str(exe), distro, SERVER, pane, state]).returncode
+        if watched:
+            viewer.kill()
+            viewer.wait()
         got = log.read_text().split("\n")[1:-1] if log.exists() else []
         assert code == want and got == log_want, (name, code, got)
 
@@ -70,6 +83,14 @@ try:
     case("rozepsane", "idle", 0, ["enter:/exit"], [("rozepsany text",)])
     case("odscrollovane", "idle", 0, ["enter:/exit"], [("copy-mode",)])
     case("pracuje", "working", 0, ["esc", "ctrl-c"])
+    # Zavírá Abyssa sama („sama“): jen s prázdným polem a když se na session nikdo nedívá.
+    prompt = r"\x1b[38;5;240m\xe2\x9d\xaf\xc2\xa0"
+    old = r"\x1b[38;5;240m\xe2\x9d\xaf \x1b[39mstarsi zadani\r\n"   # odeslané zprávy mají za ❯ obyčejnou mezeru
+    case("s-prazdna", "sama", 0, ["enter:/exit"], screen=old + prompt + r"\x1b[39m")
+    case("s-nabidka", "sama", 0, ["enter:/exit"], screen=old + prompt + r"\x1b[2mzkus tohle\x1b[0m")
+    case("s-rozepsana", "sama", 5, [], screen=old + prompt + r"\x1b[39mrozepsany text")
+    case("s-jina-obrazovka", "sama", 5, [], screen=old)
+    case("s-divas-se", "sama", 5, [], screen=old + prompt, watched=True)
     case("shell", "idle", 3, [])               # v panelu není claude: nic se nenapíše
     print("ok")
 finally:
