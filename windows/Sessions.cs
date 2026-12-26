@@ -119,6 +119,8 @@ partial class Abyssa {
         long asked=0;info.BriefRepeat=info.BriefKind.StartsWith("repeat:") && long.TryParse(info.BriefKind.Substring(7),out asked);
         info.BriefAsked=info.BriefRepeat?new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(asked):DateTime.MinValue;
         if(info.BriefKind.StartsWith("repeat")) info.BriefKind="question";info.BriefQuestion=brief.Length>1?brief[1].Trim():"";
+        // Předává práci, ale v odpovědi je i otázka na tebe: dokud se nástupce neozve, drží ji pult jako otázku (quest:239).
+        if(info.BriefKind=="continue-new" && info.BriefQuestion.Length>0 && !info.Handed) info.BriefKind="question";
         info.BriefContext=brief.Length>2?string.Join("\n",brief.Skip(2)).Trim():"";
         if(brief.Length>0) try { info.BriefTime=File.GetLastWriteTimeUtc(Path.Combine(bridgeDir,"brief-"+key+".txt")); } catch(IOException) {}
         string[] context=ReadMarker("context-"+key+".txt");

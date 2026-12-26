@@ -2630,7 +2630,15 @@ def humanize(root, key):
             return
         # Opakování poznané už bez AI platí dál; jinak se Haikuova otázka porovná s předchozí (Haiku ji formuluje po svém
         # a vytáhne i prosbu bez otazníku – „až proklikneš, sloučím“).
-        kind = was if was.startswith("repeat:") and question else note_question(key, question, verdict, (int(given.get("asked_at") or 0), given.get("asked") or ""))
+        # Co Claude napsal výslovně řádkem „Stav: …“, Haiku nepřepisuje, jen k tomu dodá text (quest:239): z „navazuji v nové
+        # session“ dělal otázku nebo hotovo a Abyssa pak předanou session nikdy sama nezavřela. Případná otázka zůstává na
+        # druhém řádku a pult ji ukazuje, dokud práci nepřevezme nástupce (Sessions.cs). „Čekám na agenty“ a „navazuji“ platí,
+        # když Haiku žádnou otázku nenašel (dřív z nich bylo „hotovo“).
+        stated = was == "continue-new" or (was in ("agents", "continue") and not question)
+        if stated or (was.startswith("repeat:") and question):
+            kind = was
+        else:
+            kind = note_question(key, question, verdict, (int(given.get("asked_at") or 0), given.get("asked") or ""))
         atomic(target, "\n".join([kind + "|ai", question, summary]))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as err:
         try:
