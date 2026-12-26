@@ -7977,7 +7977,7 @@ def serve(root):
 # s druhou složkou. Žádné prohazování přihlašovacích souborů: běžící session si token obnovuje a přepsala by ho zpátky.
 # Paměť, nastavení, CLAUDE.md, skills, pluginy a přepisy session jsou v druhé složce jen odkazy na ~/.claude, takže
 # práce na druhém účtu pokračuje se stejným kontextem. Přihlášení (.credentials.json) a .claude.json má každý účet svoje.
-ACCOUNT_SHARED = ["projects", "settings.json", "CLAUDE.md", "skills", "agents", "commands", "plugins", "history.jsonl",
+ACCOUNT_SHARED = ["projects", "settings.json", "CLAUDE.md", "rules", "skills", "agents", "commands", "plugins", "history.jsonl",
                   "file-history", "paste-cache", "todos", "plans"]
 # Z .claude.json se do nového účtu přenese jen to, co není vázané na přihlášení (MCP servery, důvěra složek, onboarding).
 ACCOUNT_KEYS = ["mcpServers", "projects", "hasCompletedOnboarding", "lastOnboardingVersion", "installMethod", "githubRepoPaths"]
@@ -8167,7 +8167,7 @@ def account_setup(name):
     folder.mkdir(mode=0o700, exist_ok=True)
     for item in ACCOUNT_SHARED:
         target, link = main / item, folder / item
-        if not target.exists() and item in ("projects", "skills", "plugins", "file-history", "todos", "plans", "agents", "commands", "paste-cache"):
+        if not target.exists() and item in ("projects", "rules", "skills", "plugins", "file-history", "todos", "plans", "agents", "commands", "paste-cache"):
             target.mkdir(parents=True, exist_ok=True)
         if link.is_symlink() or not target.exists():
             continue
