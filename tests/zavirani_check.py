@@ -121,6 +121,40 @@ with tempfile.TemporaryDirectory() as tmp:
     check(any(row.startswith("b4\tzavrit\t") and row.endswith("\tne") for row in rows), "řádek b4 je navázaná: " + "\n".join(rows))
     check(any(row.startswith("b9\tzavrit\t") and row.endswith("\tne") for row in rows), "řádek b9 se zavře sám: " + "\n".join(rows))
     check("navazane=provadet" in rows[0] and "navazane_klid_min=2" in rows[0], "chybí nastavení navázaných: " + rows[0])
+    # Shrnutí od Haiku nesmí přepsat výslovné „Stav: navazuji v nové session“ (quest:239), otázku jen připíše na druhý řádek.
+    import json
+    import subprocess
+    sources = home / ".gothelper" / "brief-src"
+    sources.mkdir(parents=True, exist_ok=True)
+    (root.parent / "pult-haiku").write_text("haiku", encoding="utf-8")
+    real_run = subprocess.run
+
+    def humanized(key, kind, question, asked=""):
+        given = kind + "\n\npůvodní text"
+        (root / ("brief-" + key + ".txt")).write_text(given, encoding="utf-8")
+        (sources / (key + ".json")).write_text(json.dumps({"brief": given, "prompt": "", "answer": "x", "asked": asked,
+                                                           "asked_at": int(time.time()) if asked else 0}), encoding="utf-8")
+        answer = "OTÁZKA: " + question + "\nSHRNUTÍ: Shrnutí od Haiku." + ("\nSTEJNÁ: ano" if asked else "")
+        connect.subprocess.run = lambda *args, **kw: subprocess.CompletedProcess(args, 0, answer, "")
+        try:
+            connect.humanize(root, key)
+        finally:
+            connect.subprocess.run = real_run
+        return (root / ("brief-" + key + ".txt")).read_text(encoding="utf-8").split("\n")
+
+    for question, asked in (("-", ""), ("Souhlasíš s pushem?", ""), ("Souhlasíš s pushem?", "Souhlasíš s pushem?")):
+        written = humanized("b1", "continue-new", question, asked)
+        check(written == ["continue-new|ai", "" if question == "-" else question, "Shrnutí od Haiku."], "Haiku přepsal předání: " + repr(written))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            connect.close_candidates(root)
+        check(any(row.startswith("b1\tzavrit\t") and row.endswith("\tano") for row in out.getvalue().splitlines()),
+              "předaná se shrnutím od Haiku se sama nezavře: " + out.getvalue())
+    check(humanized("a9", "continue-new", "Souhlasíš?")[0] == "continue-new|ai", "Haiku přepsal předání bez nástupce")
+    verdict("nejiste", connect.close_verdict(root, "a9", settings), "předání bez nástupce i po shrnutí od Haiku")
+    check(humanized("a5", "agents", "-")[0] == "agents|ai", "z čekání na agenty udělal Haiku hotovo")
+    check(humanized("a6", "continue", "Souhlasíš?")[0] == "question|ai", "otázka od Haiku se ztratila")
+    check(humanized("a3", "done", "-")[0] == "done|ai", "hotovo se změnilo")
     # Starší soubor bez „navazane“: volba se připíše jednou, zbytek zůstane; vypnutá se nepřepíše.
     path = root.parent / "zavirani.txt"
     path.write_text("# moje poznámka\nrezim = navrhnout\nklid_min = 45\n", encoding="utf-8")
