@@ -780,6 +780,7 @@ def hook(root, event):
     if os.environ.get("GOTHELPER_QUIET"):
         # Background copy of a session writing its handoff: no scroll, no pose, no "done" card.
         return
+    self_watch_spawn()
     data = json.load(sys.stdin)
     session = data.get("session_id")
     if not isinstance(session, str) or not session:
@@ -2325,6 +2326,36 @@ def skeptik_run(root, key):
     except (SystemExit, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         text = "@chyba\t" + " ".join(str(error).split()) + "\n"
     sys.stdout.buffer.write(text.encode("utf-8"))
+
+
+def samohlidani_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import samohlidani
+    return samohlidani
+
+
+def self_watch(root, force=False):
+    """`connect.py samohlidani [--ted]`: zamrzla nebo spadla Abyssa, dochází paměť WSL? Podrobnosti v samohlidani.py."""
+    return samohlidani_module().run(root, {
+        "quests": quests, "zapis": doctor_quest, "mask": mask_secrets,
+        "karta": lambda root, question, minutes, options: takeover_card(root, question, minutes, options, "samohlídání")
+        if status(root)["online"] else ""}, force)
+
+
+def self_watch_spawn():
+    """Z hooku: je-li čas, pustí kontrolu jako samostatný proces, hook na nic nečeká. Jen z nainstalovaného konektoru,
+    ať ji nespouštějí testy a pracovní kopie repa."""
+    if BASE != Path.home() / ".gothelper" or os.environ.get("GOTHELPER_BRIDGE_DIR"):
+        return
+    try:
+        if not samohlidani_module().due():
+            return
+        detach = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
+        subprocess.Popen([sys.executable, str(BASE / "connect.py"), "samohlidani"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(BASE), **detach)
+    except (OSError, ImportError):   # chybějící soubor hlídače nesmí shodit hook, pult by o session nevěděl
+        pass
 
 
 def collision_warning(root, key, place):
@@ -5124,7 +5155,7 @@ def claim_row(root, step, key, branch, title, take=False):
 
 
 USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
-         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout]")
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | samohlidani [--ted]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
   connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
@@ -6167,8 +6198,9 @@ def similar_quests(root, text):
 DOCTOR_QUEST = "Abyssa: po aktualizaci na Claude Code "
 
 
-def doctor_quest(root, text):
-    """Hlášení kontroly po aktualizaci drží jediný otevřený quest: nové znění přepíše staré (id zůstane), ať se nehromadí."""
+def doctor_quest(root, text, prefix=DOCTOR_QUEST):
+    """Hlášení kontroly po aktualizaci drží jediný otevřený quest: nové znění přepíše staré (id zůstane), ať se nehromadí.
+    Podle začátku textu (prefix) ho stejně používá i samohlídání (samohlidani.py)."""
     number_quests(root)
     path = quest_file(root)
     with workers_lock("questy"):
@@ -6179,7 +6211,7 @@ def doctor_quest(root, text):
         for at, line in enumerate(lines):
             match = QUEST_LINE.match(line.strip())
             numbered = QUEST_ID.match(match.group(3).strip()) if match and match.group(1) == " " else None
-            if numbered and match.group(3).strip()[numbered.end():].startswith(DOCTOR_QUEST):
+            if numbered and match.group(3).strip()[numbered.end():].startswith(prefix):
                 lines[at] = ("- [ ] " + time.strftime("%Y-%m-%d %H:%M") + " · quest:" + numbered.group(1) + " · " + text + " (Claude)"
                              + ("\r" if line.endswith("\r") else ""))
                 atomic(path, "\n".join(lines))
@@ -8370,6 +8402,7 @@ def install(root, everywhere=False, force=False, skills=True):
     if target.resolve() != Path(__file__).resolve():
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
+        atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
         atomic(target, Path(__file__).read_text(encoding="utf-8"))
@@ -9174,7 +9207,7 @@ def doctor_check():
     for check in (lambda: doctor_versions(line, root), lambda: doctor_hooks(line, account_folders()),
                   lambda: doctor_bridge(line, root, account_folders()), lambda: doctor_logins(line, account_folders()),
                   lambda: doctor_transcript(line, account_folders()), lambda: doctor_secrets(line), lambda: doctor_private(line, root), lambda: doctor_names(line, root),
-                  lambda: doctor_telemetry(line, account_folders())):
+                  lambda: doctor_telemetry(line, account_folders()), lambda: line(*samohlidani_module().health(root))):
         try:
             check()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -9211,7 +9244,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py")),
+                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","samohlidani.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9534,6 +9567,9 @@ if __name__ == "__main__":
         skeptik_module().mark(*sys.argv[2:])
     elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
         print(skeptik_module().summary())
+    elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
+        for row in self_watch(shared(), "--ted" in sys.argv[2:]):
+            print("\t".join([row["druh"], row["cas"], row["popis"], row.get("predtim", "")]))
     elif action == ["dialog-uctu"] and len(sys.argv) == 3:
         watch_account_dialog(sys.argv[2])
     elif action == ["zavirani"] and len(sys.argv) == 2:

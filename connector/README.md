@@ -156,6 +156,14 @@ konverzace by se na novém účtu načítala bez cache a stála desítky tisíc 
 pod stejným id. Starou session pak zavře Zavírání nepotřebných. Nastavení `prevzeti.txt` (vypnuto / navrhnout / provadet,
 hranice kontextu, workery), záznam `prevzeti.log`, ručně v menu → Probuzení po obnově limitu → Převzít čekající na jiném účtu teď.
 
+### Abyssa hlídá sama sebe
+
+Když nějaká session pracuje, konektor nejvýš jednou za 10 minut zkontroluje, jestli Abyssa nezamrzla nebo nespadla (události
+Windows) a jestli WSL nedochází paměť. Nález zapíše do questu; stejný druh má jen jeden otevřený quest a opakování v něm zvedne
+počet. Nic neopravuje ani neukončuje. Běží mimo okno Abyssy, takže funguje, i když je zamrzlá. Nastavení `samohlidani.txt`
+(vypnuto / navrhnout / provadet, hranice paměti), záznam `~/.gothelper/samohlidani/zaznam.jsonl`, ručně
+`connect.py samohlidani --ted`.
+
 ### Sessions napříč účty
 
 `ListAgents` a `SendMessage` v Claude Code vidí jen sessions téhož účtu. Abyssa proto přidává:
