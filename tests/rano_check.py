@@ -47,6 +47,22 @@ quests = [(False, "2026-12-14 10:00", "Zeptat se v týdnu od 14. 12. 2026 na zá
 terms = [(str(when), text.split(" ")[0]) for when, text in rano.quest_terms(quests, today, 7)]
 check(terms == [("2026-12-12", "quest:2"), ("2026-12-22", "quest:7"), ("2027-01-02", "quest:4")], "termíny " + str(terms))
 
+# Questy k vyřízení: přijatá novinka první, pak nejstarší; bez termínů, připomínek, hotových a odložených; vyřízené ubírají z počtu.
+stamp = time.mktime((2026, 12, 26, 8, 0, 0, 0, 0, -1))
+pool = quests[2:6] + [(False, "2026-12-01 10:00", "Starý", 20), (False, "2026-12-02 10:00", "Mladší", 21), (False, "2026-12-03 10:00", "Třetí", 22),
+                      (False, "2026-12-25 10:00", "Zkusit: novinka", 23), (False, "2026-11-01 10:00", "Směna @10:00", 24),
+                      (False, "2026-11-01 10:00", "Úklid @po-pá", 25), (False, "2026-11-01 10:00", "Bez čísla", 0)]
+
+
+def picked(*done):
+    return [q[0] for q in rano.daily_quests(pool, today, 3, [dict(druh="quest", id=i, volba=v, cas=stamp - age * 86400) for i, v, age in done], stamp)]
+
+
+check(picked() == [23, 20, 21], "výběr questů " + str(picked()))
+check(picked((20, "tyden", 1)) == [23, 21, 22] and picked((20, "tyden", 8)) == [23, 20, 21], "odložení o týden")
+check(picked((20, "tyden", 0)) == [23, 21] and picked((90, "hotovo", 0), (91, "zahodit", 0), (92, "hotovo", 0)) == [], "denní počet")
+check(rano.parse_settings("questu = 0\nradku = 0") == {"zdroj": [], "questu": 0}, "questu = 0 vypíná")
+
 # Nastavení: překlep nic nezapne, háčky nevadí, smazané zdroje znamenají žádné stahování.
 check(rano.parse_settings(rano.SETTINGS)["rezim"] == "vypnuto" and len(rano.parse_settings(rano.SETTINGS)["zdroj"]) == 4, "výchozí nastavení")
 check(rano.parse_settings("rezim = zapnuto")["rezim"] == "vypnuto", "překlep v režimu")
@@ -145,6 +161,27 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     check(not list(day.glob("*-rano.txt")), "--vypis nesmí zapisovat")
     check(all(part in text for part in ("ČEKÁ NA TEBE (2)", "STOJÍ (2)", "NESLOUČENÉ · prace", "Práce: 2× commit", "GitHub neodpověděl")), "přehled:\n" + text)
 
+    check(text.splitlines()[0].endswith("· čeká na tebe 2 · stojí 2 · termíny 0 · questy 2 · novinky 0"), "první řádek " + text.splitlines()[0])
+    check(text.index("HOTOVO OD") < text.index(rano.BRANCHES) < text.index("NESLOUČENÉ · prace"), "větve patří na konec")
+
+    # Tlačítka u questu: hotovo a zahodit odškrtnou s poznámkou, odložený zůstane otevřený; už odškrtnutý nevadí, nesmysl neprojde.
+    saved, record = root.parent.joinpath("questy.md").read_text(), rano.home() / "zaznam.jsonl"
+    for ident, choice in (("1", "hotovo"), ("2", "tyden"), ("1", "zahodit")):
+        connect.rano_run(root, ["rano-quest", ident, choice])
+    after = root.parent.joinpath("questy.md").read_text()
+    check("[x] 2026-01-01 10:00 · quest:1" in after and "(hotovo: ranní přehled, " in after and "zahozeno" not in after and "[ ] 2026-01-01 10:00 · quest:2" in after, after)
+    check((day / "questy-dnes.tsv").read_text() == "" and "hotovo 1 · za týden 1 · zahozeno 0" in rano.summary(), rano.summary())
+    for bad in (("2", "smazat"), ("2; rm", "hotovo")):
+        try:
+            rano.settle(connect, root, *bad)
+            check(False, "neplatná volba questu prošla")
+        except ValueError:
+            pass
+    root.parent.joinpath("questy.md").write_text(saved)
+    record.unlink()
+    rano.publish(connect, root)
+    check([l.split("\t")[0] for l in (day / "questy-dnes.tsv").read_text().splitlines()] == ["1", "2"], "questy pro okno")
+
     # Novinky: model nemá žádné nástroje, soukromé questy bez klíčového slova nedostane a vymyšlená citace neprojde.
     secret = "ghp_" + "aB3" * 12
     setting.write_text("rezim = navrhnout\nden_novinek = pondeli\nzdroj = https://a\nzdroj = https://b\npopis = pult " + secret + "\n", encoding="utf-8")
@@ -221,7 +258,7 @@ if CSC.exists():
         line = re.sub(r"/win32icon:\S+ ", "", line).replace("/out:Abyssa.exe", "/main:RanoCheckEntry /out:RanoCheck.exe") + r" ..\tests\RanoCheck.cs"
         subprocess.run([str(CSC), *[a.replace('"', "") for a in re.findall(r'(?:[^\s"]|"[^"]*")+', line)][1:]], cwd=here / "windows", check=True)
         exe.chmod(0o755)
-        done = subprocess.run([str(exe), data.name] + (["RanoCheck.png"] if len(sys.argv) > 1 else []), cwd=here / "windows", capture_output=True, text=True, timeout=60)
+        done = subprocess.run([str(exe), data.name] + (["RanoCheck.png"] if len(sys.argv) > 1 else []), cwd=here / "windows", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         check(done.returncode == 0, "okno: " + done.stdout + done.stderr)
         if len(sys.argv) > 1:
             Path(sys.argv[1]).write_bytes((here / "windows" / "RanoCheck.png").read_bytes())

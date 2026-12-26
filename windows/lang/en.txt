@@ -133,7 +133,20 @@ Otevírám novou session ve složce {0} na účtu {1}.	Opening a new session in 
 Odznaky účtů (jména, barvy)…	Account badges (names, colours)…
 # -- ranní přehled (DayOverview.cs)
 Ranní přehled je připravený	The morning overview is ready
-Klepni sem a ukážu, co čeká a co stojí.	Click here to see what is waiting and what is stuck.
+Klepnutím otevřeš, × zavře do zítřka.	Click to open, × closes it until tomorrow.
+z {0}	from {0}
+Hotovo	Done
+Zavřít	Close
+Odškrtne quest.	Ticks the quest off.
+✓ odškrtnuto	✓ ticked off
+Za týden	In a week
+Quest zůstane, přehled ho týden nenabídne.	The quest stays, the overview will not offer it for a week.
+odloženo o týden	postponed by a week
+Zahodit	Drop
+Odškrtne quest s poznámkou „zahozeno“. Nic se nemaže, v questech ho jde vrátit.	Ticks the quest off as dropped. Nothing is deleted, it can be restored in the quests.
+✕ zahozeno	✕ dropped
+Questy k vyřízení	Quests to settle
+Nesloučené větve a PR	Unmerged branches and PRs
 První krok: {0}	First step: {0}
 Nezapsalo se: {0}	Not saved: {0}
 ✓ zapsáno do questů	✓ added to quests

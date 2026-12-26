@@ -36,6 +36,8 @@ dni_vetvi = 14
 dni_terminu = 7
 # radku = nejvýš kolik řádků v jedné části
 radku = 6
+# questu = kolik questů bez termínu denně nabídnout k vyřízení (Hotovo / Za týden / Zahodit), 0 = žádné
+questu = 3
 
 # Novinky: den = pondeli … nedele (když počítač neběžel, doženou se další ráno), nebo nikdy
 den_novinek = pondeli
@@ -57,8 +59,11 @@ zdroj = https://simonwillison.net/atom/everything/
 zdroj = https://hnrss.org/newest?q=%22Claude+Code%22&points=100
 """
 DAYS = ["pondeli", "utery", "streda", "ctvrtek", "patek", "sobota", "nedele"]
-NUMBERS = ("dni_vetvi", "dni_terminu", "radku", "pokusu_tydne", "minut", "limit_uctu")
+NUMBERS = ("dni_vetvi", "dni_terminu", "radku", "questu", "pokusu_tydne", "minut", "limit_uctu")
 MODES = ("vypnuto", "navrhnout", "provadet")
+TRY = "Zkusit: "           # začátek questu z přijaté novinky
+POSTPONE = 7 * 86400        # tlačítko „Za týden“
+BRANCHES = "── Nesloučené větve a PR ──"   # odtud dál text okno sbalí (DayOverview.cs hledá stejný řádek)
 MOST = 2                    # víc doporučení týdně se nestihne vyzkoušet a přehled by se přestal číst
 STALLED = 3600              # po hodině bez pohybu už session nejspíš nepracuje
 FEED_BYTES = 3_000_000
@@ -110,7 +115,7 @@ def parse_settings(text):
             if value.startswith("https://"):
                 found["zdroj"].append(value)
         elif name in NUMBERS:
-            if value.isdigit() and int(value) > 0:
+            if value.isdigit() and (int(value) > 0 or name == "questu"):
                 found[name] = int(value)
         elif name == "rezim":
             # Neznámá hodnota (překlep) nesmí nic zapnout.
@@ -219,8 +224,8 @@ def session_items(connect, root, now):
 DATE = re.compile(r"(?<![\d.])(\d{1,2})\. ?(\d{1,2})\.(?: ?(20\d{2}))?(?!\d)")
 
 
-def quest_terms(quests, today, ahead):
-    """[(datum, text)] otevřených questů s termínem do `ahead` dní, i prošlých. V textu bývá spousta dat z minulosti („oprava
+def quest_dates(quests, today):
+    """[(datum, text, id)] otevřených questů s termínem, i prošlým. V textu bývá spousta dat z minulosti („oprava
     9. 12.“), proto je termín jen datum pozdější než den, kdy quest vznikl; ze dne vzniku jen se slovem do / dnes / večer."""
     found = []
     for done, stamp, text, ident in quests:
@@ -245,9 +250,31 @@ def quest_terms(quests, today, ahead):
             # Budoucí datum je termín vždy, prošlé jen s předložkou; bez ní to bývá poznámka „(Claude, 17. 12.)“.
             if when > born and (when > today or linked) or when == born and same_day:
                 dates.append(when)
-        if dates and min(dates) <= today + datetime.timedelta(days=ahead):
-            found.append((min(dates), ("quest:" + str(ident) + " · " if ident else "") + cut(text, 170)))
-    return sorted(found)
+        if dates:
+            found.append((min(dates), text, ident))
+    return found
+
+
+def quest_terms(quests, today, ahead):
+    """Termíny do `ahead` dní a prošlé, jako řádky přehledu."""
+    return sorted((when, ("quest:" + str(ident) + " · " if ident else "") + cut(text, 170)) for when, text, ident in quest_dates(quests, today)
+                  if when <= today + datetime.timedelta(days=ahead))
+
+
+REMINDS = re.compile(r"(?<!\S)@(?:-?\d|(?:po|út|ut|st|čt|ct|pá|pa|so|ne|vš|vs|ví|vi)\w*)", re.I)   # stejné značky jako Quests.cs
+
+
+def daily_quests(quests, today, most, everything, now):
+    """Questy bez termínu k dnešnímu vyřízení: nejdřív přijaté novinky, pak nejstarší. Bez toho by quest, který člověk sám neotevře,
+    zapadl. Termíny a questy s připomínkou (@10:00) se hlásí samy, odložené počkají týden. Co už dnes člověk vyřídil, se počítá do
+    denního počtu, ať místo každého vyřízeného hned nenaskočí další."""
+    decided = [row for row in everything if row.get("druh") == "quest"]
+    later = {row["id"] for row in decided if row["volba"] == "tyden" and now - row["cas"] < POSTPONE}
+    left = most - sum(datetime.date.fromtimestamp(row["cas"]) == today for row in decided)
+    dated = {ident for _, _, ident in quest_dates(quests, today)}
+    pool = [(not text.startswith(TRY), stamp or "9999", ident, text) for done, stamp, text, ident in quests
+            if not done and ident and ident not in dated and ident not in later and not REMINDS.search(text)]
+    return [(ident, stamp, text) for _, stamp, ident, text in sorted(pool)[:max(left, 0)]]
 
 
 def run(command, cwd=None, timeout=25):
@@ -365,7 +392,7 @@ def section(title, items, limit, empty=None):
         + (["  … a dalších " + str(rest)] if rest > 0 else []) + [""]
 
 
-def overview(connect, root, options, now=None):
+def overview(connect, root, options, now=None, note=""):
     now = now or time.time()
     today, limit = datetime.date.fromtimestamp(now), options["radku"]
     waiting, stalled = session_items(connect, root, now)
@@ -374,7 +401,20 @@ def overview(connect, root, options, now=None):
     repos = repositories(options["repa"])
     with ThreadPoolExecutor(4) as pool:
         states = [state for state in pool.map(lambda repo: repo_state(repo, options["dni_vetvi"], now), repos) if state]
-    out = section("ČEKÁ NA TEBE", waiting, limit, "nic") + section("STOJÍ", stalled, limit) + section("TERMÍNY Z QUESTŮ", terms, limit)
+    today_quests = daily_quests(connect.quests(root), today, options["questu"], rows(), now)
+    news_waiting = [rec for rec in recommendations() if not rec["volba"]]
+    # První řádek ukáže proužek v Abysse, ať je bez otevření vidět, jestli to spěchá.
+    out = ["Sestaveno " + time.strftime("%H:%M", time.localtime(now)) + " · čeká na tebe " + str(len(waiting)) + " · stojí " + str(len(stalled))
+           + " · termíny " + str(len(terms)) + " · questy " + str(len(today_quests)) + " · novinky " + str(len(news_waiting)), ""]
+    out += section("ČEKÁ NA TEBE", waiting, limit, "nic") + section("STOJÍ", stalled, limit) + section("TERMÍNY Z QUESTŮ", terms, limit)
+    out += section("QUESTY K VYŘÍZENÍ", ["quest:" + str(ident) + " · " + cut(text, 170) for ident, _, text in today_quests], limit)
+    out += section("NOVINKY K ROZHODNUTÍ", [rec["nazev"] + " – první krok: " + rec["prvni_krok"] + " " + rec["odkaz"] for rec in news_waiting], limit)
+    if note:
+        out += [note, ""]
+    out += section("HOTOVO OD VČEREJŠKA", done_items(root, now), limit)
+    # Větve až na konec: je jich nejvíc a málokdy spěchají.
+    if states:
+        out += [BRANCHES, ""]
     for state in states:
         items = ["PR #" + str(number) + (" (rozepsaný)" if draft else "") + ": " + cut(title, 100) for number, title, draft in state["pr"]]
         items += ["větev " + name + ", chybí v hlavní větvi: " + str(n) + ", bez PR (" + ago(age) + ")" for name, n, age in state["vetve"]]
@@ -387,7 +427,7 @@ def overview(connect, root, options, now=None):
         if extra:
             part = (part[:-1] if part else ["NESLOUČENÉ · " + state["repo"]]) + extra + [""]
         out += part
-    return "\n".join(out + section("HOTOVO OD VČEREJŠKA", done_items(root, now), limit)).rstrip()
+    return "\n".join(out).rstrip()
 
 
 # ── týdenní novinky ──
@@ -599,18 +639,37 @@ def choose(connect, root, ident, choice, reason=""):
         raise ValueError("Neznámé doporučení nebo volba (zkusit / ne).")
     if rec["volba"] == choice:
         return
-    if choice == "zkusit" and not connect.add_quest(root, cut("Zkusit: " + rec["nazev"] + " – " + rec["prvni_krok"], 300) + " " + rec["odkaz"]):
+    if choice == "zkusit" and not connect.add_quest(root, cut(TRY + rec["nazev"] + " – " + rec["prvni_krok"], 300) + " " + rec["odkaz"]):
         raise ValueError("Quest se nepodařilo zapsat.")
     log({"druh": "volba", "id": ident, "volba": choice, "duvod": cut(reason, 300)})
     publish(connect, root)
 
 
-def publish(connect, root):
-    """Nerozhodnutá doporučení pro okno Přehled dne (.NET 4 bez knihovny na JSON): id, název, přínos, první krok, odkaz."""
+def settle(connect, root, ident, choice):
+    """Tlačítka u questu v Přehledu dne. Hotovo i Zahodit quest odškrtnou s poznámkou (nic se nemaže, jde vrátit), Za týden ho jen odloží."""
+    if choice not in ("hotovo", "tyden", "zahodit") or not ident.isdigit():
+        raise ValueError("Neznámý quest nebo volba (hotovo / tyden / zahodit).")
+    if not any(number == int(ident) and not done for done, _, _, number in connect.quests(root)):
+        publish(connect, root)          # mezitím ho odškrtl někdo jiný: není co dělat, jen zmizí z nabídky
+        return
+    if choice != "tyden":
+        answer = connect.quest_done(root, "quest:" + ident, {"hotovo": "hotovo", "zahodit": "zahozeno"}[choice] + ": ranní přehled")
+        if not answer.startswith("Odškrtnuto"):
+            raise ValueError(answer)
+    log({"druh": "quest", "id": int(ident), "volba": choice})
+    publish(connect, root)
+
+
+def publish(connect, root, options=None):
+    """Co má okno Přehled dne ukázat s tlačítky (.NET 4 bez knihovny na JSON). novinky.tsv: id, název, přínos, první krok, odkaz;
+    questy-dnes.tsv: číslo, den vzniku, krátký text, celý text."""
     lines = ["\t".join(squeeze(rec[name]) for name in ("id", "nazev", "prinos", "prvni_krok", "odkaz")) for rec in recommendations() if not rec["volba"]]
     folder = root.parent / "prehled"
     folder.mkdir(parents=True, exist_ok=True)
     connect.atomic(folder / "novinky.tsv", "".join(line + "\n" for line in lines))
+    now = time.time()
+    chosen = daily_quests(connect.quests(root), datetime.date.fromtimestamp(now), (options or settings(root))["questu"], rows(), now)
+    connect.atomic(folder / "questy-dnes.tsv", "".join("\t".join([str(ident), stamp[:10], cut(text, 220), squeeze(text)]) + "\n" for ident, stamp, text in chosen))
 
 
 # ── příkazy ──
@@ -628,17 +687,12 @@ def morning(connect, root, scheduled=False, only_print=False, with_news=False):
                 + " (prošel jsem " + str(row["polozek"]) + " zpráv" + (", " + str(len(row["nestazeno"])) + " zdrojů se nestáhlo" if row["nestazeno"] else "") + ")"
         except RuntimeError as error:
             note = "NOVINKY: " + str(error)
-    text = "Sestaveno " + time.strftime("%H:%M") + "\n\n" + overview(connect, root, options)
-    waiting = [rec for rec in recommendations() if not rec["volba"]]
-    if waiting:
-        note += ("\n" if note else "NOVINKY K ROZHODNUTÍ\n") + "\n".join("  • " + r["nazev"] + "\n    " + r["prinos"] + "\n    První krok: "
-                                                                        + r["prvni_krok"] + "\n    " + r["odkaz"] for r in waiting)
-    text += "\n\n" + note if note else ""
+    text = overview(connect, root, options, note=note)
     if not only_print:
         folder = root.parent / "prehled"
         folder.mkdir(parents=True, exist_ok=True)
         connect.atomic(folder / (time.strftime("%Y-%m-%d") + "-rano.txt"), text.rstrip() + "\n")
-        publish(connect, root)
+        publish(connect, root, options)
         log({"druh": "prehled", "sekund": round(time.time() - start), "casovac": scheduled})
     return text.rstrip()
 
@@ -648,9 +702,11 @@ def summary():
     everything, recs = rows(), recommendations()
     runs = [r for r in everything if r.get("druh") == "novinky"]
     count = {name: sum(rec["volba"] == name for rec in recs) for name in ("zkusit", "ne", "")}
+    settled = [r["volba"] for r in everything if r.get("druh") == "quest"]
     return "\n".join(["Přehledů: %d · běhů novinek: %d · nepovedených: %d" % (sum(r.get("druh") == "prehled" for r in everything), len(runs),
                                                                            sum(r.get("druh") == "chyba" for r in everything)),
                       "Doporučení: %d · zkusit %d · ne %d · čeká %d" % (len(recs), count["zkusit"], count["ne"], count[""]),
+                      "Questy z přehledu: hotovo %d · za týden %d · zahozeno %d" % tuple(settled.count(n) for n in ("hotovo", "tyden", "zahodit")),
                       "Vyřazeno bez důkazu: %d · tokenů celkem: %d" % (sum(r["vyrazeno"] for r in runs), sum(r["tokeny"] for r in runs))])
 
 
