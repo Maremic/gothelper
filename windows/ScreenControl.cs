@@ -21,7 +21,8 @@ using System.Web.Script.Serialization;
 //  • Před každou akcí červený štítek „Chvilku nesahej“ a čekání, až uživatel přestane hýbat myší a psát (UserQuiet).
 //    Sáhne-li uživatel na myš nebo klávesu UPROSTŘED akce, akce se hned přeruší (nízkoúrovňový háček pozná skutečný vstup
 //    od vstupu, který poslala Abyssa – Windows ho značí příznakem „injected“).
-//  • Klik jen tam, kde je opravdu cílové okno (nic ho nezakrývá) a jen když se okno od snímku nepohnulo.
+//  • Klik jen tam, kde je opravdu cílové okno (nic cizího ho nezakrývá) a jen když se okno od snímku nepohnulo. Sedí-li na tom
+//    místě sama Abyssa, na okamžik kliku uhne (UncoverPoint).
 //  • Záznam do ovladani-zaznam.tsv: akce a souřadnice, u psaní jen počet znaků (text bývá soukromý).
 //  • Před platbou, odesláním zprávy/e-mailu někomu jinému než uživateli a mazáním se Claude ptá kartou (pravidlo v popisu
 //    nástroje mcp__gothelper__screen v konektoru – Abyssa sama nepozná, co tlačítko znamená).
@@ -223,15 +224,17 @@ partial class Abyssa {
             System.Threading.Thread.Sleep(120);
         }
         if(!SameFrame(lease)) return "posunuto";
-        if(pointed && !PointOnWindow(sx,sy,lease.Window)) return "zakryto";
+        var aside=new List<OwnCover>();   // vlastní okna, která na dobu akce uhnula
         userTouched=false;
         witch.Dispatcher.Invoke(new Action(InstallInputGuard));
         CursorPoint cursor;GetCursorPos(out cursor);
         try {
             if(!alive()) return userTouched?"preruseno":"vypnuto";
+            if(pointed && !UncoverPoint(sx,sy,lease.Window,ownPid,aside)) return "zakryto";
             switch(op) {
                 case "klik": case "dvojklik": case "pravy_klik": {
                     SetCursorPos(sx,sy);System.Threading.Thread.Sleep(40);
+                    if(!UncoverPoint(sx,sy,lease.Window,ownPid,aside)) return "zakryto";   // Abyssa chodí: mohla sem mezitím dojít
                     uint down=op=="pravy_klik"?0x0008u:0x0002u,up=op=="pravy_klik"?0x0010u:0x0004u;
                     for(int i=0;i<(op=="dvojklik"?2:1);i++) {
                         if(!alive()) return userTouched?"preruseno":"vypnuto";
@@ -245,6 +248,8 @@ partial class Abyssa {
                     int steps=Math.Max(1,Math.Min(10,Num(req,"kroky",3)));
                     for(int i=0;i<steps;i++) {
                         if(!alive()) return userTouched?"preruseno":"vypnuto";
+                        // Po prvním kroku už „nic se nestalo“ neplatí: skončit dřív, nový snímek ukáže, kam se došlo.
+                        if(!UncoverPoint(sx,sy,lease.Window,ownPid,aside)) { if(i==0) return "zakryto"; break; }
                         Send(MouseEvent(0x0800,Str(req,"smer")=="up"?120:-120));
                         System.Threading.Thread.Sleep(50);
                     }
@@ -267,6 +272,7 @@ partial class Abyssa {
                 }
             }
         } finally {
+            CoverBack(aside);
             witch.Dispatcher.Invoke(new Action(RemoveInputGuard));
             // Kurzor zpátky tam, kde ho uživatel nechal (jen po kliku; při přerušení ho drží on sám).
             if(pointed && !userTouched) SetCursorPos(cursor.X,cursor.Y);
@@ -293,6 +299,43 @@ partial class Abyssa {
     static bool PointOnWindow(int x,int y,IntPtr window) {
         IntPtr hit=WindowFromPoint(new CursorPoint { X=x,Y=y });
         return hit!=IntPtr.Zero && GetAncestor(hit,2)==window;   // GA_ROOT
+    }
+
+    // Abyssa si nesmí zaclánět sama (quest:252, 27. 12. 2026): seděla nad ovládaným oknem a klik skončil „zakryto“ kvůli ní.
+    // Uhne jen to její okno, které na místě kliku opravdu leží, a jen na dobu akce (desetiny sekundy). Cizí okno zůstává
+    // překážkou – do něj se neklikne. Dva druhy vlastních oken:
+    //  • postava, karty, bubliny (průsvitná okna, WS_EX_LAYERED) → nechají se proklikat (WS_EX_TRANSPARENT), na obrazovce
+    //    se nic nezmění;
+    //  • pult a jiná běžná okna držená navrchu → prokliknout nejdou, schovají se na okamžik pod ovládané okno.
+    // CoverBack (vždy ve finally) vrátí obojí zpátky.
+    struct OwnCover { public IntPtr Window,Above;public bool Lowered; }   // Above = co leželo těsně nad ním
+    static bool UncoverPoint(int x,int y,IntPtr window,uint own,List<OwnCover> aside) {
+        for(int i=0;i<12;i++) {
+            if(PointOnWindow(x,y,window)) return true;
+            IntPtr top=GetAncestor(WindowFromPoint(new CursorPoint { X=x,Y=y }),2);
+            if(top==IntPtr.Zero || Owner(top)!=own || aside.Any(a => a.Window==top)) return false;
+            int style=ReadStyle(top,-20);
+            bool layered=(style&0x80000)!=0;
+            IntPtr above=GetWindow(top,3);   // GW_HWNDPREV
+            if(layered) WriteStyle(top,-20,style|0x20);
+            // 0x13 = beze změny velikosti a místa, bez braní klávesnice; vložení za okno, které navrchu není, zruší i „navrchu“.
+            else if((style&0x8)==0 || !SetWindowPos(top,window,0,0,0,0,0x13)) return false;
+            aside.Add(new OwnCover { Window=top,Above=above,Lowered=!layered });
+        }
+        return false;
+    }
+    static void CoverBack(List<OwnCover> aside) {
+        for(int i=aside.Count-1;i>=0;i--) {
+            if(!IsWindow(aside[i].Window)) continue;
+            if(aside[i].Lowered) {
+                // Zpátky navrchu a hned pod okno, pod kterým předtím bylo – jinak by pult zakryl postavu.
+                SetWindowPos(aside[i].Window,new IntPtr(-1),0,0,0,0,0x13);
+                IntPtr above=aside[i].Above;
+                if(above!=IntPtr.Zero && IsWindow(above) && (ReadStyle(above,-20)&0x8)!=0) SetWindowPos(aside[i].Window,above,0,0,0,0,0x13);
+            }
+            else WriteStyle(aside[i].Window,-20,ReadStyle(aside[i].Window,-20)&~0x20);
+        }
+        aside.Clear();
     }
 
     // Snímek okna pro Clauda, zmenšený na nejvýš 1280×1000 (víc pixelů = víc tokenů a model stejně pracuje se zmenšeninou).

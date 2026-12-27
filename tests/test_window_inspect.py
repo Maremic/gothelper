@@ -135,6 +135,30 @@ class Inspection(unittest.TestCase):
             self.assertEqual(write.call_count, 2)
         self.assertFalse(list(self.root.iterdir()))
 
+    def test_scroll_steps(self):
+        """quest:253: víc kroků jedním voláním; jeden krok se posílá postaru, ať mu rozumí i starší Abyssa."""
+        tool = {t["name"]: t for t in c.TOOLS}["scroll"]["inputSchema"]
+        self.assertEqual(tool["required"], ["snimek", "index", "direction"])
+        self.assertEqual(tool["properties"]["kroky"]["maximum"], 10)
+        sent = []
+        def respond(path, payload):
+            if path.name.startswith("prvky-"):
+                return self.simulate(path, payload)
+            sent.append(c.base64.b64decode(payload.splitlines()[4][1:]).decode())
+            path.with_suffix(".json").write_text('{"vysledek":"ok"}')
+        for extra in ({}, {"kroky": 1}, {"kroky": 7}):
+            self.reply["snimek"] = "e"*32
+            self.call()
+            args = dict(snimek="e"*32, index=0, direction="down", **extra)
+            with patch.object(c, "atomic", side_effect=respond):
+                self.assertFalse(c.control_action(self.root, "scroll", args, {"online": True})[1])
+        self.assertEqual(sent, ["down", "down", "down 7"])
+        for bad in (0, 11, "3", True, 2.0):
+            with self.assertRaises(ValueError):
+                c.control_action(self.root, "scroll", dict(args, kroky=bad), {"online": True})
+        with self.assertRaises(ValueError):   # kroky patří jen k posunu
+            c.control_action(self.root, "click", dict(snimek="e"*32, index=0, kroky=2), {"online": True})
+
     def test_action_validation(self):
         for tool, extra in [("click", {"x": 1}), ("type", {"text": "a\nb"}), ("scroll", {"direction": "bad"}),
                             ("key", {"shortcut": ""}), ("click", {"index": True})]:

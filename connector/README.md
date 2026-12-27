@@ -50,7 +50,7 @@ Konektor vypneš přes **Nástroje → První nastavení a připojení…**. Pro
 | `mcp__gothelper__click(snimek,index)` | Vyvolá tlačítko, odkaz či položku menu, přepne zaškrtávátko nebo vybere záložku či přepínač. |
 | `mcp__gothelper__type(snimek,index,text)` | **Nahradí celý obsah** běžného zapisovatelného Edit. Jeden řádek do 1000 znaků. |
 | `mcp__gothelper__key(snimek,index,shortcut)` | Spustí akci prvku podle jeho přesné `zkratka`. Globální klávesy nevysílá. |
-| `mcp__gothelper__scroll(snimek,index,direction)` | Jeden malý svislý krok v podporovaném kontejneru, `up` nebo `down`. |
+| `mcp__gothelper__scroll(snimek,index,direction,kroky?)` | Malé svislé kroky v podporovaném kontejneru, `up` nebo `down`. `kroky` = kolik najednou (1–10, výchozí 1), na kraji se zastaví. |
 | `mcp__gothelper__submit(snimek,index)` | Enter do pole Edit/ComboBox (odeslat hledání): červený signál, počká na chvíli klidu, fokus do pole, klávesa jde jen tam, pak vrátí popředí tvému oknu. |
 | `mcp__gothelper__wait_for(id,pid,program,typ,nazev?)` | Čeká přibližně 10 s na viditelný prvek s přesným typem a volitelně názvem. Vrací nový strom. |
 
