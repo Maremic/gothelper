@@ -127,7 +127,7 @@ partial class Abyssa {
 
     // Karta session, která leží na stole, zlatě září – stejná barva jako dráha a okraj stolu.
     void QueueGlow(Border card,bool here) {
-        if(here==(card.Effect!=null)) return;
+        if(glowFading.Contains(card) || here==(card.Effect!=null)) return;   // právě zhasíná záře „pracuje“ (PultAlarm.cs)
         card.Effect=here?new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=16,ShadowDepth=0,Opacity=1,Color=Tone("spojnice").Color }:null;
     }
 

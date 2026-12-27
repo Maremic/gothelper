@@ -35,6 +35,8 @@ partial class Abyssa {
         public int Context=-1; // % kontextu session ze statusline (context-<key>.txt), -1 = zatím nevíme
         // Shrnutí poslední odpovědi pro pult (brief-<key>.txt z connect.py): druh question/done, otázka, kontext, čas.
         public string BriefKind="",BriefQuestion="",BriefContext="";
+        // Kolo ukončila chyba, ne Claude (connect.py StopFailure, druh „question|fail:rate_limit“): druh chyby, jinak prázdné.
+        public string FailKind="";
         public DateTime BriefTime;
         public bool BriefAi;
         // Pořád stejná čekající prosba (connect.py note_question, druh „repeat:<čas>“): BriefKind je pak „question“,
@@ -120,6 +122,8 @@ partial class Abyssa {
         string[] brief=ReadMarker("brief-"+key+".txt");
         // Druh „question|ai“ = shrnutí napsal Haiku (connect.py humanize), jinak je bez AI.
         string kind=brief.Length>0?brief[0].Trim():"";info.BriefAi=kind.EndsWith("|ai");
+        int failed=kind.IndexOf("|fail:");info.FailKind=failed>=0?kind.Substring(failed+6):"";
+        if(failed>=0) kind=kind.Substring(0,failed);
         info.BriefKind=info.BriefAi?kind.Substring(0,kind.Length-3):kind;
         long asked=0;info.BriefRepeat=info.BriefKind.StartsWith("repeat:") && long.TryParse(info.BriefKind.Substring(7),out asked);
         info.BriefAsked=info.BriefRepeat?new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(asked):DateTime.MinValue;
@@ -462,6 +466,11 @@ partial class Abyssa {
             if(scrollBitmap==null) { paper.BorderBrush=Tone("srazka");paper.BorderThickness=new Thickness(3); }
             paper.Effect=TechScrollGlow(new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=16,ShadowDepth=0,Opacity=1,Color=((SolidColorBrush)Tone("srazka")).Color });
             paper.Opacity=1;
+        }
+        // Ve velínu je svitek kartou pracující session: svítící rám jako na kartě v pultu (PultAlarm.cs). Zamotaná si nechá svou výstrahu.
+        if(VelinDocked && s.State=="working" && tangled==null) {
+            WorkFrameOn(paper);
+            if(!TechMode) paper.CornerRadius=new CornerRadius(5);
         }
         string key=s.Key;
         paper.MouseLeftButtonUp+=delegate(object sender,MouseButtonEventArgs e) { e.Handled=true;if(!DeskTake(key)) FocusSession(key); };

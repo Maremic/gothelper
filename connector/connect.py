@@ -1078,7 +1078,7 @@ def hook(root, event):
                 note_accounts(root)   # ať Abyssa hned nabídne „Přihlásit znovu“
             if error == "rate_limit":
                 takeover_spawn()   # nabídnout převzetí na jiném účtu (limit_takeover, quest:212)
-            atomic(root / ("brief-" + key + ".txt"), "\n".join(["question", FAILURE_TEXT.get(error, "Kolo skončilo chybou (" + error + ")."),
+            atomic(root / ("brief-" + key + ".txt"), "\n".join(["question|fail:" + error, FAILURE_TEXT.get(error, "Kolo skončilo chybou (" + error + ")."),
                                                                 " ".join(str(data.get("last_assistant_message") or "").split())[:300]]))
             atomic(root / ("done-" + uuid.uuid4().hex + ".txt"), "done\n" + key)
     elif action in ("done", "end"):
@@ -4506,7 +4506,7 @@ def takeover_handoff(root, key, source, target, resets):
         brief = (root / ("brief-" + key + ".txt")).read_text(encoding="utf-8").split("\n")
     except OSError:
         brief = []
-    question = brief[1].strip() if len(brief) > 1 and brief[0].strip() in ("question", "question|ai") else ""
+    question = brief[1].strip() if len(brief) > 1 and brief[0].split("|")[0].strip() == "question" else ""
     when = time.strftime("%d. %m. %H:%M", time.localtime(resets))
     text = "\n".join(filter(None, [
         "# Převzetí po limitu účtu",
@@ -9987,8 +9987,7 @@ def close_verdict(root, key, settings):
         brief = (root / ("brief-" + key + ".txt")).read_text(encoding="utf-8").split("\n")
     except OSError:
         brief = []
-    kind = brief[0].strip() if brief else ""
-    kind = kind[:-3] if kind.endswith("|ai") else kind
+    kind = brief[0].split("|")[0].strip() if brief else ""   # za „|“ je jen upřesnění: ai = shrnul Haiku, fail:<chyba> = kolo spadlo
     kind = "question" if kind.startswith("repeat") else kind
     question = brief[1].strip() if len(brief) > 1 else ""
     context = "\n".join(brief[2:])
@@ -10084,10 +10083,10 @@ def close_candidates(root):
 def close_brief_kind(root, key):
     """Druh poslední odpovědi session (done, question, continue-new …) z brief-<klíč>.txt, nebo ""."""
     try:
-        kind = (root / ("brief-" + key + ".txt")).read_text(encoding="utf-8").split("\n")[0].strip()
+        kind = (root / ("brief-" + key + ".txt")).read_text(encoding="utf-8").split("\n")[0].split("|")[0].strip()
     except OSError:
         return ""
-    return kind[:-3] if kind.endswith("|ai") else kind
+    return kind
 
 
 if __name__ == "__main__":

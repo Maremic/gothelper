@@ -38,6 +38,7 @@ partial class Abyssa {
         { "stav-otazka",            new[] { "#CDA0FF" } },
         { "stav-ceka",              new[] { "#F0CD6E" } },
         { "stav-hotovo",            new[] { "#96E1A0" } },
+        { "stav-pracuje",           new[] { "#B07CFF" } },   // svítící rám session, která právě pracuje (PultAlarm.cs); červená by vypadala jako poplach
         // Svitek „zamotaný“ – dvě session zapisují do stejného adresáře (Sessions.cs, Guide.cs Collisions).
         { "srazka",                 new[] { "#FF8C3C" } },
         { "srazka-text",            new[] { "#B4460A" } },

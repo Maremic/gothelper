@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
     hook("StopFailure", error="rate_limit", last_assistant_message="You've hit your 5-hour limit")
     check(state() == "idle", "po StopFailure má být idle, je " + repr(state()))
     brief = list(root.glob("brief-*.txt"))[0].read_text(encoding="utf-8").splitlines()
-    check(brief[0] == "question" and "limit" in brief[1], "pult nehlásí limit: " + repr(brief))
+    check(brief[0] == "question|fail:rate_limit" and "limit" in brief[1], "pult nehlásí limit: " + repr(brief))
     check(len(list(root.glob("done-*.txt"))) == 2, "po StopFailure chybí karta pro pult")
     hook("SessionEnd")
     check(state() is None, "po SessionEnd má svitek zmizet, zůstal " + repr(state()))

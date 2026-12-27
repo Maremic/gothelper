@@ -134,7 +134,7 @@ partial class Abyssa {
         string news=null;
         // Nová odpověď (brief-<klíč>.txt). Pořád stejná prosba („repeat“) se nehlásí znovu, pult ji drží v řádku.
         if(s.State=="idle" && now.Brief!=was.Brief && now.Brief>DateTime.MinValue && s.BriefKind.Length>0 && !s.BriefRepeat) {
-            string kind=s.BriefKind=="question"?T("ptá se"):s.BriefKind=="continue"?T("pokračuje sám"):s.BriefKind=="continue-new"?T("navazuje v nové session"):T("hotovo");
+            string kind=s.FailKind=="rate_limit"?T("došel limit"):s.FailKind.Length>0?T("spadla"):s.BriefKind=="question"?T("ptá se"):s.BriefKind=="continue"?T("pokračuje sám"):s.BriefKind=="continue-new"?T("navazuje v nové session"):T("hotovo");
             news=kind+(s.BriefQuestion.Length>0?" – "+Short(s.BriefQuestion,140):"");
         }
         else if(now.Prompt!=was.Prompt && s.PromptStamp>0 && s.State!="idle")

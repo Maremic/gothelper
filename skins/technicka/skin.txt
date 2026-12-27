@@ -22,6 +22,7 @@ barva.karta-bublina   = #F00D0B10
 barva.karta-tlacitko-slabe = #2A1A1E
 barva.karta-tlumene   = #A89DA4
 barva.popisek-pozadi  = #E00A0A0D
+barva.stav-pracuje    = #38E8FF
 barva.pult-papir      = #0B0A0D
 barva.pult-karta      = #16121A
 barva.pult-tlacitko   = #1E1820
