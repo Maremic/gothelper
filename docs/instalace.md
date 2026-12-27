@@ -86,6 +86,10 @@ a když něco nesedí, zapíše quest. Vypíná se souborem `%LOCALAPPDATA%\Goth
 `python3 ~/.gothelper/connect.py doctor`.
 Naposledy ověřeno s Claude Code 2.1.337 (7. 12. 2026).
 
+Kontrola tvrzení: `python3 ~/.gothelper/connect.py tvrzeni` projde přepisy za 7 dní (nebo `tvrzeni 30`, `tvrzeni <ID session>`)
+a vypíše, kde Claude napsal „testy prošly“ nebo „upravil jsem X“ a přepis to vyvrací nebo po tom nemá stopu. Jen čte, bez tokenů.
+Raději něco přehlédne, než aby křivě obvinila: prázdný výpis není důkaz, že testy běžely.
+
 Doctor hlídá i paměť Claude Code: poznámky, na které neodkazuje `MEMORY.md` (ani `MEMORY-*.md`, na který z něj vede odkaz),
 mrtvé odkazy v rejstříku a termíny, které prošly. Podrobný výpis: `python3 ~/.gothelper/connect.py pamet [PROJEKT]`. Jen čte,
 nic neopravuje a nestojí tokeny. Termíny jsou odhad z textu, některé může přehlédnout.

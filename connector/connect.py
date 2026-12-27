@@ -8184,6 +8184,7 @@ def install(root, everywhere=False, force=False, skills=True):
     if target.resolve() != Path(__file__).resolve():
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
+        atomic(target.parent / "claims_check.py", (BASE / "claims_check.py").read_text(encoding="utf-8"))
         atomic(target.parent / "memory_check.py", (BASE / "memory_check.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
         atomic(target, Path(__file__).read_text(encoding="utf-8"))
@@ -8929,6 +8930,17 @@ def doctor_telemetry(line, folders):
     line(not problems, "telemetrie (otelcol)" + (": " + "; ".join(problems) if problems else ""))
 
 
+def claims_command(what):
+    """`connect.py tvrzeni [SESSION|DNÍ]`: sedí „testy prošly“ a „upravil jsem X“ s tím, co běželo? (claims_check.py; bez tokenů, jen čte)"""
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import claims_check
+    days = int(what) if re.fullmatch(r"\d{1,3}", what) else 0
+    if not days and not re.fullmatch(r"[0-9a-f-]{8,36}", what):
+        sys.exit("Použití: connect.py tvrzeni [začátek ID session, aspoň 8 znaků | počet dní]")
+    print(claims_check.report(claims_check.files(account_folders(), "" if days else what, days), mask_secrets))
+
+
 def memory_module():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
@@ -9043,7 +9055,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","memory_check.py")),
+                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","claims_check.py","memory_check.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9432,6 +9444,8 @@ if __name__ == "__main__":
         otel_day(shared(), sys.argv[2] if len(sys.argv) == 3 else None)
     elif action == ["pilot-report"]:
         pilot_report()
+    elif action == ["tvrzeni"] and len(sys.argv) <= 3:
+        claims_command(sys.argv[2] if len(sys.argv) == 3 else "7")
     elif action == ["pamet"] and len(sys.argv) <= 3:
         print(memory_module().report(memory_module().check(account_folders()), *sys.argv[2:]))
     elif action == ["doctor"]:
@@ -9485,4 +9499,4 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError, IndexError):
             pass
     else:
-        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout] | pamet [PROJEKT]")
+        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
