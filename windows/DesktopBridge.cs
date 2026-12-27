@@ -45,6 +45,7 @@ partial class Abyssa {
     [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr h);
     [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach,uint attachTo,bool on);
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
 
     // Read the mode file whenever it changed (so a hand edit in Notepad counts too). Anything but "cteni"/"plne" = off.
     void LoadDesktopMode() {
@@ -254,6 +255,25 @@ partial class Abyssa {
         return parts.Length==1 || parts.Length==2 && int.TryParse(parts[1],out steps) && steps>=1 && steps<=10;
     }
 
+    // Pole „Název souboru“ v systémovém dialogu Uložit jako / Otevřít (Windows mu říkají pokaždé jinak).
+    static bool IsFileName(UIA.AutomationElement el,IntPtr window) {
+        if(el.Current.ControlType!=UIA.ControlType.ComboBox || ClassOf(window)!="#32770") return false;
+        string id=el.Current.AutomationId;
+        return id=="FileNameControlHost" || id=="1148";
+    }
+    // Obyčejný zápis (SetValue) by v tom poli nový název jen UKÁZAL: dialog ho nevezme a soubor uloží pod původním názvem
+    // (ověřeno testem DialogCheck 27. 12. 2026). Proto jako člověk: označit celý text a nahradit ho – toho si dialog všimne.
+    // Zprávy jdou přímo poli, bez myši a klávesnice; se stropem 2 s, ať zamrzlý program nezablokuje Abyssu.
+    static bool ReplaceFileName(UIA.AutomationElement el,UIA.ValuePattern field,string value) {
+        var inner=el.FindFirst(UIA.TreeScope.Descendants,new UIA.PropertyCondition(UIA.AutomationElement.ControlTypeProperty,UIA.ControlType.Edit));
+        IntPtr h=inner==null?IntPtr.Zero:new IntPtr(inner.Current.NativeWindowHandle),done;
+        if(h==IntPtr.Zero || SendTextTimeout(h,0x00B1,IntPtr.Zero,new IntPtr(-1),2,2000,out done)==IntPtr.Zero) return false;   // EM_SETSEL
+        if(SendTextTimeout(h,0x00C2,new IntPtr(1),value,2,2000,out done)==IntPtr.Zero) return false;                         // EM_REPLACESEL
+        return field.Current.Value==value;
+    }
+    [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW")] static extern IntPtr SendTextTimeout(IntPtr h,uint msg,IntPtr w,IntPtr l,uint flags,uint ms,out IntPtr result);
+    [DllImport("user32.dll",EntryPoint="SendMessageTimeoutW",CharSet=CharSet.Unicode)] static extern IntPtr SendTextTimeout(IntPtr h,uint msg,IntPtr w,string l,uint flags,uint ms,out IntPtr result);
+
     static string ApplyControl(UIA.AutomationElement el,IntPtr window,string op,string value,Func<bool> valid) {
         object pattern;
         if(IsSecret(el) || !el.Current.IsEnabled || el.Current.IsOffscreen) return "blocked";
@@ -263,6 +283,7 @@ partial class Abyssa {
            el.TryGetCurrentPattern(UIA.ValuePattern.Pattern,out pattern)) {
             var edit=(UIA.ValuePattern)pattern;
             if(edit.Current.IsReadOnly || !valid()) return "blocked";
+            if(IsFileName(el,window)) return ReplaceFileName(el,edit,value)?"ok":"unknown";
             edit.SetValue(value);return "ok";
         }
         // Posun: „down“ = jeden krok, „down 5“ = víc kroků najednou (quest:253: dlouhý seznam stál 10–11 volání po jednom).
@@ -294,7 +315,7 @@ partial class Abyssa {
             var focused=UIA.AutomationElement.FocusedElement;
             if(focused==null || !UIA.Automation.Compare(focused,el) || GetForegroundWindow()!=window || !valid()) return "blocked";
             PressEnter();
-            if(before!=window && before!=IntPtr.Zero && IsWindow(before)) {
+            if(before!=window && before!=IntPtr.Zero && IsWindow(before) && IsWindowEnabled(before)) {
                 System.Threading.Thread.Sleep(150);   // Enter musí dojít do cílového okna dřív, než se popředí vrátí
                 ActivateWindow(before);
             }
@@ -342,7 +363,10 @@ partial class Abyssa {
     async void ExecuteControl(string file,ControlLease lease,int index,string op,string encoded) {
         actionBusy=true;actionFile=file;
         string result="unknown";
+        Dictionary<string,object> data=null;
         try {
+            // Okno drží otevřený dialog: UI Automation by na něj sáhla i tak, jenže člověk by v tu chvíli nemohl. Vrátit, který to je.
+            if(!IsWindowEnabled(lease.Window)) { result="zamcene";data=await System.Threading.Tasks.Task.Run(() => LockInfo(lease.Window));return; }
             string target=lease.Targets[index];
             string value=Encoding.UTF8.GetString(Convert.FromBase64String(encoded.Substring(1)));
             if(!new[]{"click","type","key","scroll","submit"}.Contains(op)) throw new FormatException();
@@ -365,7 +389,7 @@ partial class Abyssa {
                     return File.Exists(file) && (DateTime.UtcNow-File.GetLastWriteTimeUtc(file)).TotalSeconds<8 &&
                         ParseDesktopMode(File.ReadAllLines(DesktopModePath))==DesktopMode.Full &&
                         InspectionTarget(lease.Window,lease.Pid,lease.Program) && bridgeEnabled &&
-                        controlLease==lease && lease.Window!=IntPtr.Zero;
+                        controlLease==lease && lease.Window!=IntPtr.Zero && IsWindowEnabled(lease.Window);
                 });
             });
         } catch(Exception) { result="unknown"; }
@@ -373,7 +397,7 @@ partial class Abyssa {
             // Po Enteru už se nemusí nesahat: štítek přepnout zpět na tyrkysový.
             if(result=="ok" && op=="submit") ControlCue(lease.Window,System.Windows.Rect.Empty,lease.Program,op,false,3);
             actionBusy=false;actionFile=null;
-            FinishInspection(file,"-",result,null);
+            FinishInspection(file,"-",result,data);
         }
     }
 
@@ -391,7 +415,8 @@ partial class Abyssa {
 
     bool InspectionTarget(IntPtr h,uint pid,string program) {
         string title;int cloaked;
-        return SameWindow(h,pid,program,ownPid,out title) && title.Length>0 && IsWindowVisible(h) &&
+        // Bez titulku jen dialog (hlášky ho někdy nemají); jiné okno bez titulku je pomocné.
+        return SameWindow(h,pid,program,ownPid,out title) && (title.Length>0 || GetWindow(h,4)!=IntPtr.Zero) && IsWindowVisible(h) &&
             h!=GetShellWindow() && (DwmCloaked(h,14,out cloaked,4)!=0 || cloaked==0);
     }
 
@@ -455,7 +480,11 @@ partial class Abyssa {
         try {
             LoadDesktopMode();
             var ids=desktopMode==DesktopMode.Full && client.Length==32?new List<string>():null;
-            var data=await System.Threading.Tasks.Task.Run(() => InspectTree(h,pid,null,ids,filter));
+            var data=await System.Threading.Tasks.Task.Run(delegate {
+                var tree=InspectTree(h,pid,null,ids,filter);
+                if(tree!=null) AddLock(tree,h);
+                return tree;
+            });
             if(!File.Exists(file)) return;
             if(!InspectionAllowed()) FinishInspection(file,folder,"vypnuto",null);
             else if(!InspectionTarget(h,pid,program)) FinishInspection(file,folder,"neexistuje",null);
@@ -540,6 +569,9 @@ partial class Abyssa {
             var kind=element.Current.ControlType;
             // Text (popisek bez akce) se nevypisuje – obsah textu Claude stejně nedostane a jen by zabíral místo.
             if(kind==null || kind==UIA.ControlType.Text) return;
+            // Řádek souboru (Průzkumník, „Uložit jako“): jeho název, datum… se hlásí jako přepisovatelná pole bez popisku. Zápis
+            // do nich by přejmenoval soubor, a Claude by si je spletl s polem „Název souboru“ – nevypisovat.
+            if(kind==UIA.ControlType.Edit && (element.Current.AutomationId??"").StartsWith("System.")) return;
             bool isRoot=parent==null;
             bool onPath=isRoot || (parent.OnPath && (InPath(webPath,element) || InPath(barPath,element)));
             bool offscreen=element.Current.IsOffscreen;
@@ -561,6 +593,8 @@ partial class Abyssa {
                 {"povoleno",element.Current.IsEnabled},{"mimoObraz",offscreen}
             };
             if(scrollable) data["svislyPosun"]=true;
+            // Popisky vstupů nečteme, ale pole s názvem souboru v systémovém dialogu se poznat musí (uložit / otevřít).
+            if(IsFileName(element,h)) data["pole"]="nazev-souboru";
             string label=null;
             // Nečíst ValuePattern, TextPattern, volný text, popisky vstupů ani titulky – název jen u ovládacích prvků.
             if(NamedKind(kind)) {
@@ -681,14 +715,14 @@ partial class Abyssa {
 
     async void AnswerActivation(string key,string[] lines) {
         var result=new Dictionary<string,object>();
-        try { result["vysledek"]=await ActivateRequest(lines); }
+        try { result["vysledek"]=await ActivateRequest(lines,result); }
         catch(Exception ex) { AuditDesktop("-","aktivace","chyba "+ex.GetType().Name);result["vysledek"]="nepovedlo"; }
         WriteDesktopAnswer("aktivace-"+key+".json",result);
     }
 
     // Přepnutí bere uživateli popředí: nejdřív červený signál u cílového okna (ControlCue.cs) a počkat, až chvíli nebude
     // klikat ani psát (max 3,5 s, konektor čeká 8 s). Pracuje-li pořád, okno se nepřepne („zaneprazdnen“).
-    async System.Threading.Tasks.Task<string> ActivateRequest(string[] lines) {
+    async System.Threading.Tasks.Task<string> ActivateRequest(string[] lines,Dictionary<string,object> data) {
         uint pid;long handle;string title;
         string folder=lines.Length>0?lines[0].Trim():"";
         LoadDesktopMode();
@@ -699,6 +733,7 @@ partial class Abyssa {
         string program=lines[3].Trim();
         if(actionBusy || desktopMode!=DesktopMode.Full) { AuditDesktop(folder,"aktivace",program+" odmitnuto ("+ModeName(desktopMode)+")");return "vypnuto"; }
         if(!SameWindow(new IntPtr(handle),pid,program,ownPid,out title)) { AuditDesktop(folder,"aktivace",program+" okno neexistuje / nesedi");return "neexistuje"; }
+        if(!IsWindowEnabled(new IntPtr(handle))) { await System.Threading.Tasks.Task.Run(() => AddLock(data,new IntPtr(handle)));AuditDesktop(folder,"aktivace",program+" drzi dialog");return "zamcene"; }
         if(GetForegroundWindow()!=new IntPtr(handle)) {
             ControlCue(new IntPtr(handle),System.Windows.Rect.Empty,program,"aktivace",true,4);
             if(!await UserQuietAsync()) { AuditDesktop(folder,"aktivace",program+" uzivatel pracuje");return "zaneprazdnen"; }
@@ -764,7 +799,8 @@ partial class Abyssa {
                 AuditDesktop(folder,"pripnuti","vadna zadost");result["vysledek"]="neexistuje";return;
             }
             string program=lines[4].Trim();var h=new IntPtr(handle);
-            if(!SameWindow(h,pid,program,ownPid,out title)) { AuditDesktop(folder,"pripnuti",program+" okno neexistuje / nesedi");result["vysledek"]="neexistuje";return; }
+            // Dialog nepřipínat: patří ke svému oknu a za chvíli zmizí.
+            if(!SameWindow(h,pid,program,ownPid,out title) || GetWindow(h,4)!=IntPtr.Zero) { AuditDesktop(folder,"pripnuti",program+" okno neexistuje / nesedi");result["vysledek"]="neexistuje";return; }
             if(action=="odepnout") {
                 bool was=IsPin(h);Unpin(h);
                 result["vysledek"]=was?"odepnuto":"neni-pripnuto";
@@ -789,12 +825,86 @@ partial class Abyssa {
     // and the same program name. A closed window's number can be given to a new, unrelated window – pid + program catch that.
     static bool SameWindow(IntPtr h,uint pid,string program,uint skipPid,out string title) {
         title="";
-        if(h==IntPtr.Zero || !IsWindow(h) || pid==skipPid || Owner(h)!=pid || GetWindow(h,4)!=IntPtr.Zero) return false;
-        string name;
-        try { using(var p=Process.GetProcessById((int)pid)) name=p.ProcessName; } catch(ArgumentException) { return false; } catch(InvalidOperationException) { return false; }
-        if(!string.Equals(name,program,StringComparison.OrdinalIgnoreCase)) return false;
+        if(h==IntPtr.Zero || !IsWindow(h) || pid==skipPid || Owner(h)!=pid || (GetWindow(h,4)!=IntPtr.Zero && !IsDialog(h))) return false;
+        string name=ProgramName(pid);
+        if(name.Length==0 || !string.Equals(name,program,StringComparison.OrdinalIgnoreCase)) return false;
         var text=new StringBuilder(512);GetWindowText(h,text,text.Capacity);title=text.ToString();
         return true;
+    }
+
+    static string ProgramName(uint pid) {
+        try { using(var p=Process.GetProcessById((int)pid)) return p.ProcessName; } catch(ArgumentException) { return ""; } catch(InvalidOperationException) { return ""; }
+    }
+    static string WindowId(IntPtr h) { return "0x"+h.ToInt64().ToString("X"); }
+    static string ClassOf(IntPtr h) { var cls=new StringBuilder(128);GetClassName(h,cls,cls.Capacity);return cls.ToString(); }
+    static bool Cloaked(IntPtr h) { int cloaked;return DwmCloaked(h,14,out cloaked,4)==0 && cloaked!=0; }
+
+    // ---- Dialogy („Uložit jako“, „Otevřít“, hlášky; quest:255, 27. 12. 2026) ----
+    // Proč: dialog patří jinému oknu (má „vlastníka“) a taková okna jsme dřív ze seznamu vynechávali jako pomocná. Claude tak
+    // po kliku na „Stáhnout“ dialog vůbec neviděl a psal do okna, které dialog mezitím zamkl.
+    // Dialog = okno s vlastníkem, které má systémovou třídu dialogu (#32770), nebo jeho vlastníka Windows zamkl (nereaguje na
+    // myš ani klávesnici, dokud se dialog nezavře). Ostatní okna s vlastníkem (palety, bubliny) zůstávají skrytá.
+    // Dialog může běžet v jiném programu než jeho okno (Chrome, WhatsApp) – proto se jde přes vlastníka, ne přes pid.
+    static bool IsDialog(IntPtr h) {
+        IntPtr owner=GetWindow(h,4);
+        return owner!=IntPtr.Zero && (ClassOf(h)=="#32770" || !IsWindowEnabled(owner));
+    }
+    // Který dialog okno zamyká? Nula = okno zamčené není, nebo se dialog nenašel (zamčené zůstává, viz LockInfo).
+    // Pořadí jistoty: systémový dialog → okno s titulkem → okno bez titulku → samostatné okno téhož programu.
+    // sure = opravdu dialog (systémová třída, nebo je právě vpředu). Jinak je to jen odhad: Windows okno zamknou o chvíli dřív, než se
+    // dialog ukáže, a do té doby se dá splést s bublinou stahování nebo s druhým oknem prohlížeče (zkouška v Brave 28. 12. 2026).
+    static IntPtr BlockingDialog(IntPtr window) { bool unused;return BlockingDialog(window,out unused); }
+    static IntPtr BlockingDialog(IntPtr window,out bool sure) {
+        sure=false;
+        if(IsWindowEnabled(window)) return IntPtr.Zero;
+        uint unused,thread=GetWindowThreadProcessId(window,out unused);
+        IntPtr system=IntPtr.Zero,named=IntPtr.Zero,plain=IntPtr.Zero,sibling=IntPtr.Zero;
+        string ownClass=ClassOf(window);
+        EnumWindows(delegate(IntPtr h,IntPtr x) {
+            if(h==window || !IsWindowVisible(h) || !IsWindowEnabled(h) || Cloaked(h)) return true;
+            bool titled=GetWindowText(h,new StringBuilder(8),8)>0;
+            bool ours=false;
+            IntPtr owner=GetWindow(h,4);
+            for(int i=0;i<16 && owner!=IntPtr.Zero && !ours;i++) { ours=owner==window;owner=GetWindow(owner,4); }   // i dialog nad dialogem
+            if(ours) {
+                if(ClassOf(h)=="#32770") { system=h;return false; }
+                if(titled) { if(named==IntPtr.Zero) named=h;return true; }
+                // Bez titulku: vynechat bubliny, stíny a rozbalené seznamy (NOACTIVATE, TOOLWINDOW, TRANSPARENT).
+                if(plain==IntPtr.Zero && (ReadStyle(h,-20)&0x080000A0)==0) plain=h;
+            } else if(titled && sibling==IntPtr.Zero && GetWindowThreadProcessId(h,out unused)==thread && ClassOf(h)!=ownClass) sibling=h;
+            // ^ dialog bez vlastníka (WPF). Okno stejné třídy je jen další okno téhož programu (druhé okno prohlížeče), ne dialog.
+            return true;
+        },IntPtr.Zero);
+        IntPtr found=system!=IntPtr.Zero?system:named!=IntPtr.Zero?named:plain!=IntPtr.Zero?plain:sibling;
+        sure=found!=IntPtr.Zero && (found==system || found==GetForegroundWindow());
+        return found;
+    }
+    // Pro odpověď Claudovi: kdo okno drží, rovnou s údaji, kterými dialog vyfotí nebo přečte. Prázdné = zamčené, dialog neznámý.
+    static Dictionary<string,object> LockInfo(IntPtr window) {
+        var data=new Dictionary<string,object>();
+        AddLock(data,window);
+        return data;
+    }
+    // Umí čekat až 1,5 s, proto ji volat mimo vlákno, které kreslí Abyssu (Task.Run).
+    static void AddLock(Dictionary<string,object> data,IntPtr window) {
+        if(IsWindowEnabled(window)) return;
+        var info=new Dictionary<string,object>();
+        // Dialog se může teprve otevírat: chvíli počkat, až bude jistý, ať Claude nedostane jiné okno. Po 1,5 s platí nejlepší odhad.
+        bool sure;
+        IntPtr dialog=BlockingDialog(window,out sure);
+        for(var clock=Stopwatch.StartNew();!sure && clock.ElapsedMilliseconds<1500;) {
+            System.Threading.Thread.Sleep(50);
+            if(IsWindowEnabled(window)) return;   // mezitím se zavřel, okno je volné
+            dialog=BlockingDialog(window,out sure);
+        }
+        if(dialog!=IntPtr.Zero) {
+            uint pid=Owner(dialog);
+            var title=new StringBuilder(512);GetWindowText(dialog,title,title.Capacity);
+            string label=title.ToString();
+            info["id"]=WindowId(dialog);info["pid"]=pid;info["program"]=ProgramName(pid);
+            info["titulek"]=label.Length>200?label.Substring(0,200)+"…":label;
+        }
+        data["dialog"]=info;
     }
 
     // Bring the window to the front. Windows lets a program do that only in some cases ("foreground lock": so that
@@ -811,7 +921,8 @@ partial class Abyssa {
     }
 
     // Top-level windows you could switch to (as in Alt+Tab): visible, not on another virtual desktop, with a title,
-    // not owned by another window, not the taskbar/desktop, not Abyssa's own. Front to back (EnumWindows = Z order).
+    // not owned by another window (except dialogs, see IsDialog), not the taskbar/desktop, not Abyssa's own.
+    // Front to back (EnumWindows = Z order).
     static List<Dictionary<string,object>> ListWindows(uint skipPid) {
         var list=new List<Dictionary<string,object>>();
         var names=new Dictionary<uint,string>();
@@ -819,17 +930,18 @@ partial class Abyssa {
         var screens=Forms.Screen.AllScreens;
         EnumWindows(delegate(IntPtr h,IntPtr unused) {
             uint pid=Owner(h);
-            if(pid==skipPid || !IsWindowVisible(h) || GetWindow(h,4)!=IntPtr.Zero || h==GetShellWindow()) return true;
-            int cloaked;
-            if(DwmCloaked(h,14,out cloaked,4)==0 && cloaked!=0) return true;
+            if(pid==skipPid || !IsWindowVisible(h) || h==GetShellWindow()) return true;
+            IntPtr parent=GetWindow(h,4);
+            if(parent!=IntPtr.Zero && !IsDialog(h)) return true;
+            if(Cloaked(h)) return true;
             var title=new StringBuilder(512);GetWindowText(h,title,title.Capacity);
-            if(title.Length==0) return true;
-            var cls=new StringBuilder(128);GetClassName(h,cls,cls.Capacity);
-            string className=cls.ToString();
+            // Bez titulku jen dialog, který právě drží své okno (třeba uvítací okno prohlížeče).
+            if(title.Length==0 && (parent==IntPtr.Zero || BlockingDialog(parent)!=h)) return true;
+            string className=ClassOf(h);
             if(className=="Shell_TrayWnd" || className=="Shell_SecondaryTrayWnd" || className=="WorkerW" || className=="Progman") return true;
             string program;
             if(!names.TryGetValue(pid,out program)) {
-                try { using(var p=Process.GetProcessById((int)pid)) program=p.ProcessName; } catch(ArgumentException) { program=""; } catch(InvalidOperationException) { program=""; }
+                program=ProgramName(pid);
                 names[pid]=program;
             }
             Bounds b;
@@ -838,7 +950,7 @@ partial class Abyssa {
             if(!minimized && (b.Right-b.Left<=0 || b.Bottom-b.Top<=0)) return true; // a zero-size helper window, nothing you can see
             string label=title.ToString();
             var entry=new Dictionary<string,object>();
-            entry["id"]="0x"+h.ToInt64().ToString("X");
+            entry["id"]=WindowId(h);
             entry["pid"]=pid;
             entry["program"]=program;
             entry["titulek"]=label.Length>200?label.Substring(0,200)+"…":label;
@@ -847,6 +959,11 @@ partial class Abyssa {
             entry["minimalizovane"]=minimized; // poloha je pak ta, kterou Windows dává minimalizovaným (mimo obraz)
             entry["x"]=b.Left;entry["y"]=b.Top;entry["sirka"]=b.Right-b.Left;entry["vyska"]=b.Bottom-b.Top;
             entry["monitor"]=Array.IndexOf(screens,Forms.Screen.FromHandle(h))+1;
+            if(parent!=IntPtr.Zero) entry["dialog_okna"]=WindowId(parent);   // tohle je dialog a patří k tomuhle oknu
+            if(!IsWindowEnabled(h)) {
+                IntPtr dialog=BlockingDialog(h);
+                entry["zamceno_dialogem"]=dialog==IntPtr.Zero?"neznamy":WindowId(dialog);
+            }
             list.Add(entry);
             return true;
         },IntPtr.Zero);
