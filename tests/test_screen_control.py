@@ -76,6 +76,29 @@ class Screen(unittest.TestCase):
             self.assertTrue(result["isError"])
             self.assertEqual(result["content"][0]["text"], c.SCREEN_RESULTS[code])
 
+    def test_dialog_that_blocks_the_window_is_named(self):
+        # quest:255: „Uložit jako“ drží okno pod sebou – Claude se musí dozvědět, který dialog to je, ne psát naslepo.
+        dialog = dict(id="0x2B", pid=77, program="msedgewebview2", titulek="Uložit jako ghp_" + "a1B2" * 8)
+        self.reply = dict(vysledek="zamcene", dialog=dialog)
+        result = self.call(dict(akce="psat", snimek="b" * 32, text="faktura"))
+        text = result["content"][0]["text"]
+        self.assertTrue(result["isError"])
+        self.assertIn(c.LOCKED, text)
+        self.assertIn('"id": "0x2B", "pid": 77, "program": "msedgewebview2"', text)
+        self.assertNotIn("a1B2a1B2", text)                        # klíč v titulku se začerní
+        self.reply["behem"] = True                                # otevřel se až uprostřed psaní
+        self.assertIn(c.LOCKED_DURING, self.call(dict(akce="psat", snimek="b" * 32, text="x"))["content"][0]["text"])
+        self.reply = dict(vysledek="zamcene", dialog={})
+        self.assertIn("nenašla", self.call(dict(akce="psat", snimek="b" * 32, text="x"))["content"][0]["text"])
+
+    def test_click_that_opens_dialog_says_so(self):
+        self.reply["dialog"] = dict(id="0x2B", pid=77, program="chrome", titulek="Otevřít")
+        result = self.call(dict(akce="klik", snimek="b" * 32, x=1, y=1))
+        self.assertNotIn("isError", result)
+        self.assertIn('"id": "0x2B"', result["content"][0]["text"])
+        del self.reply["dialog"]
+        self.assertNotIn("dialog", self.call(dict(akce="klik", snimek="b" * 32, x=1, y=1))["content"][0]["text"])
+
     def test_foreign_file_name_is_not_read(self):
         self.reply["soubor"] = "../../etc/passwd"
         result = self.call(dict(akce="klik", snimek="b" * 32, x=1, y=1))

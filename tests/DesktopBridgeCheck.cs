@@ -31,7 +31,7 @@ partial class Abyssa {
         var list=ListWindows(0);
         foreach(var w in list)
             Console.WriteLine(w["id"]+"  "+w["program"]+"  monitor "+w["monitor"]+"  "+w["sirka"]+"×"+w["vyska"]+(true.Equals(w["vpredu"])?"  VPŘEDU":"")+(true.Equals(w["minimalizovane"])?"  min":""));
-        if(list.Any(w => ((string)w["titulek"]).Length==0)) throw new Exception("DesktopBridgeCheck: okno bez titulku nepatří do seznamu");
+        if(list.Any(w => ((string)w["titulek"]).Length==0 && !w.ContainsKey("dialog_okna"))) throw new Exception("DesktopBridgeCheck: okno bez titulku nepatří do seznamu");
         if(list.Count(w => true.Equals(w["vpredu"]))>1) throw new Exception("DesktopBridgeCheck: vpředu může být jen jedno okno");
         Console.WriteLine(list.Count+" oken");
         string title;

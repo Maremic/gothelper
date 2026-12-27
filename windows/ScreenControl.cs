@@ -23,6 +23,7 @@ using System.Web.Script.Serialization;
 //    od vstupu, který poslala Abyssa – Windows ho značí příznakem „injected“).
 //  • Klik jen tam, kde je opravdu cílové okno (nic cizího ho nezakrývá) a jen když se okno od snímku nepohnulo. Sedí-li na tom
 //    místě sama Abyssa, na okamžik kliku uhne (UncoverPoint).
+//  • Drží-li okno otevřený dialog („Uložit jako“), nic se do okna nepošle: „zamcene“ a údaje dialogu (BlockingDialog).
 //  • Záznam do ovladani-zaznam.tsv: akce a souřadnice, u psaní jen počet znaků (text bývá soukromý).
 //  • Před platbou, odesláním zprávy/e-mailu někomu jinému než uživateli a mazáním se Claude ptá kartou (pravidlo v popisu
 //    nástroje mcp__gothelper__screen v konektoru – Abyssa sama nepozná, co tlačítko znamená).
@@ -175,6 +176,7 @@ partial class Abyssa {
             if(!InspectionTarget(h,pid,program)) return "neexistuje";
             if(IsIconic(h)) return "minimalizovane";
             ControlCue(h,System.Windows.Rect.Empty,program,ScreenVerb(op),false,3);
+            AddLock(data,h);
             return TakeLeaseShot(h,pid,program,client,data,null,req)?"ok":"nepovedlo";
         }
         var lease=screenLease;
@@ -211,16 +213,24 @@ partial class Abyssa {
             detail+=" "+dir+"×"+Math.Max(1,Math.Min(10,Num(req,"kroky",3)));
         } else if(!pointed) return "vadna-zadost";
 
+        if(!IsWindowEnabled(lease.Window)) { AddLock(data,lease.Window);return "zamcene"; }
         // Bere myš a klávesnici: červený štítek, počkat na klid, okno dopředu.
         ControlCue(lease.Window,System.Windows.Rect.Empty,lease.Program,ScreenVerb(op),true,6);
         if(!UserQuiet()) return "zaneprazdnen";
         Func<bool> alive=delegate {
-            return epoch==screenEpoch && !userTouched && screenLease==lease && GetForegroundWindow()==lease.Window && ScreenAllowed();
+            return epoch==screenEpoch && !userTouched && screenLease==lease && GetForegroundWindow()==lease.Window &&
+                IsWindowEnabled(lease.Window) && ScreenAllowed();
+        };
+        // Proč se akce zastavila. „zamcene“: dialog se otevřel až během ní (část už mohla projít).
+        Func<string> stopped=delegate {
+            if(userTouched) return "preruseno";
+            if(IsWindowEnabled(lease.Window)) return "vypnuto";
+            AddLock(data,lease.Window);data["behem"]=true;return "zamcene";
         };
         IntPtr before=GetForegroundWindow();
         if(before!=lease.Window) {
             if(!ActivateWindow(lease.Window)) return "nepovedlo";
-            if(screenReturnTo==IntPtr.Zero && before!=IntPtr.Zero && Owner(before)!=ownPid) screenReturnTo=before;
+            if(screenReturnTo==IntPtr.Zero && before!=IntPtr.Zero && Owner(before)!=ownPid && IsWindowEnabled(before)) screenReturnTo=before;
             System.Threading.Thread.Sleep(120);
         }
         if(!SameFrame(lease)) return "posunuto";
@@ -229,7 +239,7 @@ partial class Abyssa {
         witch.Dispatcher.Invoke(new Action(InstallInputGuard));
         CursorPoint cursor;GetCursorPos(out cursor);
         try {
-            if(!alive()) return userTouched?"preruseno":"vypnuto";
+            if(!alive()) return stopped();
             if(pointed && !UncoverPoint(sx,sy,lease.Window,ownPid,aside)) return "zakryto";
             switch(op) {
                 case "klik": case "dvojklik": case "pravy_klik": {
@@ -237,7 +247,7 @@ partial class Abyssa {
                     if(!UncoverPoint(sx,sy,lease.Window,ownPid,aside)) return "zakryto";   // Abyssa chodí: mohla sem mezitím dojít
                     uint down=op=="pravy_klik"?0x0008u:0x0002u,up=op=="pravy_klik"?0x0010u:0x0004u;
                     for(int i=0;i<(op=="dvojklik"?2:1);i++) {
-                        if(!alive()) return userTouched?"preruseno":"vypnuto";
+                        if(!alive()) return stopped();
                         Send(MouseEvent(down,0),MouseEvent(up,0));
                         System.Threading.Thread.Sleep(60);
                     }
@@ -247,7 +257,7 @@ partial class Abyssa {
                     SetCursorPos(sx,sy);System.Threading.Thread.Sleep(40);
                     int steps=Math.Max(1,Math.Min(10,Num(req,"kroky",3)));
                     for(int i=0;i<steps;i++) {
-                        if(!alive()) return userTouched?"preruseno":"vypnuto";
+                        if(!alive()) return stopped();
                         // Po prvním kroku už „nic se nestalo“ neplatí: skončit dřív, nový snímek ukáže, kam se došlo.
                         if(!UncoverPoint(sx,sy,lease.Window,ownPid,aside)) { if(i==0) return "zakryto"; break; }
                         Send(MouseEvent(0x0800,Str(req,"smer")=="up"?120:-120));
@@ -258,7 +268,7 @@ partial class Abyssa {
                 case "psat":
                     // Po znacích a s kontrolou mezi nimi: sáhne-li uživatel na klávesnici, zbytek se nepošle.
                     foreach(char ch in text) {
-                        if(!alive()) return userTouched?"preruseno":"vypnuto";
+                        if(!alive()) return stopped();
                         Send(KeyEvent(0,ch,4),KeyEvent(0,ch,4|2));
                         System.Threading.Thread.Sleep(6);
                     }
@@ -266,7 +276,7 @@ partial class Abyssa {
                 case "klavesy": {
                     var downs=new List<Input>();var ups=new List<Input>();
                     foreach(var k in combo) { downs.Add(KeyEvent(k[0],0,k[1]));ups.Insert(0,KeyEvent(k[0],0,k[1]|2u)); }
-                    if(!alive()) return userTouched?"preruseno":"vypnuto";
+                    if(!alive()) return stopped();
                     Send(downs.Concat(ups).ToArray());
                     break;
                 }
@@ -282,6 +292,7 @@ partial class Abyssa {
             System.Threading.Thread.Sleep(500);   // aplikace musí stihnout překreslit
             if(!IsIconic(lease.Window)) TakeLeaseShot(lease.Window,lease.Pid,lease.Program,client,data,null,req);
         } else data["snimek"]=lease.Token;
+        AddLock(data,lease.Window);   // otevřel klik dialog? Říct to hned, na snímku okna vidět není
         return "ok";
     }
 
@@ -480,7 +491,7 @@ partial class Abyssa {
         if(screenReturnTo==IntPtr.Zero || screenBusy || (DateTime.UtcNow-screenLastAction).TotalSeconds<5) return;
         IntPtr back=screenReturnTo;screenReturnTo=IntPtr.Zero;
         var lease=screenLease;
-        if(lease==null || GetForegroundWindow()!=lease.Window || !IsWindow(back)) return;
+        if(lease==null || GetForegroundWindow()!=lease.Window || !IsWindow(back) || !IsWindowEnabled(back)) return;
         if(UserIdleMs()<(DateTime.UtcNow-screenLastAction).TotalMilliseconds-300) return;
         ActivateWindow(back);
     }
