@@ -193,8 +193,10 @@ partial class Abyssa {
             var workerBox=BuildWorkersBox();pultWorkerBox=workerBox;
             DockPanel.SetDock(workerBox,Dock.Top);dock.Children.Add(workerBox);
             DockPanel.SetDock(pultStatus,Dock.Bottom);dock.Children.Add(pultStatus);
+            var alarm=BuildPultAlarm();DockPanel.SetDock(alarm,Dock.Top);dock.Children.Insert(dock.Children.IndexOf(head)+1,alarm);   // co teď hoří (PultAlarm.cs)
             var deck=BuildPultDeck();DockPanel.SetDock(deck,Dock.Bottom);dock.Children.Add(deck);   // hlášky + tlačítka dole (PultDeck.cs)
             var body=new StackPanel();body.Children.Add(pultQueueBox);body.Children.Add(pultEmpty);body.Children.Add(pultList);
+            pultWork=new StackPanel();   // kdo pracuje: vkládá se mezi karty v pultList (PultAlarm.cs)
             dock.Children.Add(new ScrollViewer { Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
             pult=new Window { Title=T("Abyssa · pult"),Width=480,MinWidth=340,MinHeight=260,Topmost=true,ShowInTaskbar=true,
                 WindowStyle=WindowStyle.ToolWindow,Background=PultPaper,Content=dock,WindowStartupLocation=WindowStartupLocation.Manual };
@@ -237,6 +239,8 @@ partial class Abyssa {
         QueuePlace();   // ve velínu karty mezi svitky (VelinQueue.cs)
         bool inScrolls=QueueInScrolls;
         var items=PultItems();
+        var everyone=items;
+        bool oneByOne=!File.Exists(pultAllPath) && !inScrolls;
         // Mezi svitky jsou vidět všechny: nahoře ti, kdo něco chtějí, hotové až pod nimi.
         ProjectRowFrame(new HashSet<string>(items.Where(i => i.Order!=3).Select(i => i.Key)));   // pečetě, počty a filtr projektů (Projects.cs)
         // Filtr projektu schová karty ostatních; povolení a otázky z karty (Order 0) zůstanou vždy, session bez nich stojí.
@@ -244,7 +248,7 @@ partial class Abyssa {
         QueueCount(items);
         int waiting=items.Count;
         string fresh=PultHold(ref items);
-        if(!File.Exists(pultAllPath) && !inScrolls) items=items.Take(1).ToList();
+        if(oneByOne) items=items.Take(1).ToList();
         if(inScrolls) fresh="";   // nové karty jsou vidět samy
         // Povolení se řadí do fronty jako ostatní (rozhodnutí 7. 12. 2026 večer: „mělo by se zařadit do fronty na pultu“ – dřív
         // skákalo nahoru před to, na čem pracuješ). Aby nečekalo nepozorovaně, ukáže ho řádek fronty s ❗ (PultQueueLine).
@@ -253,8 +257,10 @@ partial class Abyssa {
             else { pultQueueSignature=null;pultQueue.Text=fresh.StartsWith(" · ")?fresh.Substring(3):fresh; }
             pultQueueBox.Visibility=!inScrolls && pultQueue.Inlines.Count>0 && (items.Count==1 && waiting>1 || fresh.Length>0)?Visibility.Visible:Visibility.Collapsed;
         }
-        pultEmpty.Visibility=items.Count==0 && !inScrolls?Visibility.Visible:Visibility.Collapsed;
-        PultBackdropShow(items.Count==0);
+        PultWorkFrame(new HashSet<string>(everyone.Select(i => i.Key)),oneByOne);
+        bool nobody=items.Count==0 && workCards.Count==0;
+        pultEmpty.Visibility=nobody && !inScrolls?Visibility.Visible:Visibility.Collapsed;
+        PultBackdropShow(nobody);
         var keep=new HashSet<string>(items.Select(i => i.Key));
         foreach(string key in pultRows.Keys.ToList()) if(!keep.Contains(key)) {
             // Rozepsaný text schovat, ať se vrátí, až se řádek ukáže znovu (dřív zmizel i s řádkem).
@@ -282,11 +288,14 @@ partial class Abyssa {
             if(inScrolls) QueueHeading(order,item);   // „Čeká na tebe“ / „Hotovo“
             order.Add(row.View);
         }
+        if(!inScrolls && workCards.Count>0) order.Insert(WorkPlace(items,oneByOne),pultWork);
         // Přeskládat jen při změně pořadí (každé přestavění by vzalo fokus z rozepsané odpovědi).
         if(!pultList.Children.Cast<UIElement>().SequenceEqual(order)) {
             pultList.Children.Clear();
             foreach(var view in order) pultList.Children.Add(view);
         }
+        WorkEndFrame(items);
+        PultAlarmFrame(everyone,items,oneByOne);
         PultRefocus(focusedBox);
         PultDeckFrame();
         PultTerminalFrame(items);
@@ -372,15 +381,18 @@ partial class Abyssa {
                 FontWeight=pultKnownKeys.Contains(i.Key)?FontWeights.Normal:FontWeights.Bold });
             link.Inlines.Add(new System.Windows.Documents.Run(" "+i.Since.ToLocalTime().ToString("HH:mm")) { Foreground=PultDim,FontSize=12 });
             string key=i.Key;
-            link.Click+=delegate {
-                if(pultJump==null) pultJumpFrom=pultShownKey;
-                pultJump=key;pultShownKey=key;pultQueueSignature=null;
-                PultFrame();
-            };
+            link.Click+=delegate { PultJumpTo(key); };
             pultQueue.Inlines.Add(link);
         }
         if(others.Count>5) pultQueue.Inlines.Add(new System.Windows.Documents.Run(T(" a další")));
         pultQueue.Inlines.Add(new System.Windows.Documents.Run(T(" – klik = přepnout (rozepsané zůstane), jinak přijdou po řadě.")));
+    }
+
+    // Ukázat položku hned (klik ve frontě, „Ukázat“ v pruhu nahoře); po vyřízení se pult vrátí k té předchozí.
+    void PultJumpTo(string key) {
+        if(pultJump==null) pultJumpFrom=pultShownKey;
+        pultJump=key;pultShownKey=key;pultQueueSignature=null;
+        PultFrame();
     }
 
     // Fokus po potvrzení (uživatel 4. 12. 2026: „po Enteru by měl kurzor zůstat v poli a mělo by jít hned psát dál“).
@@ -420,6 +432,7 @@ partial class Abyssa {
         string since=item.Since.ToLocalTime().ToString("HH:mm"),briefAt=s!=null?s.BriefTime.ToLocalTime().ToString("HH:mm"):"";
         if(s!=null && s.Asleep && ask==null && !helpers) return T("ptá se · zavřená, odpověď ji otevře · {0}",(s.BriefRepeat?s.BriefAsked:s.BriefTime).ToLocalTime().ToString("d. M. HH:mm"));
         return helpers?T("pomocníci hotovi · {0}",since):perm?T("chce povolení · {0}",since):ask!=null?T("ptá se · {0}",since):health!=null?(health.Kind=="loop"?T("točí se v kruhu · od {0}",since):T("stojí? · od {0}",since)):s.State=="waiting"?T("čeká v terminálu · od {0}",since):
+            s.FailKind.Length>0 && s.State=="idle"?(s.FailKind=="rate_limit"?T("došel limit · {0}",briefAt):T("spadla · {0}",briefAt)):
             repeat?T("pořád čeká · od {0}",s.BriefAsked.ToLocalTime().ToString("HH:mm")):s.BriefKind=="question"?T("ptá se · {0}",briefAt):
             // Řádek „Stav: navazuji…“ na konci odpovědi (pravidla-claude.md, connect.py answer_status).
             s.BriefKind=="continue-new"?T("navazuje v nové session · {0}",briefAt):
@@ -451,7 +464,7 @@ partial class Abyssa {
         string since=item.Since.ToLocalTime().ToString("HH:mm"),briefAt=s!=null?s.BriefTime.ToLocalTime().ToString("HH:mm"):"";
         string label=PultItemLabel(item);
         // Povolení podle nejhoršího rizika (⚠ oranžově, jinak jako ostatní změny), ostatní podle stavu – vše z Tones.cs.
-        var labelBrush=helpers?Tone("stav-otazka"):perm?RiskTone(ask.Question,"riziko-zmena"):health!=null?Tone("riziko-nebezpeci"):repeat?PultDim:ask!=null || s.BriefKind=="question"?Tone("stav-otazka"):
+        var labelBrush=helpers?Tone("stav-otazka"):perm?RiskTone(ask.Question,"riziko-zmena"):health!=null?Tone("riziko-nebezpeci"):repeat?PultDim:ask==null && s.FailKind.Length>0 && s.State=="idle"?AlarmTone(s.FailKind=="rate_limit"?AlarmLimit:AlarmFailed):ask!=null || s.BriefKind=="question"?Tone("stav-otazka"):
             s.State=="waiting"?Tone("stav-ceka"):Tone("stav-hotovo");
         // Přehlednost (uživatel 7. 12. 2026: „je toho na pultu moc … důležité věci líp viditelné“). Vzor inbox / notifikační centrum:
         // nahoře jen kdo + výrazný štítek stavu, pod tím na co se ptá, pole pro odpověď a 2–3 hlavní tlačítka. Složka, zadání,
@@ -484,7 +497,7 @@ partial class Abyssa {
                 SessionInfo now;
                 if(!sessions.TryGetValue(key0,out now)) return;
                 Action<string,Brush> show=(text,tone) => { chipText.Text=text;if(paper) chip.Background=chip.BorderBrush=tone;else chipText.Foreground=tone; };
-                if(now.State=="working") show(T(paper?"pracuje":"pracuje · Enter zařadí do fronty"),Tone("stav-ceka"));
+                if(now.State=="working") show(T(paper?"pracuje":"pracuje · Enter zařadí do fronty"),Tone("stav-pracuje"));
                 else if(now.State=="waiting") show(T("čeká na volbu v terminálu"),Tone("stav-ceka"));
                 else show(first,firstBrush);
             };

@@ -152,6 +152,31 @@ Po jednom · čeká ještě {0}: 	One at a time · {0} more waiting:
 Ukázat teď – rozepsaný text u té, kterou máš otevřenou, zůstane schovaný a vrátí se.	Show now – the text you are typing in the open one is kept and comes back.
  a další	 and more
  – klik = přepnout (rozepsané zůstane), jinak přijdou po řadě.	 – click = switch (your draft is kept), otherwise they come in order.
+# -- pruh „co teď hoří“ a karty pracujících (PultAlarm.cs)
+Spadla: {0}	Crashed: {0}
+Točí se v kruhu: {0}	Going in circles: {0}
+Zasekla se: {0}	Stuck: {0}
+Došel limit účtu: {0}	Account limit reached: {0}
+{0} čeká {1}	{0} has been waiting {1}
+{0} čeká na tebe	{0} is waiting for you
+ptá se: {0}	asks: {0}
+chce povolení: {0}	wants permission: {0}
+volba v terminálu	a choice in the terminal
+od {0}	since {0}
+{0} min	{0} min
+{0} h	{0} h
+{0} d	{0} d
+Nic nehoří	Nothing urgent
+pracuje {0} session	{0} working
+pracují {0} session	{0} working
+Skočí na její kartu; rozepsané odpovědi zůstanou.	Jumps to its card; your drafts are kept.
++{0} další	+{0} more
++{0} dalších	+{0} more
+Rozbalí ostatní, kdo na tebe čekají, od nejvážnějšího.	Shows the others waiting for you, most serious first.
+došel limit	hit the limit
+došel limit · {0}	hit the limit · {0}
+spadla	crashed
+spadla · {0}	crashed · {0}
 # -- čekání na agenty a řetěz session (main 9. 12.)
 pracuje · čeká na agenty · {0}	working · waiting for agents · {0}
 řetěz · {0}. díl	chain · part {0}

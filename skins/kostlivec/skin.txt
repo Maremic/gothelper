@@ -43,6 +43,7 @@ barva.riziko-prikaz = #E8D8C2
 barva.stav-otazka = #E2CDA7
 barva.stav-ceka = #F3CE7C
 barva.stav-hotovo = #9BE6AC
+barva.stav-pracuje = #F3CE7C
 barva.srazka = #FF9958
 barva.srazka-text = #853610
 barva.priorita-vysoka = #FFAF80
