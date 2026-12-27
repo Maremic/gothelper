@@ -30,6 +30,8 @@ partial class Abyssa {
         button.Click+=delegate { Forms.MessageBox.Show(main,"Text","Zkouška dialogu – hláška"); };
         main.Controls.Add(button);
         main.Shown+=delegate { new Forms.Form { Text="Zkouška dialogu – paleta",Width=200,Height=120,Owner=main,ShowInTaskbar=false }.Show(); };
+        // Druhé běžné okno téhož programu, jako druhé okno prohlížeče: dialogem není, ani když je hlavní okno zamčené.
+        main.Shown+=delegate { new Forms.Form { Text="Zkouška dialogu – druhé okno",Width=200,Height=120 }.Show(); };
         Forms.Application.Run(main);
     }
     // Vedlejší proces „dialog“: jako pomocný proces prohlížeče – zamkne cizí okno a ukáže nad ním systémové „Uložit jako“ /
@@ -67,6 +69,24 @@ partial class Abyssa {
             Need(Find("Zkouška dialogu – paleta")==null,"paleta není dialog, do seznamu nepatří");
             var lease=new Dictionary<string,object>();AddLock(lease,main);
             Need(lease.Count==0,"u volného okna se o dialogu nemluví");
+
+            // Okno je zamčené, ale dialog ještě není vidět (tak to dělá prohlížeč): druhé okno se za dialog vydávat nesmí a paleta
+            // je jen odhad. AddLock má počkat a vrátit pravý dialog, který se ukáže o chvíli později.
+            bool sure;
+            EnableWindow(main,false);
+            Wait(() => Find("Zkouška dialogu – druhé okno"),"druhé okno");
+            IntPtr guess=BlockingDialog(main,out sure);
+            Need(!sure && guess!=HandleOf(Find("Zkouška dialogu – druhé okno")),"bez dialogu není nic jisté a druhé okno dialog není");
+            EnableWindow(main,true);
+            second=Process.Start(exe,"dialog "+main.ToInt64()+" \""+folder+"\" ulozit");
+            for(var clock=Stopwatch.StartNew();IsWindowEnabled(main) && clock.ElapsedMilliseconds<10000;) Thread.Sleep(1);
+            BlockingDialog(main,out sure);
+            Console.WriteLine("hned po zamčení je dialog "+(sure?"už":"ještě ne")+" vidět");
+            lease.Clear();AddLock(lease,main);
+            object early;
+            Need(((Dictionary<string,object>)lease["dialog"]).TryGetValue("titulek",out early) && (string)early==DialogTitle,"AddLock má počkat na pravý dialog, vrátil: "+early);
+            second.Kill();second.WaitForExit(3000);EnableWindow(main,true);
+            Wait(() => Find(DialogTitle)==null?"":null,"zavření prvního dialogu");
 
             foreach(string mode in new[]{"ulozit","otevrit"}) {
             second=Process.Start(exe,"dialog "+main.ToInt64()+" \""+folder+"\" "+mode);
