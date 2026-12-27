@@ -114,6 +114,32 @@ with tempfile.TemporaryDirectory() as tmp:
         check(not (root / ("brief-" + key_of(dead) + ".txt")).exists(), "karta mrtvé session zůstala")
         check(abs(kept[0].stat().st_mtime - (now - DAY)) < 2, "úklid změnil čas svitku živé session")
 
+        # 1b) quest:246: disk Windows zmizel (most nejde číst), Stop se do pultu nedostal. Po návratu se svitek opraví podle
+        # Claude Code; svitek, který mezitím zapsal novější hook, zůstane.
+        ended, newer = ident("7"), ident("8")
+        process(first, ended)
+        process(first, newer)
+        stale = scroll(ended, first, transcript(ended, "smím ceník nasadit?"), age=300, state="working")
+        fresh = scroll(newer, first, transcript(newer, "smím?"), age=-5, state="working")
+        broken = ("import builtins, errno, io, pathlib, runpy, sys\n"
+                  "real = pathlib.Path.stat\n"
+                  "def stat(self, **k):\n"
+                  "    if str(self).startswith(" + repr(str(root)) + "): raise OSError(errno.EIO, 'Input/output error')\n"
+                  "    return real(self, **k)\n"
+                  "pathlib.Path.stat = stat\n"
+                  "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
+        for session in (ended, newer):
+            done = subprocess.run([sys.executable, "-I", "-c", broken, str(connect), "hook", "Stop"], env=env, cwd=str(tmp), text=True,
+                                  input=json.dumps({"session_id": session, "hook_event_name": "Stop"}), capture_output=True, timeout=60)
+            check(done.returncode == 0, "hook při odpojeném disku spadl: " + done.stderr[-400:])
+        marks = home / ".gothelper" / "zmeskane"
+        check(sorted(p.name for p in marks.iterdir()) == sorted(map(key_of, (ended, newer))), "hook nenechal značku o zmeškané události")
+        run("obnova-sken")
+        check(stale.read_text(encoding="utf-8").startswith("idle\n"), "session skončená při výpadku dál „pracuje“")
+        check("smím ceník nasadit?" in (root / ("brief-" + key_of(ended) + ".txt")).read_text(encoding="utf-8"), "chybí otázka z výpadku")
+        check(fresh.read_text(encoding="utf-8").startswith("working\n"), "oprava přepsala novější svitek")
+        check(not any(marks.iterdir()), "značky po opravě zůstaly")
+
         # 2) Chybějící svitek živé session se doplní: název, zadání, otázka a čas poslední činnosti. Jiné procesy ne.
         lost_first, lost_second, closed = ident("e"), ident("f"), ident("1")
         worker, spare, quiet, printed, gone = ident("2"), ident("3"), ident("4"), ident("5"), ident("6")
