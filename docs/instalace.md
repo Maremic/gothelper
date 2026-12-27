@@ -86,6 +86,10 @@ a když něco nesedí, zapíše quest. Vypíná se souborem `%LOCALAPPDATA%\Goth
 `python3 ~/.gothelper/connect.py doctor`.
 Naposledy ověřeno s Claude Code 2.1.337 (7. 12. 2026).
 
+Kontrola tvrzení: `python3 ~/.gothelper/connect.py tvrzeni` projde přepisy za 7 dní (nebo `tvrzeni 30`, `tvrzeni <ID session>`)
+a vypíše, kde Claude napsal „testy prošly“ nebo „upravil jsem X“ a přepis to vyvrací nebo po tom nemá stopu. Jen čte, bez tokenů.
+Raději něco přehlédne, než aby křivě obvinila: prázdný výpis není důkaz, že testy běžely.
+
 ## Vývoj
 - `windows/` je zdroják v C# (WPF). Sestavíš ho dvojklikem na `windows\Spustit.cmd`, které použije překladač zabudovaný
   ve Windows. Nový soubor `.cs` přidej do `Spustit.cmd`.
