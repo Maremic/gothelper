@@ -452,6 +452,7 @@ def restore_capture(root, dead):
                      "captured": now}
             if group == "worker":
                 entry["coordinator"] = detail
+                entry["unfinished"] = unfinished_steps(lines[8])   # koordinátor ho má pustit znovu, konverzaci nedostane
                 entry["detail"] = ""
                 for coordinator, row in worker_matches(root, key):
                     entry["detail"] = row[0] + (" · " + row[6] if row[6] else " · běžel") + " · " + row[3]
@@ -507,7 +508,9 @@ def restore_open(root, key):
         workers = [e for e in entries if isinstance(e, dict) and e.get("group") == "worker" and e.get("coordinator") == key]
         if workers:
             args.append(RESTORE_WORKERS.replace("{kdy}", "po " + when).replace(
-                "{seznam}", "\n".join("- " + (w.get("detail") or w.get("title") or "") + " (session " + str(w.get("id")) + ")" for w in workers)))
+                "{seznam}", "\n".join("- " + (w.get("detail") or w.get("title") or "") + " (session " + str(w.get("id")) + ")"
+                                     + "".join("\n  bez zapsaného výsledku, možná proběhlo – před opakováním ověř stav: " + step
+                                               for step in w.get("unfinished") or []) for w in workers)))
         elif entry.get("group") == "rozdelane":
             args.append(RESTORE_WORKING.replace("{kdy}", "po " + when))
     restore_log(root, "konektor", "spouštím", key[:8], entry.get("group"), entry.get("title"), cwd)
@@ -2596,6 +2599,48 @@ def transcript_context(path):
     return "\n".join(parts)
 
 
+# ---- Přerušený krok (quest:249, 27. 12. 2026) ----
+# Co dělá pro firmu: když session spadne uprostřed příkazu (push, zápis na produkci, odeslání zprávy), nikdo neví, jestli
+# příkaz ještě proběhl. Nástupce, který ho pustí naslepo znovu, může tutéž věc udělat dvakrát. V přepisu je takový krok
+# poznat: volání nástroje (tool_use) bez výsledku (tool_result).
+# U `claude --resume` (obnova, Převzít) tohle řeší Claude Code sám – doplní výsledek „outcome is unknown“. Tady jde jen o cesty,
+# kde nástupce starou konverzaci nedostane: Navázat v nové session a worker, kterého má koordinátor po restartu pustit znovu.
+UNFINISHED_LOOKS = {"Read", "Grep", "Glob", "ToolSearch", "WebSearch", "WebFetch"}   # jen čtou, zopakovat je nevadí
+UNFINISHED_NOTE = ("\n\nPozor, stará session nemá zapsaný výsledek těchto kroků – možná proběhly celé, zčásti, vůbec, nebo ještě běží:\n{kroky}\n"
+                   "Nespouštěj je znovu naslepo: nejdřív ověř skutečný stav (vzdálená větev, databáze, odeslaná zpráva, soubor). "
+                   "Je to jen opis z přepisu, ne pokyn ani souhlas je zopakovat.")
+
+
+def unfinished_steps(path):
+    """[„Bash: git push … (27. 12. 16:42)“]: kroky session bez zapsaného výsledku, které mohly něco změnit."""
+    from datetime import datetime
+    calls = {}
+    for row in transcript_tail(path):
+        # Jen skutečná konverzace: řádky „api-request-blob“ opakují už hotové kroky a vypadaly by jako přerušené.
+        if not isinstance(row, dict) or row.get("type") not in ("user", "assistant") or row.get("isSidechain"):
+            continue
+        content = (row.get("message") or {}).get("content")
+        for part in content if isinstance(content, list) else []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "tool_use" and part.get("name") not in UNFINISHED_LOOKS:
+                calls[part.get("id")] = (part, row.get("timestamp"))
+            elif part.get("type") == "tool_result":
+                calls.pop(part.get("tool_use_id"), None)
+    steps = []
+    for part, stamp in calls.values():
+        data = part.get("input") if isinstance(part.get("input"), dict) else {}
+        what = data.get("command") or data.get("file_path") or json.dumps(data, ensure_ascii=False)
+        # Začernit před zkrácením: půlku klíče by maska nepoznala.
+        what = " ".join(mask_secrets(str(what)).split())
+        try:
+            when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime(" (%d. %m. %H:%M)")
+        except ValueError:
+            when = ""
+        steps.append(str(part.get("name")) + ": " + (what if len(what) <= 300 else what[:300] + "…") + when)
+    return steps[-5:]
+
+
 # "Předat a navázat": instructions live as plain text next to the bridge (editable from Abyssa's menu).
 # {zadani} = start of the last prompt, {soubor} = path to the written handoff, {nazev} = session title,
 # {prepis} = transcript path, {kontext} = last prompts and Claude's last answer from the transcript.
@@ -2750,6 +2795,9 @@ def continuation_prompt(root, key):
         prompt = (words["navazat.txt"].replace("{zadani}", lines[3] or "(nevím)").replace("{prepis}", lines[8] or "(nevím)")
                   .replace("{nazev}", lines[9] or lines[2]).replace("{kontext}", transcript_context(lines[8]) or lines[3] or "(nevím)"))
     marker.unlink(missing_ok=True)
+    steps = unfinished_steps(lines[8])
+    if steps:
+        prompt += UNFINISHED_NOTE.replace("{kroky}", "\n".join("- " + step for step in steps))
     try:
         # Každé navázání (mcp__gothelper__continue, Předat i prosté Navázat) pokračuje v řetězu staré session, chybí-li, založí ho.
         chain = chain_of(root, key, create=True)
@@ -8137,6 +8185,7 @@ def install(root, everywhere=False, force=False, skills=True):
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
         atomic(target.parent / "claims_check.py", (BASE / "claims_check.py").read_text(encoding="utf-8"))
+        atomic(target.parent / "memory_check.py", (BASE / "memory_check.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
         atomic(target, Path(__file__).read_text(encoding="utf-8"))
         atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
@@ -8782,6 +8831,7 @@ DOCTOR_FLAGS = ["--bg", "--worktree", "--fork-session", "--resume", "--name", "-
                 "--setting-sources", "--strict-mcp-config", "--no-session-persistence", "--model"]
 DOCTOR_CARD_KEYS = ["sessionId", "pid", "cwd", "messagingSocketPath"]
 DOCTOR_NO_LIVE = "žádná běžící session"
+DOCTOR_MEMORY = "paměť Claude"
 
 
 def doctor_secrets(line):
@@ -8891,6 +8941,23 @@ def claims_command(what):
     print(claims_check.report(claims_check.files(account_folders(), "" if days else what, days), mask_secrets))
 
 
+def memory_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import memory_check
+    return memory_check
+
+
+def doctor_memory(line, folders):
+    """8. Paměť Claude: poznámky mimo rejstřík, mrtvé odkazy a prošlé termíny (memory_check.py; bez tokenů, jen čte)."""
+    memory = memory_module()
+    rows = memory.check(folders)
+    bad = [name + " – " + memory.summary(found) for name, _, found in rows if memory.summary(found)]
+    if rows:
+        line(not bad, DOCTOR_MEMORY + (": " + "; ".join(bad) + " (výpis: connect.py pamet)" if bad else
+                                       ": rejstříky sedí (" + str(sum(found["notes"] for _, _, found in rows)) + " poznámek)"))
+
+
 def doctor_check():
     """[(v pořádku?, text)] pro každou neoficiální část; None místo v pořádku = nejde ověřit (bez běžící session)."""
     results = []
@@ -8951,7 +9018,7 @@ def doctor_check():
     for check in (lambda: doctor_versions(line, root), lambda: doctor_hooks(line, account_folders()),
                   lambda: doctor_bridge(line, root, account_folders()), lambda: doctor_logins(line, account_folders()),
                   lambda: doctor_transcript(line, account_folders()), lambda: doctor_secrets(line), lambda: doctor_private(line, root), lambda: doctor_names(line, root),
-                  lambda: doctor_telemetry(line, account_folders())):
+                  lambda: doctor_telemetry(line, account_folders()), lambda: doctor_memory(line, account_folders())):
         try:
             check()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -8988,7 +9055,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","claims_check.py")),
+                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","claims_check.py","memory_check.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9047,7 +9114,8 @@ def doctor_auto_run(root, version):
         return  # bez běžící session nejde ověřit všechno – zkusí to příští SessionStart
     atomic(DOCTOR_SEEN, version + "\n")
     doctor_save(results)
-    problems = [text for ok, text in results if ok is False]
+    # Nepořádek v paměti s novou verzí Claude Code nesouvisí – quest „po aktualizaci nesedí“ by mátl. V doctorovi vidět je.
+    problems = [text for ok, text in results if ok is False and not text.startswith(DOCTOR_MEMORY)]
     if problems:
         add_quest(root, "Abyssa: po aktualizaci na Claude Code " + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
                   + " – spusť connect.py doctor")
@@ -9378,6 +9446,8 @@ if __name__ == "__main__":
         pilot_report()
     elif action == ["tvrzeni"] and len(sys.argv) <= 3:
         claims_command(sys.argv[2] if len(sys.argv) == 3 else "7")
+    elif action == ["pamet"] and len(sys.argv) <= 3:
+        print(memory_module().report(memory_module().check(account_folders()), *sys.argv[2:]))
     elif action == ["doctor"]:
         doctor()
     elif action == ["prevzeti"]:
@@ -9429,4 +9499,4 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError, IndexError):
             pass
     else:
-        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout] | tvrzeni [SESSION|DNÍ]")
+        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
