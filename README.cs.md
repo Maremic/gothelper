@@ -8,7 +8,7 @@
 
 **Na ploše ti straší. Ať to aspoň pracuje.**
 
-Gotická společnice na ploše a velín pro Claude Code ve Windows. Výchozí postava Abyssa je součástí oficiálního sestavení.
+Koordinátor souběžných session Claude Code ve Windows v podobě gotické společnice na ploše. Výchozí postava Abyssa je součástí oficiálního sestavení.
 
 </div>
 
@@ -16,14 +16,30 @@ Gotická společnice na ploše a velín pro Claude Code ve Windows. Výchozí po
 
 Gothelper dá na plochu Windows animovanou pomocnici a jedno místo, odkud sleduješ a řídíš své session Claude Code. **Gothelper** je název produktu, **Abyssa** jeho výchozí postava (skin) v oficiálním sestavení. Další postavy s vlastními jmény a technický režim bez postavy jsou skiny (viz [Volné a oficiální sestavení](#volné-a-oficiální-sestavení)). Některé soubory nesou jméno výchozí postavy (`Abyssa.exe`); nástroje MCP patří serveru `gothelper` (`mcp__gothelper__ask`, `mcp__gothelper__quest_add`, …). Samotná společnice na ploše žádný AI model nepotřebuje; volitelný konektor z ní udělá pracovní prostředí pro vývojáře.
 
+## Koordinace session
+
+Pustit pět session Claude Code je snadné. Potíže přijdou potom: dvě opravují tutéž chybu, jedna hodinu čeká na „ano“, další dojde kontext a restart shodí všechny. Gothelper se stará o to, co se děje *mezi* nimi.
+
+- **Session o sobě vědí.** Když session založí větev, commitne nebo otevře pull request s číslem úkolu, úkol si zabere. Další session, která po něm sáhne, se dozví, kdo ho má. Claude dostane upozornění i před úpravou souboru, který právě mění jiná živá session v jiné worktree. Zabrání nic neblokuje a po čase vyprší.
+- **Workeři s návaznostmi.** `/koordinator` rozdělí úkol, ukáže ti plán a po tvém „ano“ pustí každou část jako session na pozadí ve vlastní git worktree. Část může počkat, až jiná doběhne, až se zkontroluje její commit, nebo až se několik ověřených commitů složí do nové worktree. Při konfliktu se další worker nespustí.
+- **„Hotovo“ je tvrzení, ne důkaz.** Worker může odevzdat výsledek s commitem, příkazem testů a jejich výsledkem. Koordinátor ho zkontroluje, než naváže další práce.
+- **Práce přežije konec kontextu.** Session zapíše předávku a nová pokračuje. Celý řetěz sdílí složku s cílem, rozhodnutími a zbývajícími kroky.
+- **Práce přežije restart.** Po pádu nebo restartu počítače Gothelper nabídne znovu otevřít session, které běžely.
+- **Rozhoduješ ty, na jednom místě.** Otázky a žádosti o povolení ze všech session chodí jako karty. Každá odpověď končí řádkem se stavem, takže pult ví, kdo je hotový, kdo pokračuje a kdo tě potřebuje.
+- **Limity na očích.** Týdenní tempo proti limitu tarifu, volitelný úsporný režim a návrh modelu pro každého workera.
+
+Jsou to hooky, místní server MCP a obyčejné soubory vedle tvého Claude Code; žádná naše hostovaná služba mezi tím není. Podrobnosti ke koordinaci: [connector/README.md](connector/README.md).
+
 ## Co dělá
 
 - **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)).
-- **Koordinace více session:** workeři na pozadí v samostatných git worktree, navázání práce v nové session, fronta hotových výsledků ke kontrole, více účtů Claude, hlídání limitů a převzetí session na jiném tvém účtu po vyčerpání limitu.
+- **Koordinace:** vše [výše](#koordinace-session), k tomu zprávy mezi session, více účtů Claude a pokračování session na jiném tvém účtu.
+- **Kontrola práce:** fronta hotových výsledků a náhled (jen pro čtení), co session v repozitáři od začátku změnila.
 - **Průvodce nastavením:** najde Claude Code ve Windows, WSL i Dockeru, dá ti instalační příkaz a potvrdí, že spojení funguje.
 - **Komunikace:** nové zprávy ze Slacku a pošta z Gmailu nebo jakékoli schránky IMAP v jednom okně; Claude navrhne odpověď, nic neodejde bez tvého potvrzení ([docs/komunikace.md](docs/komunikace.md)).
 - **Pult v mobilu:** volitelná webová stránka přes tvoji síť Tailscale, ve výchozím stavu vypnutá ([docs/webovy-pult.md](docs/webovy-pult.md)).
-- **Hlídač příkazů:** přehled a rušení pravidel „Vždy povolit“, odhalení zaseknutých session a opakovaných chyb.
+- **Hlídač příkazů:** přehled a rušení pravidel „Vždy povolit“, výběr příkazů, na které se má vždy ptát, odhalení zaseknutých session a opakovaných chyb. S nainstalovaným [gitleaks](https://github.com/gitleaks/gitleaks) se commit nebo push od Clauda, ve kterém je tajemství, zastaví a zeptá se tě.
+- **Mirror:** volitelné porovnání místní webové stránky před změnou a po ní: Claude ji zaznamená, provede úpravu a přehraje stejné kroky (potřebuje Playwright; [connector/README.md](connector/README.md)).
 - **Strážní věž:** seskupené chyby z logů Laravelu, místních nebo přes SSH, bez spotřeby AI kreditů.
 - **Pomocníci na ploše:** questy a připomínky v obyčejném Markdownu, snímky oken a výřezů po tvém souhlasu, rozložení oken, úklid plochy s možností vrácení, soustředění.
 - **Ovládání plochy Claudem:** volitelné, ve výchozím stavu vypnuté; čtení oken, klikání a psaní s nouzovou zkratkou.
