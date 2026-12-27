@@ -364,7 +364,11 @@ partial class Abyssa {
 
     // PrintWindow s „celým obsahem“ nakreslí i okna s DirectComposition (WinUI, WebView2, Chrome) bez toho, co leží přes ně.
     // Některá okna ale vrátí prázdný (jednobarevný) obrázek – pak, je-li okno vpředu a nic ho nezakrývá, kopie z obrazovky.
+    // Prázdnotu nejdřív odhadne rychlá mřížka bodů (Uniform). Okno s pár řádky textu na bílé se do ní ale nemusí trefit, a dokud
+    // rozhodovala sama, Abyssa ho na pozadí odmítla vyfotit (quest:251, 27. 12. 2026). Proto má poslední slovo HasContent:
+    // projde celý vnitřek okna, a najde-li v něm cokoli nakresleného, obrázek z PrintWindow platí.
     static System.Drawing.Bitmap CaptureWindow(IntPtr h,Bounds frame) {
+        System.Drawing.Bitmap sparse=null;
         Bounds rect;
         if(!GetWindowRect(h,out rect)) return null;
         int w=rect.Right-rect.Left,hgt=rect.Bottom-rect.Top;
@@ -377,12 +381,13 @@ partial class Abyssa {
                 if(ok) {
                     var part=whole.Clone(crop,whole.PixelFormat);
                     if(!Uniform(part)) return part;
-                    part.Dispose();
+                    if(HasContent(part,InsideOf(h,frame))) sparse=part; else part.Dispose();
                 }
             }
         }
         int fw=frame.Right-frame.Left,fh=frame.Bottom-frame.Top;
-        if(GetForegroundWindow()!=h || !PointOnWindow(frame.Left+fw/2,frame.Top+fh/2,h)) return null;
+        if(GetForegroundWindow()!=h || !PointOnWindow(frame.Left+fw/2,frame.Top+fh/2,h)) return sparse;
+        if(sparse!=null) sparse.Dispose();
         var shot=new System.Drawing.Bitmap(fw,fh);
         using(var g=System.Drawing.Graphics.FromImage(shot)) g.CopyFromScreen(frame.Left,frame.Top,0,0,new System.Drawing.Size(fw,fh));
         return shot;
@@ -392,6 +397,30 @@ partial class Abyssa {
         for(int i=1;i<10;i++) for(int j=1;j<10;j++)
             if(b.GetPixel(b.Width*i/10,b.Height*j/10)!=first) return false;
         return true;
+    }
+
+    // Vnitřek okna (bez titulku a rámečku) v souřadnicích snímku: titulek je nakreslený i u okna, jehož obsah chybí.
+    static System.Drawing.Rectangle InsideOf(IntPtr h,Bounds frame) {
+        Bounds client;
+        var corner=new CursorPoint();
+        if(!GetClientRect(h,out client) || !ClientToScreen(h,ref corner)) return System.Drawing.Rectangle.Empty;
+        return new System.Drawing.Rectangle(corner.X-frame.Left,corner.Y-frame.Top,client.Right-client.Left,client.Bottom-client.Top);
+    }
+    // Je v oblasti aspoň jeden bod jiné barvy než její levý horní roh? Průhlednost se nepočítá (PrintWindow ji nechává náhodnou).
+    static bool HasContent(System.Drawing.Bitmap b,System.Drawing.Rectangle area) {
+        area.Intersect(new System.Drawing.Rectangle(0,0,b.Width,b.Height));
+        if(area.Width<1 || area.Height<1) return false;
+        var bits=b.LockBits(area,System.Drawing.Imaging.ImageLockMode.ReadOnly,System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        try {
+            var row=new int[area.Width];
+            int first=0;
+            for(int y=0;y<area.Height;y++) {
+                Marshal.Copy(new IntPtr(bits.Scan0.ToInt64()+(long)y*bits.Stride),row,0,row.Length);
+                if(y==0) first=row[0]&0xFFFFFF;
+                foreach(int color in row) if((color&0xFFFFFF)!=first) return true;
+            }
+            return false;
+        } finally { b.UnlockBits(bits); }
     }
 
     void CleanAutoShots() {
@@ -458,6 +487,8 @@ partial class Abyssa {
     [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out CursorPoint p);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(CursorPoint p);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h,out Bounds r);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h,ref CursorPoint p);
     static Input MouseEvent(uint flags,int data) {
         var i=new Input { Type=0 };i.U.Mouse=new MouseInputSize { Flags=flags,Data=unchecked((uint)data) };return i;
     }
