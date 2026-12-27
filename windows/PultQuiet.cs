@@ -35,6 +35,18 @@ partial class Abyssa {
         SentToast("sending",T("Odesílám do „{0}“…",name),SentPreview(text));
         RunConnector("send "+id,delegate(List<string> lines,string error) {
             string answer=lines!=null && lines.Count>0?lines[0]:"error\t"+(error??T("konektor neodpověděl"));
+            if(answer=="obnovit") {
+                // Uspaná session (SessionClose.cs): konektor si odpověď uložil, `connect.py obnovit` ji předá jako první zprávu.
+                // Otevírá se na účtu, na kterém běžela. Start Clauda s dlouhou konverzací trvá, proto čekat až minutu a půl.
+                OpenClaude(s.Distro,s.Cwd,name,null,restore:key,account:s.Account);
+                ConfirmDelivery(key,stampBefore,sentNote??T("Znovu otevřeno a doručeno do „{0}“",name),text,360);
+                return;
+            }
+            if(answer!="ok" && s.Asleep) {   // terminál nemá, zkoušet ho nemá smysl
+                if(row.Input!=null && row.Input.Text.Length==0) row.Input.Text=text;
+                PultSay(T("Odpověď se nedoručila: {0}",answer.Replace("error\t","")));SentToast("fail",T("⚠ Odpověď se nedoručila"),answer.Replace("error\t",""));
+                return;
+            }
             if(answer!="ok") {
                 // Schránka nejde (starší Claude Code, starý konektor): text vrátit do pole a zkusit to postaru přes terminál.
                 if(row.Input!=null && row.Input.Text.Length==0) row.Input.Text=text;

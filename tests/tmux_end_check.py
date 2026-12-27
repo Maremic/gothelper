@@ -19,6 +19,7 @@ if not CSC.exists() or not shutil.which("tmux") or not distro:
 SERVER = "abyssa-zk%d" % os.getpid()
 FAKE = r'''import os,sys,tty
 tty.setraw(0);line="";cc=0
+DIALOG="  Background work is running\r\n  The following will stop when you exit:\r\n  1. Exit and stop tasks\r\n  enter to confirm"
 sys.stdout.write("\x1b[2J\x1b[H"+(sys.argv[2].encode().decode("unicode_escape").encode("latin-1").decode() if len(sys.argv)>2 else ""));sys.stdout.flush()
 log=open(sys.argv[1],"a",buffering=1);log.write("ready\n")
 while True:
@@ -30,7 +31,9 @@ while True:
         if cc==2: log.write("ctrl-c\n");break
     elif c=="\r":
         log.write("enter:"+line+"\n")
-        if line=="/exit": break
+        if line=="/exit":
+            if len(sys.argv)<=3: break
+            sys.stdout.write("\x1b[2J\x1b[H"+DIALOG);sys.stdout.flush()   # Claude Code 2.1: běží práce na pozadí
         line=""
     else: line+=c
 '''
@@ -52,10 +55,10 @@ try:
     exe.chmod(0o755)
     (temp / "fake.py").write_text(FAKE)
 
-    def case(name, state, want, log_want, before=(), screen="", watched=False):
+    def case(name, state, want, log_want, before=(), screen="", watched=False, busy=False):
         log = temp / (name + ".log")
         pane = tmux("-f", "/dev/null", "new-session", "-d", "-P", "-F", "#{pane_id}", "-s", name,
-                    "exec -a claude python3 %s %s '%s'" % (temp / "fake.py", log, screen) if name != "shell" else "sleep 30")
+                    "exec -a claude python3 %s %s '%s'%s" % (temp / "fake.py", log, screen, " prace" if busy else "") if name != "shell" else "sleep 30")
         for _ in range(50):
             if name == "shell" or log.exists() and "ready" in log.read_text():
                 break
@@ -90,7 +93,12 @@ try:
     case("s-nabidka", "sama", 0, ["enter:/exit"], screen=old + prompt + r"\x1b[2mzkus tohle\x1b[0m")
     case("s-rozepsana", "sama", 5, [], screen=old + prompt + r"\x1b[39mrozepsany text")
     case("s-jina-obrazovka", "sama", 5, [], screen=old)
-    case("s-divas-se", "sama", 5, [], screen=old + prompt, watched=True)
+    # Práce na pozadí (quest:244): dialog po /exit se zavře klávesou Esc; stejně tak dialog, který tam visí z dřívějška.
+    case("s-pozadi", "sama", 6, ["enter:/exit", "esc"], screen=old + prompt, busy=True)
+    case("s-visi-dialog", "sama", 6, ["esc"], screen=old + r"  Background work is running\r\n  1. Exit and stop tasks")
+    case("s-jen-text", "sama", 0, ["enter:/exit"], screen=old + r"  Background work is running\r\n" + prompt)   # slova v rozhovoru
+    case("s-povoleni", "sama", 5, [], screen=old + r"  Do you want to proceed?\r\n  esc to cancel")   # cizí dialog: ani Esc
+    case("s-divas-se", "sama", 7, [], screen=old + prompt, watched=True)
     case("shell", "idle", 3, [])               # v panelu není claude: nic se nenapíše
     print("ok")
 finally:

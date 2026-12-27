@@ -27,6 +27,9 @@ partial class Abyssa {
         public string Key,State,Activity,Folder,Prompt,Cwd,Distro,Handoff,HandoffNote,Title,Place,Account="",TmuxPane=""; // Place = „pracovní adresář|větev“ (hlídač srážek)
         // TmuxPane = panel tmuxu Abyssy (%12), běží-li session ve vestavěném terminálu (connect.py own_tmux_pane, VelinDesk.cs)
         public bool Handed;
+        // Uspaná (spi-<klíč>.txt): Claude neběží, zavřela ho Abyssa, protože session dlouho čekala na odpověď. Otázka je dál v pultu
+        // a odpověď ji znovu otevře (SessionClose.cs, PultQuiet.cs).
+        public bool Asleep;
         public long PromptStamp;
         public int Children;
         public int Context=-1; // % kontextu session ze statusline (context-<key>.txt), -1 = zatím nevíme
@@ -101,7 +104,8 @@ partial class Abyssa {
         // bereme jako doběhlou session: jinak nebyla na pultu ani jako hotová, ani jako čekající, a neměla Ukončit.
         string state=line(0);
         info.State=state=="working" || state=="waiting"?state:"idle";info.Activity=line(1);info.Folder=line(2);info.Prompt=line(3);info.Changed=stamp;
-        info.Cwd=line(5);info.Distro=line(7);info.Transcript=line(8);info.SessionId=line(6);info.Title=line(9);info.Place=line(10);info.Account=line(11);info.TmuxPane=line(12);
+        info.Cwd=line(5);info.Distro=line(7);info.Transcript=line(8);info.SessionId=line(6);info.Title=line(9);info.Place=line(10);info.Account=line(11);
+        info.Asleep=Asleep(file);info.TmuxPane=info.Asleep?"":line(12);   // panel uspané už neexistuje a jeho číslo může dostat jiná
         string[] loop=ReadMarker("loop-"+key+".txt");int loops;
         info.LoopKind=loop.Length>0?loop[0].Trim():"";info.LoopCount=loop.Length>1 && int.TryParse(loop[1].Trim(),out loops)?loops:0;
         info.LoopLabel=loop.Length>2?loop[2].Trim():"";info.LoopError=loop.Length>3?loop[3].Trim():"";
@@ -674,7 +678,7 @@ partial class Abyssa {
         // „nejde session uzavírat ze svitku“). Uklidit zůstává jen tam, kde session nejde ukončit (neznámé okno).
         if(CanEnd(s) && !busy) add("ukoncit",T("Ukončit"),T("Ukončí session (rozhovor zůstane v /resume). Když ještě pracuje, nejdřív ji přeruší. Druhé klepnutí do 4 s potvrdí."),
             true,false,delegate { EndSession(key,new PultRow()); });
-        else if(s.State!="working" && !busy) add("uklidit",T("Uklidit svitek"),T("Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě."),
+        else if(s.State!="working" && !busy) add("uklidit",T("Uklidit svitek"),s.Asleep?T("Otázka zmizí z pultu. Rozhovor zůstane v /resume."):T("Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě."),
             false,false,delegate { ForgetSession(key); });
         // New task in the same window: just /clear (the user 3. 12.), the old conversation stays in /resume.
         if(s.State=="idle" && !busy && sessionHosts.ContainsKey(key))
@@ -706,8 +710,13 @@ partial class Abyssa {
         return row.Children.Count>0?row:null;
     }
     void ForgetSession(string key) {
-        foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat(new[]{"session-","handoff-","handed-"}.Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
+        // Uspanou otázku uklízíš ty: zmizí i s kartami, které by jinak smazal konec session (connect.py drop_leftovers).
+        bool sleeping=File.Exists(Path.Combine(bridgeDir,"spi-"+key+".txt"));
+        foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat((sleeping?new[]{"session-","handoff-","handed-","brief-","context-","collide-",
+            "loop-","unsaved-","continue-","retez-","vzbudit-","spi-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
             try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        // Jinak by konektor svitek běžící session za chvíli doplnil sám (connect.py restore_live_scrolls); značka zmizí s její další zprávou.
+        if(!sleeping) try { File.WriteAllText(Path.Combine(bridgeDir,"gone-"+key+".txt"),"gone"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         sessions.Remove(key);sessionHosts.Remove(key);sessionPromptSeen.Remove(key);handoffWaiting.Remove(key);handoffRequested.Remove(key);
         reelSignature="";reelForce=true;nextReelCheck=0;
     }

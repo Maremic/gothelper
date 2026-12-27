@@ -23,8 +23,11 @@ using Forms=System.Windows.Forms;
 // název, složka, důvod, jak vrátit).
 // Výjimka (rozhodnutí 15. 12. 2026): session, která jen předala práci nové session (Stav: navazuji v nové session), zavře Abyssa
 // sama i v režimu navrhnout – řádek „navazane = provadet“ (výchozí), klid „navazane_klid_min“ (2 min). Viz connect.py.
+// Čekající na odpověď (quest:244, 27. 12. 2026): po cekajici_h hodinách klidu ji v režimu provadet zavře taky, ale „uspí“ – těsně před
+// /exit zapíše spi-<klíč>.txt, konektor pak svitek i otázku v mostu nechá a odpověď z pultu ji znovu otevře (PultQuiet.cs).
+// Nepovedené zavření téže session zkouší nejvýš CloseTriesMax×, pak to jednou ohlásí a dá pokoj, dokud se v session něco nezmění.
 partial class Abyssa {
-    class CloseItem { public string Key,Verdict,Reason,Title,Cwd,Id; public int Quiet; public bool HandedOnly; }
+    class CloseItem { public string Key,Verdict,Reason,Title,Cwd,Id; public int Quiet; public bool HandedOnly,Sleep; }
     List<CloseItem> closeItems=new List<CloseItem>();
     readonly Dictionary<string,string> closeSettings=new Dictionary<string,string>();
     readonly HashSet<string> closeNudged=new HashSet<string>();
@@ -112,7 +115,7 @@ partial class Abyssa {
             }
             int quiet;
             if(f.Length<7 || !SafeArg(f[0],"^[0-9a-f]{1,64}$") || !int.TryParse(f[2],out quiet)) continue;
-            items.Add(new CloseItem { Key=f[0],Verdict=f[1],Quiet=quiet,Reason=f[3],Title=f[4],Cwd=f[5],Id=f[6],HandedOnly=f.Length>7 && f[7]=="ano" });
+            items.Add(new CloseItem { Key=f[0],Verdict=f[1],Quiet=quiet,Reason=f[3],Title=f[4],Cwd=f[5],Id=f[6],HandedOnly=f.Length>7 && f[7]=="ano",Sleep=f.Length>8 && f[8]=="ano" });
         }
         closeItems=items;
     }
@@ -120,6 +123,8 @@ partial class Abyssa {
     // Jde zavřít teď: session pořád běží, je v klidu a Abyssa zná její okno (bez okna nemá kam napsat /exit).
     bool CloseReady(CloseItem c) {
         SessionInfo s;
+        // Uspat jde jen ve vestavěném terminálu a jen když pult umí odpovědět bez okna (jinak by se k ní odpověď nedostala).
+        if(c.Sleep) return sessions.TryGetValue(c.Key,out s) && s.State=="idle" && EndableInTmux(s) && QuietSendOn;
         return sessions.TryGetValue(c.Key,out s) && s.State=="idle" && (sessionHosts.ContainsKey(c.Key) || EndableInTmux(s));
     }
     // Smí ji Abyssa zavřít sama, bez kliknutí? Session ve vestavěném terminálu ano (quest:239, 26. 12. 2026): /exit jde rovnou do
@@ -134,6 +139,42 @@ partial class Abyssa {
     bool CloseWatched(CloseItem c) { return c.Key==deskKey || c.Key==SessionOfWindow(GetForegroundWindow()); }
     CloseItem[] CloseOffers() { return closeItems.Where(c => c.Verdict!="nechat" && sessions.ContainsKey(c.Key)).ToArray(); }
     string CloseSignature() { return string.Join(",",CloseOffers().Select(c => c.Key.Substring(0,Math.Min(6,c.Key.Length))+c.Verdict)); }
+
+    // ---- Kolikrát to zkoušet ----
+    const int CloseTriesMax=3;
+    internal class CloseTry { public DateTime Changed;public int Count; }
+    readonly Dictionary<string,CloseTry> closeTries=new Dictionary<string,CloseTry>();
+    // Další nepovedený pokus: true = tohle byl poslední, teď to ohlásit. Počítá se od poslední změny session (nová zpráva = znovu od nuly).
+    internal static bool CloseTryFailed(Dictionary<string,CloseTry> tries,string key,DateTime changed) {
+        CloseTry t;
+        if(!tries.TryGetValue(key,out t) || t.Changed!=changed) tries[key]=t=new CloseTry { Changed=changed };
+        return ++t.Count==CloseTriesMax;
+    }
+    internal static bool CloseTriesSpent(Dictionary<string,CloseTry> tries,string key,DateTime changed) {
+        CloseTry t;
+        return tries.TryGetValue(key,out t) && t.Changed==changed && t.Count>=CloseTriesMax;
+    }
+    bool CloseGivenUp(SessionInfo s) { return CloseTriesSpent(closeTries,s.Key,s.Changed); }
+    static string CloseWhy(int code) {
+        return code==0?"mezitím ožila nebo nešla zapsat značka":code==5?"je v ní rozepsaný text nebo jiná obrazovka":code==6?"běží v ní práce na pozadí (třeba karta s otázkou), Claude se před koncem ptá, co s ní":
+            code==7?"máš ji otevřenou v terminálu":code==3?"v terminálu už Claude neběží":"Claude po /exit neskončil";
+    }
+    void CloseFailed(SessionInfo s,CloseItem c,string who,int code) {   // code = endCode, 0 = k /exit vůbec nedošlo
+        string why=CloseWhy(code);
+        // Otevřenou v terminálu nepočítat: není to závada, jen se na ni díváš. Zapsat to stačí jednou.
+        if(code==7) { if(closeWatchedLogged.Add(s.Key)) CloseLog(who,"nezavřeno – "+why+"; zkusím to, až ji zavřeš",c);return; }
+        bool last=CloseTryFailed(closeTries,s.Key,s.Changed);
+        CloseLog(who,"nezavřeno – "+why+(last?"; "+CloseTriesMax+". pokus, dál to nezkouším, dokud se v ní něco nezmění":""),c);
+        if(last) SayLong(T("Session „{0}“ se mi nedaří zavřít: {1}. Už to nezkouším, zavři ji prosím sám.",SessionName(s),why));
+    }
+    readonly HashSet<string> closeWatchedLogged=new HashSet<string>();
+
+    // ---- Uspat ----
+    string SleepMark(string key) { return Path.Combine(bridgeDir,"spi-"+key+".txt"); }
+    bool MarkSleep(string key,bool on) {
+        try { if(on) File.WriteAllText(SleepMark(key),"uspana");else File.Delete(SleepMark(key));return true; }
+        catch(IOException) { return false; } catch(UnauthorizedAccessException) { return false; }
+    }
 
     void CloseNudge() {
         // Navázané, které zavře sama (hned, nebo až chvíli nebudeš u počítače), nehlásit – není co klikat.
@@ -154,7 +195,7 @@ partial class Abyssa {
         if(IdleSeconds()<CloseNumber("necinnost_min",3)*60 || continuing) return;
         int calm=handedOnly?CloseNumber("navazane_klid_min",2):CloseNumber("klid_min",20);
         var pick=CloseOffers().Where(c => c.Verdict=="zavrit" && (!handedOnly || c.HandedOnly) && c.Quiet>=calm && CloseReady(c) &&
-            CloseAlone(c) && !CloseWatched(c)).ToArray();
+            CloseAlone(c) && !CloseWatched(c) && !CloseGivenUp(sessions[c.Key])).ToArray();
         if(pick.Length>0) CloseSessions(pick,"samo");
     }
 
@@ -163,8 +204,21 @@ partial class Abyssa {
         var byKey=picked.ToDictionary(c => c.Key);
         bool shell=CloseSetting("zavrit_shell","ano")=="ano";
         int closed=0;
+        var slept=new HashSet<string>();   // těm se značka opravdu zapsala a /exit poslal
         ClearSessions(picked.Select(c => c.Key).ToArray(),"/exit",(key,host,typed,next) => {
             CloseItem c=byKey[key];
+            SessionInfo now;
+            if(c.Sleep) {   // svitek zůstává schválně, na jeho zmizení nečekat
+                if(typed) { closed++;CloseLog(who,"uspáno – otázka zůstala v pultu, odpověď ji znovu otevře",c); }
+                else {
+                    MarkSleep(key,false);
+                    if(sessions.TryGetValue(key,out now)) CloseFailed(now,c,who,slept.Contains(key)?endCode:0);
+                }
+                After(800,next);return;
+            }
+            if(!typed && host==IntPtr.Zero && sessions.TryGetValue(key,out now) && EndableInTmux(now) && now.State=="idle") {
+                CloseFailed(now,c,who,endCode);After(300,next);return;
+            }
             if(!typed) { CloseLog(who,host==IntPtr.Zero?"nezavřeno – session mezitím ožila, okno zmizelo nebo v terminálu neskončila":"nezavřeno – okno se nedostalo dopředu",c);After(300,next);return; }
             closed++;
             string before=WindowTitle(host);
@@ -181,7 +235,11 @@ partial class Abyssa {
                 else { CloseLog(who,"zavřeno"+shellNote,c);After(800,next); }
             };
             After(600,wait);
-        },who=="samo");   // sama nikdy nesmaže rozepsaný text
+        },who=="samo",key => {   // sama nikdy nesmaže rozepsaný text; u uspané ani po kliknutí, vrátila by se bez něj
+            if(!byKey[key].Sleep) return who=="samo";
+            if(!MarkSleep(key,true)) return null;   // bez značky by otázka z pultu zmizela: nezavírat
+            slept.Add(key);return true;
+        });
         SayLong((who=="samo"?Rod("Zavřela","Zavřel")+" jsem ":"Zavírám ")+picked.Length+"× nepotřebnou session. Konverzace zůstanou v claude --resume, záznam v menu → Zavírání nepotřebných session.");
     }
 

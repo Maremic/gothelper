@@ -110,6 +110,11 @@ Předáno: {0}	Handed over: {0}
 Odesílám do „{0}“…	Sending to “{0}”…
 Doručeno do „{0}“	Delivered to “{0}”
 Doručeno do „{0}“ – Claude pracuje	Delivered to “{0}” – Claude is working
+Znovu otevřeno a doručeno do „{0}“	Reopened and delivered to “{0}”
+Odpověď se nedoručila: {0}	The answer was not delivered: {0}
+⚠ Odpověď se nedoručila	⚠ The answer was not delivered
+ptá se · zavřená, odpověď ji otevře · {0}	asking · closed, your answer reopens it · {0}
+Otázka je pryč z pultu. Rozhovor zůstal v /resume.	The question is gone from the desk. The conversation stays in /resume.
 „{0}“ zadání zatím nepřevzala – mrkni do okna (Ukázat), jestli tam text nevisí neodeslaný.	“{0}” hasn't picked up the task yet – check the window (Show) in case the text is sitting there unsent.
 ⚠ „{0}“ zadání nepřevzala	⚠ “{0}” didn't pick up the task
 Mrkni do okna (Ukázat), jestli tam text nevisí neodeslaný: {0}	Check the window (Show) in case the text is sitting there unsent: {0}
