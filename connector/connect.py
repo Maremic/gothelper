@@ -1087,6 +1087,8 @@ def hook(root, event):
             return  # Claude dostal pokyn zapsat kontext a pokračuje – ještě není hotovo
         if action == "done" and keep_going(root, key, data):
             return  # odpověď končí „Stav: navazuji“ – Claude pokračuje sám
+        if action == "done" and auto_handoff(root, key, data):
+            return  # čeká na uživatele nad prahem kontextu – ještě napíše předávku, otázku položí nástupce
         if action == "end" and asleep(root, key):
             fall_asleep(root, key)   # zavřela ji Abyssa, protože dlouho čeká na odpověď: otázka zůstává v pultu
         elif action == "end":
@@ -1096,6 +1098,7 @@ def hook(root, event):
             for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-"):
                 (root / (name + key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".txt")).unlink(missing_ok=True)
+            (CONTINUE_DIR / (key + ".predano")).unlink(missing_ok=True)
             (FAILS_DIR / (key + ".json")).unlink(missing_ok=True)
             (MILESTONE_DIR / (key + ".json")).unlink(missing_ok=True)
             (ASKED_DIR / (key + ".txt")).unlink(missing_ok=True)
@@ -1152,6 +1155,7 @@ def hook(root, event):
     if event == "UserPromptSubmit":
         if not machine:
             (CONTINUE_DIR / (key + ".txt")).unlink(missing_ok=True)   # Uživatel napsal: počítání kol „navazuji“ znovu od nuly
+            (CONTINUE_DIR / (key + ".predano")).unlink(missing_ok=True)
         _, every = claude_rules(root)
         try:
             claims = prompt_claims(root, key, str(data.get("prompt") or ""))
@@ -3495,7 +3499,8 @@ Nevyřízenou prosbu, kterou jsi už jednou položil, znovu neopakuj; pult ji dr
 Když dokončíš ucelenou část a další práce potřebuje čistou hlavu (kontext session nad prahem z navazovani.txt – Abyssa ti
 napíše, když ho přejdeš –, další krok je samostatný celek, dlouhá session), zavolej mcp__gothelper__continue s předávkou: cíl, co je hotovo (commity, nasazení), co zbývá v pořadí, kde je kontext,
 na co si dát pozor. Nejdřív zapiš kontext (paměť, předávka). Abyssa po doběhnutí tvého kola otevře novou session s tou předávkou.
-Nepoužívej to uprostřed rozpracovaného kroku ani když čekáš na mě.
+Nepoužívej to uprostřed rozpracovaného kroku. Když čekáš na mě, navazuj jen na výzvu Abyssy: otázku pak doslova napiš do
+předávky a nástupce mi ji položí znovu.
 
 ## Řetěz session
 Navazující session tvoří řetěz se společnou složkou ~/.gothelper/retezy/<id>/ (Abyssa ti ji řekne v první zprávě, v připomínce
@@ -3549,6 +3554,11 @@ zabirani_hodin = 12
 predat = session
 # predat_cekani = kolik sekund čekat, než běžící session předávku napíše; pak Abyssa napíše předávku kopií
 predat_cekani = 600
+# predat_samo = co udělá Abyssa, když session nad kontext_prah skončí kolo otázkou na tebe: provadet (session hned sama napíše
+#   předávku a otázku ti položí nová session; platí jen s nova_session = provadet) | vypnuto (v pultu se ukáže rada Předat)
+predat_samo = provadet
+# kontext_ptat_navic = o kolik bodů nad kontext_prah už Abyssa sama nepředává a zeptá se tě radou Předat
+kontext_ptat_navic = 20
 """
 CONTINUE_DIR = Path.home() / ".gothelper" / "pokracovani"
 
@@ -3566,7 +3576,8 @@ def ensure_text(path, default):
 # Otisky starších výchozích pravidel (sha256 prvních 16 znaků, text bez okrajových mezer): soubor, který uživatel neupravil,
 # se tiše povýší na nový výchozí text (jinak by nová pravidla, třeba Řetěz session, nikdy nedostal). Upravený zůstane.
 OLD_RULES = {"53e3ad9b95cbc658", "0cb29f492a92555b", "f7c65654ccbaba27", "cb657c6745cfc2e2", "9bef961b3d9b5741",
-             "07869620182ea720"}  # poslední = výchozí z main 81f352d se starými názvy nástrojů (quest:202)
+             "07869620182ea720",  # výchozí z main 81f352d se starými názvy nástrojů (quest:202)
+             "9515b02794db7f4e"}  # výchozí do 28. 12. 2026, než Abyssa začala předávat i čekající session sama
 
 
 def claude_rules(root):
@@ -3858,6 +3869,46 @@ def keep_going(root, key, data):
         ". Až budeš hotový nebo budeš potřebovat uživatele, ukonči odpovídajícím řádkem Stav:." +
         # I když Claude pokračuje sám (uživatel nic nepíše), má vědět, že kontext přešel práh.
         (" " + context_note(root, key) if context_note(root, key) else "")}, ensure_ascii=False))
+    return True
+
+
+def auto_handoff(root, key, data):
+    """Hook Stop: session nad prahem kontextu čeká na uživatele → předávku napíše hned sama, bez rady „Předat“ v pultu.
+    Proč (28. 12. 2026): 24 ze 40 ručních Předat byly právě čekající session. Pravidla jim navázání zakazovala, takže všechno
+    zbylo na uživatele. Předat hned je i nejlevnější, konverzace je ještě v rozehrané paměti (cache).
+    Hotová session se nepředává (není co dělat dál) a o hodně přerostlé (kontext_ptat_navic) rozhodne uživatel, viz Guide.cs."""
+    mode = continue_settings(root)[2]
+    if mode != "provadet" or continue_word(root, "predat_samo", "provadet") != "provadet" or not status(root)["online"]:
+        return False
+    try:
+        kind, question = answer_status(last_answer(data))
+        percent = int((root / ("context-" + key + ".txt")).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    limit = context_threshold(root)
+    if kind != "question" or not limit <= percent < limit + continue_number(root, "kontext_ptat_navic", 20, 0, 95):
+        return False
+    # Předání už běží jinou cestou, práci má nástupce, nebo ještě pracují pomocníci (jejich výsledek by se ztratil).
+    if (any((root / (name + key + ".txt")).exists() for name in ("predat-", "handoff-", "continue-", "prevzeti-"))
+            or taken_over(root, key) or fresh_claim(key) or any(root.glob("child-" + key + "-*.txt"))):
+        return False
+    try:
+        if worker_of(root, key):
+            return False   # na otázku workera odpovídá koordinátor, ten ho i předává
+    except DB_ERRORS:
+        return False
+    # Jen jednou do další zprávy uživatele: když session předávku nenapíše, nesmí se točit v kruhu.
+    once = CONTINUE_DIR / (key + ".predano")
+    if once.exists():
+        return False
+    CONTINUE_DIR.mkdir(parents=True, exist_ok=True)
+    atomic(once, time.strftime("%Y-%m-%d %H:%M:%S"))
+    continue_log(root, "predat-samo", key[:8], str(percent) + " %", question)
+    print(json.dumps({"decision": "block", "reason":
+        "Abyssa: kontext session je " + str(percent) + " % (práh " + str(limit) + " %), proto práci předej hned, i když čekáš na "
+        "uživatele. Nezačínej nic nového. " + context_note(root, key) + " Do předávky napiš doslova nevyřízenou otázku („" + question +
+        "“), možnosti a vše, co uživatel k rozhodnutí potřebuje, a že souhlas zatím NEDAL. Nástupce ji má položit jako první věc "
+        "kartou mcp__gothelper__ask a do odpovědi dělat jen to, co na ní nezávisí."}, ensure_ascii=False))
     return True
 
 
