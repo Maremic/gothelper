@@ -110,4 +110,27 @@ with tempfile.TemporaryDirectory() as tmp:
     context.write_text("30\n", encoding="utf-8")
     check("práh 25 %" in hook("UserPromptSubmit", prompt="a"), "vlastní práh z navazovani.txt neplatí")
 
+    # Samo předání (28. 12. 2026): session nad prahem, která čeká na uživatele, napíše předávku sama; ptát se má jen přerostlá.
+    def auto(percent, answer="A.\nStav: čekám na tebe – mám pushnout?", fresh=True):
+        if fresh:
+            hook("UserPromptSubmit", prompt="a")
+        context.write_text(str(percent) + "\n", encoding="utf-8")
+        return "práci předej hned" in hook("Stop", answer=answer)
+    check(not auto(30), "bez nova_session = provadet se nepředává samo")
+    settings.write_text(settings.read_text(encoding="utf-8").replace("nova_session = navrhnout", "nova_session = provadet"), encoding="utf-8")
+    check(auto(30), "čekající session nad prahem se nepředala sama")
+    check(not auto(30, fresh=False), "výzva k předání se opakuje v kruhu")
+    check(brief()[:2] == ["question", "mám pushnout?"], "bez předávky musí otázka zůstat v pultu: " + repr(brief()[:2]))
+    check(auto(44) and not auto(45), "hranice prahu + 20 bodů neplatí")
+    check(not auto(24), "pod prahem se nepředává")
+    check(not auto(30, "A.\nStav: hotovo") and not auto(30, "A.\nStav: čekám na agenty – testy"), "předala se hotová session nebo čekající na agenty")
+    ident = hashlib.sha256(b"s1").hexdigest()[:32]
+    for busy in ("handoff-" + ident, "predat-" + ident, "child-" + ident + "-x"):
+        (root / (busy + ".txt")).write_text("writing", encoding="utf-8")
+        check(not auto(30), "předání běží jinudy nebo pracuje pomocník: " + busy[:8])
+        (root / (busy + ".txt")).unlink(missing_ok=True)
+    settings.write_text(settings.read_text(encoding="utf-8").replace("predat_samo = provadet", "predat_samo = vypnuto"), encoding="utf-8")
+    check(not auto(30), "vypínač predat_samo neplatí")
+    check("\tpredat-samo\t" in (root.parent / "navazovani.log").read_text(encoding="utf-8"), "samo předání není v záznamu")
+
 print("CONTINUE-OK")

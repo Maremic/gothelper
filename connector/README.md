@@ -89,6 +89,9 @@ název někde zůstal, `connect.py doctor` ho nahlásí. Běžící session dost
 - Nástroj `mcp__gothelper__continue`: Claude napíše předávku a Abyssa po doběhnutí kola otevře novou session (jako Navázat),
   nebo jen nabídne tlačítko Navázat. Nastavení `navazovani.txt` (menu → Navazování Clauda), záznam `navazovani.log`.
 - Práh kontextu `kontext_prah` (výchozí 20 %): od něj Claude dostane připomínku navázat a pult nabídne Předat.
+- Samo předání `predat_samo` (výchozí `provadet`, platí jen s `nova_session = provadet`): session nad prahem, která skončí otázkou
+  na tebe, napíše předávku sama a otázku ti položí nová session. Radu Předat pak pult ukáže až o `kontext_ptat_navic` bodů
+  výš (výchozí 20) a hotovým session vůbec. Záznam: `navazovani.log`, řádky `predat-samo`.
 - **Řetěz session** (rozhodnutí 9. 12. 2026: časté navazování jen bez ztráty kontextu): session a její nástupci sdílejí složku
   `~/.gothelper/retezy/<id>/` ve WSL – `kontext.md` (živý kontext, každá session ho doplňuje), `predavka-<n>.md` (předávka
   n. dílu), `dily.tsv` (kdo byl kolikátý díl) a pracovní soubory. Řetěz vznikne při prvním navázání (mcp__gothelper__continue, Předat,
