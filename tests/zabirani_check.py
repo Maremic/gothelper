@@ -64,6 +64,12 @@ with tempfile.TemporaryDirectory() as tmp:
     note = connect.prompt_claims(root, b, "podívej se na #123 a #99")
     check(note and "gothelp#123" in note, "zadání se zmínkou nevarovalo")
     check(connect.prompt_claims(root, a, "#123") is None, "vlastní krok hlášen jako cizí")
+    # „Běží ta session?“ prochází most na disku Windows: ptát se jen u kroků, které zadání zmiňuje (quest:241, limit hooku 5 s).
+    asked, real = [], connect.claim_alive
+    connect.claim_alive = lambda where, owner: asked.append(owner) or real(where, owner)
+    connect.prompt_claims(root, b, "podívej se na #99999")
+    connect.claim_alive = real
+    check(not asked, "živost se zjišťuje i u kroků, které zadání nezmiňuje")
 
     # Výpůjčka: A se 13 h nepohnula → neběží, C dostane „naváž na větev a převezmi“.
     old = time.time() - 13 * 3600

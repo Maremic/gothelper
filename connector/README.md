@@ -164,6 +164,12 @@ počet. Nic neopravuje ani neukončuje. Běží mimo okno Abyssy, takže funguje
 (vypnuto / navrhnout / provadet, hranice paměti), záznam `~/.gothelper/samohlidani/zaznam.jsonl`, ručně
 `connect.py samohlidani --ted`.
 
+### Spouštěč konektoru
+
+Hooky běží u každé zprávy a každého nástroje a mají na to 5 s. Po instalaci je proto `~/.gothelper/connect.py` jen malý spouštěč:
+kód leží vedle v `connect_main.py` a pouští se jeho uložený překlad (`__pycache__`). Po změně kódu se překlad obnoví sám, chybějící
+nebo poškozený se vytvoří znovu. Příkazy i hooky se dál volají přes `connect.py`. Platnost překladu ukáže `connect.py doctor`.
+
 ### Sessions napříč účty
 
 `ListAgents` a `SendMessage` v Claude Code vidí jen sessions téhož účtu. Abyssa proto přidává:

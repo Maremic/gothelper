@@ -18,6 +18,52 @@ import time
 import uuid
 
 BASE = Path(__file__).resolve().parent
+# Čím se konektor pouští. V repu je to tenhle soubor, po instalaci malý spouštěč (LAUNCHER) a tenhle kód leží vedle jako connect_main.py.
+ENTRY = BASE / "connect.py"
+# Python si překlad pamatuje jen u modulů, hlavní soubor překládá při každém spuštění znovu. Hooky se pouštějí u každého
+# nástroje a každé zprávy, takže překlad 9 800 řádků stál pokaždé čtvrt vteřiny, na plném počítači víc (quest:241).
+LAUNCHER = '''"""Spouštěč konektoru Abyssy. Kód je v connect_main.py; odtud se pouští jeho uložený překlad, který si Python po změně
+kódu sám obnoví. Chybí-li překlad nebo je poškozený, přeloží se kód znovu jako dřív."""
+import os
+from importlib.machinery import SourceFileLoader
+
+__file__ = os.path.join(os.path.dirname(os.path.realpath(__file__)), "connect_main.py")
+_loader = SourceFileLoader("connect_main", __file__)
+try:
+    _code = _loader.get_code("connect_main")
+except (EOFError, ValueError, TypeError):   # useknutý nebo přepsaný překlad (výpadek počítače); Python ho sám nezahodí
+    _code = _loader.source_to_code(_loader.get_data(__file__), __file__)
+    try:
+        from importlib.util import cache_from_source
+        os.remove(cache_from_source(__file__))
+    except OSError:
+        pass
+exec(_code, globals())
+'''
+
+
+def translation_state(folder):
+    """Má nainstalovaný konektor platný překlad? (True/False, věta) pro doctora. Bez překladu všechno funguje, jen každý hook
+    čeká na překlad celého kódu a na plném počítači nestihne limit 5 s (quest:241)."""
+    import importlib.util   # jen tady a v instalaci: hook je nepotřebuje a načítal by je pokaždé
+    import marshal
+    main = folder / "connect_main.py"
+    if not main.exists():
+        return False, "spouštěč konektoru chybí, hooky startují pomalu (connect.py install --global)"
+    if (folder / "connect.py").read_text(encoding="utf-8") != LAUNCHER:
+        return False, "connect.py není spouštěč této verze konektoru (connect.py install --global)"
+    try:
+        data = Path(importlib.util.cache_from_source(str(main))).read_bytes()
+        marshal.loads(data[16:])
+        fresh = data[:4] == importlib.util.MAGIC_NUMBER and (
+            data[8:16] == importlib.util.source_hash(main.read_bytes()) if data[4] & 1 else
+            data[8:16] == b"".join((int(n) & 0xFFFFFFFF).to_bytes(4, "little") for n in (main.stat().st_mtime, main.stat().st_size)))
+    except (OSError, EOFError, ValueError, TypeError, IndexError):
+        fresh = False
+    return fresh, "překlad konektoru " + ("platí, hooky startují rychle" if fresh else
+                                          "chybí nebo neplatí, hooky startují pomalu (spusť znovu connect.py install --global)")
+
+
 EVENTS = {"UserPromptSubmit": "working", "PreToolUse": "working", "PostToolUse": "working", "PostToolUseFailure": "working",
           "Notification": "waiting", "Stop": "done", "StopFailure": "failed", "SessionEnd": "end",
           "SubagentStart": "child", "SubagentStop": "child_done"}
@@ -744,7 +790,7 @@ def handoff_request(root, data):
     nic nenapsal: kdyby zrušila značku „předáno“, šla by už předaná session předat podruhé (quest:231)."""
     def plain(text):
         return " ".join(text.split())
-    start = plain(texts(root)["predat-session.txt"])[:60]
+    start = plain(text_of(root, "predat-session.txt"))[:60]
     return bool(start) and start in plain(str(data.get("prompt") or ""))[:400]
 
 
@@ -2185,13 +2231,28 @@ def base_line(place):
     return "\t".join([top, branch, head, str(int(time.time())), state] + paths[:BASE_PATHS])
 
 
+def forget_old_bases(root):
+    """Úklid starých base-*.txt jednou za den. Most leží na disku Windows a dotaz na každý soubor tam trvá asi 2 ms; při každé
+    zprávě a 242 souborech to dělalo přes půl vteřiny, na plném počítači i celý limit hooku (quest:241)."""
+    marker = Path.home() / ".gothelper" / "base-uklid.stamp"
+    now = time.time()
+    try:
+        if now - marker.stat().st_mtime < 86400:
+            return
+    except OSError:
+        pass
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()   # před úklidem: když ho limit hooku utne, další zpráva na něj znovu nečeká
+    for old in root.glob("base-*.txt"):
+        with contextlib.suppress(FileNotFoundError):   # souběžně uklízí i jiná session
+            if old.stat().st_mtime < now - BASE_DAYS * 86400:
+                old.unlink()
+
+
 def note_base(root, key, event, data):
     folders = base_folders(event, data)
     if event == "UserPromptSubmit":
-        cutoff = time.time() - BASE_DAYS * 86400
-        for old in root.glob("base-*.txt"):
-            if old.stat().st_mtime < cutoff:
-                old.unlink(missing_ok=True)
+        forget_old_bases(root)
     if not folders:
         return
     path = root / ("base-" + key + ".txt")
@@ -2328,7 +2389,7 @@ def rano_run(root, args):
         elif args[0] == "rano-quest" and len(args) == 3:
             module.settle(connect, root, args[1], args[2])
         elif args[0] == "rano-casovac" and len(args) == 2:
-            print(module.timer(connect, root, args[1], Path(__file__).resolve()))
+            print(module.timer(connect, root, args[1], ENTRY))
         elif args == ["rano-prehled"]:
             print(module.summary())
         else:
@@ -2654,7 +2715,7 @@ def write_brief(root, key, data):
     # Předchozí otázka jde s sebou: Haiku řekne, jestli je nová prosba táž (použije se jen v šedé zóně difflibu).
     atomic(sources / (key + ".json"), json.dumps({"brief": text, "prompt": prompt, "answer": answer[-8000:],
                                                   "asked": previous[1], "asked_at": previous[0]}, ensure_ascii=False))
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "humanize", key], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, str(ENTRY), "humanize", key], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True, cwd=str(Path.home() / ".gothelper"), env=dict(os.environ, GOTHELPER_QUIET="1"))
 
 
@@ -2805,14 +2866,19 @@ DEFAULT_TEXTS = {
 HANDOFFS = Path.home() / ".gothelper" / "handoff"
 
 
+def text_of(root, name):
+    """Jeden text z pokyny/ (uživatel ho smí upravit); chybějící nebo starý výchozí se nahradí dnešním výchozím."""
+    path, default = root.parent / "pokyny" / name, DEFAULT_TEXTS[name]
+    current = path.read_text(encoding="utf-8-sig").strip() if path.exists() else None
+    if current is None or current in OLD_DEFAULTS.get(name, []):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic(path, default + "\n")
+        current = default.strip()
+    return current or default
+
+
 def texts(root):
-    folder = root.parent / "pokyny"
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, text in DEFAULT_TEXTS.items():
-        current = (folder / name).read_text(encoding="utf-8-sig").strip() if (folder / name).exists() else None
-        if current is None or current in OLD_DEFAULTS.get(name, []):
-            atomic(folder / name, text + "\n")
-    return {name: (folder / name).read_text(encoding="utf-8-sig").strip() or text for name, text in DEFAULT_TEXTS.items()}
+    return {name: text_of(root, name) for name in DEFAULT_TEXTS}
 
 
 def known_session(root, key):
@@ -4353,7 +4419,7 @@ def takeover_spawn(now=False):
     Z hooku pár sekund počká, ať Claude Code stihne zapsat chybu limitu do přepisu."""
     try:
         subprocess.Popen(["sh", "-c", ("" if now else "sleep 8; ") + "exec \"$0\" \"$1\" prevzeti" + (" --ted" if now else ""),
-                          sys.executable, str(Path(__file__).resolve())],
+                          sys.executable, str(ENTRY)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
                          env={k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")})
     except OSError:
@@ -5478,8 +5544,11 @@ def prompt_claims(root, key, prompt):
     quest_ids = {"quest:" + n.lstrip("0") for n in CLAIM_QUEST.findall(prompt or "")}
     if not numbers and not quest_ids:
         return None
-    hits = [r for r in read_claims(root) if r[1] != key[:8] and r[5] == "zabráno" and claim_alive(root, r[1])
-            and (("#" in r[0] and r[0].rsplit("#", 1)[-1] in numbers) or r[0].casefold() in quest_ids)]
+    # Nejdřív shoda s číslem v zadání, až pak „běží ta session?“: to prochází most na disku Windows. V opačném pořadí se
+    # ptalo u všech 180 zabraných kroků a hook u zprávy s číslem úkolu nestihl limit 5 s (quest:241).
+    hits = [r for r in read_claims(root) if r[1] != key[:8] and r[5] == "zabráno"
+            and (("#" in r[0] and r[0].rsplit("#", 1)[-1] in numbers) or r[0].casefold() in quest_ids)
+            and claim_alive(root, r[1])]
     if not hits:
         return None
     return ("Abyssa (zabírání kroků): " + "; ".join(r[0] + " dělá session „" + r[2] + "“ (" + r[1] + ", větev " + (r[3] or "?") + ")"
@@ -6122,7 +6191,7 @@ def start_account_dialog_watch():
     pane = os.environ.get("TMUX_PANE", "")
     if not re.fullmatch(r"%[0-9]+", pane) or not shutil.which("tmux"):
         return
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), "dialog-uctu", pane], stdin=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, str(ENTRY), "dialog-uctu", pane], stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -8490,13 +8559,14 @@ def install(root, everywhere=False, force=False, skills=True):
     if not cli:
         raise SystemExit("Spusť instalaci v prostředí, kde používáš příkaz claude.")
     target = Path.home() / ".gothelper" / "connect.py"
+    fresh = target.parent.resolve() != BASE   # False = instalaci pouští už nainstalovaný konektor, není co kopírovat
     settings = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
     original = settings.read_text(encoding="utf-8-sig") if settings.exists() else "{}"
     data = json.loads(original)
-    if target.resolve() != Path(__file__).resolve():
+    if fresh:
         guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.resolve() != Path(__file__).resolve():
+    if fresh:
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
         atomic(target.parent / "rano.py", (BASE / "rano.py").read_text(encoding="utf-8"))  # ranní přehled
@@ -8505,16 +8575,22 @@ def install(root, everywhere=False, force=False, skills=True):
         atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
-        atomic(target, Path(__file__).read_text(encoding="utf-8"))
         atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
         atomic(target.parent / "messages.py", (BASE / "messages.py").read_text(encoding="utf-8"))  # okno Komunikace
+        # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
+        atomic(target.parent / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
+        import py_compile
+        with contextlib.suppress(OSError, py_compile.PyCompileError):   # přeložit hned, ať na to nečeká první hook
+            # CHECKED_HASH: platnost se pozná podle obsahu kódu, ne podle času souboru (záloha nebo kopie čas zachová)
+            py_compile.compile(str(target.parent / "connect_main.py"), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+        atomic(target, LAUNCHER)
     atomic(target.parent / "bridge-path.txt", str(root))
-    if target.resolve() != Path(__file__).resolve() and (BASE / "konektory-katalog.md").exists():
+    if fresh and (BASE / "konektory-katalog.md").exists():
         atomic(target.parent / "konektory-katalog.md", (BASE / "konektory-katalog.md").read_text(encoding="utf-8"))
     # Překlady karet (t()) leží vedle konektoru: connector/lang → ~/.gothelper/lang.
-    if (BASE / "lang").is_dir() and target.resolve() != Path(__file__).resolve():
+    if (BASE / "lang").is_dir() and fresh:
         shutil.copytree(BASE / "lang", target.parent / "lang", dirs_exist_ok=True)
-    if target.resolve() != Path(__file__).resolve():
+    if fresh:
         write_stamp(target.parent / "verze.json", BASE)  # otisk verze pro doctora (S2)
     runner = [sys.executable, str(target)]
     command = " ".join(shlex.quote(Path(word).as_posix()) for word in runner)
@@ -9305,6 +9381,7 @@ def doctor_check():
         line(False, "výpis workerů (claude agents --json --all): " + str(error))
     root = shared()
     for check in (lambda: doctor_versions(line, root), lambda: doctor_hooks(line, account_folders()),
+                  lambda: line(*translation_state(Path.home() / ".gothelper")),
                   lambda: doctor_bridge(line, root, account_folders()), lambda: doctor_logins(line, account_folders()),
                   lambda: doctor_transcript(line, account_folders()), lambda: doctor_secrets(line), lambda: doctor_private(line, root), lambda: doctor_names(line, root),
                   lambda: doctor_telemetry(line, account_folders()), lambda: line(*samohlidani_module().health(root))):
@@ -9344,7 +9421,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","samohlidani.py")),
+                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","samohlidani.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9413,7 +9490,7 @@ def doctor_auto_spawn():
     """Spustí doctor-auto jako samostatný proces, ať SessionStart nečeká na `claude --help` a `claude agents`."""
     try:
         detach = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "doctor-auto"], stdin=subprocess.DEVNULL,
+        subprocess.Popen([sys.executable, str(ENTRY), "doctor-auto"], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detach)
     except OSError:
         pass
