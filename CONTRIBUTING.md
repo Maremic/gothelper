@@ -40,6 +40,8 @@ python3 tests/base_check.py                            # standalone check, run t
 
 `tests/test_mirror.py` also needs `playwright` and `Pillow` with a Chromium build. The C# checks in `tests/*.cs` need Windows; build the application with `windows\Spustit.cmd /build`.
 
+Changing a desktop control tool or its description? Run the small benchmark before and after: `python3 tools/plocha_zkouska.py spustit` (needs Windows, a running Abyssa with full desktop control, and tokens; see [docs/zkouska-plochy.md](docs/zkouska-plochy.md)). It opens its own window with made-up data.
+
 ## Code
 
 - The application is C#/WPF compiled with the .NET Framework 4 compiler, so no newer language features. A new `.cs` file must be added to `windows/Spustit.cmd`.

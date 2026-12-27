@@ -35,7 +35,17 @@ with tempfile.TemporaryDirectory() as tmp:
     transcript = tmp / "prepis.jsonl"
     transcript.write_text(json.dumps({"type": "mode"}) + "\n" + json.dumps({"type": "user", "cwd": str(work)}) + "\n", encoding="utf-8")
 
-    def session(key, state, sid, pane=""):
+    # Přepis, který končí uprostřed příkazu: první krok má výsledek, push a čtení ne (quest:249).
+    cut = tmp / "useknuty.jsonl"
+    step = lambda ident, name, data: json.dumps({"type": "assistant", "timestamp": "2026-12-16T10:00:00Z", "message": {"content": [
+        {"type": "tool_use", "id": ident, "name": name, "input": data}]}})
+    cut.write_text("\n".join([
+        json.dumps({"type": "user", "cwd": str(work)}), step("a", "Bash", {"command": "git commit -m hotovy-krok"}),
+        json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "a", "content": "ok"}]}}),
+        step("a", "Bash", {"command": "git commit -m hotovy-krok"}).replace('"assistant"', '"api-request-blob"'),   # opis hotového kroku
+        step("b", "Bash", {"command": "git push origin zkouska"}), step("c", "Read", {"file_path": "/x/jen-cteni.txt"})]) + "\n", encoding="utf-8")
+
+    def session(key, state, sid, pane="", transcript=transcript):
         # 13 řádků svitku: stav, činnost, složka, zadání, čas, cwd, id, distribuce, přepis, název, místo, účet, panel tmuxu
         (root / ("session-" + key + ".txt")).write_text("\n".join([state, "edit", "projekt", "zadání", "0", str(work / "podslozka"), sid,
                                                                      "Ubuntu", str(transcript), "Název " + key[:4], "", str(home / ".claude-firma"), pane]) + "\n", encoding="utf-8")
@@ -46,13 +56,13 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / ("brief-" + keys["bceka"] + ".txt")).write_text("question\nMám pushnout?\n", encoding="utf-8")
     session(keys["chotovo"], "idle", "33333333-3333-3333-3333-333333333333")
     (root / ("brief-" + keys["chotovo"] + ".txt")).write_text("done\n\nVše hotové\n", encoding="utf-8")
-    session(keys["dretez"], "idle", "44444444-4444-4444-4444-444444444444")
+    session(keys["dretez"], "idle", "44444444-4444-4444-4444-444444444444", transcript=cut)
     handoff = tmp / "predavka.md"
     handoff.write_text("Předávka: zbývá krok 3.\n", encoding="utf-8")
     (root / ("handoff-" + keys["dretez"] + ".txt")).write_text("ready\n" + str(handoff) + "\n", encoding="utf-8")
     worker = "55555555-5555-5555-5555-555555555555"
     worker_key = hashlib.sha256(worker.encode()).hexdigest()[:32]
-    session(worker_key, "working", worker)
+    session(worker_key, "working", worker, transcript=cut)
     (root / ("workers-" + keys["aprace"] + ".txt")).write_text("\t".join(["w-testy", "bg1", worker, "/tmp/wt-x", "2026-12-16 11:00", "", "", "", ""]) + "\n", encoding="utf-8")
     # Svitky zapsané 2 hodiny zpátky, WSL v testu „běží“ hodinu (viz run): psaly se před jeho startem, takže jejich session
     # spadly; mladší než stari_dni → zachytí se.
@@ -88,10 +98,15 @@ with tempfile.TemporaryDirectory() as tmp:
     check(out.splitlines()[0] == str(work), "claude --resume musí běžet ve složce projektu")
     check("ARG:--resume" in out and "ARG:11111111-1111-1111-1111-111111111111" in out, "koordinátor se obnoví přes --resume")
     check("w-testy" in out and worker in out, "koordinátor dostane seznam workerů")
+    def warned(text):
+        return "git push origin zkouska" in text and "ověř" in text and "hotovy-krok" not in text and "jen-cteni" not in text
+
+    check(warned(out), "koordinátor se nedozvěděl o přerušeném kroku workera (nebo dostal i hotové a čtecí): " + out)
     out = run("obnovit", keys["bceka"])
     check(out.count("ARG:") == 2, "čekající session se obnoví bez zprávy navíc")
     out = run("obnovit", keys["dretez"])
     check("--resume" not in out and str(handoff) in out and "díl 2" in out, "řetěz = nová session z předávky, další díl")
+    check(warned(out), "nástupce se nedozvěděl o přerušeném kroku: " + out)
     # Abyssa po rozhodnutí přejmenuje obnova.json; právě spouštěná session ho najde i tak.
     (tmp / "Gothelper" / "obnova.json").rename(tmp / "Gothelper" / "obnova-vyrizeno.json")
     check("ARG:--resume" in run("obnovit", keys["chotovo"]), "obnovit čte i obnova-vyrizeno.json")

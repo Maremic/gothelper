@@ -156,6 +156,9 @@ konverzace by se na novém účtu načítala bez cache a stála desítky tisíc 
 pod stejným id. Starou session pak zavře Zavírání nepotřebných. Nastavení `prevzeti.txt` (vypnuto / navrhnout / provadet,
 hranice kontextu, workery), záznam `prevzeti.log`, ručně v menu → Probuzení po obnově limitu → Převzít čekající na jiném účtu teď.
 
+**Přerušený krok:** spadne-li session uprostřed příkazu, nástupce z Navázat a koordinátor po restartu (u workerů) dostane seznam
+kroků bez zapsaného výsledku s pokynem nejdřív ověřit stav a nepouštět je znovu naslepo. U `claude --resume` to dělá Claude Code sám.
+
 ### Abyssa hlídá sama sebe
 
 Když nějaká session pracuje, konektor nejvýš jednou za 10 minut zkontroluje, jestli Abyssa nezamrzla nebo nespadla (události

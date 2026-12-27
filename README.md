@@ -8,7 +8,7 @@
 
 **Your desktop is haunted. Make it productive.**
 
-A gothic desktop companion and command center for Claude Code on Windows. Abyssa, its default character, comes with the official build.
+A coordinator for parallel Claude Code sessions on Windows, wearing the face of a gothic desktop companion. Abyssa, its default character, comes with the official build.
 
 ![Windows](https://img.shields.io/badge/Platform-Windows-33483c)
 ![Status](https://img.shields.io/badge/Status-Early%20Alpha-795d36)
@@ -19,14 +19,30 @@ A gothic desktop companion and command center for Claude Code on Windows. Abyssa
 
 Gothelper puts an animated familiar on your Windows desktop and gives you one place to watch and steer your Claude Code sessions. **Gothelper** is the product; **Abyssa** is its default character (skin) in the official build. Other characters with their own names, and a character-free technical mode, are available as skins (see [Free vs. official build](#free-vs-official-build)). Some file names still carry the default character's name (`Abyssa.exe`); the MCP tools live under the `gothelper` server (`mcp__gothelper__ask`, `mcp__gothelper__quest_add`, …). The desktop companion itself does not need an AI model; the optional Claude Code connector turns it into a developer workspace.
 
+## Coordinating sessions
+
+Starting five Claude Code sessions is easy. The trouble comes after: two of them fix the same bug, one waits an hour for a yes, another runs out of context, and a restart takes them all down. Gothelper looks after what happens *between* sessions.
+
+- **Sessions know about each other.** A session that creates a branch, commits or opens a pull request with a task number claims that task, and another session that picks it up is told who has it. Claude also gets a warning before editing a file that a live session is changing in another worktree. Claims are advisory and expire.
+- **Workers with dependencies.** `/koordinator` splits a task, shows you the plan and, after your yes, starts each part as a background session in its own Git worktree. A part can wait for another to finish, for its commit to be checked, or for several verified commits to be merged into a fresh worktree. On a merge conflict the next worker does not start.
+- **"Done" is a claim, not proof.** Workers can hand in a result with the commit, the test command and its outcome. The coordinator checks it before dependent work continues.
+- **Work outlives the context window.** A session writes a handoff and a fresh one carries on. The whole chain shares a folder with its goal, decisions and remaining steps.
+- **Work outlives a restart.** After a crash or reboot, Gothelper offers to reopen the sessions that were running.
+- **You decide, once.** Questions and permission requests from every session arrive as cards in one place. Each answer ends with a status line, so the desk knows who is done, who carries on and who needs you.
+- **Limits in view.** Weekly pace against your plan limit, an optional saving mode, and a suggested model for each worker.
+
+It is a set of hooks, a local MCP server and plain files next to your existing Claude Code; there is no hosted service of ours in between. Coordination details: [connector/README.md](connector/README.md) (Czech).
+
 ## What it does
 
 - **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech).
-- **Coordinating several sessions:** background workers in separate Git worktrees, continuing work in a new session, a review queue of finished results, several Claude accounts, plan limits and taking a session over on another of your accounts after a limit.
+- **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts.
+- **Review:** a queue of finished results and a read-only view of what a session changed in the repository since it started.
 - **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.
 - **Messages:** new Slack messages and mail from Gmail or any IMAP mailbox in one window; Claude can draft a reply, nothing is sent until you confirm it ([docs/komunikace.md](docs/komunikace.md), Czech).
 - **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/webovy-pult.md](docs/webovy-pult.md), Czech).
-- **Command guard:** review and revoke "Always allow" permission rules, detect stalled sessions and repeated failures.
+- **Command guard:** review and revoke "Always allow" permission rules, choose commands that must always ask, detect stalled sessions and repeated failures. With [gitleaks](https://github.com/gitleaks/gitleaks) installed, a commit or push by Claude that contains a secret stops and asks you.
+- **Mirror:** optional before-and-after check of a local web page: Claude records it, makes the change and replays the same steps to compare (needs Playwright; [connector/README.md](connector/README.md), Czech).
 - **Watchtower:** group errors from Laravel logs, local or over SSH, without spending AI credits.
 - **Desktop helpers:** quests and reminders in a plain Markdown file, window and region captures with your approval, window layouts, desktop tidying with undo, focus sessions.
 - **Desktop control for Claude:** optional and off by default; reading windows, clicking and typing, with an emergency stop shortcut.
