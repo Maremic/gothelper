@@ -65,6 +65,9 @@ Konektor a `Abyssa.exe` musí být ze stejné verze. Nastavení a questy zůstan
   `%LOCALAPPDATA%\Gothelper\bridge`.
 - **Nový úkol v pultu** (rozdělení textu na úkoly) a volitelné **shrnutí odpovědí** (zapíná se souborem `pult-haiku`) volají
   `claude` s malým modelem. Stojí to tvoje kredity.
+- **[Ranní přehled](ranni-prehled.md)** je vypnutý, dokud ho nezapneš. Čte svitky session, questy, místní git a seznam tvých PR
+  na GitHubu. Jednou týdně stáhne veřejné zdroje novinek z nastavení a pošle je Claudovi s otevřenými questy, ve kterých je
+  některé ze slov z nastavení. Stojí to tvoje kredity.
 - **Tým v síti** je vypnutý, dokud ho nezapneš. Pak posílá kolegům v místní síti jen čísla (počet session, % limitů),
   nic z kódu ani ze zadání.
 - **Hlídač předávky**: po commitu, pushi nebo PR bez zápisu kontextu (paměť, předávka) Claude jednou dostane připomínku, ať ho

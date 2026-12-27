@@ -289,7 +289,6 @@ partial class Abyssa {
     }
     void RouteDone() { routeWaiting=null;routeButton.IsEnabled=true;routeButton.Content=routeCoordinator.IsChecked==true?T("Spustit koordinátora"):T("Rozhodit"); }
 
-    string SessionName(SessionInfo s) { return s.Title.Length>0?s.Title:s.Folder; }
     // Session, která má pustit agenta: ta, co úkol navrhla, jinak doporučená běžící session. Bez ní je tlačítko šedé.
     string AgentSession(RouteTask t) {
         if(t.Origin.Length>0 && sessions.ContainsKey(t.Origin)) return t.Origin;

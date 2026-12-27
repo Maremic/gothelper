@@ -131,3 +131,34 @@ Otevírám novou session ve složce {0} na účtu {1}.	Opening a new session in 
  – samo se nic neotevře, na kartě vyber účet.	 – nothing opens by itself, choose an account on the card.
 Účet: {0}	Account: {0}
 Odznaky účtů (jména, barvy)…	Account badges (names, colours)…
+# -- ranní přehled (DayOverview.cs)
+Ranní přehled je připravený	The morning overview is ready
+Klepnutím otevřeš, × zavře do zítřka.	Click to open, × closes it until tomorrow.
+z {0}	from {0}
+Hotovo	Done
+Zavřít	Close
+Odškrtne quest.	Ticks the quest off.
+✓ odškrtnuto	✓ ticked off
+Za týden	In a week
+Quest zůstane, přehled ho týden nenabídne.	The quest stays, the overview will not offer it for a week.
+odloženo o týden	postponed by a week
+Zahodit	Drop
+Odškrtne quest s poznámkou „zahozeno“. Nic se nemaže, v questech ho jde vrátit.	Ticks the quest off as dropped. Nothing is deleted, it can be restored in the quests.
+✕ zahozeno	✕ dropped
+Questy k vyřízení	Quests to settle
+Nesloučené větve a PR	Unmerged branches and PRs
+První krok: {0}	First step: {0}
+Nezapsalo se: {0}	Not saved: {0}
+✓ zapsáno do questů	✓ added to quests
+✕ příště nenabídnu	✕ will not be offered again
+Zkusit	Try it
+Zapíše quest s prvním krokem a odkazem. Nic nenainstaluje.	Adds a quest with the first step and the link. Installs nothing.
+Ne…	No…
+Zeptá se proč. Důvod si přečte příští výběr novinek.	Asks why. The next news selection will read the reason.
+Zdroj	Source
+Abyssa · proč ne	Abyssa · why not
+Proč to nechceš? Stačí pár slov, můžeš nechat prázdné.	Why not? A few words are enough, or leave it empty.
+předáno → díl {0}	handed over → part {0}
+díl {0}	part {0}
+Díl řetězu: session, která navazuje na předchozí. Stejný název = stejná práce, nejvyšší číslo pokračuje.	Part of a chain: a session that continues the previous one. Same name = same work, the highest number goes on.
+Claude ji pojmenoval: {0}	Claude named it: {0}

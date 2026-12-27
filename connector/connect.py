@@ -18,6 +18,52 @@ import time
 import uuid
 
 BASE = Path(__file__).resolve().parent
+# Čím se konektor pouští. V repu je to tenhle soubor, po instalaci malý spouštěč (LAUNCHER) a tenhle kód leží vedle jako connect_main.py.
+ENTRY = BASE / "connect.py"
+# Python si překlad pamatuje jen u modulů, hlavní soubor překládá při každém spuštění znovu. Hooky se pouštějí u každého
+# nástroje a každé zprávy, takže překlad 9 800 řádků stál pokaždé čtvrt vteřiny, na plném počítači víc (quest:241).
+LAUNCHER = '''"""Spouštěč konektoru Abyssy. Kód je v connect_main.py; odtud se pouští jeho uložený překlad, který si Python po změně
+kódu sám obnoví. Chybí-li překlad nebo je poškozený, přeloží se kód znovu jako dřív."""
+import os
+from importlib.machinery import SourceFileLoader
+
+__file__ = os.path.join(os.path.dirname(os.path.realpath(__file__)), "connect_main.py")
+_loader = SourceFileLoader("connect_main", __file__)
+try:
+    _code = _loader.get_code("connect_main")
+except (EOFError, ValueError, TypeError):   # useknutý nebo přepsaný překlad (výpadek počítače); Python ho sám nezahodí
+    _code = _loader.source_to_code(_loader.get_data(__file__), __file__)
+    try:
+        from importlib.util import cache_from_source
+        os.remove(cache_from_source(__file__))
+    except OSError:
+        pass
+exec(_code, globals())
+'''
+
+
+def translation_state(folder):
+    """Má nainstalovaný konektor platný překlad? (True/False, věta) pro doctora. Bez překladu všechno funguje, jen každý hook
+    čeká na překlad celého kódu a na plném počítači nestihne limit 5 s (quest:241)."""
+    import importlib.util   # jen tady a v instalaci: hook je nepotřebuje a načítal by je pokaždé
+    import marshal
+    main = folder / "connect_main.py"
+    if not main.exists():
+        return False, "spouštěč konektoru chybí, hooky startují pomalu (connect.py install --global)"
+    if (folder / "connect.py").read_text(encoding="utf-8") != LAUNCHER:
+        return False, "connect.py není spouštěč této verze konektoru (connect.py install --global)"
+    try:
+        data = Path(importlib.util.cache_from_source(str(main))).read_bytes()
+        marshal.loads(data[16:])
+        fresh = data[:4] == importlib.util.MAGIC_NUMBER and (
+            data[8:16] == importlib.util.source_hash(main.read_bytes()) if data[4] & 1 else
+            data[8:16] == b"".join((int(n) & 0xFFFFFFFF).to_bytes(4, "little") for n in (main.stat().st_mtime, main.stat().st_size)))
+    except (OSError, EOFError, ValueError, TypeError, IndexError):
+        fresh = False
+    return fresh, "překlad konektoru " + ("platí, hooky startují rychle" if fresh else
+                                          "chybí nebo neplatí, hooky startují pomalu (spusť znovu connect.py install --global)")
+
+
 EVENTS = {"UserPromptSubmit": "working", "PreToolUse": "working", "PostToolUse": "working", "PostToolUseFailure": "working",
           "Notification": "waiting", "Stop": "done", "StopFailure": "failed", "SessionEnd": "end",
           "SubagentStart": "child", "SubagentStop": "child_done"}
@@ -228,6 +274,8 @@ def publish_session(path, text):
     root, key = path.parent, path.stem[len("session-"):]
     if not state_dir().exists():
         atomic(path, text)
+        for mark in ("gone-", "spi-", "vzbudit-"):
+            (root / (mark + key + ".txt")).unlink(missing_ok=True)
         return
     with workers_lock("live-" + key):
         with optional_journal(root) as store:
@@ -248,8 +296,9 @@ def publish_session(path, text):
                 else:
                     state_module().forget_live(store, scope)
         atomic(path, text)
-        # Session sama zapsala: smazání svitku pultem (gone-) už neplatí.
-        (root / ("gone-" + key + ".txt")).unlink(missing_ok=True)
+        # Session sama zapsala: smazání svitku pultem (gone-) ani uspání (spi-) už neplatí.
+        for mark in ("gone-", "spi-", "vzbudit-"):
+            (root / (mark + key + ".txt")).unlink(missing_ok=True)
 
 
 def retire_session(root, path):
@@ -302,6 +351,9 @@ def restore_sessions(root, store):
                 continue
             row = rows[0]
             scope = (distro, account, key)
+            if (root / ("spi-" + key + ".txt")).exists():
+                module.forget_live(store, scope)   # uspaná: svitek drží otázku v pultu, i když Claude neběží
+                continue
             valid = live_state(row)
             if valid is False and path.exists():
                 current = session_lines(path)
@@ -480,10 +532,34 @@ RESTORE_WORKERS = ("[Abyssa · obnova po restartu] Počítač se {kdy} restartov
                    "výsledky), a nedokončené pusť znovu stejnou cestou jako předtím (connect.py worker); hotovým stačí přečíst závěr.")
 
 
+def wake_open(root, key):
+    """Uspaná session: znovu ji otevřít (claude --resume) a jako první zprávu jí dát odpověď z pultu."""
+    if session_entry(key):
+        print(t("Tahle session už běží, druhá se neotvírá."))
+        return
+    lines = session_lines(root / ("session-" + key + ".txt"))
+    if not re.fullmatch(r"[0-9a-f-]{36}", lines[6]):
+        raise SystemExit("Session k otevření nemá uložené id.")
+    cwd = project_cwd(lines[8], lines[5])
+    if cwd and Path(cwd).is_dir():
+        os.chdir(cwd)
+    try:
+        text = (root / ("vzbudit-" + key + ".txt")).read_text(encoding="utf-8").strip()
+    except OSError:
+        text = ""
+    cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    restore_log(root, "konektor", "budím", key[:8], "ceka", lines[9] or lines[2], cwd)
+    start_account_dialog_watch()
+    os.execv(cli, [cli, "--resume", lines[6]] + (["--", pult_prefix() + text] if text else []))
+
+
 def restore_open(root, key):
     """`connect.py obnovit <klíč>`: běží v novém terminálu, který otevřela Abyssa (Restore.cs) – nahradí se Claudem."""
     if not re.fullmatch(r"[0-9a-f]{32}", key):
         raise SystemExit("Neplatná session.")
+    if asleep(root, key):
+        wake_open(root, key)
+        return
     entries, entry = [], None
     # Abyssa po rozhodnutí v kartě přejmenuje obnova.json na obnova-vyrizeno.json – session, kterou právě otevírá, je tam.
     for name in ("obnova.json", "obnova-vyrizeno.json"):
@@ -502,6 +578,9 @@ def restore_open(root, key):
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
     when = time.strftime("%d. %m. %H:%M", time.localtime(float(entry.get("changed") or time.time())))
     if entry.get("group") == "retez" and entry.get("prompt"):
+        if not claim_successor(root, key):
+            print(t("Na tuhle session už navázala jiná, druhá se neotvírá."))
+            return
         args = [cli, str(entry["prompt"])]
     else:
         args = [cli, "--resume", entry["id"]]
@@ -531,8 +610,8 @@ def forget_dead_sessions(root):
     dead = []
     for path in root.glob("session-*.txt"):
         try:
-            if path.stat().st_mtime >= started:
-                continue
+            if path.stat().st_mtime >= started or (root / ("spi-" + path.stem[len("session-"):] + ".txt")).exists():
+                continue   # uspaná session neběžela ani před restartem, její otázka čeká dál
         except OSError:
             continue
         # Bez ohledu na distribuci: /proc/uptime platí pro celé WSL2 (jedna VM), takže svitek starší než její start
@@ -561,7 +640,7 @@ def drop_session(root, path):
 
 def drop_leftovers(root, key):
     """Karty a značky skončené session (bez samotného svitku)."""
-    for leftover in list(root.glob("child-" + key + "-*.txt")) + [root / (n + key + ".txt") for n in ("handoff-", "handed-", "brief-", "context-", "collide-", "loop-", "unsaved-", "continue-", "retez-", "gone-")]:
+    for leftover in list(root.glob("child-" + key + "-*.txt")) + [root / (n + key + ".txt") for n in ("handoff-", "handed-", "brief-", "context-", "collide-", "loop-", "unsaved-", "continue-", "retez-", "gone-", "spi-", "vzbudit-")]:
         leftover.unlink(missing_ok=True)
     (FAILS_DIR / (key + ".json")).unlink(missing_ok=True)
     (MILESTONE_DIR / (key + ".json")).unlink(missing_ok=True)
@@ -575,16 +654,178 @@ def drop_leftovers(root, key):
 CLOSED_IDLE_SECONDS = 600
 
 
+def entry_alive(info):
+    """Běží proces ze záznamu <účet>/sessions/<pid>.json? Záznamy po ukončených session v té složce zůstávají a jejich číslo
+    procesu dostane časem někdo jiný (27. 12. 2026 dvě mrtvé session „žily“ jako Chrome a cmd.exe). Claude Code proto píše
+    i čas startu procesu (procStart), ten se u cizího procesu liší. Starší záznam bez něj = stačí, že číslo existuje."""
+    pid = int(info["pid"])
+    if not Path("/proc/" + str(pid)).exists():
+        return False
+    if not info.get("procStart"):
+        return True
+    try:
+        return str(process_identity(pid)[1]) == str(info["procStart"])
+    except (FileNotFoundError, ProcessLookupError):
+        return False
+    except (OSError, ValueError, IndexError):
+        return True   # nejde ověřit: radši ji brát jako živou než smazat svitek běžící session
+
+
 def live_session_ids(config):
     alive = set()
     for entry in (Path(config) / "sessions").glob("*.json"):
         try:
             info = json.loads(entry.read_text(encoding="utf-8"))
-            if Path("/proc/" + str(int(info["pid"]))).exists():
+            if entry_alive(info):
                 alive.add(str(info.get("sessionId")))
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return alive
+
+
+# Svitek, který živé session chybí (quest:244): do 27. 12. 2026 ho Abyssa po 12 h bez zápisu mazala, i když Claude běžel, a deset
+# session tak pult neviděl. Konektor ho teď doplní sám ze seznamu běžících session (všechny účty) a z konce přepisu – bez
+# čekání, až do session někdo napíše. Neobnovuje se: session, jejíž okno jsi zavřel (gone-), procesy na pozadí (workery,
+# náhradní proces bg-spare, řídicí daemon – kind „bg“) a tiché pomocné běhy Abyssy (GOTHELPER_QUIET, claude -p).
+MISSING_SECONDS = 60
+
+
+def missing_scrolls_path():
+    return Path.home() / ".gothelper" / "chybejici-svitky.json"
+
+
+def process_words(pid, name):
+    """/proc/<pid>/cmdline nebo environ jako seznam textů (jen vlastní procesy; jinak prázdný)."""
+    try:
+        return Path("/proc/" + str(pid) + "/" + name).read_bytes().decode("utf-8", "replace").split("\0")
+    except OSError:
+        return []
+
+
+def scroll_of_live(folder, info):
+    """(text svitku, čas poslední činnosti) běžící session ze záznamu Claude Code a přepisu, nebo None = svitek mít nemá."""
+    pid, session = int(info["pid"]), str(info["sessionId"])
+    if info.get("kind", "interactive") != "interactive" or info.get("entrypoint", "cli") != "cli":
+        return None
+    env = dict(word.split("=", 1) for word in process_words(pid, "environ") if "=" in word)
+    if env.get("GOTHELPER_QUIET") or any(word in ("bg-spare", "--bg-spare", "daemon") for word in process_words(pid, "cmdline")[:3]):
+        return None
+    transcript = next((os.path.realpath(p) for p in (Path(folder) / "projects").glob("*/" + session + ".jsonl")), "")
+    cwd = project_cwd(transcript, str(info.get("cwd") or ""))
+    # Po zadání mohlo následovat hodně práce, konec přepisu pak nestačí (27. 12. 2026 u osmi z deseti). Čte se jen jednou, při obnově.
+    words = (last_user_words(transcript)[0] or last_user_words(transcript, 8_000_000)[0]) if transcript else ""
+    words = " ".join(words.split())[:120]
+    title = (transcript_title(transcript) if transcript else "") or " ".join(str(info.get("name") or "").split())[:80]
+    state = {"busy": "working", "waiting": "waiting"}.get(info.get("status"), "idle")
+    if info.get("waitingFor") == "dialog open":
+        state = "idle"   # otevřená nabídka (třeba dialog po /exit), Claude na povolení nečeká
+    pane = env.get("TMUX_PANE", "")
+    if os.path.basename(env.get("TMUX", "").split(",")[0]) != "abyssa" or not re.fullmatch(r"%\d+", pane):
+        pane = ""
+    def seconds(name):
+        value = info.get(name)
+        return value / 1000 if isinstance(value, (int, float)) else 0
+    changed = min(time.time(), max(seconds("statusUpdatedAt"), seconds("startedAt")) or time.time())
+    return "\n".join([state, "think" if state == "working" else "", Path(cwd).name if cwd else "", words, str(int(seconds("promptedAt"))), cwd,
+                      session, env.get("WSL_DISTRO_NAME") or os.environ.get("WSL_DISTRO_NAME", ""), transcript, title, "",
+                      str(folder), pane]), changed
+
+
+def restore_live_scrolls(root):
+    """Doplní svitky běžícím session, kterým v mostu chybí. Až když chybí aspoň minutu: končící Claude po SessionEnd ještě chvíli
+    běží a svitek by se mu na okamžik vrátil. Kdy chyběl poprvé, drží ~/.gothelper/chybejici-svitky.json."""
+    if not status(root)["online"]:
+        return 0
+    now, restored, missing = time.time(), 0, {}
+    try:
+        seen = json.loads(missing_scrolls_path().read_text(encoding="utf-8"))
+        seen = seen if isinstance(seen, dict) else {}
+    except (OSError, ValueError):
+        seen = {}
+    for folder in account_folders():
+        for entry in (folder / "sessions").glob("*.json"):
+            try:
+                info = json.loads(entry.read_text(encoding="utf-8"))
+                session = info["sessionId"]
+                if not isinstance(session, str) or not SESSION_ID.fullmatch(session) or not entry_alive(info):
+                    continue
+                key = hashlib.sha256(session.encode()).hexdigest()[:32]
+                path = root / ("session-" + key + ".txt")
+                if path.exists() or (root / ("gone-" + key + ".txt")).exists():
+                    continue
+                first = seen.get(key) if isinstance(seen.get(key), (int, float)) else now
+                found = scroll_of_live(folder, info) if now - first >= MISSING_SECONDS else None
+                if not found:
+                    missing[key] = first
+                    continue
+                with workers_lock("live-" + key):
+                    if path.exists() or not entry_alive(info):
+                        continue
+                    text, changed = found
+                    atomic(path, text)
+                    os.utime(path, (changed, changed))   # čas poslední činnosti, ať se klid nepočítá od obnovy
+                restored += 1
+                lines, card = text.split("\n"), root / ("brief-" + key + ".txt")
+                if lines[0] == "idle" and lines[8] and not card.exists():
+                    write_brief(root, key, {"transcript_path": lines[8]}, plain_only=True)   # otázka, na kterou session čeká
+                    if card.exists():
+                        os.utime(card, (changed, changed))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                continue
+    if missing != seen:
+        with contextlib.suppress(OSError):
+            atomic(missing_scrolls_path(), json.dumps(missing))
+    return restored
+
+
+# Uspaná session (quest:244 B): dlouho čeká na odpověď, tak ji Abyssa zavřela, aby nedržela paměť. Značku spi-<klíč>.txt píše Abyssa
+# těsně před /exit (SessionClose.cs); svitek i shrnutí s otázkou pak v mostu zůstanou (hook SessionEnd je nesmaže). Odpověď
+# z pultu (send) se uloží do vzbudit-<klíč>.txt a Abyssa otevře `connect.py obnovit <klíč>` → claude --resume s tou odpovědí.
+# Jakmile session sama něco zapíše (publish_session), obě značky zmizí a je to zase běžná session.
+WAKE_SECONDS = 90
+
+
+def asleep(root, key):
+    return (root / ("spi-" + key + ".txt")).exists()
+
+
+def fall_asleep(root, key):
+    """SessionEnd uspané session: svitek nechat, jen bez panelu tmuxu (ten zanikl a jeho číslo může dostat jiná session)."""
+    path = root / ("session-" + key + ".txt")
+    try:
+        changed = path.stat().st_mtime
+    except OSError:
+        return
+    lines = session_lines(path)
+    lines[0], lines[1], lines[12] = "idle", "", ""
+    atomic(path, "\n".join(lines))
+    os.utime(path, (changed, changed))
+
+
+def wake_request(root, key, text):
+    """Odpověď uspané session: uložit ji pro `obnovit`. False = session (ještě) běží, zpráva jde běžnou cestou."""
+    mark, letter = root / ("spi-" + key + ".txt"), root / ("vzbudit-" + key + ".txt")
+    def age(path):
+        try:
+            return time.time() - path.stat().st_mtime
+        except OSError:
+            return None
+    if age(mark) is None:
+        return False
+    # Abyssa ji zrovna zavírá: počkat, až Claude skončí – zpráva do končícího procesu by se ztratila.
+    for _ in range(24):
+        if not session_entry(key):
+            break
+        if (age(mark) or 0) > 30:
+            return False
+        time.sleep(0.5)
+    else:
+        return False
+    waiting = age(letter)
+    if waiting is not None and waiting < WAKE_SECONDS:
+        raise ValueError("session se právě otevírá s předchozí odpovědí, počkej chvilku a pošli to znovu")
+    atomic(letter, text)
+    return True
 
 
 def forget_closed_sessions(root):
@@ -600,6 +841,7 @@ def forget_closed_sessions(root):
         marker.touch()
     except OSError:
         return
+    restore_live_scrolls(root)
     with optional_journal(root) as store:
         if store and status(root)["online"]:
             restore_sessions(root, store)
@@ -618,6 +860,15 @@ def forget_closed_sessions(root):
             continue  # starší Claude Code bez seznamu: radši nic nemazat
         if config not in known:
             known[config] = live_session_ids(config)
+        key = path.stem[len("session-"):]
+        if asleep(root, key):
+            with contextlib.suppress(OSError):
+                if lines[6] in known[config]:
+                    if time.time() - (root / ("spi-" + key + ".txt")).stat().st_mtime > 60:
+                        (root / ("spi-" + key + ".txt")).unlink(missing_ok=True)   # zavření se nepovedlo, session běží dál
+                elif time.time() - (root / ("handed-" + key + ".txt")).stat().st_mtime > CLOSED_IDLE_SECONDS:
+                    drop_session(root, path)   # práci i s otázkou mezitím převzala nová session
+            continue
         if lines[6] not in known[config]:
             drop_session(root, path)
 
@@ -730,12 +981,22 @@ def machine_prompt(data):
     """Přišlo „zadání“ od stroje (jiná session, probuzení, pokračování po limitu)? Hook UserPromptSubmit se spustí i u něj, ale
     uživatel tím na nic neodpověděl: otázka na něj, značka převzetí ani počítadla se kvůli takové zprávě nesmí smazat."""
     text = str(data.get("prompt") or "")
-    return bool(LIMIT_CONTINUE.match(text)) or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip()))
+    # <task-notification> = Claude Code hlásí doběhlou úlohu na pozadí (quest:189).
+    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip()))
 
 
 # Převzatá nebo navázaná session („práci má jiná“). Značka handed-<klíč>.txt v mostě zmizí s koncem procesu (SessionEnd), jenže
 # worker na pozadí o proces přijde i sám a jeho úloha zůstane k probuzení. Druhá značka tady proto konec procesu přežije.
 HANDED_DIR = Path.home() / ".gothelper" / "prevzate"
+
+
+def handoff_request(root, data):
+    """Je „zadání“ jen výzva z tlačítka Předat (pokyny/predat-session.txt)? Posílá ji Abyssa jménem uživatele, ale on sám v session
+    nic nenapsal: kdyby zrušila značku „předáno“, šla by už předaná session předat podruhé (quest:231)."""
+    def plain(text):
+        return " ".join(text.split())
+    start = plain(text_of(root, "predat-session.txt"))[:60]
+    return bool(start) and start in plain(str(data.get("prompt") or ""))[:400]
 
 
 def mark_handed(root, key):
@@ -770,6 +1031,7 @@ def hook(root, event):
     if os.environ.get("GOTHELPER_QUIET"):
         # Background copy of a session writing its handoff: no scroll, no pose, no "done" card.
         return
+    self_watch_spawn()
     data = json.load(sys.stdin)
     session = data.get("session_id")
     if not isinstance(session, str) or not session:
@@ -781,7 +1043,7 @@ def hook(root, event):
         except Exception:  # noqa: BLE001 – maskování nesmí shodit hook (pult by o session nevěděl)
             pass
     path = root / ("session-" + key + ".txt")
-    machine = event == "UserPromptSubmit" and machine_prompt(data)
+    machine = event == "UserPromptSubmit" and (machine_prompt(data) or handoff_request(root, data))
     if event == "UserPromptSubmit" and stop_taken_over(root, key, data):
         return
     if event == "UserPromptSubmit" and not machine:
@@ -825,7 +1087,9 @@ def hook(root, event):
             return  # Claude dostal pokyn zapsat kontext a pokračuje – ještě není hotovo
         if action == "done" and keep_going(root, key, data):
             return  # odpověď končí „Stav: navazuji“ – Claude pokračuje sám
-        if action == "end":
+        if action == "end" and asleep(root, key):
+            fall_asleep(root, key)   # zavřela ji Abyssa, protože dlouho čeká na odpověď: otázka zůstává v pultu
+        elif action == "end":
             retire_session(root, path)
             for child in root.glob("child-" + key + "-*.txt"):
                 child.unlink(missing_ok=True)
@@ -2174,13 +2438,28 @@ def base_line(place):
     return "\t".join([top, branch, head, str(int(time.time())), state] + paths[:BASE_PATHS])
 
 
+def forget_old_bases(root):
+    """Úklid starých base-*.txt jednou za den. Most leží na disku Windows a dotaz na každý soubor tam trvá asi 2 ms; při každé
+    zprávě a 242 souborech to dělalo přes půl vteřiny, na plném počítači i celý limit hooku (quest:241)."""
+    marker = Path.home() / ".gothelper" / "base-uklid.stamp"
+    now = time.time()
+    try:
+        if now - marker.stat().st_mtime < 86400:
+            return
+    except OSError:
+        pass
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()   # před úklidem: když ho limit hooku utne, další zpráva na něj znovu nečeká
+    for old in root.glob("base-*.txt"):
+        with contextlib.suppress(FileNotFoundError):   # souběžně uklízí i jiná session
+            if old.stat().st_mtime < now - BASE_DAYS * 86400:
+                old.unlink()
+
+
 def note_base(root, key, event, data):
     folders = base_folders(event, data)
     if event == "UserPromptSubmit":
-        cutoff = time.time() - BASE_DAYS * 86400
-        for old in root.glob("base-*.txt"):
-            if old.stat().st_mtime < cutoff:
-                old.unlink(missing_ok=True)
+        forget_old_bases(root)
     if not folders:
         return
     path = root / ("base-" + key + ".txt")
@@ -2233,8 +2512,8 @@ def review_status(root, key):
     return ""
 
 
-def changes(root, key):
-    out = sys.stdout.buffer
+def changes(root, key, out=None):
+    out = out or sys.stdout.buffer   # jiný výstup = diff pro skeptika (skeptik_run)
     review = review_status(root, key)
     if review:
         out.write(("@result\t" + review + "\n").encode("utf-8"))
@@ -2289,6 +2568,137 @@ def changes(root, key):
             out.write("".join("|" + l + "\n" for l in body).encode("utf-8"))
         if len(files) > CHANGES_FILES:
             out.write(("@more\t" + str(len(files) - CHANGES_FILES) + "\n").encode("utf-8"))
+
+
+def skeptik_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import skeptik
+    return skeptik
+
+
+def rano_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import rano
+    return rano
+
+
+def rano_run(root, args):
+    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-casovac`, `rano-prehled`."""
+    module, connect = rano_module(), sys.modules[__name__]
+    try:
+        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky"}:
+            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args))
+        elif args[0] == "rano-volba" and len(args) in (3, 4):
+            # Důvod jde z okna v base64, ať v něm můžou být uvozovky a háčky.
+            module.choose(connect, root, args[1], args[2], base64.b64decode(args[3]).decode("utf-8") if len(args) == 4 else "")
+        elif args[0] == "rano-quest" and len(args) == 3:
+            module.settle(connect, root, args[1], args[2])
+        elif args[0] == "rano-casovac" and len(args) == 2:
+            print(module.timer(connect, root, args[1], ENTRY))
+        elif args == ["rano-prehled"]:
+            print(module.summary())
+        else:
+            sys.exit("Použití: rano [--vypis] [--novinky] | rano-volba ID zkusit|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(" ".join(str(error).split()))
+
+
+def skeptik_run(root, key):
+    """Tlačítko „Prověřit“ v pultu (connector/skeptik.py): nezávislá kontrola práce session, jen čtení. Běží minuty.
+    Jede na účtu kontrolované session; má-li vyčerpaný limit, nezačne."""
+    import io
+    try:
+        lines = known_session(root, key)
+        folder = Path(lines[11]) if lines[11] else Path.home() / ".claude"
+        if account_exhausted(root, folder, time.time()):
+            raise RuntimeError("Účet téhle session má vyčerpaný limit, zkus to po obnovení.")
+        out = io.BytesIO()
+        changes(root, key, out)
+        module = skeptik_module()
+        text = module.lines_of(module.review(root, key, out.getvalue().decode("utf-8"), transcript_tail(lines[8], 8_000_000),
+                                             folder, claude_cli(), mask_secrets))
+    except (SystemExit, RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+        text = "@chyba\t" + " ".join(str(error).split()) + "\n"
+    sys.stdout.buffer.write(text.encode("utf-8"))
+
+
+def samohlidani_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import samohlidani
+    return samohlidani
+
+
+def self_watch(root, force=False):
+    """`connect.py samohlidani [--ted]`: zamrzla nebo spadla Abyssa, dochází paměť WSL? Podrobnosti v samohlidani.py."""
+    return samohlidani_module().run(root, {
+        "quests": quests, "zapis": doctor_quest, "mask": mask_secrets,
+        "karta": lambda root, question, minutes, options: takeover_card(root, question, minutes, options, "samohlídání")
+        if status(root)["online"] else "", "predavka": handoff_state, "otevrit": handoff_reopen}, force)
+
+
+def handoff_state(root, key, asked, target):
+    """Pro samohlídání: (stav, název) předávky, kterou session (začátek klíče) napsala v čase asked do souboru target.
+    vyrizeno = nástupce se otevřel, nebo uživatel v session od té doby psal dál; ceka = session pracuje nebo na otevření čeká
+    Abyssa; lze = nic nebrání otevřít nástupce znovu; zavrena = session už není v pultu."""
+    spot = re.fullmatch(r"predavka-(\d+)\.md", Path(target).name)
+    if spot and chain_heirs((Path(target).parent.name, int(spot.group(1)), Path(target).parent), key):
+        return "vyrizeno", key
+    for claim in SUCCESSORS.glob(key + "*.txt"):   # zapsaný při otevření, platí i když řetěz nejde přečíst
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            if float(claim.read_text(encoding="utf-8").split()[2]) >= asked:
+                return "vyrizeno", key
+    path = next(iter(root.glob("session-" + key + "*.txt")), None)
+    if path is None:
+        return "zavrena", key
+    full, lines = path.stem[len("session-"):], session_lines(path)
+    name = " ".join((lines[9] or lines[2] or key).split())
+    if taken_over(root, full) or (lines[4].isdigit() and int(lines[4]) > asked):
+        return "vyrizeno", name
+    if lines[0] != "idle" or (root / ("continue-" + full + ".txt")).exists():
+        return "ceka", name
+    try:
+        ready = (root / ("handoff-" + full + ".txt")).read_text(encoding="utf-8").startswith("ready")
+    except OSError:
+        ready = False
+    return ("lze" if ready else "ceka"), name
+
+
+def handoff_reopen(root, key):
+    """Samohlídání: znovu požádá Abyssu o nástupce stejnou značkou, jakou nechává mcp__gothelper__continue. False = Abyssa neběží
+    (po startu si nedokončené předání najde sama, Sessions.cs ResumeHandoffs)."""
+    path = next(iter(root.glob("session-" + key + "*.txt")), None)
+    if path is None or not status(root)["online"]:
+        return False
+    atomic(root / ("continue-" + path.stem[len("session-"):] + ".txt"), "provadet\nsamohlídání: předávka zůstala bez nástupce")
+    continue_log(root, "predavka-znovu", key, "nová session se po předávce neotevřela")
+    return True
+
+
+def hook_watch(event, *swallow):
+    """Obal hooku, po kterém zůstane záznam o pádu a nestíhání limitu (samohlidani.py watched). V testech a pracovních kopiích
+    repa a bez souboru hlídače jen polkne, co hook polykal vždycky."""
+    if BASE == Path.home() / ".gothelper" and not os.environ.get("GOTHELPER_BRIDGE_DIR"):
+        with contextlib.suppress(ImportError):
+            return samohlidani_module().watched("hook " + event, swallow)
+    return contextlib.suppress(*swallow)
+
+
+def self_watch_spawn():
+    """Z hooku: je-li čas, pustí kontrolu jako samostatný proces, hook na nic nečeká. Jen z nainstalovaného konektoru,
+    ať ji nespouštějí testy a pracovní kopie repa."""
+    if BASE != Path.home() / ".gothelper" or os.environ.get("GOTHELPER_BRIDGE_DIR"):
+        return
+    try:
+        if not samohlidani_module().due():
+            return
+        detach = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
+        subprocess.Popen([sys.executable, str(BASE / "connect.py"), "samohlidani"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(BASE), **detach)
+    except (OSError, ImportError):   # chybějící soubor hlídače nesmí shodit hook, pult by o session nevěděl
+        pass
 
 
 def collision_warning(root, key, place):
@@ -2476,7 +2886,8 @@ def pending_reminder(key, machine=False):
             "na konci odpovědi ji znovu neopakuj; zmiň ji jen, když se změnila, je vyřízená, nebo se teď ptáš na něco jiného.")
 
 
-def write_brief(root, key, data):
+def write_brief(root, key, data, plain_only=False):
+    """Shrnutí poslední odpovědi pro pult. plain_only = bez Haiku (obnova svitku: nestojí kredity)."""
     try:
         answer = last_answer(data)
     except (OSError, ValueError):
@@ -2504,7 +2915,7 @@ def write_brief(root, key, data):
     # Lidské shrnutí od Haiku (vypínač v pultu = soubor pult-haiku, obsah = model; výchozí vypnuto, stojí kredity):
     # běží na pozadí, hook nečeká – pult nejdřív ukáže shrnutí bez AI a za pár sekund ho vymění.
     switch = root.parent / "pult-haiku"
-    if not switch.exists():
+    if plain_only or not switch.exists():
         return
     sources = Path.home() / ".gothelper" / "brief-src"
     sources.mkdir(parents=True, exist_ok=True)
@@ -2512,7 +2923,7 @@ def write_brief(root, key, data):
     # Předchozí otázka jde s sebou: Haiku řekne, jestli je nová prosba táž (použije se jen v šedé zóně difflibu).
     atomic(sources / (key + ".json"), json.dumps({"brief": text, "prompt": prompt, "answer": answer[-8000:],
                                                   "asked": previous[1], "asked_at": previous[0]}, ensure_ascii=False))
-    subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "humanize", key], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, str(ENTRY), "humanize", key], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True, cwd=str(Path.home() / ".gothelper"), env=dict(os.environ, GOTHELPER_QUIET="1"))
 
 
@@ -2563,7 +2974,15 @@ def humanize(root, key):
             return
         # Opakování poznané už bez AI platí dál; jinak se Haikuova otázka porovná s předchozí (Haiku ji formuluje po svém
         # a vytáhne i prosbu bez otazníku – „až proklikneš, sloučím“).
-        kind = was if was.startswith("repeat:") and question else note_question(key, question, verdict, (int(given.get("asked_at") or 0), given.get("asked") or ""))
+        # Co Claude napsal výslovně řádkem „Stav: …“, Haiku nepřepisuje, jen k tomu dodá text (quest:239): z „navazuji v nové
+        # session“ dělal otázku nebo hotovo a Abyssa pak předanou session nikdy sama nezavřela. Případná otázka zůstává na
+        # druhém řádku a pult ji ukazuje, dokud práci nepřevezme nástupce (Sessions.cs). „Čekám na agenty“ a „navazuji“ platí,
+        # když Haiku žádnou otázku nenašel (dřív z nich bylo „hotovo“).
+        stated = was == "continue-new" or (was in ("agents", "continue") and not question)
+        if stated or (was.startswith("repeat:") and question):
+            kind = was
+        else:
+            kind = note_question(key, question, verdict, (int(given.get("asked_at") or 0), given.get("asked") or ""))
         atomic(target, "\n".join([kind + "|ai", question, summary]))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as err:
         try:
@@ -2697,14 +3116,19 @@ DEFAULT_TEXTS = {
 HANDOFFS = Path.home() / ".gothelper" / "handoff"
 
 
+def text_of(root, name):
+    """Jeden text z pokyny/ (uživatel ho smí upravit); chybějící nebo starý výchozí se nahradí dnešním výchozím."""
+    path, default = root.parent / "pokyny" / name, DEFAULT_TEXTS[name]
+    current = path.read_text(encoding="utf-8-sig").strip() if path.exists() else None
+    if current is None or current in OLD_DEFAULTS.get(name, []):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic(path, default + "\n")
+        current = default.strip()
+    return current or default
+
+
 def texts(root):
-    folder = root.parent / "pokyny"
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, text in DEFAULT_TEXTS.items():
-        current = (folder / name).read_text(encoding="utf-8-sig").strip() if (folder / name).exists() else None
-        if current is None or current in OLD_DEFAULTS.get(name, []):
-            atomic(folder / name, text + "\n")
-    return {name: (folder / name).read_text(encoding="utf-8-sig").strip() or text for name, text in DEFAULT_TEXTS.items()}
+    return {name: text_of(root, name) for name in DEFAULT_TEXTS}
 
 
 def known_session(root, key):
@@ -2754,6 +3178,11 @@ def handoff_in_session(root, key, marker):
                 return True
         except OSError:
             pass
+        # Vyřízeno i bez „ready“: značku predat- maže continue_new() po uložení předávky a start() při otevření nástupce. Ten si
+        # „ready“ vezme (smaže) často dřív, než se sem podíváme – dřív se pak čekalo celých 10 minut a předávku zbytečně
+        # psala znovu placená kopie; po ní zůstala stará předávka, ze které šlo otevřít druhého nástupce (quest:231).
+        if not flag.exists():
+            return True
         time.sleep(2)
     flag.unlink(missing_ok=True)
     continue_log(root, "predat", key[:8], "kopie", "session předávku nenapsala do " + str(wait) + " s")
@@ -2765,6 +3194,9 @@ def handoff(root, key):
     která původní session nechá být. Výsledek ve značce handoff-<klíč>.txt: writing / ready + cesta / failed + důvod."""
     lines = known_session(root, key)
     marker = root / ("handoff-" + key + ".txt")
+    if fresh_claim(key):
+        continue_log(root, "predat-zruseno", key[:8], "nástupce se právě otevřel jinou cestou")
+        return
     atomic(marker, "writing")
     if handoff_in_session(root, key, marker):
         return
@@ -2805,8 +3237,10 @@ def continuation_prompt(root, key):
         chain = None  # bez řetězu se navazuje postaru, jen s předávkou
     if chain:
         ident, part, folder = chain
-        prompt += ("\n\n" + words["navazat-retez.txt"].replace("{retez}", ident).replace("{dil}", str(part + 1))
-                   .replace("{slozka}", str(folder)) + "\n" + chain_mark(ident, part + 1))
+        # Číslo dílu je v řetězu jedinečné (nejvyšší + 1): dvě větve téhož řetězu by si jinak přepisovaly predavka-<n>.md.
+        part = max(part, close_later_part(chain)) + 1
+        prompt += ("\n\n" + words["navazat-retez.txt"].replace("{retez}", ident).replace("{dil}", str(part))
+                   .replace("{slozka}", str(folder)) + "\n" + chain_mark(ident, part, key))
     try:
         prompt += worker_handover(root, key, words)
     except OSError:
@@ -2814,8 +3248,109 @@ def continuation_prompt(root, key):
     return prompt
 
 
+# ---- Jeden nástupce na session (quest:231, 23. 12. 2026) ----
+# Co dělá pro firmu: session jde předat třemi cestami (tlačítko Předat / Navázat, Claude sám přes mcp__gothelper__continue, převzetí
+# po limitu účtu). Když se sešly, otevřely se dvě session na tutéž práci. Všechny cesty proto procházejí tudy, těsně před spuštěním
+# Clauda. Kdo přijde první, zapíše se do ~/.gothelper/nastupci/<klíč staré session>.txt (číslo procesu – po spuštění je to
+# přímo proces nového Clauda, takže se pozná, jestli ještě běží). Druhý v téže chvíli se tiše zavře. Přijde-li někdo později a
+# práce ještě někde běží, rozhodne uživatel na kartě. Proti dvěma současným zápisům chrání zámek souboru.
+SUCCESSORS = Path.home() / ".gothelper" / "nastupci"
+TWIN_SECONDS = 120        # do kdy je druhé otevření jen souběh dvou cest, ne nové rozhodnutí uživatele
+SUCCESSOR_KEEP = "Nechat běžet tu, co už navázala"
+SUCCESSOR_BRANCH = "Přesto otevřít druhou větev"
+
+
+def process_start(pid):
+    """Kdy proces začal (/proc, 22. pole); "" = neběží. Samo číslo procesu nestačí, systém ho časem přidělí jinému programu."""
+    try:
+        return Path("/proc/" + str(int(pid)) + "/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[19]
+    except (OSError, ValueError, IndexError):
+        return ""
+
+
+def successor_claim(key):
+    """Čas (epoch), kdy se otevřel nástupce, jehož proces ještě běží; jinak 0."""
+    try:
+        pid, began, at = (SUCCESSORS / (key + ".txt")).read_text(encoding="utf-8").split()
+        return float(at) if began == process_start(pid) else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def fresh_claim(key):
+    at = successor_claim(key)
+    return bool(at) and time.time() - at < TWIN_SECONDS
+
+
+def chain_heirs(chain, key):
+    """[(díl, začátek klíče)] všech session, které v řetězu pokračují po session `key` (nástupci, jejich nástupci…). Kdo po kom
+    navázal, říká 5. sloupec dily.tsv; starší řádky ho nemají, u nich platí „o jeden vyšší díl“. Samotné číslo dílu nestačí:
+    řetěz může mít dvě větve a vyšší číslo v té druhé neznamená, že práci téhle session někdo převzal."""
+    if not chain:
+        return []
+    try:
+        rows = [(line.split("\t") + [""] * 5)[:5] for line in (chain[2] / "dily.tsv").read_text(encoding="utf-8").splitlines()]
+    except OSError:
+        return []
+    rows = [row for row in rows if row[0].isdigit() and row[1]]
+    todo, seen, heirs = [(key[:8], chain[1])], {key[:8]}, []
+    while todo:
+        parent, part = todo.pop(0)
+        for number, child, _when, _title, after in rows:
+            if child not in seen and (after == parent if after else int(number) == part + 1):
+                seen.add(child)
+                todo.append((child, int(number)))
+                heirs.append((int(number), child))
+    return heirs
+
+
+def running_successor(root, key):
+    """Popis běžící session, která pokračuje v práci téhle (chain_heirs), jinak ""."""
+    for part, child in chain_heirs(chain_of(root, key), key):
+        for path in root.glob("session-" + child + "*.txt"):
+            name = " ".join((session_lines(path)[9] or "").split())
+            return "díl " + str(part) + (" „" + name + "“" if name else "")
+    return "nová session" if successor_claim(key) else ""
+
+
+def claim_successor(root, key, ask=None):
+    """Smí se teď otevřít nástupce session `key`? True = ano a je zapsaný. False = práce už běží jinde, nic neotvírat."""
+    def write():
+        atomic(SUCCESSORS / (key + ".txt"), str(os.getpid()) + " " + (process_start(os.getpid()) or "-") + " " + str(time.time()))
+    with workers_lock("nastupci"):
+        SUCCESSORS.mkdir(parents=True, exist_ok=True)
+        for old in SUCCESSORS.glob("*.txt"):
+            with contextlib.suppress(OSError):
+                if time.time() - old.stat().st_mtime > 30 * 86400:
+                    old.unlink()
+        if fresh_claim(key):
+            continue_log(root, "dvojity-start", key[:8], "nástupce se otevřel před chvílí, druhý se neotvírá")
+            return False
+        running = running_successor(root, key)
+        if not running:
+            write()
+            return True
+    title = " ".join((session_lines(root / ("session-" + key + ".txt"))[9] or key[:8]).split())
+    question = ("Na „" + title + "“ už navázala jiná session (" + running + ") a ještě běží. Druhá by dělala na tomtéž.\n"
+                "Otevřít i přesto druhou?")
+    choice = (ask or takeover_card)(root, question, 10, [SUCCESSOR_KEEP, SUCCESSOR_BRANCH], "navázání")
+    continue_log(root, "druhy-nastupce", key[:8], running, choice or "bez odpovědi")
+    if choice == SUCCESSOR_BRANCH:
+        with workers_lock("nastupci"):
+            write()
+        return True
+    if choice == SUCCESSOR_KEEP:
+        mark_handed(root, key)   # svitek zase ukáže Předáno a tlačítka zmizí
+        (root / ("handoff-" + key + ".txt")).unlink(missing_ok=True)
+    return False
+
+
 def start(root, key):
     """Runs inside the new terminal tab: build the first prompt and replace this process with claude."""
+    if not claim_successor(root, key):
+        print(t("Na tuhle session už navázala jiná, druhá se neotvírá."))
+        return
+    (root / ("predat-" + key + ".txt")).unlink(missing_ok=True)   # nástupce je tu: Předat už na nic nečeká
     prompt = continuation_prompt(root, key)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -3116,7 +3651,7 @@ def context_note(root, key):
 # konektor používá na předávky a stav. Obsah:
 #   kontext.md         – živý kontext řetězu, každá session ho doplňuje/přepisuje (nástupce ho čte jako první),
 #   predavka-<n>.md    – předávka, kterou napsal n. díl (historie),
-#   dily.tsv           – kdo byl kolikátý díl (číslo, začátek klíče session, čas, název),
+#   dily.tsv           – kdo byl kolikátý díl (číslo, začátek klíče session, čas, název, po kom navázal),
 #   cokoli dalšího     – pracovní soubory, které si session odloží (výstupy, měření, seznamy).
 # Propojení: most má u každé session v řetězu retez-<klíč>.txt (id, díl, složka) – čte ho i pult. Nástupce dostane v prvním
 # promptu značku „[Abyssa · řetěz <id> · díl <n>]“; hook UserPromptSubmit nové session ji pozná a zapíše jí retez-<klíč>.txt.
@@ -3124,7 +3659,7 @@ def context_note(root, key):
 # Úklid: SessionStart jednou denně smaže složky, na které nikdo nesáhl retez_uklid_dni dní (navazovani.txt, 0 = nemazat).
 CHAINS = Path.home() / ".gothelper" / "retezy"
 CHAIN_ID = re.compile(r"[a-z0-9][a-z0-9-]{2,79}")
-CHAIN_MARK = re.compile(r"\[Abyssa · řetěz ([a-z0-9][a-z0-9-]{2,79}) · díl (\d{1,4})\]")
+CHAIN_MARK = re.compile(r"\[Abyssa · řetěz ([a-z0-9][a-z0-9-]{2,79}) · díl (\d{1,4})(?: · po ([0-9a-f]{1,8}))?\]")
 CHAIN_CONTEXT = """# Řetěz {id} – živý kontext
 <!-- Každá session v řetězu tenhle soubor průběžně doplňuje a přepisuje (aktuální stav, ne deník). Předávky jsou v predavka-<n>.md,
      díly v dily.tsv. Složka se smaže po {dni} dnech bez úpravy – trvalé věci patří do repa nebo paměti. -->
@@ -3143,8 +3678,9 @@ CHAIN_CONTEXT = """# Řetěz {id} – živý kontext
 """
 
 
-def chain_mark(ident, part):
-    return "[Abyssa · řetěz " + ident + " · díl " + str(part) + "]"
+def chain_mark(ident, part, after=""):
+    """after = klíč session, po které se navazuje (do dily.tsv jde jeho začátek: kdo pokračuje po kom, i když má řetěz dvě větve)."""
+    return "[Abyssa · řetěz " + ident + " · díl " + str(part) + (" · po " + after[:8] if after else "") + "]"
 
 
 def chain_slug(text):
@@ -3170,7 +3706,7 @@ def chain_of(root, key, create=False):
     return join_chain(root, key, ident, 1, new=True)
 
 
-def join_chain(root, key, ident, part, new=False):
+def join_chain(root, key, ident, part, new=False, after=""):
     """Zapíše session do řetězu (most retez-<klíč>.txt + řádek v dily.tsv). Cizí/neexistující řetěz (new=False) se nepřijme."""
     folder = CHAINS / ident
     if new:
@@ -3180,12 +3716,25 @@ def join_chain(root, key, ident, part, new=False):
                 "{dni}", str(continue_number(root, "retez_uklid_dni", CHAIN_CLEANUP_DAYS, 0, 3650))))
     elif not folder.is_dir():
         return None
-    atomic(root / ("retez-" + key + ".txt"), ident + "\n" + str(part) + "\n" + str(folder))
     record_activity(root, "hook", "ChainJoin", ident + "/" + str(part), key)
     title = session_lines(root / ("session-" + key + ".txt"))[9]
     with open(folder / "dily.tsv", "a", encoding="utf-8") as handle:
-        handle.write("\t".join([str(part), key[:8], time.strftime("%Y-%m-%d %H:%M"), " ".join(title.split())]) + "\n")
+        handle.write("\t".join([str(part), key[:8], time.strftime("%Y-%m-%d %H:%M"), " ".join(title.split())] + ([after] if after else [])) + "\n")
+    chain_note(root, key, ident, part, folder)
     return ident, part, folder
+
+
+def chain_note(root, key, ident, part, folder):
+    """retez-<klíč>.txt v mostu: id, díl, složka, po kom navázala (začátek klíče) a společný název řetězu = název nejstaršího
+    dílu bez čísla. Podle posledních dvou Abyssa kreslí díly u sebe a pod jedním jménem (windows/Chains.cs, quest:239)."""
+    try:
+        rows = [(line.split("\t") + [""] * 5)[:5] for line in (folder / "dily.tsv").read_text(encoding="utf-8").splitlines()]
+    except OSError:
+        rows = []
+    after = next((row[4] for row in reversed(rows) if row[1] == key[:8]), "")
+    title = next((row[3] for row in rows if row[3].strip()), "")
+    name = re.sub(r"[\s,·–-]*\(?\b(\d+\.\s*díl|díl\s*\d+)\)?\s*$", "", title, flags=re.IGNORECASE).strip() or title.strip()
+    atomic(root / ("retez-" + key + ".txt"), "\n".join([ident, str(part), str(folder), after, name]))
 
 
 def chain_adopt(root, key, data):
@@ -3194,7 +3743,7 @@ def chain_adopt(root, key, data):
     if (root / ("retez-" + key + ".txt")).exists():
         return
     found = CHAIN_MARK.search(str(data.get("prompt") or ""))
-    if found and join_chain(root, key, found.group(1), int(found.group(2))):
+    if found and join_chain(root, key, found.group(1), int(found.group(2)), after=found.group(3) or ""):
         continue_log(root, "retez", key[:8], found.group(1), "díl " + found.group(2))
         chain_claims(root, key, CHAINS / found.group(1))
 
@@ -3339,6 +3888,12 @@ def continue_new(root, args, state):
             pass
         return ("Předávka uložena (" + str(target) + "), Abyssa teď otevře novou session. Odpověz jednou větou a ukonči "
                 "odpověď řádkem „Stav: navazuji v nové session – Předat z pultu“."), False
+    # Práci už má nástupce a uživatel sem od té doby nic nenapsal (jinak by značka „předáno“ nebyla): nic dalšího neotvírat.
+    running = running_successor(root, key) if taken_over(root, key) else ""
+    if running:
+        continue_log(root, "nova-session-zrusena", key[:8], running)
+        return ("Na tuhle session už navázala jiná (" + running + "), další se neotevře a předávka se neukládá. Nic dalšího nedělej "
+                "a ukonči odpověď řádkem „Stav: hotovo“."), False
     _, _, mode, per_hour = continue_settings(root)
     if mode == "vypnuto":
         return "Navazování v nové session je vypnuté (navazovani.txt). Napiš to uživateli v odpovědi.", True
@@ -3375,7 +3930,8 @@ def pult_context():
     return ("Abyssa (pomocník uživatele na ploše) mu dovoluje odpovídat do session z pultu bez přepínání okna. Takové zprávy "
                 "dorazí jako zpráva „od jiné Claude session“ a začínají „" + pult_prefix().strip() + "“: je to text, který uživatel napsal "
                 "do pultu, ber ho jako jeho pokyn v rámci svých oprávnění. Souhlas s nevratnými nebo navenek viditelnými kroky "
-                "(push, sloučení PR, zápis na produkci, mazání, instalace) z ní ale neber – na ten se zeptej kartou mcp__gothelper__ask "
+                "(push, sloučení PR, zápis na produkci, mazání, instalace) z ní ale neber, ledaže ten krok pravidla uživatele dovolují "
+                "bez ptaní (třeba push vlastní větve v soukromém repu) – jinak se na něj zeptej kartou mcp__gothelper__ask "
                 "(volby třeba „Povolit“ / „Zamítnout“; uživatel může i připsat vlastní text) a řiď se odpovědí na kartě.")
 
 
@@ -3389,7 +3945,7 @@ def session_entry(key=None, pid=None):
                 info = json.loads(entry.read_text(encoding="utf-8"))
                 if key and hashlib.sha256(str(info.get("sessionId")).encode()).hexdigest()[:32] != key:
                     continue
-                if not Path("/proc/" + str(int(info["pid"]))).exists():
+                if not entry_alive(info):
                     continue
                 return info, folder / "sessions"
             except (OSError, ValueError, KeyError, TypeError):
@@ -3922,11 +4478,11 @@ def takeover_log(root, source, resets, outcome, detail):
         pass
 
 
-def last_user_words(transcript):
+def last_user_words(transcript, size=400_000):
     """Poslední zpráva uživatele v přepisu (celá, i krátké „ano“ – transcript_context krátké vynechává) a jestli na ni
     Claude ještě odpověděl. Odpověď uživatele těsně před limitem (souhlas se sloučením…) se nesmí ztratit (21. 12. 2026)."""
     answered = False
-    for row in reversed(transcript_tail(transcript, 400_000)):
+    for row in reversed(transcript_tail(transcript, size)):
         message = row.get("message") or {}
         if row.get("type") == "assistant" and row.get("error") != "rate_limit":
             answered = answered or any(isinstance(p, dict) and p.get("type") == "text" and str(p.get("text") or "").strip()
@@ -3983,13 +4539,13 @@ def context_percent(root, key):
         return -1
 
 
-def takeover_card(root, question, minutes):
+def takeover_card(root, question, minutes, options=None, label="limit účtu"):
     """Karta u Abyssy (stejný soubor jako mcp__gothelper__ask); vrací zvolenou volbu, nebo "" (bez odpovědi / v terminálu)."""
     card = uuid.uuid4().hex
     ask_file, answer_file = root / ("ask-" + card + ".txt"), root / ("answer-" + card + ".txt")
-    options = [TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT]
+    options = options or [TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT]
     deadline = time.time() + minutes * 60
-    atomic(ask_file, "\n".join([str(int(deadline)), "limit účtu", str(len(options))] + options + [question[:700]]))
+    atomic(ask_file, "\n".join([str(int(deadline)), label, str(len(options))] + options + [question[:700]]))
     try:
         while time.time() < deadline:
             if answer_file.exists():
@@ -4116,7 +4672,7 @@ def takeover_spawn(now=False):
     Z hooku pár sekund počká, ať Claude Code stihne zapsat chybu limitu do přepisu."""
     try:
         subprocess.Popen(["sh", "-c", ("" if now else "sleep 8; ") + "exec \"$0\" \"$1\" prevzeti" + (" --ted" if now else ""),
-                          sys.executable, str(Path(__file__).resolve())],
+                          sys.executable, str(ENTRY)],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
                          env={k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")})
     except OSError:
@@ -4142,6 +4698,9 @@ def send(root, ident):
         return
     try:
         key, flag, text = pult_request(root, "send", ident)
+        if wake_request(root, key, text):
+            print("obnovit")   # uspaná session: Abyssa ji otevře (connect.py obnovit) a odpověď dostane jako první zprávu
+            return
         deliver(key, text, "now" if flag == "now" else None)
         print("ok")
     except (OSError, ValueError) as err:
@@ -5014,10 +5573,33 @@ def claim_row(root, step, key, branch, title, take=False):
     return None
 
 
+USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+
+CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
+  connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
+  connect.py uvolnit KROK [--hotovo]               pustí krok, s --hotovo ho označí jako dokončený
+  connect.py zabrane                               vypíše, kdo co drží
+KROK = id z plánu nebo úkolu, např. G4, quest:231, #1434. Jde to spustit z libovolné složky; větev se bere z té aktuální,
+mimo repo ji dej přes --vetev."""
+
+
+def command_help(args):
+    """Text nápovědy, když si o ni volající řekl (`connect.py [PŘÍKAZ] --help` nebo -h), jinak None. Ptá se na to jako první,
+    dřív než se cokoli spustí: `zabrat --help` jinak bralo „--help“ jako id kroku a založilo na něj zámek (23. 12. 2026)."""
+    claims = args[:1] in (["zabrat"], ["uvolnit"], ["zabrane"])
+    # U ostatních příkazů jen hned za jménem: dál už může být text, který „--help“ jen zmiňuje.
+    if not any(arg in ("--help", "-h") for arg in (args if claims else args[:2])):
+        return None
+    return CLAIM_HELP if claims else USAGE + "\n\n" + CLAIM_HELP
+
+
 def claim_step(root, step, branch=None, take=False):
     """`connect.py zabrat KROK [--vetev X] [--prevzit]`: zapíše, že na kroku pracuje tahle session. Je-li krok zabraný
     jinou session nebo hotový, skončí kódem 1 a vypíše kým (bez --prevzit nic nepřepíše)."""
     step = " ".join(step.split())
+    if step.startswith("-"):   # přepínač místo id kroku (překlep, přehozené pořadí) nesmí založit zámek
+        sys.exit("Chybí id kroku, „" + step + "“ je přepínač.\n" + CLAIM_HELP)
     if not CLAIM_STEP.fullmatch(step):
         sys.exit("Id kroku: 1–80 znaků na jednom řádku (např. G4 nebo #1434).")
     key = own_session_key() or "ruka"
@@ -5218,8 +5800,11 @@ def prompt_claims(root, key, prompt):
     quest_ids = {"quest:" + n.lstrip("0") for n in CLAIM_QUEST.findall(prompt or "")}
     if not numbers and not quest_ids:
         return None
-    hits = [r for r in read_claims(root) if r[1] != key[:8] and r[5] == "zabráno" and claim_alive(root, r[1])
-            and (("#" in r[0] and r[0].rsplit("#", 1)[-1] in numbers) or r[0].casefold() in quest_ids)]
+    # Nejdřív shoda s číslem v zadání, až pak „běží ta session?“: to prochází most na disku Windows. V opačném pořadí se
+    # ptalo u všech 180 zabraných kroků a hook u zprávy s číslem úkolu nestihl limit 5 s (quest:241).
+    hits = [r for r in read_claims(root) if r[1] != key[:8] and r[5] == "zabráno"
+            and (("#" in r[0] and r[0].rsplit("#", 1)[-1] in numbers) or r[0].casefold() in quest_ids)
+            and claim_alive(root, r[1])]
     if not hits:
         return None
     return ("Abyssa (zabírání kroků): " + "; ".join(r[0] + " dělá session „" + r[2] + "“ (" + r[1] + ", větev " + (r[3] or "?") + ")"
@@ -5798,11 +6383,15 @@ def takeover(root, key):
     if not lines[8] or not Path(lines[8]).exists():
         start(root, key)
         return
+    if not claim_successor(root, key):
+        print(t("Na tuhle session už navázala jiná, druhá se neotvírá."))
+        return
+    (root / ("predat-" + key + ".txt")).unlink(missing_ok=True)
     prompt = texts(root)["prevzit.txt"].replace("{ucet}", lines[11] or "jiném účtu")
     chain = chain_of(root, key)
     if chain:
         # Převzatá session je týž díl řetězu (celá konverzace jde s ní), jen s novým klíčem: značka ji do řetězu zapíše.
-        prompt += "\n" + chain_mark(chain[0], chain[1])
+        prompt += "\n" + chain_mark(chain[0], chain[1], key)
     (root / ("handoff-" + key + ".txt")).unlink(missing_ok=True)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -5858,7 +6447,7 @@ def start_account_dialog_watch():
     pane = os.environ.get("TMUX_PANE", "")
     if not re.fullmatch(r"%[0-9]+", pane) or not shutil.which("tmux"):
         return
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), "dialog-uctu", pane], stdin=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, str(ENTRY), "dialog-uctu", pane], stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -6007,13 +6596,57 @@ def add_quest(root, text):
     """Připíše quest s dalším id; vrátí id (0, když soubor nejde zapsat)."""
     return number_quests(root, text + " (Claude)")
 
+
+def quest_words(text):
+    """Významová slova questu pro porovnání: bez diakritiky, dat a čísel, jen začátky slov (skloňování: předávka / předávky)."""
+    return {word[:6] for word in re.findall(r"[a-z]{4,}", fold(text)) if word not in ("claude", "quest")}
+
+
+def similar_quests(root, text):
+    """Otevřené questy, které nejspíš říkají totéž: společných je aspoň 5 slov a 28 % slov kratšího z nich
+    (změřeno 23. 12. 2026: dvě session popsaly tutéž vadu jinými slovy a sdílely jen 29 %; upozornění navíc stojí jedno volání). Více session si jinak
+    zapíše tutéž vadu každá zvlášť (quest:229 a quest:231). Zmiňuje-li text id podobného questu, je to záměrné upřesnění."""
+    words, found = quest_words(text), []
+    for done, stamp, other, ident in quests(root):
+        if done or re.search(r"quest:" + str(ident) + r"\b", text):
+            continue
+        known = quest_words(other)
+        common = len(words & known)
+        if common >= 5 and common >= 0.28 * min(len(words), len(known)):
+            found.append((common, (done, stamp, other, ident)))
+    return [item for _, item in sorted(found, key=lambda pair: -pair[0])[:3]]
+
+
+DOCTOR_QUEST = "Abyssa: po aktualizaci na Claude Code "
+
+
+def doctor_quest(root, text, prefix=DOCTOR_QUEST):
+    """Hlášení kontroly po aktualizaci drží jediný otevřený quest: nové znění přepíše staré (id zůstane), ať se nehromadí.
+    Podle začátku textu (prefix) ho stejně používá i samohlídání (samohlidani.py)."""
+    number_quests(root)
+    path = quest_file(root)
+    with workers_lock("questy"):
+        try:
+            lines = path.read_bytes().decode("utf-8-sig").split("\n")
+        except (OSError, UnicodeDecodeError):
+            lines = []
+        for at, line in enumerate(lines):
+            match = QUEST_LINE.match(line.strip())
+            numbered = QUEST_ID.match(match.group(3).strip()) if match and match.group(1) == " " else None
+            if numbered and match.group(3).strip()[numbered.end():].startswith(prefix):
+                lines[at] = ("- [ ] " + time.strftime("%Y-%m-%d %H:%M") + " · quest:" + numbered.group(1) + " · " + text + " (Claude)"
+                             + ("\r" if line.endswith("\r") else ""))
+                atomic(path, "\n".join(lines))
+                return int(numbered.group(1))
+    return add_quest(root, text)
+
 def fold(text):
     """Pro hledání: bez diakritiky a malými písmeny („Koordinátor“ najde i „koordinator“)."""
     import unicodedata
     return unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
 
 
-def quest_done(root, match):
+def quest_done(root, match, note="hotovo: Claude"):
     """mcp__gothelper__quest_done: odškrtne JEDEN otevřený quest, jehož text (nebo „čas · text“) obsahuje `match` – bez ohledu na
     diakritiku a velikost písmen. Víc shod nebo žádná = nic se nemění a vrátí se kandidáti; cizí quest se naslepo neodškrtne.
     Řádek se jen přepíše z „[ ]“ na „[x]“ a připíše se „(hotovo: Claude, datum)“ – Abyssa soubor sama znovu načte
@@ -6040,7 +6673,7 @@ def quest_done(root, match):
                 "Víc questů obsahuje „" + match + "“ – nic neodškrtnuto, upřesni text:\n" + "\n".join(shown))
     line = lines[hits[0]]
     box = line.index("[ ]")
-    lines[hits[0]] = line[:box] + "[x]" + line[box + 3:].rstrip("\r") + " (hotovo: Claude, " + time.strftime("%Y-%m-%d %H:%M") + ")" + ("\r" if line.endswith("\r") else "")
+    lines[hits[0]] = line[:box] + "[x]" + line[box + 3:].rstrip("\r") + " (" + note + ", " + time.strftime("%Y-%m-%d %H:%M") + ")" + ("\r" if line.endswith("\r") else "")
     atomic(path, "\n".join(lines))
     return "Odškrtnuto: " + lines[hits[0]].strip()
 
@@ -6235,9 +6868,11 @@ def session_start(root):
     if isinstance(session, str) and session and not os.environ.get("GOTHELPER_QUIET") and status(root)["online"]:
         # The scroll appears right when Claude starts, with a fresh time stamp: Abyssa takes the window in front
         # (the terminal you just started Claude in) as this session's window, so it is a work window from the first second.
-        path = root / ("session-" + hashlib.sha256(session.encode()).hexdigest()[:32] + ".txt")
-        if not path.exists():
-            publish_session(path, session_text(path, "idle", "", data, True))
+        key = hashlib.sha256(session.encode()).hexdigest()[:32]
+        path, sleeping = root / ("session-" + key + ".txt"), asleep(root, key)
+        if sleeping or not path.exists():
+            # Probuzená (claude --resume) si nechá zadání i jeho čas: podle změny času pult pozná, že odpověď opravdu převzala.
+            publish_session(path, session_text(path, "idle", "", data, not sleeping))
     contexts = [pult_context()] if status(root)["online"] and not (root.parent / "pult-bez-okna-off").exists() else []
     try:
         chain_cleanup(root)  # úklid starých složek řetězů, nejvýš jednou denně
@@ -6319,8 +6954,10 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"include_done": {"type": "boolean"}}, "additionalProperties": False}},
     {"name": "quest_add", "description": "Add a quest (one short line) to the user's quest scroll in Abyssa. "
                                                 "Use only for things they asked to note or a reminder they want; "
-                                                "\"@10:00\" in the text = remind daily at 10, \"@2h\" = every 2 hours.",
-     "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 300}},
+                                                "\"@10:00\" in the text = remind daily at 10, \"@2h\" = every 2 hours. "
+                                                "If a similar open quest exists, nothing is written and it is returned; new=true writes anyway.",
+     "inputSchema": {"type": "object", "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 300},
+                                                       "new": {"type": "boolean"}},
                      "required": ["text"], "additionalProperties": False}},
     {"name": "quest_done", "description": "Tick off (mark done) one of the user's open quests in Abyssa when the thing it tracks is "
                                                  "finished. `match` = its id (\"quest:12\"), a distinctive part of its text or its time (\"2026-12-11 13:20\"); "
@@ -7551,6 +8188,11 @@ def dispatch_request(request, root):
         text = params.get("arguments", {}).get("text", "")
         if not isinstance(text, str) or not 1 <= len(" ".join(text.split())) <= 300:
             raise ValueError("Text musí mít 1 až 300 znaků.")
+        similar = [] if params["arguments"].get("new") is True else similar_quests(root, text)
+        if similar:
+            return {"content": [{"type": "text", "text": "Nezapsáno, podobný otevřený quest už je:\n" + quest_text(similar) +
+                    "\nJe-li to totéž, nech ho být. Doplňuješ-li ho, začni text jeho id (quest:<n> upřesnění: …). "
+                    "Je-li to opravdu jiná věc, zavolej znovu s new=true."}]}
         ident = add_quest(root, " ".join(text.split()))
         text = ("Quest quest:" + str(ident) + " zapsán do " if ident else "Quest se nepodařilo zapsat do ") + str(quest_file(root)) + "."
     elif name == "quest_done":
@@ -7675,7 +8317,7 @@ def serve(root):
 # s druhou složkou. Žádné prohazování přihlašovacích souborů: běžící session si token obnovuje a přepsala by ho zpátky.
 # Paměť, nastavení, CLAUDE.md, skills, pluginy a přepisy session jsou v druhé složce jen odkazy na ~/.claude, takže
 # práce na druhém účtu pokračuje se stejným kontextem. Přihlášení (.credentials.json) a .claude.json má každý účet svoje.
-ACCOUNT_SHARED = ["projects", "settings.json", "CLAUDE.md", "skills", "agents", "commands", "plugins", "history.jsonl",
+ACCOUNT_SHARED = ["projects", "settings.json", "CLAUDE.md", "rules", "skills", "agents", "commands", "plugins", "history.jsonl",
                   "file-history", "paste-cache", "todos", "plans"]
 # Z .claude.json se do nového účtu přenese jen to, co není vázané na přihlášení (MCP servery, důvěra složek, onboarding).
 ACCOUNT_KEYS = ["mcpServers", "projects", "hasCompletedOnboarding", "lastOnboardingVersion", "installMethod", "githubRepoPaths"]
@@ -7865,7 +8507,7 @@ def account_setup(name):
     folder.mkdir(mode=0o700, exist_ok=True)
     for item in ACCOUNT_SHARED:
         target, link = main / item, folder / item
-        if not target.exists() and item in ("projects", "skills", "plugins", "file-history", "todos", "plans", "agents", "commands", "paste-cache"):
+        if not target.exists() and item in ("projects", "rules", "skills", "plugins", "file-history", "todos", "plans", "agents", "commands", "paste-cache"):
             target.mkdir(parents=True, exist_ok=True)
         if link.is_symlink() or not target.exists():
             continue
@@ -8188,28 +8830,40 @@ def install(root, everywhere=False, force=False, skills=True):
     if not cli:
         raise SystemExit("Spusť instalaci v prostředí, kde používáš příkaz claude.")
     target = Path.home() / ".gothelper" / "connect.py"
+    fresh = target.parent.resolve() != BASE   # False = instalaci pouští už nainstalovaný konektor, není co kopírovat
     settings = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
     original = settings.read_text(encoding="utf-8-sig") if settings.exists() else "{}"
     data = json.loads(original)
-    if target.resolve() != Path(__file__).resolve():
+    if fresh:
         guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.resolve() != Path(__file__).resolve():
+    if fresh:
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
+        atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
+        atomic(target.parent / "rano.py", (BASE / "rano.py").read_text(encoding="utf-8"))  # ranní přehled
+        if (BASE.parent / "docs" / "technology-atlas-catalog.json").exists():   # co už bylo posouzené, ať to novinky nenabízejí znovu
+            atomic(target.parent / "technology-atlas-catalog.json", (BASE.parent / "docs" / "technology-atlas-catalog.json").read_text(encoding="utf-8"))
+        atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
         atomic(target.parent / "claims_check.py", (BASE / "claims_check.py").read_text(encoding="utf-8"))
         atomic(target.parent / "memory_check.py", (BASE / "memory_check.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
-        atomic(target, Path(__file__).read_text(encoding="utf-8"))
         atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
         atomic(target.parent / "messages.py", (BASE / "messages.py").read_text(encoding="utf-8"))  # okno Komunikace
+        # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
+        atomic(target.parent / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
+        import py_compile
+        with contextlib.suppress(OSError, py_compile.PyCompileError):   # přeložit hned, ať na to nečeká první hook
+            # CHECKED_HASH: platnost se pozná podle obsahu kódu, ne podle času souboru (záloha nebo kopie čas zachová)
+            py_compile.compile(str(target.parent / "connect_main.py"), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+        atomic(target, LAUNCHER)
     atomic(target.parent / "bridge-path.txt", str(root))
-    if target.resolve() != Path(__file__).resolve() and (BASE / "konektory-katalog.md").exists():
+    if fresh and (BASE / "konektory-katalog.md").exists():
         atomic(target.parent / "konektory-katalog.md", (BASE / "konektory-katalog.md").read_text(encoding="utf-8"))
     # Překlady karet (t()) leží vedle konektoru: connector/lang → ~/.gothelper/lang.
-    if (BASE / "lang").is_dir() and target.resolve() != Path(__file__).resolve():
+    if (BASE / "lang").is_dir() and fresh:
         shutil.copytree(BASE / "lang", target.parent / "lang", dirs_exist_ok=True)
-    if target.resolve() != Path(__file__).resolve():
+    if fresh:
         write_stamp(target.parent / "verze.json", BASE)  # otisk verze pro doctora (S2)
     runner = [sys.executable, str(target)]
     command = " ".join(shlex.quote(Path(word).as_posix()) for word in runner)
@@ -9029,9 +9683,11 @@ def doctor_check():
         line(False, "výpis workerů (claude agents --json --all): " + str(error))
     root = shared()
     for check in (lambda: doctor_versions(line, root), lambda: doctor_hooks(line, account_folders()),
+                  lambda: line(*translation_state(Path.home() / ".gothelper")),
                   lambda: doctor_bridge(line, root, account_folders()), lambda: doctor_logins(line, account_folders()),
                   lambda: doctor_transcript(line, account_folders()), lambda: doctor_secrets(line), lambda: doctor_private(line, root), lambda: doctor_names(line, root),
-                  lambda: doctor_telemetry(line, account_folders()), lambda: doctor_memory(line, account_folders())):
+                  lambda: doctor_telemetry(line, account_folders()), lambda: line(*samohlidani_module().health(root)),
+                  lambda: doctor_memory(line, account_folders())):
         try:
             check()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -9068,7 +9724,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","claims_check.py","memory_check.py")),
+                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","samohlidani.py","claims_check.py","memory_check.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9130,7 +9786,7 @@ def doctor_auto_run(root, version):
     # Nepořádek v paměti s novou verzí Claude Code nesouvisí – quest „po aktualizaci nesedí“ by mátl. V doctorovi vidět je.
     problems = [text for ok, text in results if ok is False and not text.startswith(DOCTOR_MEMORY)]
     if problems:
-        add_quest(root, "Abyssa: po aktualizaci na Claude Code " + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
+        doctor_quest(root, DOCTOR_QUEST + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
                   + " – spusť connect.py doctor")
 
 
@@ -9138,7 +9794,7 @@ def doctor_auto_spawn():
     """Spustí doctor-auto jako samostatný proces, ať SessionStart nečeká na `claude --help` a `claude agents`."""
     try:
         detach = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
-        subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "doctor-auto"], stdin=subprocess.DEVNULL,
+        subprocess.Popen([sys.executable, str(ENTRY), "doctor-auto"], stdin=subprocess.DEVNULL,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detach)
     except OSError:
         pass
@@ -9153,17 +9809,26 @@ def doctor_auto_spawn():
 #   zavřít  – hotovo; navázala v nové session (nástupce se opravdu ozval, samotná předávka nestačí); čeká na věc vyřízenou jinde (její PR je sloučený,
 #             řetěz už pokračuje novějším dílem – byla to stará kopie)
 #   nechat  – pracuje, čeká na agenty, pokračuje sama, čeká na tebe s nevyřízenou věcí, chybí zápis stavu
+#   uspat   – čeká na tebe déle než cekajici_h hodin a jde bezpečně zavřít: otázka zůstane v pultu, odpověď ji zase otevře (sleep_ready)
 #   nejisté – předala práci, ale nástupce se neozval; má nedokončené workery; čeká na drobnost, ale její výstup leží jen v dočasné složce řetězu; odpověď bez řádku „Stav:“
 # Nastavení %LOCALAPPDATA%\Gothelper\zavirani.txt (vypínač a čísla), záznam zavření zavirani.log vede Abyssa.
 # Navázané (uživatel 15. 12. 2026: „po tom co naváže se neumí sama zavřít? to bych chtěl … jen navázané, u ostatních občas
 # nevím, jestli správně poznáváme, jestli ještě čeká“): session, jejíž poslední odpověď je pořád předání do nové session
 # (Stav: navazuji v nové session) a nová session opravdu vznikla, zavře Abyssa sama i v režimu navrhnout (navazane =
 # provadet). Jakmile po předání odpoví na cokoli dalšího, už to „čistě navázaná“ není a jde jen do návrhu.
+CLOSE_QUICK = """# Předaná ve vestavěném terminálu na to nečeká: zavře se tolik vteřin po ozvání nástupce, i když na počítači pracuješ.
+# Leží-li na stole, stůl nejdřív přejde na nástupce. Rozepsaný text ji podrží otevřenou.
+navazane_klid_s = 10
+"""
 CLOSE_HANDED = """# Session, která jen předala práci nové session (Stav: navazuji v nové session) a nová se ozvala: provadet = zavře ji sama
 # i při rezim = navrhnout | navrhnout = jen nabídne jako ostatní. Při rezim = vypnuto se nezavírá nic.
 navazane = provadet
 # … po tolika minutách klidu (nová session už běží, stará nemá co dělat). Platí při rezim = navrhnout, jinak klid_min.
 navazane_klid_min = 2
+""" + CLOSE_QUICK
+CLOSE_WAITING = """# Session, která čeká na tvoji odpověď, zavřít po tolika hodinách klidu (0 = nikdy). Jen při rezim = provadet, ve vestavěném terminálu
+# a když má stav zapsaný. Otázka zůstane v pultu; odpověď na ni session znovu otevře (claude --resume) a doručí se jí.
+cekajici_h = 12
 """
 CLOSE_DEFAULT = """# Zavírání session, které už nejsou potřeba (Abyssa). Řádky s # jsou poznámky. Po uložení platí hned.
 # Zavírá se šetrně: Abyssa napíše do okna /exit (proběhne SessionEnd), konverzace zůstane – vrátíš ji `claude --resume`.
@@ -9181,15 +9846,22 @@ necinnost_min = 3
 kontrolovat_pr = ano
 # Po /exit zavřít i záložku, ve které zůstal holý shell (terminál spuštěný ručně): ano | ne
 zavrit_shell = ano
-""" + CLOSE_HANDED
+""" + CLOSE_WAITING + CLOSE_HANDED
 CLOSE_PR = re.compile(r"(?:\bPR\s*#?|\bpull request\s*#?|#)(\d{1,6})\b", re.IGNORECASE)
 
 
 def close_settings(root):
     values = {"rezim": "navrhnout", "kontrola_min": "10", "klid_min": "20", "necinnost_min": "3", "kontrolovat_pr": "ano", "zavrit_shell": "ano",
-              "navazane": "provadet", "navazane_klid_min": "2"}
+              "navazane": "provadet", "navazane_klid_min": "2", "navazane_klid_s": "10", "cekajici_h": "12"}
     path = root.parent / "zavirani.txt"
     text = ensure_text(path, CLOSE_DEFAULT)
+    if not re.search(r"^\s*cekajici_h\s*=", text, re.MULTILINE):
+        text = text.rstrip("\n") + "\n" + CLOSE_WAITING   # nová volba, ať je vidět a jde vypnout
+        try:
+            atomic(path, text.replace("\n", "\r\n"))
+        except OSError:
+            values["cekajici_h"] = "0"   # volbu nejde ukázat → čekající session nezavírat
+            text = text.replace("cekajici_h = 12", "cekajici_h = 0")
     if not re.search(r"^\s*navazane\s*=", text, re.MULTILINE):
         # Soubor z doby před „navazane“: volbu do něj připsat (zbytek nechat), ať je vidět, že se něco zavírá samo, a jde to vypnout.
         text = text.rstrip("\n") + "\n" + CLOSE_HANDED
@@ -9198,6 +9870,9 @@ def close_settings(root):
         except OSError:
             values["navazane"] = "navrhnout"   # volbu nejde ukázat → radši nic nezavírat samo
             return close_values(values, text.replace("navazane = provadet", "navazane = navrhnout"))
+    elif not re.search(r"^\s*navazane_klid_s\s*=", text, re.MULTILINE):
+        with contextlib.suppress(OSError):   # nová volba s výchozí hodnotou, ať je vidět a jde změnit
+            atomic(path, (text.rstrip("\n") + "\n" + CLOSE_QUICK).replace("\n", "\r\n"))
     return close_values(values, text)
 
 
@@ -9245,21 +9920,57 @@ def close_successor(root, key, chain):
     if not chain:
         return False
     try:
-        handed_at = (root / ("handed-" + key + ".txt")).stat().st_mtime
-        handover = chain[2] / ("predavka-" + str(chain[1]) + ".md")
-        if handover.exists():
-            handed_at = max(handed_at, handover.stat().st_mtime)
+        # Napsal-li jsi předané session ještě zprávu, značka handed- zmizela; předání pak dokládá samotná předávka (26. 12. 2026).
+        marks = [mark for mark in (root / ("handed-" + key + ".txt"), chain[2] / ("predavka-" + str(chain[1]) + ".md")) if mark.exists()]
+        if not marks:
+            return False
+        handed_at = max(mark.stat().st_mtime for mark in marks)
         rows = [row.split("\t") for row in (chain[2] / "dily.tsv").read_text(encoding="utf-8").splitlines()]
     except OSError:
         return False
     since = time.strftime("%Y-%m-%d %H:%M", time.localtime(handed_at))   # dily.tsv má čas jen na minuty
-    return any(len(row) > 2 and row[0] in (str(chain[1]), str(chain[1] + 1)) and row[1] != key[:8] and row[2] >= since for row in rows)
+    return any(len(row) > 2 and row[1] != key[:8] and row[2] >= since and
+               (row[4] == key[:8] if len(row) > 4 and row[4] else row[0] in (str(chain[1]), str(chain[1] + 1))) for row in rows)
+
+
+def handover_covers(root, key, chain):
+    """Je předávka session napsaná až po jejím posledním nezapsaném kroku (commit, push…)? Pak je sama tím zápisem stavu.
+    Hlídač milníků zápis kontextu někdy nepozná (třeba soubor zapsaný skriptem v Pythonu, 26. 12. 2026) a předaná session by se
+    kvůli tomu nikdy nezavřela (quest:239). Krok udělaný až po předávce v ní není, ten zavření dál brání."""
+    if not chain:
+        return False
+    try:
+        handover = (chain[2] / ("predavka-" + str(chain[1]) + ".md")).stat()
+        return handover.st_size > 0 and handover.st_mtime >= (root / ("unsaved-" + key + ".txt")).stat().st_mtime
+    except OSError:
+        return False
+
+
+SLEEP_REASON = "dlouho čeká na tebe, otázka zůstane v pultu: "
+
+
+def sleep_ready(root, key, lines, question, settings):
+    """Smí se session čekající na odpověď zavřít s tím, že otázka zůstane v pultu? Jen v režimu provadet, po cekajici_h hodinách
+    klidu a jen když ji pak odpověď umí znovu otevřít: má id, přepis a složku. Vestavěný terminál proto, že jen tam Abyssa pozná
+    rozepsaný text. Session stojící na chybě (limit účtu…) ne: tu budí jiná automatika a potřebuje ji živou."""
+    try:
+        hours = float(settings.get("cekajici_h", "0").replace(",", "."))
+        quiet = time.time() - (root / ("session-" + key + ".txt")).stat().st_mtime
+    except (OSError, ValueError):
+        return False
+    return (settings.get("rezim") == "provadet" and hours > 0 and quiet >= hours * 3600
+            and question != "" and question not in FAILURE_TEXT.values() and not question.startswith("Kolo skončilo chybou")
+            and bool(SESSION_ID.fullmatch(lines[6])) and bool(re.fullmatch(r"%\d+", lines[12]))
+            and bool(lines[8]) and Path(lines[8]).is_file() and bool(lines[5]) and Path(lines[5]).is_dir()
+            and not any(root.glob("ask-*" + key + "-*.txt")))
 
 
 def close_verdict(root, key, settings):
     """(verdikt, důvod) pro jednu session: zavrit / nechat / nejiste. Viz pravidla nahoře."""
     lines = session_lines(root / ("session-" + key + ".txt"))
     state = lines[0].strip()
+    if asleep(root, key):
+        return "nechat", "zavřená, otázka čeká v pultu – odpověď ji znovu otevře"
     if state == "working":
         return "nechat", "pracuje"
     if state == "waiting":
@@ -9291,11 +10002,11 @@ def close_verdict(root, key, settings):
         unsaved = []
     chain = chain_of(root, key)
     handed = (root / ("handed-" + key + ".txt")).exists()
-    later = close_later_part(chain) if chain else 0
+    later = max([part for part, _ in chain_heirs(chain, key)] or [0])
 
     def written():
         """Důvod, proč stav NENÍ zapsaný (pak se nezavírá), nebo ""."""
-        if unsaved:
+        if unsaved and not (handed and handover_covers(root, key, chain)):
             return "chybí zápis stavu po: " + "; ".join(unsaved[-3:])
         if chain and not (chain[2] / "kontext.md").exists():
             return "řetěz nemá kontext.md"
@@ -9329,6 +10040,8 @@ def close_verdict(root, key, settings):
                 return close("čekala na PR #" + str(merged) + ", ten je už sloučený")
         if chain and (str(chain[2]) in question + context or "/retezy/" in question + context):
             return "nejiste", "čeká na tebe, výstup leží jen v dočasné složce řetězu: " + question[:120]
+        if sleep_ready(root, key, lines, question, settings):
+            return close(SLEEP_REASON + question[:120])
         return "nechat", "čeká na tebe: " + (question[:120] or "otázka")
     if state == "idle":
         return "nejiste", "poslední odpověď nemá řádek „Stav:“"
@@ -9337,7 +10050,8 @@ def close_verdict(root, key, settings):
 
 def close_candidates(root):
     """`connect.py zavirani`: řádek @nastaveni, pak za každou session TSV: klíč, verdikt, minut v klidu, důvod, název, složka, id,
-    navázaná (ano = poslední odpověď je pořád předání do nové session a ta vznikla; Abyssa ji smí zavřít sama, viz navazane)."""
+    navázaná (ano = poslední odpověď je pořád předání do nové session a ta vznikla; Abyssa ji smí zavřít sama, viz navazane),
+    uspat (ano = čeká na tebe: před zavřením zapsat značku spi-<klíč>.txt, ať otázka zůstane v pultu)."""
     settings = close_settings(root)
     print("\t".join(["@nastaveni"] + [name + "=" + value for name, value in settings.items()]))
     if settings["rezim"] == "vypnuto":
@@ -9354,12 +10068,17 @@ def close_candidates(root):
             continue
         verdict, reason = close_verdict(root, key, settings)
         chain = chain_of(root, key)
+        if chain and len((root / ("retez-" + key + ".txt")).read_text(encoding="utf-8").split("\n")) < 5:
+            chain_note(root, key, *chain)   # session z doby před společným názvem řetězu
         handed_only = verdict == "zavrit" and (
-            (close_brief_kind(root, key) == "continue-new" and close_successor(root, key, chain))
+            # Navázala sama, nebo jsi po „hotovo“ klikl na Předat / Navázat a od té doby v ní nic nenapsal (značka handed-).
+            # Převzatá otázka ne: ta jde jen do návrhu.
+            ((close_brief_kind(root, key) == "continue-new" or
+              close_brief_kind(root, key) == "done" and (root / ("handed-" + key + ".txt")).exists()) and close_successor(root, key, chain))
             # Převzatá po limitu účtu (quest:212): nástupce se už ozval (řetěz), nebo bez řetězu stačí značka předání.
             or (limit_taken(root, key) and (root / ("handed-" + key + ".txt")).exists() and (not chain or close_successor(root, key, chain))))
         print("\t".join([key, verdict, str(quiet)] + [" ".join(str(value).split()) for value in (reason, lines[9] or lines[2], lines[5], lines[6])]
-                        + ["ano" if handed_only else "ne"]))
+                        + ["ano" if handed_only else "ne", "ano" if verdict == "zavrit" and reason.startswith(SLEEP_REASON) else "ne"]))
 
 
 def close_brief_kind(root, key):
@@ -9373,7 +10092,9 @@ def close_brief_kind(root, key):
 
 if __name__ == "__main__":
     action = sys.argv[1:2]
-    if action == ["install"]:
+    if command_help(sys.argv[1:]):
+        print(command_help(sys.argv[1:]))
+    elif action == ["install"]:
         install(shared(), "--global" in sys.argv[2:], "--prepsat" in sys.argv[2:], skills="--bez-skills" not in sys.argv[2:])
     elif action == ["uninstall"]:
         uninstall("--global" in sys.argv[2:])
@@ -9383,9 +10104,21 @@ if __name__ == "__main__":
                     ["here"], ["relay"]) and len(sys.argv) == 3:
         {"handoff": handoff, "start": start, "takeover": takeover, "prompt": print_prompt, "humanize": humanize, "route": route,
          "begin": begin, "send": send, "bang": bang, "changes": changes, "here": print_here, "relay": relay}[action[0]](shared(), sys.argv[2])
+    elif action == ["skeptik"] and len(sys.argv) == 3:
+        skeptik_run(shared(), sys.argv[2])
+    elif action == ["skeptik-verdikt"] and len(sys.argv) == 5:
+        skeptik_module().mark(*sys.argv[2:])
+    elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
+        print(skeptik_module().summary())
+    elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-casovac", "rano-prehled"):
+        rano_run(shared(), sys.argv[1:])
+    elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
+        for row in self_watch(shared(), "--ted" in sys.argv[2:]):
+            print("\t".join([row["druh"], row["cas"], row["popis"], row.get("predtim", "")]))
     elif action == ["dialog-uctu"] and len(sys.argv) == 3:
         watch_account_dialog(sys.argv[2])
     elif action == ["zavirani"] and len(sys.argv) == 2:
+        forget_closed_sessions(shared())   # nejdřív doplnit chybějící svitky živých session a uklidit mrtvé (quest:244)
         close_candidates(shared())
     elif action == ["obnovit"] and len(sys.argv) == 3:
         restore_open(shared(), sys.argv[2])
@@ -9492,11 +10225,9 @@ if __name__ == "__main__":
         except (ValueError, OSError, TypeError):
             pass
     elif action == ["hook"] and sys.argv[2:] == ["SessionStart"]:
-        hook_ran("SessionStart")
-        try:
+        with hook_watch("SessionStart", ValueError, OSError):
+            hook_ran("SessionStart")
             session_start(shared())
-        except (ValueError, OSError):
-            pass
     elif action == ["guard"]:
         guard()   # bez hook_ran a bez try: chyby si guard() řeší sám a raději se zeptá
     elif action == ["hook"] and sys.argv[2:] == ["PermissionRequest"]:
@@ -9506,10 +10237,8 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError):
             pass
     elif action == ["hook"] and len(sys.argv) == 3 and sys.argv[2] in EVENTS:
-        hook_ran(sys.argv[2])
-        try:
+        with hook_watch(sys.argv[2], ValueError, OSError, KeyError, IndexError):
+            hook_ran(sys.argv[2])
             hook(shared(), sys.argv[2])
-        except (ValueError, OSError, KeyError, IndexError):
-            pass
     else:
-        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+        sys.exit(USAGE)

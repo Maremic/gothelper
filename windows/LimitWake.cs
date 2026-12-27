@@ -68,6 +68,8 @@ partial class Abyssa {
             }
             string way=File.ReadAllText(file).Trim();
             File.Delete(file);
+            // Rozdělané Předat tím končí: převzetí otevře nástupce samo, druhý by dělal totéž (quest:231).
+            handoffWaiting.Remove(key);handoffRequested.Remove(key);
             // Projekt s pravidlem účtu (projekty.txt, 4. pole – třeba soukromý projekt jen na osobním účtu) se převezme jen na
             // svůj účet: kopie konverzace na jiném (firemním) účtu by ji ukázala i jeho správcům (quest:215, 21. 12. 2026).
             // Když jeho účet sám stojí na limitu nebo není přihlášený, session počká na obnovu, místo aby přešla jinam.

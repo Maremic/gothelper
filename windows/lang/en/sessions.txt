@@ -37,6 +37,8 @@ Předávku napíše, až dokončí tohle kolo.	Will write the handover after fin
 Píše předávku na pozadí…	Writing the handover in the background…
 Zavřít	Close
 Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě.	Puts the scroll away. If the session is still running, it comes back with its next message.
+Otázka zmizí z pultu. Rozhovor zůstane v /resume.	The question leaves the desk. The conversation stays in /resume.
+Session „{0}“ se mi nedaří zavřít: {1}. Už to nezkouším, zavři ji prosím sám.	I cannot close the session “{0}”: {1}. I will not try again, please close it yourself.
 Nový úkol	New task
 Přepne do okna a napíše /clear – čistá konverzace pro další úkol (stará zůstane v /resume).	Switches to the window and types /clear – a clean conversation for the next task (the old one stays in /resume).
 Navázat	Continue

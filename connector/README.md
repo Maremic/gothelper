@@ -20,7 +20,7 @@ Instalátor zkopíruje adaptér do `~/.gothelper`, přidá místní MCP server p
   * `@10:00` v textu = připomenout každý den v 10 (i víc časů), `@2h` / `@30m` = opakovaně. Den: `@st @12:00` = každou středu ve 12 (`@po`…`@ne`, `@po-pá`, `@všední`, `@víkend`; den bez času = 9:00). `@-15m` / `@-1h` = navíc upozornit tolik předem. Odkaz v textu se otevře klikem (např. stránka týmu ke kontrole).
   * Připomínka přijde jako Abyssa s cedulkou vpravo dole (Otevřít / OK / Za 10 min) a na svitku zůstane oranžově, dokud nedáš OK; když jsi pryč nebo je počítač zamčený, počká na tvůj návrat. Odškrtnutím quest připomínky vypne. Obrázky `pripominka*.png` (víc variant, vybírá se náhodně) viz `windows/ANIMACE.md`.
   * Jinou zkratku zapiš do `%LOCALAPPDATA%/Gothelper/questy-zkratka.txt` (např. `Ctrl+Shift+Q`); Ctrl+Alt+písmeno nepoužívej, na české klávesnici je to AltGr.
-  * `mcp__gothelper__quests` přečte questy, `mcp__gothelper__quest_add` zapíše nový (s poznámkou „(Claude)“). `mcp__gothelper__quest_done` odškrtne jeden otevřený quest podle kusu textu nebo času (víc shod = nic, vrátí kandidáty); questy psané uživatelem jen po jeho souhlasu. Na začátku nové session (hook SessionStart) Claude dostane posledních 10 otevřených questů; vypíná se v menu Abyssy.
+  * `mcp__gothelper__quests` přečte questy, `mcp__gothelper__quest_add` zapíše nový (s poznámkou „(Claude)“), a je-li otevřený podobný, vrátí ho a zapíše až s `new=true`. `mcp__gothelper__quest_done` odškrtne jeden otevřený quest podle kusu textu nebo času (víc shod = nic, vrátí kandidáty); questy psané uživatelem jen po jeho souhlasu. Na začátku nové session (hook SessionStart) Claude dostane posledních 10 otevřených questů; vypíná se v menu Abyssy.
   * `mcp__gothelper__mail_search` a `mcp__gothelper__mail_read` hledají a čtou poštu ve všech schránkách (Gmail i IMAP) zapojených v Komunikaci (osobní i firemní naráz, parametr `account`). Jen čtení: nic se neoznačí ani nezmění. Odpovědět do vlákna jde přes `mcp__gothelper__mail_new` s `reply_to`, mail odejde až po kliknutí na kartě. Podrobně v [docs/komunikace.md](../docs/komunikace.md).
   * Každý quest má trvalé id `quest:<n>` (na svitku šedě za textem, v souboru hned za časem: `- [ ] 2026-12-11 14:20 · quest:12 · text`). Číslo se nemění ani neopakuje (poslední vydané drží `questy-id.txt`); starý quest bez id ho dostane při prvním načtení. Session dává id do větve (`quest-12-…`) a commitů (`(quest:12)`) – zabírání kroků pak pozná, že na questu už dělá jiná session.
   * `mcp__gothelper__tip` uloží radu k nástrojům Claude Code do Toolboxu Clauda (soubor toolbox-rady.md vedle questů). Abyssa ji sama neukazuje, čeká v toolboxu; počet nepřečtených je vidět v menu.
@@ -97,6 +97,8 @@ název někde zůstal, `connect.py doctor` ho nahlásí. Běžící session dost
   `retez-<klíč>.txt` do mostu (pult: „řetěz · n. díl“ v podrobnostech, klik otevře složku). Zápis do složky řetězu počítá
   hlídač předávky jako zápis kontextu. Úklid: SessionStart jednou denně smaže složky bez úpravy déle než `retez_uklid_dni`
   (výchozí 14, 0 = nemazat; řetěz živé session zůstane), záznam `uklid-retezu` v `navazovani.log`.
+- Na jednu session smí naráz navázat jen jedna další, ať jde o Předat, `mcp__gothelper__continue`, nebo převzetí po limitu (záznam v
+  `~/.gothelper/nastupci/`). Když nástupce ještě běží a chceš dalšího, zeptá se karta; druhá větev dostane vlastní číslo dílu.
 
 ## Dva účty Claude
 
@@ -156,6 +158,20 @@ hranice kontextu, workery), záznam `prevzeti.log`, ručně v menu → Probuzen�
 
 **Přerušený krok:** spadne-li session uprostřed příkazu, nástupce z Navázat a koordinátor po restartu (u workerů) dostane seznam
 kroků bez zapsaného výsledku s pokynem nejdřív ověřit stav a nepouštět je znovu naslepo. U `claude --resume` to dělá Claude Code sám.
+
+### Abyssa hlídá sama sebe
+
+Když nějaká session pracuje, konektor nejvýš jednou za 10 minut zkontroluje, jestli Abyssa nezamrzla nebo nespadla (události
+Windows) a jestli WSL nedochází paměť. Nález zapíše do questu; stejný druh má jen jeden otevřený quest a opakování v něm zvedne
+počet. Nic neopravuje ani neukončuje. Běží mimo okno Abyssy, takže funguje, i když je zamrzlá. Nastavení `samohlidani.txt`
+(vypnuto / navrhnout / provadet, hranice paměti), záznam `~/.gothelper/samohlidani/zaznam.jsonl`, ručně
+`connect.py samohlidani --ted`.
+
+### Spouštěč konektoru
+
+Hooky běží u každé zprávy a každého nástroje a mají na to 5 s. Po instalaci je proto `~/.gothelper/connect.py` jen malý spouštěč:
+kód leží vedle v `connect_main.py` a pouští se jeho uložený překlad (`__pycache__`). Po změně kódu se překlad obnoví sám, chybějící
+nebo poškozený se vytvoří znovu. Příkazy i hooky se dál volají přes `connect.py`. Platnost překladu ukáže `connect.py doctor`.
 
 ### Sessions napříč účty
 

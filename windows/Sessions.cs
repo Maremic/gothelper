@@ -27,6 +27,9 @@ partial class Abyssa {
         public string Key,State,Activity,Folder,Prompt,Cwd,Distro,Handoff,HandoffNote,Title,Place,Account="",TmuxPane=""; // Place = „pracovní adresář|větev“ (hlídač srážek)
         // TmuxPane = panel tmuxu Abyssy (%12), běží-li session ve vestavěném terminálu (connect.py own_tmux_pane, VelinDesk.cs)
         public bool Handed;
+        // Uspaná (spi-<klíč>.txt): Claude neběží, zavřela ho Abyssa, protože session dlouho čekala na odpověď. Otázka je dál v pultu
+        // a odpověď ji znovu otevře (SessionClose.cs, PultQuiet.cs).
+        public bool Asleep;
         public long PromptStamp;
         public int Children;
         public int Context=-1; // % kontextu session ze statusline (context-<key>.txt), -1 = zatím nevíme
@@ -45,7 +48,8 @@ partial class Abyssa {
         public List<string> Unsaved=new List<string>();
         public int LoopCount;
         // Řetěz session (connect.py chain_of, retez-<klíč>.txt): id řetězu, kolikátý díl, složka ve WSL (kontext.md, předávky).
-        public string Chain="",ChainFolder="";
+        // ChainParent = začátek klíče session, po které navázala; ChainName = společný název všech dílů (Chains.cs).
+        public string Chain="",ChainFolder="",ChainParent="",ChainName="";
         public int ChainPart;
     }
     const int MaxScrolls=6;
@@ -100,7 +104,8 @@ partial class Abyssa {
         // bereme jako doběhlou session: jinak nebyla na pultu ani jako hotová, ani jako čekající, a neměla Ukončit.
         string state=line(0);
         info.State=state=="working" || state=="waiting"?state:"idle";info.Activity=line(1);info.Folder=line(2);info.Prompt=line(3);info.Changed=stamp;
-        info.Cwd=line(5);info.Distro=line(7);info.Transcript=line(8);info.SessionId=line(6);info.Title=line(9);info.Place=line(10);info.Account=line(11);info.TmuxPane=line(12);
+        info.Cwd=line(5);info.Distro=line(7);info.Transcript=line(8);info.SessionId=line(6);info.Title=line(9);info.Place=line(10);info.Account=line(11);
+        info.Asleep=Asleep(file);info.TmuxPane=info.Asleep?"":line(12);   // panel uspané už neexistuje a jeho číslo může dostat jiná
         string[] loop=ReadMarker("loop-"+key+".txt");int loops;
         info.LoopKind=loop.Length>0?loop[0].Trim():"";info.LoopCount=loop.Length>1 && int.TryParse(loop[1].Trim(),out loops)?loops:0;
         info.LoopLabel=loop.Length>2?loop[2].Trim():"";info.LoopError=loop.Length>3?loop[3].Trim():"";
@@ -111,7 +116,7 @@ partial class Abyssa {
         info.Handed=File.Exists(Path.Combine(bridgeDir,"handed-"+key+".txt"));
         string[] chain=ReadMarker("retez-"+key+".txt");int part;
         info.Chain=chain.Length>2?chain[0].Trim():"";info.ChainPart=chain.Length>2 && int.TryParse(chain[1].Trim(),out part)?part:0;
-        info.ChainFolder=chain.Length>2?chain[2].Trim():"";
+        info.ChainFolder=chain.Length>2?chain[2].Trim():"";info.ChainParent=chain.Length>3?chain[3].Trim():"";info.ChainName=chain.Length>4?chain[4].Trim():"";
         string[] brief=ReadMarker("brief-"+key+".txt");
         // Druh „question|ai“ = shrnutí napsal Haiku (connect.py humanize), jinak je bez AI.
         string kind=brief.Length>0?brief[0].Trim():"";info.BriefAi=kind.EndsWith("|ai");
@@ -119,6 +124,8 @@ partial class Abyssa {
         long asked=0;info.BriefRepeat=info.BriefKind.StartsWith("repeat:") && long.TryParse(info.BriefKind.Substring(7),out asked);
         info.BriefAsked=info.BriefRepeat?new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(asked):DateTime.MinValue;
         if(info.BriefKind.StartsWith("repeat")) info.BriefKind="question";info.BriefQuestion=brief.Length>1?brief[1].Trim():"";
+        // Předává práci, ale v odpovědi je i otázka na tebe: dokud se nástupce neozve, drží ji pult jako otázku (quest:239).
+        if(info.BriefKind=="continue-new" && info.BriefQuestion.Length>0 && !info.Handed) info.BriefKind="question";
         info.BriefContext=brief.Length>2?string.Join("\n",brief.Skip(2)).Trim():"";
         if(brief.Length>0) try { info.BriefTime=File.GetLastWriteTimeUtc(Path.Combine(bridgeDir,"brief-"+key+".txt")); } catch(IOException) {}
         string[] context=ReadMarker("context-"+key+".txt");
@@ -173,10 +180,22 @@ partial class Abyssa {
         // Odpověď končí „Stav: čekám na agenty“ (connect.py answer_status, rozhodnutí 9. 12. 2026): agenti na pozadí Clauda probudí
         // sami, takže session není hotová ani se neptá – pracuje dál, jen čeká na pomocníky (pult ji neukáže jako otázku ani Hotovo).
         foreach(var info in sessions.Values) if(info.State=="idle" && info.BriefKind=="agents") info.State="background";
+        ResumeHandoffs();
         foreach(string key in handoffWaiting.ToList()) {
             SessionInfo info;
             if(!sessions.TryGetValue(key,out info)) { handoffWaiting.Remove(key);continue; }
-            if(info.State=="idle") { handoffWaiting.Remove(key);RunHandoff(info); }
+            if(info.State!="idle") continue;
+            handoffWaiting.Remove(key);
+            // Než kolo doběhlo, napsal si předávku Claude sám (continue-), nebo session přebírá limit (prevzeti-, LimitWake.cs).
+            // Druhá předávka by otevřela druhého nástupce na tutéž práci (quest:231), proto platí ta, která už je.
+            if(File.Exists(Path.Combine(bridgeDir,"prevzeti-"+key+".txt"))) continue;
+            if(ReadMarker("continue-"+key+".txt").Length>0) {
+                try { File.Delete(Path.Combine(bridgeDir,"continue-"+key+".txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                continueOffered.Remove(key);
+                StartContinuation(info,auto:true);
+                continue;
+            }
+            RunHandoff(info);
         }
         // mcp__gothelper__continue (connect.py continue_new): Claude sám napsal předávku a chce navázat v nové session. Až kolo doběhne:
         // „provadet“ = otevřít hned jako klik na Navázat, „navrhnout“ = rada v průvodci s tlačítkem Navázat (Guide.cs GuideContinue).
@@ -194,6 +213,8 @@ partial class Abyssa {
             SessionInfo info;
             if(!sessions.TryGetValue(key,out info)) { handoffRequested.Remove(key);continue; }
             if(info.Handoff=="ready") { handoffRequested.Remove(key);OfferHandoff(info);StartContinuation(info,auto:true); }
+            // Nástupce se mezitím otevřel jinou cestou (connect.py handoff to pozná a předávku nepíše): už není na co čekat.
+            else if(info.Handed && info.Handoff.Length==0) handoffRequested.Remove(key);
             else if(info.Handoff=="failed") { handoffRequested.Remove(key);Say(T("Předávka se nepovedla: {0}",info.HandoffNote)); }
         }
         foreach(string key in sessions.Keys.ToList()) {
@@ -207,6 +228,7 @@ partial class Abyssa {
         }
         foreach(string key in sessionHosts.Keys.ToList()) if(!sessions.ContainsKey(key)) sessionHosts.Remove(key);
         SaveHosts();
+        CloseHandedNow();   // předaná session se zavře pár vteřin po tom, co se ozve její nástupce (Chains.cs)
     }
 
     static readonly Dictionary<string,string> StateText=new Dictionary<string,string> {
@@ -226,8 +248,7 @@ partial class Abyssa {
             s.State=="waiting"?T("čeká na tebe"):s.State=="background"?(s.BriefKind=="agents"?T("čeká na agenty"):T("pomocník běží")):T("hotovo");
     }
     List<SessionInfo> ShownSessions() {
-        // A session already handed over to a new one stays open, but its scroll would only add noise.
-        return sessions.Values.Where(s => !s.Handed || s.State!="idle").OrderBy(s => StateOrder(s.State)).ThenBy(s => s.Folder).ThenBy(s => s.Key).ToList();
+        return OrderScrolls(sessions.Values);   // díly jednoho řetězu u sebe (Chains.cs)
     }
     // Kde session pracuje (uživatel 4. 12. 2026: „vidět na pultu i u okna a svitku, v jaké složce a větvi co pracuje“):
     // repo, kam naposledy zapisovala (řádek 11 = hlídač srážek), jinak složka, kde začala; větev se čte živě z .git/HEAD
@@ -283,7 +304,7 @@ partial class Abyssa {
     // Collapsed label: the folder; several sessions in one folder are told apart by the start of their prompt.
     string ScrollLabel(SessionInfo s) {
         // Claude Code names each session itself ("Gothelper chapadla jako sessions"); that says more than the folder.
-        if(!string.IsNullOrEmpty(s.Title)) return s.Title;
+        if(!string.IsNullOrEmpty(s.Title) || s.ChainName.Length>0) return SessionName(s);
         string folder=s.Folder.Length>0?s.Folder:"session";
         bool shared=sessions.Values.Count(o => o.Folder==s.Folder)>1;
         return shared && s.Prompt.Length>0?folder+" · "+s.Prompt:folder;
@@ -343,7 +364,7 @@ partial class Abyssa {
         bool front=s.Key==frontSession;
         var dot=new Border { Width=9,Height=9,CornerRadius=new CornerRadius(5),Background=StateBrush(s.State),
             Margin=new Thickness(0,0,6,0),VerticalAlignment=VerticalAlignment.Center };
-        var title=new TextBlock { Text=(front?"▶ ":"")+ScrollLabel(s),FontSize=13,FontWeight=FontWeights.SemiBold,
+        var title=new TextBlock { Text=(front?"▶ ":"")+(s.ChainPart>0?ChainTitle(s):ScrollLabel(s)),FontSize=13,FontWeight=FontWeights.SemiBold,
             Foreground=Tone("svitek-inkoust"),TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150 };
         var head=new StackPanel { Orientation=Orientation.Horizontal };
         head.Children.Add(dot);
@@ -351,6 +372,8 @@ partial class Abyssa {
         if(project!=null) head.Children.Add(ProjectSeal(project,18));   // pečeť projektu (Projects.cs)
         var badge=AccountBadge(s,false);
         if(badge!=null) head.Children.Add(badge);   // účet Claude (AccountBadge.cs)
+        var part=ChainTag(s,11.5);
+        if(part!=null) head.Children.Add(part);   // „díl N“ před názvem: dlouhý název se ořízne, štítek nikdy (Chains.cs)
         head.Children.Add(title);
         string tangled=CollisionText(s);
         if(tangled!=null) head.Children.Add(new TextBlock { Text="  "+T("🪢 zamotaná"),FontSize=12,FontWeight=FontWeights.Bold,ToolTip=tangled,
@@ -383,7 +406,7 @@ partial class Abyssa {
         string doing=s.State=="working"?T(ActivityText.ContainsKey(s.Activity)?ActivityText[s.Activity]:ActivityText["think"]):StateText.ContainsKey(s.State)?T(StateText[s.State]):s.State;
         var detail=new StackPanel { Margin=new Thickness(15,2,0,0),Visibility=Visibility.Collapsed };
         detail.Children.Add(new TextBlock { FontSize=12,Foreground=Tone("svitek-detail"),TextWrapping=TextWrapping.Wrap,MaxWidth=260,
-            Text=doing+" · "+Ago(s.Changed)+"\n📁 "+SessionWhere(s)+(s.Prompt.Length>0?"\n„"+s.Prompt+"“":"")+
+            Text=doing+" · "+Ago(s.Changed)+"\n📁 "+SessionWhere(s)+(s.ChainPart>0 && s.Title.Length>0 && s.Title!=ChainTitle(s)?"\n"+T("Claude ji pojmenoval: {0}",s.Title):"")+(s.Prompt.Length>0?"\n„"+s.Prompt+"“":"")+
                  (tangled!=null?"\n"+tangled:"")+
                  (sessionHosts.ContainsKey(s.Key)?"":"\n"+T("Okno zatím neznám – pošli v session další zprávu."))+
                  (s.Context>=ContextWarn?"\n"+T("Kontext {0} %: Předat = nová session s předávkou, dřív než ji zkrátí kompaktace.",s.Context):"")+HandoffText(s) });
@@ -398,7 +421,7 @@ partial class Abyssa {
         var paper=new Border { Child=body,Padding=new Thickness(8,3,10,4),Margin=new Thickness(0,0,0,4),CornerRadius=TechMode?new CornerRadius(1):new CornerRadius(3,9,9,3),
             Background=scrollArt??(Brush)Tone("svitek-papir"),
             BorderBrush=Tone("svitek-okraj"),BorderThickness=new Thickness(reelRight?2.5:1,1,reelRight?1:2.5,1),
-            Opacity=s.State=="idle"?.78:1,Cursor=Cursors.Hand,HorizontalAlignment=VelinDocked?HorizontalAlignment.Stretch:reelRight?HorizontalAlignment.Left:HorizontalAlignment.Right };
+            Opacity=ScrollOpacity(s,front),Cursor=Cursors.Hand,HorizontalAlignment=VelinDocked?HorizontalAlignment.Stretch:reelRight?HorizontalAlignment.Left:HorizontalAlignment.Right };
         // The user 3. 12.: unrolling right on hover made the scrolls jump under the mouse and picking one was hard.
         // Hover only lights the scroll up (you see which one you are on); it unrolls after 0.8 s of resting on it
         // and rolls up 0.3 s after you leave (time to reach its buttons).
@@ -418,7 +441,7 @@ partial class Abyssa {
         };
         paper.MouseLeave+=delegate {
             if(ownBorder!=null) { paper.BorderBrush=ownBorder;ownBorder=null; }
-            unroll.Stop();paper.Effect=ownGlow;paper.Opacity=s.State=="idle" && !front?.78:1;
+            unroll.Stop();paper.Effect=ownGlow;paper.Opacity=ScrollOpacity(s,front);
             if(detail.Visibility==Visibility.Visible) rollUp.Start();
         };
         if(scrollBitmap!=null) { paper.Child=null;paper.Child=OnParchment(body);Unframe(paper); }
@@ -556,7 +579,7 @@ partial class Abyssa {
         // The terminal you are in right now (the user 3. 12.: tab titles often say "abyssa", so the scroll must show it).
         frontSession=SessionOfWindow(GetForegroundWindow());
         if(VelinDocked && frontSession==null) frontSession=pultCurrentKey;   // ve velínu jsi v pultu: svítí jeho aktuální session
-        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+
+        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
             handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
         // Not while the mouse is over a scroll: rebuilding would collapse the one you are reading or clicking.
         if(signature!=reelSignature && (reelForce || !mouseOver)) {
@@ -655,7 +678,7 @@ partial class Abyssa {
         // „nejde session uzavírat ze svitku“). Uklidit zůstává jen tam, kde session nejde ukončit (neznámé okno).
         if(CanEnd(s) && !busy) add("ukoncit",T("Ukončit"),T("Ukončí session (rozhovor zůstane v /resume). Když ještě pracuje, nejdřív ji přeruší. Druhé klepnutí do 4 s potvrdí."),
             true,false,delegate { EndSession(key,new PultRow()); });
-        else if(s.State!="working" && !busy) add("uklidit",T("Uklidit svitek"),T("Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě."),
+        else if(s.State!="working" && !busy) add("uklidit",T("Uklidit svitek"),s.Asleep?T("Otázka zmizí z pultu. Rozhovor zůstane v /resume."):T("Uklidí svitek. Když session ještě běží, vrátí se při její další zprávě."),
             false,false,delegate { ForgetSession(key); });
         // New task in the same window: just /clear (the user 3. 12.), the old conversation stays in /resume.
         if(s.State=="idle" && !busy && sessionHosts.ContainsKey(key))
@@ -687,8 +710,13 @@ partial class Abyssa {
         return row.Children.Count>0?row:null;
     }
     void ForgetSession(string key) {
-        foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat(new[]{"session-","handoff-","handed-"}.Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
+        // Uspanou otázku uklízíš ty: zmizí i s kartami, které by jinak smazal konec session (connect.py drop_leftovers).
+        bool sleeping=File.Exists(Path.Combine(bridgeDir,"spi-"+key+".txt"));
+        foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat((sleeping?new[]{"session-","handoff-","handed-","brief-","context-","collide-",
+            "loop-","unsaved-","continue-","retez-","vzbudit-","spi-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
             try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        // Jinak by konektor svitek běžící session za chvíli doplnil sám (connect.py restore_live_scrolls); značka zmizí s její další zprávou.
+        if(!sleeping) try { File.WriteAllText(Path.Combine(bridgeDir,"gone-"+key+".txt"),"gone"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         sessions.Remove(key);sessionHosts.Remove(key);sessionPromptSeen.Remove(key);handoffWaiting.Remove(key);handoffRequested.Remove(key);
         reelSignature="";reelForce=true;nextReelCheck=0;
     }
@@ -701,11 +729,14 @@ partial class Abyssa {
     }
     void RunHandoff(SessionInfo s) {
         if(!CanContinue(s)) return;
+        // Stará hotová předávka se nesmí splést s tou, která se teprve píše: nová session by se otevřela hned a ze staré (quest:231).
+        try { File.Delete(Path.Combine(bridgeDir,"handoff-"+s.Key+".txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        s.Handoff="writing";s.HandoffNote="";
         // Předávku píše Claude na účtu zvoleném v Abysse (Accounts.cs) – po přepnutí účtu ne na starém, který už může být bez kreditů.
         try {
             Process.Start(new ProcessStartInfo("wsl.exe","-d "+s.Distro+" -- bash -lc \""+AccountPrefix()+"python3 ~/.gothelper/connect.py handoff "+s.Key+"\"") {
                 UseShellExecute=false,CreateNoWindow=true });
-            handoffRequested.Add(s.Key);reelSignature="";
+            handoffRequested.Add(s.Key);reelSignature="";NoteSuccessorDue(s.Key);
             Say(T("Píšu předávku na pozadí, pak otevřu novou session."));
         } catch(System.ComponentModel.Win32Exception ex) { Say(T("Nepodařilo se spustit WSL: {0}",ex.Message)); }
     }
@@ -724,8 +755,37 @@ partial class Abyssa {
                " a pokračuje se vším, co session ví; stará zůstane, jak je."+
                (s.Context>=ContextWarn?"\nKontext "+s.Context+" %: nový účet ho celý načte znovu – úspornější je Předat (jen předávka).":"");
     }
+    // Slíbený nástupce: predani-<klíč>.txt v mostu trvá, dokud se nová session opravdu neotevře (značka handed-). Čekání
+    // v paměti (handoffRequested) zmizí, když Abyssa spadne nebo ji Windows ukončí – hotová předávka pak zůstala ležet a nikdo
+    // nenavázal (26. 12. 2026 dvakrát, quest:238). Po startu Abyssy se proto nedokončené předání zkusí ještě jednou.
+    // Dvakrát tutéž práci neotevře: hlídá to connect.py claim_successor.
+    const double SuccessorMinutes=30;   // starší předání už se samo neotvírá, mezitím ses mohl rozhodnout jinak
+    bool handoffsResumed;
+    string SuccessorFile(string key) { return Path.Combine(bridgeDir,"predani-"+key+".txt"); }
+    void NoteSuccessorDue(string key) {
+        try { File.WriteAllText(SuccessorFile(key),"ceka"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    void ResumeHandoffs() {
+        foreach(string file in Directory.GetFiles(bridgeDir,"predani-*.txt")) {
+            string key=Path.GetFileNameWithoutExtension(file).Substring("predani-".Length);SessionInfo info;
+            bool known=sessions.TryGetValue(key,out info);
+            string next=SuccessorStep(known,known && info.Handed,known?info.Handoff:"",(DateTime.UtcNow-File.GetLastWriteTimeUtc(file)).TotalMinutes,handoffsResumed);
+            if(next=="smazat") try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+            if(next!="navazat") continue;
+            handoffRequested.Add(key);   // hotovou předávku otevře smyčka v EndSessions, rozepsanou, až bude
+            Say(T("Dokončuji předání, které se před restartem nestihlo otevřít."));
+        }
+        handoffsResumed=true;
+    }
+    // Co se slíbeným nástupcem: smazat (otevřel se, předávka selhala, session zmizela, je to staré), navazat (jen poprvé po startu), nic.
+    // Samostatně kvůli testu (tests/tmux_start_check.py).
+    internal static string SuccessorStep(bool known,bool handed,string handoff,double minutes,bool resumed) {
+        if(!known || handed || handoff=="failed" || minutes>SuccessorMinutes) return "smazat";
+        return !resumed && (handoff=="ready" || handoff=="writing")?"navazat":"";
+    }
     void StartContinuation(SessionInfo s,string account=null,bool auto=false) {
         if(!CanContinue(s)) { Say(T("Session nemá uloženou složku – pošli v ní další zprávu."));return; }
+        NoteSuccessorDue(s.Key);
         PrepareHandover(s);
         OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,false,null,account,auto);
     }

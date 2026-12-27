@@ -64,6 +64,12 @@ with tempfile.TemporaryDirectory() as tmp:
     note = connect.prompt_claims(root, b, "podívej se na #123 a #99")
     check(note and "gothelp#123" in note, "zadání se zmínkou nevarovalo")
     check(connect.prompt_claims(root, a, "#123") is None, "vlastní krok hlášen jako cizí")
+    # „Běží ta session?“ prochází most na disku Windows: ptát se jen u kroků, které zadání zmiňuje (quest:241, limit hooku 5 s).
+    asked, real = [], connect.claim_alive
+    connect.claim_alive = lambda where, owner: asked.append(owner) or real(where, owner)
+    connect.prompt_claims(root, b, "podívej se na #99999")
+    connect.claim_alive = real
+    check(not asked, "živost se zjišťuje i u kroků, které zadání nezmiňuje")
 
     # Výpůjčka: A se 13 h nepohnula → neběží, C dostane „naváž na větev a převezmi“.
     old = time.time() - 13 * 3600
@@ -93,5 +99,16 @@ with tempfile.TemporaryDirectory() as tmp:
     told = bash(a, 'git commit -m "#123 znovu"')
     check(told and "HOTOVÝ" in told, "hotový krok bez upozornění")
     check((home / ".gothelper" / "zabrane.log").exists(), "chybí záznam")
+
+    # Nápověda ani přepínač místo id kroku nesmí založit zámek (23. 12. 2026: v registru ležel krok „--help“).
+    before = connect.read_claims()
+    env = dict(os.environ, LOCALAPPDATA=str(tmp))
+    for args, code in ((["zabrat", "--help"], 0), (["uvolnit", "-h"], 0), (["zabrat", "G4", "--help"], 0), (["--help"], 0),
+                       (["install-app", "--help"], 0), (["zabrat", "--vetev", "x"], 1)):
+        done = subprocess.run(["python3", str(here / "connector" / "connect.py"), *args], capture_output=True, text=True, env=env,
+                              cwd=str(tmp))
+        check(done.returncode == code and "zabrat KROK" in done.stdout + done.stderr, " ".join(args) + ": " + done.stdout + done.stderr)
+    check(connect.read_claims() == before, "nápověda založila zámek")
+    check(not (tmp / "--help").exists(), "install-app --help vzal přepínač jako složku")
 
 print("ZABIRANI-OK")

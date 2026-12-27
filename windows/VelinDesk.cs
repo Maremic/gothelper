@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,7 +27,9 @@ partial class Abyssa {
     Border deskSpot;
     IntPtr deskHost;           // okno, které teď leží na stole
     string deskKey;            // aktuální session pultu: jen její okno smí ležet na stole a jen její výpis je pod jejím řádkem
-    bool deskByClick;          // vytažená klikem na svitek: drží se, i když v pultu nečeká, dokud nepřejdeš do řádku jiné
+    bool deskByClick;          // vytažená klikem na svitek: drží se, i když v pultu nečeká, dokud pracuje a chvíli po doběhnutí (DeskStays)
+    DateTime deskTaken;        // kdy ji na stůl dal klik nebo příchod (DeskQuiet)
+    readonly HashSet<string> deskWaiting=new HashSet<string>();   // session, které v pultu něco chtějí (ne „Hotovo“)
     Placement deskSaved;       // kde bylo, než přišlo na stůl (návrat)
     Bounds deskApplied;
     bool deskHeld;             // drží se, protože v ní pracuješ nebo čeká na svého nástupce (PultTerminal.cs) – pustí se sama
@@ -156,12 +159,29 @@ partial class Abyssa {
     bool DeskTake(string key,bool focus=true) {
         SessionInfo s;
         if(!DeskAvailable || TermMode()!="okno" || !velinLive || !sessions.TryGetValue(key,out s)) return false;
-        if(DeskEmbedded(s)) { deskKey=key;deskByClick=true;if(focus) deskTerm.FocusTerminal();return true; }
+        if(DeskEmbedded(s)) { deskKey=key;deskByClick=true;deskTaken=DateTime.UtcNow;if(focus) deskTerm.FocusTerminal();return true; }
         var host=TermTextHost(s);
         if(host==IntPtr.Zero) return false;   // okno neznám / vpředu jiná záložka: zůstane původní chování
-        deskKey=key;deskByClick=true;
+        deskKey=key;deskByClick=true;deskTaken=DateTime.UtcNow;
         DeskFrame(host);
         return false;
+    }
+
+    // Má na stole zůstat session, kterou sis vytáhl klikem nebo která přišla sama? (uživatel 23. 12. 2026: „terminály se pořád
+    // neschovají, pokud nic nečeká“.) Zůstane, dokud něco od tebe chce (řádek ve skupině „Čeká na tebe“; hotová se nepočítá)
+    // nebo pracuje (i přes pomocníky). Doběhlá odejde po chvíli klidu (calm = velin.txt „klid-stolu“, výchozí 60 vteřin),
+    // ať stihneš dočíst konec. Prázdný Claude čeká na první zadání nejvýš 10 minut. Že v ní píšeš nebo se čeká na nástupce,
+    // hlídá až PultTerminalFrame. Samostatně kvůli testu.
+    internal static bool DeskStays(bool waits,bool prompted,bool idle,int children,double quiet,double calm) {
+        return waits || !idle || children>0 || quiet<Math.Max(prompted?5:600,calm);   // aspoň 5 s: řádek se zapisuje chvilku po doběhnutí
+    }
+    // Kolik vteřin se se session na stole nic nedělo: od doběhnutí, od vytažení na stůl a od posledního psaní či posunu v ní.
+    // Myš nad terminálem = čteš si ho; po 10 minutách bez jakéhokoli vstupu už u počítače nejspíš nejsi.
+    double DeskQuiet(SessionInfo s) {
+        double quiet=Math.Min((DateTime.UtcNow-s.Changed).TotalSeconds,(DateTime.UtcNow-deskTaken).TotalSeconds);
+        if(!deskShowsTerm || deskTerm==null) return quiet;
+        if(deskTerm.MouseOver && IdleSeconds()<600) return 0;
+        return Math.Min(quiet,deskTerm.QuietSeconds);
     }
 
     // Pracuje uživatel zrovna v session na stole? (22. 12. 2026: „nová session mi vymění svitek pod rukou“.) Ano = psal nebo
@@ -197,7 +217,11 @@ partial class Abyssa {
         if(!deskByClick && (clicked==null || clicked==deskKey)) return;
         deskByClick=false;
         SessionInfo s;
-        if(clicked!=null && sessions.TryGetValue(clicked,out s)) deskKey=clicked;
+        if(clicked!=null && sessions.TryGetValue(clicked,out s)) {
+            deskKey=clicked;
+            // Hotová session stůl sama nedostane, klik na její řádek ji tam ale dá – na chvíli, jako klik na svitek.
+            if(!deskWaiting.Contains(clicked)) { deskByClick=true;deskTaken=DateTime.UtcNow; }
+        }
         pult.Dispatcher.BeginInvoke(new Action(PultFrame),System.Windows.Threading.DispatcherPriority.Input);
     }
 

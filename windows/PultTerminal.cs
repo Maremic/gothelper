@@ -57,18 +57,27 @@ partial class Abyssa {
         // Předaná session přijde o řádek hned, nástupce se ale ozve až za 6–12 s; stůl mezitím skákal na cizí session.
         PultItem pick=null;int rank=0;string focusKey=null;
         var rowsByKey=new Dictionary<string,PultItem>();
+        bool ownDesk=TermMode()=="okno" && velinLive;   // bez stolu (malý pult) je pod řádkem jen výpis a platí pro všechny řádky
+        deskWaiting.Clear();
         foreach(var i in shown) {
             PultRow r;
             if(i.Session==null || !pultRows.TryGetValue(i.Key,out r) || r.Body==null) continue;
             if(!rowsByKey.ContainsKey(i.Key)) rowsByKey[i.Key]=i;
             if(r.View.IsKeyboardFocusWithin) focusKey=i.Key;
+            // Hotová session (skupina „✓ Hotovo“) nic nechce: stůl si sama nevezme ani nedrží, ukáže ji klik na její řádek.
+            if(ownDesk && i.Order>=3) continue;
+            deskWaiting.Add(i.Key);
             int score=IsPermItem(i)?2:1;
             if(score>rank) { rank=score;pick=i; }
         }
         deskHeld=false;
+        // Session vytažená klikem i ta, která přišla sama, stůl po doběhnutí a chvíli klidu pustí; dál rozhodne běžné pořadí níž.
+        SessionInfo came;
+        if(ownDesk && deskByClick && deskKey!=null && sessions.TryGetValue(deskKey,out came) &&
+           !DeskStays(deskWaiting.Contains(deskKey),came.PromptStamp>0,came.State=="idle",came.Children,DeskQuiet(came),DeskCalm)) deskByClick=false;
         if(focusKey!=null) { deskKey=focusKey;deskByClick=false; }
         else if(deskByClick && deskKey!=null && sessions.ContainsKey(deskKey)) {}
-        else if(deskKey!=null && rowsByKey.ContainsKey(deskKey)) deskByClick=false;
+        else if(deskKey!=null && deskWaiting.Contains(deskKey)) deskByClick=false;
         else if(deskKey!=null && sessions.ContainsKey(deskKey) && (DeskBusy(DeskCalm) || DeskAwaitsSuccessor())) deskHeld=true;
         else { deskKey=pick!=null?pick.Key:null;deskByClick=false; }
         PultItem item=null;PultRow row=null;
@@ -101,7 +110,7 @@ partial class Abyssa {
         IntPtr host=desk || folded || live || mode=="prepis"?IntPtr.Zero:textHost;
         string source=desk?"stul":live?"obraz":host!=IntPtr.Zero?"okno":"prepis";
         if(source!=termSource) { termSource=source;termShownStamp=null;termLength=-1;termChecked=DateTime.MinValue; }
-        termHead.Text=(folded?"▸":"▾")+T("  Terminál · {0}",s.Title.Length>0?s.Title:s.Folder)+(folded?T("  (klik = rozbalit)"):desk?(deskShowsTerm?T("  · terminál nahoře na stole"):T("  · okno nahoře na stole")):live?T("  · živě"):
+        termHead.Text=(folded?"▸":"▾")+T("  Terminál · {0}",SessionName(s))+(folded?T("  (klik = rozbalit)"):desk?(deskShowsTerm?T("  · terminál nahoře na stole"):T("  · okno nahoře na stole")):live?T("  · živě"):
             source=="okno"?T("  · text z okna"):liveNote!=null && mode!="prepis"?T("  · přepis ({0})",liveNote):T("  · přepis"));
         TermLinksFrame(folded,folded?null:desk?"okno":live?"obraz":source=="okno"?"text":"prepis");
         termScroll.Visibility=folded || live || desk?Visibility.Collapsed:Visibility.Visible;

@@ -14,6 +14,8 @@ Tuhle složku neumím otevřít.	I can't open this folder.
 Nevím, ve kterém Linuxu (WSL) Clauda spustit – vyber složku přes \\wsl.localhost.	I don't know which Linux (WSL) to start Claude in – pick a folder through \\wsl.localhost.
 Odklápím session do okna Windows Terminalu – na stole zůstává taky.	Opening the session in a Windows Terminal window – it stays on the desk too.
 Session v tmuxu se nespustila*	The tmux session did not start*
+WSL neodpovídá	WSL is not responding
+Dokončuji předání, které se před restartem nestihlo otevřít.	Finishing a handoff that did not open before the restart.
 Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.	Starting the session in the built-in terminal – it appears on the desk once it responds.
 Spouštím session ve vestavěném terminálu – uvidíš ji na stole, až otevřeš pult.	Starting the session in the built-in terminal – you will see it on the desk when you open the panel.
 Nová session ve vestavěném terminálu je připravená – na stůl ji dá klik na její svitek.	A new session is ready in the built-in terminal – click its scroll to put it on the desk.
@@ -256,3 +258,5 @@ Odklápím do oken: {0}. V pultu zůstávají taky.	Opening in windows: {0}. The
 Vestavěný terminál neodpověděl, okna zůstala.	The built-in terminal did not answer, the windows stayed open.
 Žádné odklopené okno tu není.	There are no opened windows.
 Zavřená odklopená okna: {0}. Session běží dál v pultu.	Windows closed: {0}. The sessions keep running in the desk.
+Přepínám na vybranou session – WSL zatím neodpovídá, zkouším to dál. Pod tímto řádkem může být ještě předchozí session; klávesy se teď neposílají.	Switching to the selected session – WSL is not responding yet, still trying. The previous session may still be shown below; keystrokes are not being sent.
+Tahle session v tmuxu už skončila. Vyber v pultu jinou.	This tmux session has already ended. Pick another one on the desk.

@@ -2,10 +2,12 @@
 Spuštění: python3 tests/base_check.py  → BASE-OK. Nic mimo dočasnou složku nemění."""
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -45,6 +47,22 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
 
     key = "k" * 32
     base = root / ("base-" + key + ".txt")
+    # Úklid starých souborů běží jednou za den, ne u každé zprávy (quest:241).
+    def old_base(name):
+        path = root / ("base-" + name * 32 + ".txt")
+        path.write_text("x\n")
+        os.utime(path, (time.time() - 8 * 86400,) * 2)
+        return path
+    first = old_base("1")
+    connect.forget_old_bases(root)
+    check(not first.exists(), "starý base- se neuklidil")
+    second = old_base("2")
+    connect.forget_old_bases(root)
+    check(second.exists(), "úklid base- běžel týž den podruhé")
+    os.utime(tmp / ".gothelper" / "base-uklid.stamp", (time.time() - 90000,) * 2)
+    connect.forget_old_bases(root)
+    check(not second.exists(), "druhý den se base- neuklidil")
+
     connect.note_base(root, key, "UserPromptSubmit", {"cwd": str(clean / "podslozka-neexistuje")})
     check(not base.exists(), "neexistující složka nemá nic zapsat")
     connect.note_base(root, key, "UserPromptSubmit", {"cwd": str(clean)})

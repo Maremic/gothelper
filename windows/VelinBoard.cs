@@ -95,7 +95,7 @@ partial class Abyssa {
         string sign=s.Key+"|"+s.BriefTime.Ticks+"|"+s.State+"|"+s.Context+"|"+s.BriefAi;
         if(sign!=boardShown) {
             boardShown=sign;
-            string name=s.Title.Length>0?s.Title:s.Folder;
+            string name=SessionName(s);
             string from=s.BriefAi?T("✦ Haiku"):T("z konce odpovědi");
             boardHead.Text=(s.State=="working"?T("SHRNUTÍ PŘEDCHOZÍ ODPOVĚDI (teď pracuje)"):T("SHRNUTÍ POSLEDNÍ ODPOVĚDI"))+
                 " · "+s.BriefTime.ToLocalTime().ToString("HH:mm")+" · "+from+" · "+T("patří k: {0}",(ProjectOf(s)!=null?ProjectOf(s).Name+" / ":"")+name);

@@ -104,6 +104,9 @@ target.write_text(json.dumps({"oauthAccount": {"emailAddress": email}}))
           "přihlášení nového účtu: " + (home / "volani.txt").read_text())
     check([r[0] for r in rows()] == [str(main), str(info), str(home / ".claude-test-2")], "nový účet v seznamu: " + repr(rows()))
     check(rows()[2][3] == "novy@example.cz", "nový účet přihlášený: " + repr(rows()[2]))
+    # Společná pravidla pro všechny projekty (~/.claude/rules) má i nový účet, jako odkaz na stejnou složku.
+    rules = home / ".claude-test-2" / "rules"
+    check(rules.is_symlink() and rules.resolve() == (main / "rules").resolve(), "společná pravidla u nového účtu nejsou odkazem")
     check(run("account-setup", "Spatne Jmeno", "--login", stdin="\n").returncode != 0, "neplatné jméno účtu prošlo")
 
 print("ACCOUNTS-LOGIN-OK")

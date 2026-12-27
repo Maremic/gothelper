@@ -59,6 +59,8 @@ try:
     assert subprocess.run([str(exe), "kam"]).returncode == 0   # tmux, nebo okno
     done = subprocess.run([str(exe), "prace"]).returncode   # nová session nebere stůl, když v něm pracuješ
     assert done == 0, "prace: %d" % done
+    done = subprocess.run([str(exe), "odchod"]).returncode   # doběhlá session, která přišla sama, stůl pustí
+    assert done == 0, "odchod: %d" % done
 
     # Volba v nabídce přepíše jen své řádky, poznámky a ostatní nastavení nechá.
     setting = root / "windows" / "StulShodaCheck.txt"
@@ -90,6 +92,9 @@ try:
     desk.wait()
     time.sleep(0.5)
     assert switch("@abyssa-klient-1", a) != 0 and shown() == {str(other.pid): b}, shown()
+    # Skutečný terminál stolu: jedno spojení na všechna přepnutí, výpadek WSL ohlásí a po něm session sám dožene.
+    code = subprocess.run([str(exe), "spojeni", distro, SERVER, a, b], timeout=700).returncode
+    assert code == 0, "spojeni: %d" % code
     print("stul_shoda_check: OK")
 finally:
     subprocess.run(["tmux", "-L", SERVER, "kill-server"], capture_output=True)
