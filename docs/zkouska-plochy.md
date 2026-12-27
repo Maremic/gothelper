@@ -45,8 +45,8 @@ Pravidla hodnocení a nápad na chytáky jsou podle [SkyBench](https://github.co
 | `jen-obraz` | 3 ze 3 | 54 s | 16 | $0.29 |
 
 - `dve-okna` neselhává kvůli modelu: Abyssa má okno s málo textem za prázdné a odmítne ho vyfotit (quest:251).
-- První běh `jen-obraz` (92 s) zdrželo, že Abyssa seděla nad oknem a zakryla ho vlastnímu kliku (quest:252), a zároveň obrazovku používala jiná session. Okno se od té doby otevírá uprostřed a rušený běh se ohlásí.
-- `objednavka` je nejdelší i nejdražší, protože `scroll` posouvá po jednom kroku (10–11 volání na běh).
+- První běh `jen-obraz` (92 s) zdrželo, že Abyssa seděla nad oknem a zakryla ho vlastnímu kliku (quest:252, opraveno: Abyssa na dobu kliku uhne), a zároveň obrazovku používala jiná session. Okno se od té doby otevírá uprostřed a rušený běh se ohlásí.
+- `objednavka` je nejdelší i nejdražší, protože `scroll` posouval po jednom kroku (10–11 volání na běh). Od quest:253 umí `kroky` 1–10; nové měření zatím není.
 
 ## Meze
 

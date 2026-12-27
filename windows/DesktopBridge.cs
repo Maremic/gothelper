@@ -247,6 +247,13 @@ partial class Abyssa {
         return !(secret is bool) || (bool)secret;
     }
 
+    static bool ScrollSteps(string value,out int steps) {
+        steps=1;
+        string[] parts=value.Split(' ');
+        if(parts[0]!="up" && parts[0]!="down") return false;
+        return parts.Length==1 || parts.Length==2 && int.TryParse(parts[1],out steps) && steps>=1 && steps<=10;
+    }
+
     static string ApplyControl(UIA.AutomationElement el,IntPtr window,string op,string value,Func<bool> valid) {
         object pattern;
         if(IsSecret(el) || !el.Current.IsEnabled || el.Current.IsOffscreen) return "blocked";
@@ -258,10 +265,20 @@ partial class Abyssa {
             if(edit.Current.IsReadOnly || !valid()) return "blocked";
             edit.SetValue(value);return "ok";
         }
-        if(op=="scroll" && (value=="up" || value=="down") && el.TryGetCurrentPattern(UIA.ScrollPattern.Pattern,out pattern)) {
+        // Posun: „down“ = jeden krok, „down 5“ = víc kroků najednou (quest:253: dlouhý seznam stál 10–11 volání po jednom).
+        int steps;
+        if(op=="scroll" && ScrollSteps(value,out steps) && el.TryGetCurrentPattern(UIA.ScrollPattern.Pattern,out pattern)) {
             var scroll=(UIA.ScrollPattern)pattern;
             if(!scroll.Current.VerticallyScrollable || !valid()) return "blocked";
-            scroll.Scroll(UIA.ScrollAmount.NoAmount,value=="up"?UIA.ScrollAmount.SmallDecrement:UIA.ScrollAmount.SmallIncrement);
+            bool up=value.StartsWith("up");
+            for(int i=0;i<steps;i++) {
+                if(i>0) {
+                    System.Threading.Thread.Sleep(40);   // okno musí krok stihnout provést, jinak by se kroky ztrácely
+                    if(up?scroll.Current.VerticalScrollPercent<=0:scroll.Current.VerticalScrollPercent>=100) break;   // na kraji
+                    if(!valid()) return "unknown";   // nouzová zastávka uprostřed: část posunu už proběhla
+                }
+                scroll.Scroll(UIA.ScrollAmount.NoAmount,up?UIA.ScrollAmount.SmallDecrement:UIA.ScrollAmount.SmallIncrement);
+            }
             return "ok";
         }
         // Odeslat (Enter) do pole: hledání na webu nemívá tlačítko. Enter jde přes SendInput vždy do okna, které je
