@@ -167,6 +167,10 @@ počet. Nic neopravuje ani neukončuje. Běží mimo okno Abyssy, takže funguje
 (vypnuto / navrhnout / provadet, hranice paměti), záznam `~/.gothelper/samohlidani/zaznam.jsonl`, ručně
 `connect.py samohlidani --ted`.
 
+Umí poznat i odpojený disk Windows: když WSL na chvíli ztratí `/mnt/c` („Input/output error“), hooky se k pultu nedostanou.
+Hlásí se to jako jeden vlastní nález, ne jako vada konektoru. Session, které výpadek spolkl událost, mají značku
+v `~/.gothelper/zmeskane/` a po návratu disku se jejich stav v pultu sám opraví.
+
 ### Spouštěč konektoru
 
 Hooky běží u každé zprávy a každého nástroje a mají na to 5 s. Po instalaci je proto `~/.gothelper/connect.py` jen malý spouštěč:
