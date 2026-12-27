@@ -132,7 +132,7 @@ partial class Abyssa {
             string sick=health!=null?health.Kind:"";
             items.Add(new PultItem { Key=s.Key,Session=s,Ask=ask,Order=order,Since=ask!=null?ask.Created:repeat?s.BriefAsked:done?s.BriefTime:s.Changed,
                 Stable=repeat?"repeat|"+s.BriefAsked.Ticks:s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.PromptStamp+"|"+sick,
-                Signature=s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+SkepticLabel(s.Key) });
+                Signature=s.State+"|"+s.Asleep+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+SkepticLabel(s.Key) });
         }
         // Otázky přes mcp__gothelper__ask nevědí, ze které session jsou (MCP server session nezná): samostatný řádek se složkou.
         foreach(var ask in openAsks.Where(a => !attached.Contains(a.Key)))
@@ -418,6 +418,7 @@ partial class Abyssa {
         bool helpers=item.Stable.StartsWith("helpers|");
         bool repeat=!helpers && ask==null && health==null && s.State=="idle" && s.BriefRepeat;
         string since=item.Since.ToLocalTime().ToString("HH:mm"),briefAt=s!=null?s.BriefTime.ToLocalTime().ToString("HH:mm"):"";
+        if(s!=null && s.Asleep && ask==null && !helpers) return T("ptá se · zavřená, odpověď ji otevře · {0}",(s.BriefRepeat?s.BriefAsked:s.BriefTime).ToLocalTime().ToString("d. M. HH:mm"));
         return helpers?T("pomocníci hotovi · {0}",since):perm?T("chce povolení · {0}",since):ask!=null?T("ptá se · {0}",since):health!=null?(health.Kind=="loop"?T("točí se v kruhu · od {0}",since):T("stojí? · od {0}",since)):s.State=="waiting"?T("čeká v terminálu · od {0}",since):
             repeat?T("pořád čeká · od {0}",s.BriefAsked.ToLocalTime().ToString("HH:mm")):s.BriefKind=="question"?T("ptá se · {0}",briefAt):
             // Řádek „Stav: navazuji…“ na konci odpovědi (pravidla-claude.md, connect.py answer_status).
@@ -646,6 +647,7 @@ partial class Abyssa {
     void EndSession(string key,PultRow row) {
         SessionInfo s;IntPtr host;
         if(!sessions.TryGetValue(key,out s)) { PultSay(T("Session už neběží – není co ukončit."));return; }
+        if(s.Asleep) { ForgetSession(key);PultSay(T("Otázka je pryč z pultu. Rozhovor zůstal v /resume."));return; }
         if(EndableInTmux(s)) { EndInTmux(s);return; }   // vestavěný terminál: žádné okno není, klávesy jdou do tmuxu (TmuxEnd.cs)
         if(!sessionHosts.TryGetValue(key,out host) || !IsWindow(host)) { PultSay(T("Nevím, ve kterém okně session běží – nic jsem neukončila."));return; }
         FocusSession(key);
@@ -699,7 +701,7 @@ partial class Abyssa {
     // Dřív pult hlásil „Odesláno“ už podle toho, že okno bylo vpředu – a zpráva mohla zůstat viset nedopsaná v terminálu.
     // Most se čte každou sekundu; po ~5 s bez změny pult řekne, ať se uživatel podívá do okna.
     // Výrazně v okénku nad pultem (PultSent.cs), malá hláška dole zůstává jako záznam.
-    void ConfirmDelivery(string key,long stampBefore,string sentNote,string text) {
+    void ConfirmDelivery(string key,long stampBefore,string sentNote,string text,int patience=20) {   // patience = kolikrát se podívat (po 0,25 s)
         SessionInfo s;
         string name=sessions.TryGetValue(key,out s)?(s.Title.Length>0?s.Title:s.Folder):"session";
         string preview=SentPreview(text);
@@ -710,7 +712,7 @@ partial class Abyssa {
             SessionInfo now;
             bool taken=sessions.TryGetValue(key,out now) && (now.PromptStamp!=stampBefore || now.State=="working");
             if(taken) { PultSay((sentNote??T("Doručeno do „{0}“",name))+" ✓");SentToast("ok","✓ "+(sentNote??T("Doručeno do „{0}“ – Claude pracuje",name)),preview);return; }
-            if(++tries>=20) {
+            if(++tries>=patience) {
                 PultSay(T("„{0}“ zadání zatím nepřevzala – mrkni do okna (Ukázat), jestli tam text nevisí neodeslaný.",name));
                 SentToast("fail",T("⚠ „{0}“ zadání nepřevzala",name),T("Mrkni do okna (Ukázat), jestli tam text nevisí neodeslaný: {0}",preview));return;
             }

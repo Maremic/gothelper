@@ -25,6 +25,19 @@ partial class Abyssa {
         if(ChainTitle(Part("a","x",2,"","".Length>0,"idle","Jiný název, díl 2","Agenti"))!="Agenti" || ChainTitle(Part("a","x",2,"",false,"idle","Agenti, díl 2"))!="Agenti") return 9;
         var t=new DateTime(2026,12,26,4,0,0);
         if(!HandedNeedsAsk(DateTime.MinValue,t,t.AddSeconds(10)) || HandedNeedsAsk(t.AddSeconds(1),t,t.AddHours(1)) || HandedNeedsAsk(t.AddSeconds(-30),t,t.AddSeconds(10))) return 10;
+        // Nepovedené zavření: po třetím pokusu dost (ohlásí se jednou), nová zpráva v session počítá znovu (SessionClose.cs, quest:244).
+        var tries=new Dictionary<string,CloseTry>();
+        if(CloseTryFailed(tries,"a",t) || CloseTryFailed(tries,"a",t) || CloseTriesSpent(tries,"a",t)) return 11;
+        if(!CloseTryFailed(tries,"a",t) || !CloseTriesSpent(tries,"a",t) || CloseTriesSpent(tries,"b",t)) return 12;
+        if(CloseTryFailed(tries,"a",t) || !CloseTriesSpent(tries,"a",t)) return 13;   // čtvrtý už se znovu nehlásí
+        if(CloseTriesSpent(tries,"a",t.AddMinutes(1)) || CloseTryFailed(tries,"a",t.AddMinutes(1))) return 14;
+        // Svitek starý přes 12 h: session se nemaže, ptá se konektoru; pomocník a svitek bez id ano (ClaudeBridge.cs, quest:244).
+        string[] known={"idle","","a","","","/a","id-session","Ubuntu"},bare={"idle","","a"};
+        TimeSpan fresh=TimeSpan.FromHours(11),old=TimeSpan.FromHours(13);
+        if(ScrollFate(false,false,known,fresh,false)!="ukazat" || ScrollFate(false,false,known,old,false)!="sken") return 15;
+        if(ScrollFate(false,false,known,TimeSpan.FromDays(9),false)!="sken" || ScrollFate(false,false,bare,old,false)!="smazat") return 16;
+        if(ScrollFate(true,false,bare,fresh,false)!="ukazat" || ScrollFate(true,false,bare,old,false)!="smazat") return 17;
+        if(ScrollFate(false,false,known,old,true)!="obnova" || ScrollFate(false,true,known,TimeSpan.FromDays(9),true)!="ukazat") return 18;
         return 0;
     }
 }

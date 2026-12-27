@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory() as tmp:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             connect.close_candidates(root)
-        return next(row for row in out.getvalue().splitlines() if row.startswith(key + "\t")).split("\t")[-1]
+        return next(row for row in out.getvalue().splitlines() if row.startswith(key + "\t")).split("\t")[7]
 
     # Hotová, u které jsi klikl na Předat: zavře se sama. Napíšeš-li do ní potom, už jen návrh.
     session("c1", brief="done\n\n", handed=True, chain=("retez-q", 1))
@@ -156,17 +156,67 @@ with tempfile.TemporaryDirectory() as tmp:
     (connect.CHAINS / "retez-z" / "kontext.md").unlink()
     verdict("nechat", connect.close_verdict(root, "b7", settings), "řetěz bez kontext.md")
 
+    # Čekající na tebe (quest:244): po cekajici_h hodinách ji Abyssa uspí. Vyzkoušet každou podmínku zvlášť.
+    sid, waiting_key = "77777777-7777-7777-7777-777777777777", "e1" * 16
+    transcript = tmp / "prepis.jsonl"
+    transcript.write_text("{}\n", encoding="utf-8")
+    does = dict(settings, rezim="provadet", cekajici_h="12")
+
+    def waiting(expected, what, hours=13, how=does, brief="question\nSmím nasadit?\n", sid=sid, pane="%3", path=str(transcript)):
+        target = root / ("session-" + waiting_key + ".txt")
+        target.write_text("\n".join(["idle", "", "projekt", "zadání", "0", str(work), sid, "Ubuntu", path, "Čeká", "", "", pane]), encoding="utf-8")
+        os.utime(target, (time.time() - hours * 3600,) * 2)
+        (root / ("brief-" + waiting_key + ".txt")).write_text(brief, encoding="utf-8")
+        result = connect.close_verdict(root, waiting_key, how)
+        verdict(expected, result, what)
+        check(result[1].startswith(connect.SLEEP_REASON) == (expected == "zavrit"), what + ": důvod " + result[1])
+
+    waiting("zavrit", "čeká 13 h")
+    waiting("zavrit", "opakovaná prosba 13 h", brief="repeat:1765360000|ai\nSmím nasadit?\n")
+    waiting("nechat", "čeká 11 h", hours=11)
+    waiting("nechat", "0 = nikdy", hours=500, how=dict(does, cekajici_h="0"))
+    waiting("nechat", "rozbité číslo", how=dict(does, cekajici_h="nevím"))
+    waiting("nechat", "režim navrhnout", how=dict(does, rezim="navrhnout"))
+    waiting("nechat", "bez panelu vestavěného terminálu", pane="")
+    waiting("nechat", "bez id", sid="")
+    waiting("nechat", "bez přepisu", path=str(tmp / "chybi.jsonl"))
+    waiting("nechat", "stojí na limitu", brief="question\n" + connect.FAILURE_TEXT["rate_limit"] + "\n")
+    extra = root / ("ask-ask" + waiting_key + "-12345678.txt")
+    extra.write_text("otevřená karta", encoding="utf-8")
+    waiting("nechat", "otevřená karta")
+    extra.unlink()
+    extra = root / ("unsaved-" + waiting_key + ".txt")
+    extra.write_text("1\ncommit: abc", encoding="utf-8")
+    waiting("nechat", "nezapsaný stav")
+    extra.unlink()
+    extra = root / ("workers-" + waiting_key + ".txt")
+    extra.write_text("\t".join(["w-x", "bg1", "", "/tmp/x", "0", "", "běží", "", ""]) + "\n", encoding="utf-8")
+    verdict("nejiste", connect.close_verdict(root, waiting_key, does), "čekající s workerem")
+    extra.unlink()
+    extra = root / ("retez-" + waiting_key + ".txt")
+    extra.write_text("retez-u\n1\n" + str(connect.CHAINS / "retez-u"), encoding="utf-8")
+    (connect.CHAINS / "retez-u").mkdir(parents=True)
+    (connect.CHAINS / "retez-u" / "kontext.md").write_text("# kontext", encoding="utf-8")
+    waiting("nejiste", "výstup jen ve složce řetězu", brief="question\nPodívej se do ~/.gothelper/retezy/retez-u/x.md\n")
+    waiting("zavrit", "v řetězu se zapsaným kontextem")
+    extra.unlink()
+    mark = root / ("spi-" + waiting_key + ".txt")
+    mark.write_text("uspana", encoding="utf-8")
+    waiting("nechat", "už uspaná")
+    for leftover in root.glob("*" + waiting_key + "*"):
+        leftover.unlink()
+
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         connect.close_candidates(root)
     rows = out.getvalue().splitlines()
     check(rows[0].startswith("@nastaveni\trezim=navrhnout"), "chybí řádek nastavení: " + rows[0])
-    check(any(row.startswith("a3\tzavrit\t0\thotovo\tNázev a3\t") and row.endswith("\tid-a3\tne") for row in rows), "řádek a3: " + "\n".join(rows))
+    check(any(row.startswith("a3\tzavrit\t0\thotovo\tNázev a3\t") and row.endswith("\tid-a3\tne\tne") for row in rows), "řádek a3: " + "\n".join(rows))
     # Navázaná (poslední odpověď = předání, nová session vznikla) → poslední sloupec ano; Abyssa ji zavře sama (navazane).
-    check(any(row.startswith("b1\tzavrit\t") and row.endswith("\tano") for row in rows), "řádek b1 není navázaná: " + "\n".join(rows))
+    check(any(row.startswith("b1\tzavrit\t") and row.endswith("\tano\tne") for row in rows), "řádek b1 není navázaná: " + "\n".join(rows))
     # Otázka převzatá novou session není „čistě navázaná“: po předání ještě odpovídala → jen návrh.
-    check(any(row.startswith("b4\tzavrit\t") and row.endswith("\tne") for row in rows), "řádek b4 je navázaná: " + "\n".join(rows))
-    check(any(row.startswith("b9\tzavrit\t") and row.endswith("\tne") for row in rows), "řádek b9 se zavře sám: " + "\n".join(rows))
+    check(any(row.startswith("b4\tzavrit\t") and row.endswith("\tne\tne") for row in rows), "řádek b4 je navázaná: " + "\n".join(rows))
+    check(any(row.startswith("b9\tzavrit\t") and row.endswith("\tne\tne") for row in rows), "řádek b9 se zavře sám: " + "\n".join(rows))
     check("navazane=provadet" in rows[0] and "navazane_klid_min=2" in rows[0], "chybí nastavení navázaných: " + rows[0])
     # Shrnutí od Haiku nesmí přepsat výslovné „Stav: navazuji v nové session“ (quest:239), otázku jen připíše na druhý řádek.
     import json
@@ -195,7 +245,7 @@ with tempfile.TemporaryDirectory() as tmp:
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             connect.close_candidates(root)
-        check(any(row.startswith("b1\tzavrit\t") and row.endswith("\tano") for row in out.getvalue().splitlines()),
+        check(any(row.startswith("b1\tzavrit\t") and row.endswith("\tano\tne") for row in out.getvalue().splitlines()),
               "předaná se shrnutím od Haiku se sama nezavře: " + out.getvalue())
     check(humanized("a9", "continue-new", "Souhlasíš?")[0] == "continue-new|ai", "Haiku přepsal předání bez nástupce")
     verdict("nejiste", connect.close_verdict(root, "a9", settings), "předání bez nástupce i po shrnutí od Haiku")
@@ -215,6 +265,10 @@ with tempfile.TemporaryDirectory() as tmp:
     connect.close_settings(root)
     connect.close_settings(root)
     check(path.read_text(encoding="utf-8").count("navazane_klid_s =") == 1, "vteřiny se do staršího souboru nepřipsaly jednou")
+    text = path.read_text(encoding="utf-8")
+    check(text.count("cekajici_h = 12") == 1 and "navazane_klid_min = 2" in text, "hodiny čekání se do staršího souboru nepřipsaly jednou: " + text)
+    path.write_text(text.replace("cekajici_h = 12", "cekajici_h = 0"), encoding="utf-8")
+    check(connect.close_settings(root)["cekajici_h"] == "0", "vypnuté uspávání se přepsalo")
     path.write_text("rezim = vypnuto\n", encoding="utf-8")
     out = io.StringIO()
     with contextlib.redirect_stdout(out):

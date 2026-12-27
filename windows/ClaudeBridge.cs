@@ -56,6 +56,33 @@ partial class Abyssa {
         if(!enable && askCard!=null) { askCard.Hide();askShown=null; }
         try { if(!enable) File.Delete(Path.Combine(bridgeDir,"status.txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
+    // Co se svitkem, do kterého dlouho nikdo nepsal (quest:244). Dřív se po 12 h smazal vždycky, takže session, která jen čekala na
+    // odpověď, zmizela z pultu, i když Claude běžel (27. 12. 2026 jich bylo deset). Jestli Claude běží, ví jen konektor ve WSL:
+    //  „ukazat“ – patří do pultu,  „sken“ – taky, ale zeptat se konektoru, jestli session žije (mrtvou smaže on),
+    //  „obnova“ – starší než start Windows: session spadla s počítačem. Nemazat ani neukazovat, konektor ji zachytí pro kartu
+    //             „Obnovit N session?“ a smaže sám (Restore.cs),
+    //  „smazat“ – pomocník, který se 12 h neozval, a svitek bez id nebo distribuce, u kterého se není koho zeptat.
+    internal static string ScrollFate(bool child,bool asleep,string[] lines,TimeSpan age,bool beforeBoot) {
+        bool old=age>TimeSpan.FromHours(12);
+        if(child) return old?"smazat":"ukazat";
+        if(asleep) return "ukazat";   // zavřela ji Abyssa sama, otázka čeká v pultu (SessionClose.cs)
+        if(beforeBoot) return "obnova";
+        if(!old) return "ukazat";
+        return lines.Length>7 && lines[6].Trim().Length>0 && SafeArg(lines[7].Trim(),"^[A-Za-z0-9._-]+$")?"sken":"smazat";
+    }
+    // Uspaná session: spi-<klíč>.txt vedle session-<klíč>.txt.
+    static bool Asleep(string scroll) {
+        string name=Path.GetFileName(scroll);
+        return name.StartsWith("session-") && File.Exists(Path.Combine(Path.GetDirectoryName(scroll),"spi-"+name.Substring(8)));
+    }
+    // Zeptat se konektoru nejvýš jednou za půl hodiny na distribuci (spouští to python ve WSL). `obnova-sken` smaže svitky mrtvých session.
+    readonly Dictionary<string,double> nextAliveScan=new Dictionary<string,double>();
+    void AskIfAlive(string file,string distro) {
+        double next;
+        if(restoreScanRunning || Now<nextRestoreScan || (nextAliveScan.TryGetValue(distro,out next) && Now<next)) return;
+        nextAliveScan[distro]=Now+1800;
+        RestoreStale(file);
+    }
     void PollBridge() {
         if(!bridgeEnabled || Now<nextBridge) return;
         nextBridge=Now+1;
@@ -66,13 +93,14 @@ partial class Abyssa {
             string doing="",where="",waitWhere="";
             var seen=new HashSet<string>();BeginSessions();
             foreach(string glob in new[]{"session-*.txt","child-*.txt"}) foreach(string file in Directory.GetFiles(bridgeDir,glob)) {
-                // Svitek starší než start Windows: session spadla s počítačem. Nemazat ani neukazovat – konektor ji zachytí
-                // pro kartu „Obnovit N session?“ a smaže sám (Restore.cs).
-                if(glob=="session-*.txt" && BeforeBoot(File.GetLastWriteTimeUtc(file))) { RestoreStale(file);continue; }
-                if(DateTime.UtcNow-File.GetLastWriteTimeUtc(file)>TimeSpan.FromHours(12)) { File.Delete(file);continue; }
                 try {
                     // connect.py writes: state (working / waiting / idle), activity, project folder, last prompt, its time.
                     string[] lines=File.ReadAllLines(file);
+                    DateTime written=File.GetLastWriteTimeUtc(file);
+                    string fate=ScrollFate(glob=="child-*.txt",Asleep(file),lines,DateTime.UtcNow-written,BeforeBoot(written));
+                    if(fate=="smazat") { File.Delete(file);continue; }
+                    if(fate=="obnova") { RestoreStale(file);continue; }
+                    if(fate=="sken") AskIfAlive(file,lines[7].Trim());
                     if(glob=="session-*.txt") NoteSession(file,lines,File.GetLastWriteTimeUtc(file),seen);else NoteChild(file);
                     string state=lines.Length>0?lines[0].Trim():"";
                     DateTime stamp=File.GetLastWriteTimeUtc(file);

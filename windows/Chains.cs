@@ -70,7 +70,6 @@ partial class Abyssa {
 
     // ---- Zavřít předanou hned po ozvání nástupce ----
     readonly Dictionary<string,DateTime> closeAsked=new Dictionary<string,DateTime>(),closeHeld=new Dictionary<string,DateTime>();
-    readonly HashSet<string> closeHeldLogged=new HashSet<string>();
     bool closeHanding;
     // Má se konektor zeptat na verdikt? Jen jednou po každé změně session a nejvýš jednou za minutu (je to start pythonu ve WSL).
     internal static bool HandedNeedsAsk(DateTime asked,DateTime changed,DateTime now) { return asked<changed && (now-asked).TotalSeconds>=60; }
@@ -87,6 +86,7 @@ partial class Abyssa {
             if(closeHeld.TryGetValue(s.Key,out held) && (now-held).TotalSeconds<60) continue;
             var heir=Heir(s,sessions.Values);
             if(heir==null || CloseSetting("rezim","navrhnout")=="vypnuto" || CloseSetting("navazane","provadet")!="provadet") continue;
+            if(CloseGivenUp(s)) continue;   // opakovaně to nejde, už je to ohlášené (SessionClose.cs)
             closeAsked.TryGetValue(s.Key,out asked);
             if(asked<=s.Changed) {
                 if(!HandedNeedsAsk(asked,s.Changed,now)) continue;
@@ -104,7 +104,7 @@ partial class Abyssa {
                     closeHanding=false;
                     if(ended) CloseLog("samo","zavřeno",item);
                     else {
-                        if(closeHeldLogged.Add(old.Key)) CloseLog("samo","nezavřeno – je v ní rozepsaný text, je otevřená v jiném okně nebo neskončila; zkusím znovu",item);
+                        CloseFailed(live,item,"samo",endCode);
                         closeHeld[old.Key]=DateTime.UtcNow;
                     }
                 },true);

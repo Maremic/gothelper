@@ -62,3 +62,4 @@ MCP server gothelper je odebraný.	The gothelper MCP server has been removed.
 MCP server se odebrat nepodařilo (možná už tu nebyl): {0}	The MCP server could not be removed (it may already be gone): {0}
 Tvoje data zůstala: ~/.gothelper, %LOCALAPPDATA%\Gothelper a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít.	Your data is still there: ~/.gothelper, %LOCALAPPDATA%\Gothelper and the skills in ~/.claude/skills. Delete them by hand when you no longer want them.
 Na tuhle session už navázala jiná, druhá se neotvírá.	Another session already continues this one; a second one will not open.
+Tahle session už běží, druhá se neotvírá.	This session is already running; a second one will not open.
