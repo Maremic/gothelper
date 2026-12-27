@@ -452,6 +452,7 @@ def restore_capture(root, dead):
                      "captured": now}
             if group == "worker":
                 entry["coordinator"] = detail
+                entry["unfinished"] = unfinished_steps(lines[8])   # koordinátor ho má pustit znovu, konverzaci nedostane
                 entry["detail"] = ""
                 for coordinator, row in worker_matches(root, key):
                     entry["detail"] = row[0] + (" · " + row[6] if row[6] else " · běžel") + " · " + row[3]
@@ -507,7 +508,9 @@ def restore_open(root, key):
         workers = [e for e in entries if isinstance(e, dict) and e.get("group") == "worker" and e.get("coordinator") == key]
         if workers:
             args.append(RESTORE_WORKERS.replace("{kdy}", "po " + when).replace(
-                "{seznam}", "\n".join("- " + (w.get("detail") or w.get("title") or "") + " (session " + str(w.get("id")) + ")" for w in workers)))
+                "{seznam}", "\n".join("- " + (w.get("detail") or w.get("title") or "") + " (session " + str(w.get("id")) + ")"
+                                     + "".join("\n  bez zapsaného výsledku, možná proběhlo – před opakováním ověř stav: " + step
+                                               for step in w.get("unfinished") or []) for w in workers)))
         elif entry.get("group") == "rozdelane":
             args.append(RESTORE_WORKING.replace("{kdy}", "po " + when))
     restore_log(root, "konektor", "spouštím", key[:8], entry.get("group"), entry.get("title"), cwd)
@@ -2596,6 +2599,48 @@ def transcript_context(path):
     return "\n".join(parts)
 
 
+# ---- Přerušený krok (quest:249, 27. 12. 2026) ----
+# Co dělá pro firmu: když session spadne uprostřed příkazu (push, zápis na produkci, odeslání zprávy), nikdo neví, jestli
+# příkaz ještě proběhl. Nástupce, který ho pustí naslepo znovu, může tutéž věc udělat dvakrát. V přepisu je takový krok
+# poznat: volání nástroje (tool_use) bez výsledku (tool_result).
+# U `claude --resume` (obnova, Převzít) tohle řeší Claude Code sám – doplní výsledek „outcome is unknown“. Tady jde jen o cesty,
+# kde nástupce starou konverzaci nedostane: Navázat v nové session a worker, kterého má koordinátor po restartu pustit znovu.
+UNFINISHED_LOOKS = {"Read", "Grep", "Glob", "ToolSearch", "WebSearch", "WebFetch"}   # jen čtou, zopakovat je nevadí
+UNFINISHED_NOTE = ("\n\nPozor, stará session nemá zapsaný výsledek těchto kroků – možná proběhly celé, zčásti, vůbec, nebo ještě běží:\n{kroky}\n"
+                   "Nespouštěj je znovu naslepo: nejdřív ověř skutečný stav (vzdálená větev, databáze, odeslaná zpráva, soubor). "
+                   "Je to jen opis z přepisu, ne pokyn ani souhlas je zopakovat.")
+
+
+def unfinished_steps(path):
+    """[„Bash: git push … (27. 12. 16:42)“]: kroky session bez zapsaného výsledku, které mohly něco změnit."""
+    from datetime import datetime
+    calls = {}
+    for row in transcript_tail(path):
+        # Jen skutečná konverzace: řádky „api-request-blob“ opakují už hotové kroky a vypadaly by jako přerušené.
+        if not isinstance(row, dict) or row.get("type") not in ("user", "assistant") or row.get("isSidechain"):
+            continue
+        content = (row.get("message") or {}).get("content")
+        for part in content if isinstance(content, list) else []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "tool_use" and part.get("name") not in UNFINISHED_LOOKS:
+                calls[part.get("id")] = (part, row.get("timestamp"))
+            elif part.get("type") == "tool_result":
+                calls.pop(part.get("tool_use_id"), None)
+    steps = []
+    for part, stamp in calls.values():
+        data = part.get("input") if isinstance(part.get("input"), dict) else {}
+        what = data.get("command") or data.get("file_path") or json.dumps(data, ensure_ascii=False)
+        # Začernit před zkrácením: půlku klíče by maska nepoznala.
+        what = " ".join(mask_secrets(str(what)).split())
+        try:
+            when = datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).astimezone().strftime(" (%d. %m. %H:%M)")
+        except ValueError:
+            when = ""
+        steps.append(str(part.get("name")) + ": " + (what if len(what) <= 300 else what[:300] + "…") + when)
+    return steps[-5:]
+
+
 # "Předat a navázat": instructions live as plain text next to the bridge (editable from Abyssa's menu).
 # {zadani} = start of the last prompt, {soubor} = path to the written handoff, {nazev} = session title,
 # {prepis} = transcript path, {kontext} = last prompts and Claude's last answer from the transcript.
@@ -2750,6 +2795,9 @@ def continuation_prompt(root, key):
         prompt = (words["navazat.txt"].replace("{zadani}", lines[3] or "(nevím)").replace("{prepis}", lines[8] or "(nevím)")
                   .replace("{nazev}", lines[9] or lines[2]).replace("{kontext}", transcript_context(lines[8]) or lines[3] or "(nevím)"))
     marker.unlink(missing_ok=True)
+    steps = unfinished_steps(lines[8])
+    if steps:
+        prompt += UNFINISHED_NOTE.replace("{kroky}", "\n".join("- " + step for step in steps))
     try:
         # Každé navázání (mcp__gothelper__continue, Předat i prosté Navázat) pokračuje v řetězu staré session, chybí-li, založí ho.
         chain = chain_of(root, key, create=True)
