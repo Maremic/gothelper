@@ -86,6 +86,10 @@ a když něco nesedí, zapíše quest. Vypíná se souborem `%LOCALAPPDATA%\Goth
 `python3 ~/.gothelper/connect.py doctor`.
 Naposledy ověřeno s Claude Code 2.1.337 (7. 12. 2026).
 
+Doctor hlídá i paměť Claude Code: poznámky, na které neodkazuje `MEMORY.md` (ani `MEMORY-*.md`, na který z něj vede odkaz),
+mrtvé odkazy v rejstříku a termíny, které prošly. Podrobný výpis: `python3 ~/.gothelper/connect.py pamet [PROJEKT]`. Jen čte,
+nic neopravuje a nestojí tokeny. Termíny jsou odhad z textu, některé může přehlédnout.
+
 ## Vývoj
 - `windows/` je zdroják v C# (WPF). Sestavíš ho dvojklikem na `windows\Spustit.cmd`, které použije překladač zabudovaný
   ve Windows. Nový soubor `.cs` přidej do `Spustit.cmd`.

@@ -8136,6 +8136,7 @@ def install(root, everywhere=False, force=False, skills=True):
     if target.resolve() != Path(__file__).resolve():
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
+        atomic(target.parent / "memory_check.py", (BASE / "memory_check.py").read_text(encoding="utf-8"))
         atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
         atomic(target, Path(__file__).read_text(encoding="utf-8"))
         atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
@@ -8781,6 +8782,7 @@ DOCTOR_FLAGS = ["--bg", "--worktree", "--fork-session", "--resume", "--name", "-
                 "--setting-sources", "--strict-mcp-config", "--no-session-persistence", "--model"]
 DOCTOR_CARD_KEYS = ["sessionId", "pid", "cwd", "messagingSocketPath"]
 DOCTOR_NO_LIVE = "žádná běžící session"
+DOCTOR_MEMORY = "paměť Claude"
 
 
 def doctor_secrets(line):
@@ -8879,6 +8881,23 @@ def doctor_telemetry(line, folders):
     line(not problems, "telemetrie (otelcol)" + (": " + "; ".join(problems) if problems else ""))
 
 
+def memory_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import memory_check
+    return memory_check
+
+
+def doctor_memory(line, folders):
+    """8. Paměť Claude: poznámky mimo rejstřík, mrtvé odkazy a prošlé termíny (memory_check.py; bez tokenů, jen čte)."""
+    memory = memory_module()
+    rows = memory.check(folders)
+    bad = [name + " – " + memory.summary(found) for name, _, found in rows if memory.summary(found)]
+    if rows:
+        line(not bad, DOCTOR_MEMORY + (": " + "; ".join(bad) + " (výpis: connect.py pamet)" if bad else
+                                       ": rejstříky sedí (" + str(sum(found["notes"] for _, _, found in rows)) + " poznámek)"))
+
+
 def doctor_check():
     """[(v pořádku?, text)] pro každou neoficiální část; None místo v pořádku = nejde ověřit (bez běžící session)."""
     results = []
@@ -8939,7 +8958,7 @@ def doctor_check():
     for check in (lambda: doctor_versions(line, root), lambda: doctor_hooks(line, account_folders()),
                   lambda: doctor_bridge(line, root, account_folders()), lambda: doctor_logins(line, account_folders()),
                   lambda: doctor_transcript(line, account_folders()), lambda: doctor_secrets(line), lambda: doctor_private(line, root), lambda: doctor_names(line, root),
-                  lambda: doctor_telemetry(line, account_folders())):
+                  lambda: doctor_telemetry(line, account_folders()), lambda: doctor_memory(line, account_folders())):
         try:
             check()
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -8976,7 +8995,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py")),
+                                       ("connect.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","memory_check.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -9035,7 +9054,8 @@ def doctor_auto_run(root, version):
         return  # bez běžící session nejde ověřit všechno – zkusí to příští SessionStart
     atomic(DOCTOR_SEEN, version + "\n")
     doctor_save(results)
-    problems = [text for ok, text in results if ok is False]
+    # Nepořádek v paměti s novou verzí Claude Code nesouvisí – quest „po aktualizaci nesedí“ by mátl. V doctorovi vidět je.
+    problems = [text for ok, text in results if ok is False and not text.startswith(DOCTOR_MEMORY)]
     if problems:
         add_quest(root, "Abyssa: po aktualizaci na Claude Code " + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
                   + " – spusť connect.py doctor")
@@ -9364,6 +9384,8 @@ if __name__ == "__main__":
         otel_day(shared(), sys.argv[2] if len(sys.argv) == 3 else None)
     elif action == ["pilot-report"]:
         pilot_report()
+    elif action == ["pamet"] and len(sys.argv) <= 3:
+        print(memory_module().report(memory_module().check(account_folders()), *sys.argv[2:]))
     elif action == ["doctor"]:
         doctor()
     elif action == ["prevzeti"]:
@@ -9415,4 +9437,4 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError, IndexError):
             pass
     else:
-        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout]")
+        sys.exit("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID | uspora [stav|zapnout|vypnout] | pamet [PROJEKT]")
