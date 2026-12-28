@@ -28,7 +28,9 @@ partial class Abyssa {
 "opakovani = 3\r\n"+
 "# chyb = kolik jakýchkoli selhání za „okno“ minut už je podezřelé\r\n"+
 "chyb = 6\r\n"+
-"okno = 20\r\n";
+"okno = 20\r\n"+
+"# agenti = po kolika minutách bez pohybu Abyssa pobídne session, která čeká na agenty nebo úlohy na pozadí (0 = nepobízet)\r\n"+
+"agenti = 20\r\n";
     sealed class HealthIssue { public string Kind,Short,Text; }   // Kind: stall / loop
     readonly Dictionary<string,HealthIssue> healthIssues=new Dictionary<string,HealthIssue>();
     readonly Dictionary<string,DateTime> transcriptSeen=new Dictionary<string,DateTime>(),transcriptChecked=new Dictionary<string,DateTime>();
