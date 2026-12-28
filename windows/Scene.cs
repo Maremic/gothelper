@@ -190,6 +190,7 @@ partial class Abyssa {
             catch(IOException) {} catch(UnauthorizedAccessException) {}
         };
         var menu=new Forms.ContextMenuStrip();mainMenu=menu;
+        FirstDefaults();   // nový člověk: velín a schovaná Abyssa (Velin.cs)
         LoadTuck();UpdateHatTip();
         var tuck=new Forms.ToolStripMenuItem("Schovat "+Jmeno(4)+" do rohu") { Checked=tuckMode,CheckOnClick=true,ToolTipText="Zůstane jen klobouk se svitky; klik na klobouk = zavolat" };
         tuck.CheckedChanged+=delegate { SetTuck(tuck.Checked); };menu.Items.Add(tuck);
@@ -577,6 +578,8 @@ partial class Abyssa {
                 if(displayHost!=IntPtr.Zero && Owner(displayHost)==ownPid) displayHost=lastShownHost;
                 else if(!Eligible(displayHost)) displayHost=IntPtr.Zero;
             } else displayHost=IntPtr.Zero;
+            // Zavolaná klikem na klobouk a žádné okno nemá: sedne si na pult, který se tím klikem otevřel (Tuck.cs).
+            if(displayHost==IntPtr.Zero && summoned && PultOpen) displayHost=new WindowInteropHelper(pult).Handle;
             // Never vanish from under a held mouse; and with no work windows there is nothing to curse for.
             if(displayHost==IntPtr.Zero && pressed) displayHost=lastShownHost;
             visible=displayHost!=IntPtr.Zero; haunting=false; cursed=false;

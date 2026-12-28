@@ -11,6 +11,9 @@ pultu, restart Abyssy i výpadek vzdálené plochy. Nepřežije restart Windows 
 
 ## Zapnutí
 
+Nový člověk má velín s terminálem v pultu rovnou zapnutý (na monitoru, kam se vejdou sloupce) a Abyssu schovanou v rohu.
+Kdo ji už používal, tomu zůstane jeho nastavení.
+
 Nabídka Abyssy → **Okna → Terminály session**:
 
 | Volba | Co dělá |
@@ -24,7 +27,7 @@ Volba platí pro příště otevřené session, běžící nechá, kde jsou. Zap
 
 ### Ručně ve velin.txt
 
-V `%LOCALAPPDATA%\Gothelper\velin.txt` (soubor velínu, vznikne zapnutím velínu: Abyssa → Okna → Velín):
+V `%LOCALAPPDATA%\Gothelper\velin.txt` (soubor velínu, vznikne prvním zapnutím velínu: Abyssa → Okna → Velín; vypnutí nastavení nechá):
 
 ```
 stul-terminal = vestaveny
@@ -56,7 +59,7 @@ Vrácení: volba „okna kolem“, nebo ručně `nove-session = okno`. Starší 
 | Otevřít session i v okně (druhý monitor) | **Odklopit** v hlavičce Terminál (session na stole) nebo pod rozvinutým svitkem – otevře tutéž session ve Windows Terminalu, obě místa jsou živá zároveň; zavřením okna session neskončí |
 | Kopírovat | označit myší a Ctrl+C (s označeným textem kopíruje, bez něj přeruší jako obvykle) nebo Ctrl+Shift+C |
 | Posouvat historii | kolečko myši |
-| Zkušební terminál bez pultu | nabídka postavy → Vestavěný terminál (zkouška)… |
+| Zkušební terminál bez pultu | nabídka → Nástroje → Vestavěný terminál (zkouška)… |
 
 ## Jak to funguje (pro vývojáře)
 

@@ -128,7 +128,7 @@ partial class Abyssa {
     }
 
     // Volby barvy: u Abyssy Černozelená a Černofialová (její ručně vyladěné palety), u postavy Původní; pak předvolby
-    // (barvy technické verze) a Vlastní…. Stejný seznam v menu (TintMenu) i v okně Vzhled (Status.cs).
+    // (barvy technické verze) a Vlastní…. Seznam pro menu Vzhled → Barva postavy (TintMenu).
     static List<KeyValuePair<string,string>> TintChoices() {
         var list=new List<KeyValuePair<string,string>>();
         if(SkinForeign) list.Add(new KeyValuePair<string,string>("Původní (podle postavy)",""));

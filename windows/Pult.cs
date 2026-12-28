@@ -663,13 +663,14 @@ partial class Abyssa {
         if(s.Asleep) { ForgetSession(key);PultSay(T("Otázka je pryč z pultu. Rozhovor zůstal v /resume."));return; }
         if(EndableInTmux(s)) { EndInTmux(s);return; }   // vestavěný terminál: žádné okno není, klávesy jdou do tmuxu (TmuxEnd.cs)
         if(!sessionHosts.TryGetValue(key,out host) || !IsWindow(host)) { PultSay(T("Nevím, ve kterém okně session běží – nic jsem neukončila."));return; }
+        TransitStart(s,"konci");   // přesýpací hodiny, dokud session nezmizí (Transit.cs)
         FocusSession(key);
         string name=s.Title.Length>0?s.Title:s.Folder;
         if(s.State!="idle") { ForceEndSession(s,host,name);return; }
         int tries=0;Action wait=null;
         wait=delegate {
             if(WrongTab(s,host)==null) { SendToSession(key,"/exit",row,T("Ukončeno: „{0}“. Okno otevřené {1} se zavře samo, ručně spuštěný terminál zůstane.",name,Jmeno(7)));return; }
-            if(++tries>30 || GetForegroundWindow()!=host) { PultSay(T("Záložku session jsem nenašla – nic jsem neukončila."));return; }
+            if(++tries>30 || GetForegroundWindow()!=host) { TransitFail(key,T("Záložku session jsem nenašla – nic jsem neukončila."));PultSay(T("Záložku session jsem nenašla – nic jsem neukončila."));return; }
             After(400,wait);
         };
         After(300,wait);
@@ -683,7 +684,7 @@ partial class Abyssa {
         int tries=0;Action wait=null;
         wait=delegate {
             if(!ready()) {
-                if(++tries>30) { PultSay("Záložku session jsem nenašla – nic jsem neukončila.");return; }
+                if(++tries>30) { TransitFail(s.Key,T("Záložku session jsem nenašla – nic jsem neukončila."));PultSay("Záložku session jsem nenašla – nic jsem neukončila.");return; }
                 After(400,wait);return;
             }
             Send(KeyEvent(0x1B,0,0),KeyEvent(0x1B,0,2));

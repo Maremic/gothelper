@@ -6,7 +6,7 @@ You have Gothelper installed ([Installation](installation.md)) and want Claude t
 
 ## Connect Claude Code first
 
-Right-click the icon next to the clock and open **Tools → First setup and connections…**. The guide works even without the commands for Claude installed. Turn on the local connector and leave Gothelper running. Run the installation where you have the `claude` command, in the project folder. Open a new session there and send exactly the message from the guide. You can tell the hook arrived by the folder name. Check the MCP connection separately with `/mcp`, and the hooks with `/hooks`.
+Right-click the icon next to the clock and open **Settings → First setup and connections…**. The guide works even without the commands for Claude installed. Turn on the local connector and leave Gothelper running. Run the installation where you have the `claude` command, in the project folder. Open a new session there and send exactly the message from the guide. You can tell the hook arrived by the folder name. Check the MCP connection separately with `/mcp`, and the hooks with `/hooks`.
 
 ### Find Claude on this computer
 
@@ -45,7 +45,7 @@ Everything personal stays on your computer in `%LOCALAPPDATA%\Gothelper`, not in
 | `profil\prostredi.md` | your environment; every session gets its "Shrnutí pro Clauda" (summary for Claude) section at the start |
 | `profil\konektory.md` | which connectors you have, under which account, and when they were last verified |
 | `profil\zalohy\` | the last 10 versions of both files, so every change can be undone |
-| `pravidla-claude.md` | rules for Claude (menu → Rules for Claude…) |
+| `pravidla-claude.md` | rules for Claude (menu → Claude → Rules for Claude…) |
 
 The files are plain text and you can edit them in Notepad. In `%LOCALAPPDATA%\Gothelper`:
 - **Turn off** the profile summary: create a file named `profil-claude-off`.

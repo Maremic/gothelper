@@ -50,7 +50,7 @@ Konektor ve WSL neodpověděl: {0}	The connector in WSL did not respond: {0}
 Hledám session na limitu a účet s rezervou – když najdu, ukážu kartu.	Looking for sessions at their limit and an account with room – I'll show a card if I find one.
 Limit se obnovil, pracují dál: {0}	The limit has reset, working again: {0}
 Limit se obnovil, ale nepodařilo se probudit: {0}	The limit has reset, but these could not be woken: {0}
-Limit se obnovil a čekají: {0}. Probudíš je v menu → Probuzení po obnově limitu.	The limit has reset and these are waiting: {0}. Wake them in the menu → Wake after a limit reset.
+Limit se obnovil a čekají: {0}. Probudíš je v menu → Session → Probuzení po obnově limitu.	The limit has reset and these are waiting: {0}. Wake them in the menu → Session → Wake after a limit reset.
 Na obnovený limit teď žádná session nečeká.	No session is waiting for a limit reset right now.
 Limit účtu: „{0}“ nepřebírám – projekt má účet {1}, který teď nejde použít. Počká na obnovu.	Account limit: not taking over “{0}” – its project belongs to account {1}, which can't be used now. It will wait for the reset.
 Limit účtu: přebírám „{0}“ na druhém účtu ({1}).	Account limit: taking over “{0}” on the other account ({1}).
@@ -272,3 +272,16 @@ převádí se	moving
 převod se nepovedl	move failed
 Kontext do nové session nedorazil, je ve schránce.	The context did not reach the new session; it is in the clipboard.
 Nepodařilo se otevřít Windows Terminal: {0}	Could not open Windows Terminal: {0}
+Session	Session
+Claude	Claude
+Zábava	Fun
+Nastavení	Settings
+Průhlednost, mlha a zjevení…	Opacity, fog and apparition…
+Ukončuje se	Ending
+ukončuje se	ending
+ukončit se nepovedlo	could not end
+WSL neodpovídá, zkouším to dál	WSL is not responding, still trying
+„{0}“ se ukončit nepovedlo: WSL neodpovídá.	Could not end “{0}”: WSL is not responding.
+V „{0}“ ještě běží práce na pozadí, proto jsem ji nechala. Další Ukončit ji ukončí i s ní.	“{0}” still has work running in the background, so I left it open. End it again to stop that work too.
+Session se do minuty neukončila. Podívej se do jejího terminálu.	The session did not end within a minute. Look in its terminal.
+Session mezitím začala pracovat, nechávám ji.	The session started working in the meantime, leaving it open.
