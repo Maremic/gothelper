@@ -147,6 +147,14 @@ Odškrtne quest s poznámkou „zahozeno“. Nic se nemaže, v questech ho jde v
 ✕ zahozeno	✕ dropped
 Questy k vyřízení	Quests to settle
 Prošlé termíny	Overdue
+Tohle opravuješ pořád dokola	You keep correcting this
+Návrh: {0}	Suggestion: {0}
+Opravit zdroj	Fix the source
+Zapíše quest: najít a opravit místo, odkud se chyba bere. Samo se nic nezmění.	Adds a quest: find and fix where the mistake comes from. Nothing changes by itself.
+Zapsat pravidlo	Write a rule
+Zapíše quest: doplnit pravidlo pro session. Hodí se, když není co opravit u zdroje.	Adds a quest: add a rule for sessions. Useful when there is no source to fix.
+Znovu to nabídne, jen když se to stane po dnešku.	Offered again only if it happens after today.
+✕ nechávám být	✕ leaving it
 termín {0}	due {0}
 Nesloučené větve a PR	Unmerged branches and PRs
 První krok: {0}	First step: {0}

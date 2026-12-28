@@ -20,6 +20,7 @@ using Forms=System.Windows.Forms;
 // (novinky.tsv) mají u dneška tlačítka: Zkusit = quest, Ne = důvod, který si příští výběr novinek přečte. Pod nimi pár questů
 // bez termínu (questy-dnes.tsv) s Hotovo / Za týden / Zahodit, aby nezapadly, když člověk questy sám neotevírá. Stejná tlačítka
 // mají questy s prošlým termínem (terminy-dnes.tsv), jinak by se v přehledu opakovaly každé ráno.
+// Opakované opravy (opravy.tsv): co člověk vytýkal ve víc session. Opravit zdroj / Zapsat pravidlo jen založí quest, Ne ho nenabídne.
 partial class Abyssa {
     static readonly string dayDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","prehled");
     Window dayWindow;
@@ -153,6 +154,37 @@ partial class Abyssa {
         return new[] { (text.Substring(0,at).TrimEnd()+(end<0?"":"\n\n"+text.Substring(end+1))).Trim(),part };
     }
 
+    // Řádek opravy.tsv: id, kolikrát a kdy naposled, název, co se děje, náprava, citace oddělené „ ¦ “ (rano.py publish).
+    static List<string[]> ParseFixes(string text) {
+        return (text??"").Replace("\r","").Split('\n').Select(l => l.Split('\t')).Where(f => f.Length==6 && SafeArg(f[0],"^[0-9a-f]{4,20}$")).ToList();
+    }
+
+    UIElement FixCard(string[] rec) {
+        var card=new StackPanel();
+        Action<string,FontWeight,double,Brush> say=(line,weight,size,ink) => card.Children.Add(new TextBlock { Text=line,FontWeight=weight,FontSize=size,Foreground=ink,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,4) });
+        say(rec[1],FontWeights.Normal,11.5,Brushes.DimGray);
+        say(rec[2],FontWeights.SemiBold,13,Brushes.Black);say(rec[3],FontWeights.Normal,13,Brushes.Black);
+        say(rec[5].Replace(" ¦ ","\n"),FontWeights.Normal,12,Brushes.DimGray);
+        say(T("Návrh: {0}",rec[4]),FontWeights.Normal,13,Brushes.Black);
+        var row=new WrapPanel();card.Children.Add(row);
+        Action<string,string,string,string> make=(label,tip,choice,after) => {
+            var b=new Button { Content=label,ToolTip=tip,Padding=new Thickness(10,2,10,2),Margin=new Thickness(0,0,6,0) };
+            b.Click+=delegate {
+                row.IsEnabled=false;
+                RunConnector("rano-volba "+rec[0]+" "+choice,delegate(List<string> lines,string error) {
+                    row.IsEnabled=error!=null;
+                    if(error!=null) { say(T("Nezapsalo se: {0}",error),FontWeights.Normal,12,Brushes.Black);return; }
+                    row.Children.Clear();row.Children.Add(new TextBlock { Text=after,Foreground=Brushes.DimGray });
+                });
+            };
+            row.Children.Add(b);
+        };
+        make(T("Opravit zdroj"),T("Zapíše quest: najít a opravit místo, odkud se chyba bere. Samo se nic nezmění."),"zdroj",T("✓ zapsáno do questů"));
+        make(T("Zapsat pravidlo"),T("Zapíše quest: doplnit pravidlo pro session. Hodí se, když není co opravit u zdroje."),"pravidlo",T("✓ zapsáno do questů"));
+        make(T("Ne"),T("Znovu to nabídne, jen když se to stane po dnešku."),"ne",T("✕ nechávám být"));
+        return new Border { Child=card,BorderBrush=Brushes.Silver,BorderThickness=new Thickness(1),Padding=new Thickness(8),Margin=new Thickness(0,0,0,6) };
+    }
+
     UIElement NewsCard(string[] rec) {
         var card=new StackPanel();
         Action<string,FontWeight> say=(line,weight) => card.Children.Add(new TextBlock { Text=line,FontWeight=weight,FontSize=13,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,4) });
@@ -251,6 +283,9 @@ partial class Abyssa {
         if(day==DateTime.Today) {
             var cards=new StackPanel();
             foreach(var rec in ParseNews(DayFile("novinky.tsv")).Take(4)) cards.Children.Add(NewsCard(rec));
+            var fixes=ParseFixes(DayFile("opravy.tsv")).Take(4).ToList();
+            if(fixes.Count>0) cards.Children.Add(new TextBlock { Text=T("Tohle opravuješ pořád dokola"),FontWeight=FontWeights.SemiBold,FontSize=13,Margin=new Thickness(0,2,0,4) });
+            foreach(var rec in fixes) cards.Children.Add(FixCard(rec));
             foreach(bool late in new[] { true,false }) {
                 var todo=ParseDayQuests(DayFile(late?"terminy-dnes.tsv":"questy-dnes.tsv"));
                 if(todo.Count>0) cards.Children.Add(new TextBlock { Text=late?T("Prošlé termíny"):T("Questy k vyřízení"),FontWeight=FontWeights.SemiBold,FontSize=13,Margin=new Thickness(0,2,0,4) });
