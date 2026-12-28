@@ -152,6 +152,10 @@ It also recognises a disconnected Windows drive: when WSL loses `/mnt/c` for a w
 
 Hooks run with every message and every tool and have 5 s to finish. After installation, `~/.gothelper/connect.py` is therefore only a small launcher: the code lies next to it in `connect_main.py` and its saved compiled version (`__pycache__`) is run. After a code change, the compiled version is renewed automatically; a missing or damaged one is created again. Commands and hooks are still called through `connect.py`. `connect.py doctor` shows whether the compiled version is valid.
 
+### An unclear result is never repeated
+
+When no confirmation arrives after sending a message or an e-mail or starting a worker, it may already have happened. The connector therefore does not repeat it; it says that the result is unclear and where to check it. For a worker it first looks whether it is in fact running. What certainly did not happen (no connection, refused by the server) is reported as an ordinary error and can be tried again.
+
 ### Sessions across accounts
 
 `ListAgents` and `SendMessage` in Claude Code see only sessions of the same account. Gothelper therefore adds:

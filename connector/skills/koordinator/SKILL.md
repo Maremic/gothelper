@@ -58,6 +58,8 @@ Worker s předchůdci: na konec prvního řádku přidej `--po w-<předchůdce>[
 Takový worker se hned nespustí – čeká a spustí ho `wait-workers`, až předchůdci doběhnou.
 Stejně čeká i worker, který se zrovna nevejde do paměti WSL (příkaz vypíše „čeká na paměť“). Řekni to uživateli, nepouštěj ho
 znovu ani jinak, spustí ho `wait-workers`. Chování a hranice jsou v `koordinator.txt` (`pamet = vypnuto | varovat | cekat`).
+Hlásí-li příkaz „není jasné, jestli se worker spustil“, nepouštěj ho znovu ani pod jiným jménem. Nejdřív ověř
+`claude agents --json --all`, jestli běží, a výsledek řekni uživateli.
 
 ### Když má následník čekat na ověřený commit
 
