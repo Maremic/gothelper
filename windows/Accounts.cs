@@ -184,7 +184,7 @@ partial class Abyssa {
         catch(IOException) {} catch(UnauthorizedAccessException) {}
         var group=new Forms.ToolStripMenuItem(T("Účty projektů"));
         foreach(string one in keys.Where(k => k.Length>0 && !k.StartsWith(".")).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(k => k)) {
-            string key=one,rule=ProjectAccountRule("/home/x/"+key),name=SettingIn(projectsPath,key,"").Split('|')[0].Trim();
+            string key=one,rule=ProjectAccountRule("/home/x/"+key),name=SettingTextIn(projectsPath,key,"").Split('|')[0].Trim();
             if(name.Length==0) name=key;
             var now=RuleAccount(all,rule);
             var item=new Forms.ToolStripMenuItem(name+(now!=null?" · "+AccountName(now):""));

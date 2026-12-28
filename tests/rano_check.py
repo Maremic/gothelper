@@ -69,13 +69,14 @@ def picked(*done):
 check(picked() == [23, 20, 21], "výběr questů " + str(picked()))
 check(picked((20, "tyden", 1)) == [23, 21, 22] and picked((20, "tyden", 8)) == [23, 20, 21], "odložení o týden")
 check(picked((20, "tyden", 0)) == [23, 21] and picked((90, "hotovo", 0), (91, "zahodit", 0), (92, "hotovo", 0)) == [], "denní počet")
-check(rano.parse_settings("questu = 0\nradku = 0") == {"zdroj": [], "questu": 0}, "questu = 0 vypíná")
+nothing = {"zdroj": [], "projekt": [], "stranka": [], "whatsapp": []}
+check(rano.parse_settings("questu = 0\nradku = 0") == dict(nothing, questu=0), "questu = 0 vypíná")
 
 # Nastavení: překlep nic nezapne, háčky nevadí, smazané zdroje znamenají žádné stahování.
 check(rano.parse_settings(rano.SETTINGS)["rezim"] == "vypnuto" and len(rano.parse_settings(rano.SETTINGS)["zdroj"]) == 4, "výchozí nastavení")
 check(rano.parse_settings("rezim = zapnuto")["rezim"] == "vypnuto", "překlep v režimu")
 odd = rano.parse_settings("Režim = provádět\nden_novinek = Pátek\ncas = 25:00\nzdroj = file:///etc/passwd\nmodel = a; rm\nminut = 0\n# rezim = vypnuto")
-check(odd == {"zdroj": [], "rezim": "provadet", "den_novinek": "patek"}, "nastavení " + str(odd))
+check(odd == dict(nothing, rezim="provadet", den_novinek="patek"), "nastavení " + str(odd))
 
 # Kdy pustit novinky (26. 12. 2026 je sobota).
 now = time.mktime((2026, 12, 26, 8, 0, 0, 0, 0, -1))
@@ -267,23 +268,102 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     root.parent.joinpath("questy.md").write_text(saved)
     record.unlink()
 
+    # Opakované opravy: ze session jen to, co člověk sám napsal (i z pultu), každá zpráva jednou.
+    now = time.time()
+
+    def said(session, *texts, folder="-prace", age=1, **more):
+        path = tmp / ".claude" / "projects" / folder / (session * 8 + "-x.jsonl")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8") as handle:
+            for number, text in enumerate(texts):
+                when = datetime.datetime.fromtimestamp(now - age * 86400 + number, datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+                handle.write(json.dumps(dict({"type": "user", "timestamp": when, "message": {"content": text}}, **more), ensure_ascii=False) + "\n")
+
+    said("a", "to je zase staré logo webu", "ano", "Naváž na předchozí session podle předávky staré logo", "<command-name>/clear</command-name>",
+         "podívej se <pasted_content id=\"1\">cizí text o logu</pasted_content> na to prosím", "klíč je " + secret, age=3)
+    said("b", [{"type": "text", "text": "dole je pořád staré logo"}], age=1)
+    said("b", "to je zase staré logo webu", age=1)   # kopie z navázané session
+    said("c", "Another Claude session sent a message:\n[Někdo z pultu Abyssy] proč je tam staré logo", isMeta=True, age=2)
+    said("c", "Another Claude session sent a message:\nstaré logo hlásí jiná session", isMeta=True, age=2)
+    said("c", "úloha na pozadí doběhla, logo", origin={"kind": "task-notification"}, age=2)
+    said("d", "zadání od koordinátora o logu", "tady jsem psal už já sám", folder="-prace--claude-worktrees-w-logo", age=2)
+    said("e", "hodně stará výtka k logu", age=40)
+    messages = rano.user_messages(connect, now - 21 * 86400)
+    texts = [m[3] for m in messages]
+    check(texts[:2] == ["to je zase staré logo webu", "podívej se na to prosím"] and secret not in str(texts) and texts[2].startswith("klíč je "), "zprávy " + str(texts))
+    check(sorted(texts[3:]) == ["dole je pořád staré logo", "proč je tam staré logo", "tady jsem psal už já sám"], "zprávy " + str(texts))
+    with patch.object(rano, "MESSAGE_CHARS", 70):
+        check([m[3] for m in rano.user_messages(connect, now - 21 * 86400)] == ["dole je pořád staré logo"], "při nedostatku místa zůstanou nejnovější")
+
+    # Nález platí jen s doslovnou citací ze dvou session a čerstvý; už nabídnutý se neopakuje, dokud se to nestane znovu.
+    number = {text: i for i, text in enumerate(texts, 1)}
+    found_fix = {"druh": "vada", "nazev": "Staré logo", "co": "Bere se staré logo.", "zdroj": "Starý návod.", "naprava": "Opravit návod.", "drive": 0,
+                 "doklady": [{"cislo": number["to je zase staré logo webu"], "citace": "zase staré logo"}, {"cislo": number["dole je pořád staré logo"], "citace": "„pořád staré logo“"}]}
+    habit = dict(found_fix, druh="zvyk", nazev="Zvyk", doklady=[found_fix["doklady"][0], {"cislo": number["proč je tam staré logo"], "citace": "proč je tam staré"}])
+    bad = [dict(found_fix, doklady=found_fix["doklady"][:1]), dict(found_fix, doklady=found_fix["doklady"][:1] * 2), dict(found_fix, druh="jiné"), dict(found_fix, co=""), "x",
+           dict(found_fix, doklady=[found_fix["doklady"][0], {"cislo": number["dole je pořád staré logo"], "citace": "vymyšlená citace"}]),
+           dict(found_fix, doklady=[found_fix["doklady"][0], {"cislo": 99, "citace": "pořád staré logo"}, None])]
+    kept, rejected = rano.proven([found_fix, habit] + bad, messages, [], now)
+    check([k["nazev"] for k in kept] == ["Zvyk", "Staré logo"] and rejected == len(bad), "nálezy " + str((kept, rejected)))
+    check(rano.proven([found_fix], messages, [], now + 9 * 86400) == ([], 0), "týden klidu = nenabízet")
+    old = dict(kept[1], volba="", rozhodnuto=0)
+    for before, again in ((old, False), (dict(old, volba="ne", rozhodnuto=now), False), (dict(old, volba="zdroj", rozhodnuto=now - 2 * 86400), True)):
+        for drive, marks in ((1, []), (0, old["zpravy"])):   # pozná to model, nebo konektor podle stejných zpráv
+            kept = rano.proven([dict(found_fix, drive=drive)], messages, [dict(before, zpravy=marks)], now)[0]
+            check(bool(kept) == again and all(k["vratilo_se"] for k in kept), "opakování " + str((before["volba"], drive, kept)))
+
+    # Celý běh: vypnuto, dokud si člověk den nezvolí; model bez nástrojů; tlačítka jen zapíšou quest, a to i v režimu provadet.
+    (rano.home() / "zaznam.jsonl").unlink(missing_ok=True)
+    options = rano.settings(root)
+    check(options["den_oprav"] == "nikdy" and not rano.corrections_due(options, now, []) and rano.corrections_due(dict(options, den_oprav="pondeli"), now, []), "výchozí vypnuto")
+    check(not rano.corrections_due(dict(options, den_oprav="pondeli"), now, [{"druh": "opravy", "cas": now}]), "jednou týdně")
+    check(rano.corrections_due(dict(options, den_oprav="pondeli"), now, [{"druh": "novinky", "cas": now}]), "novinky neubírají běh opravám")
+    (tmp / "odpoved.json").write_text(json.dumps({"usage": {"input_tokens": 50, "output_tokens": 5}, "structured_output": {"nalezy": [found_fix, habit, bad[0]]}}))
+    questy = len(connect.quests(root))
+    with patch("builtins.print"):
+        connect.rano_run(root, ["rano", "--opravy"])
+    args, prompt, account = json.loads((tmp / "dostal.json").read_text())
+    check(args[args.index("--tools") + 1] == "" and "doklady" in args[args.index("--json-schema") + 1] and args[args.index("--model") + 1] == "sonnet", "volání modelu")
+    check("pořád staré logo" in prompt and secret not in prompt and "cizí text" not in prompt, "co model dostal")
+    text = next(day.glob("*-rano.txt")).read_text(encoding="utf-8")
+    check("· opakované opravy 2" in text.splitlines()[0] and "2 k rozhodnutí (prošel jsem 6 tvých zpráv)" in text and "Staré logo (2× ve 2 session" in text, text)
+    check(len(connect.quests(root)) == questy, "samo se nic nezapisuje ani v režimu provadet")
+    fixes = (day / "opravy.tsv").read_text(encoding="utf-8")
+    first, second = [line.split("\t") for line in fixes.splitlines()]
+    check(first[2] == "Zvyk" and "zvyk session" in first[1] and second[5].count(" ¦ ") == 1 and "„pořád staré logo“" in second[5], "soubor pro okno " + fixes)
+    for _ in range(2):
+        rano.choose(connect, root, second[0], "zdroj")
+    rano.choose(connect, root, first[0], "ne")
+    added = connect.quests(root)[questy:]
+    check(len(added) == 1 and added[0][2].startswith("Opravit zdroj: Staré logo – Opravit návod.") and not (day / "opravy.tsv").read_text(), "quest " + str(added))
+    try:
+        rano.choose(connect, root, first[0], "zkusit")
+        check(False, "volba novinky u opravy prošla")
+    except ValueError:
+        pass
+    check("Opakované opravy: běhů 1 · nepovedených 0 · nabídnuto 2 · opravit zdroj 1 · pravidlo 0 · ne 1 · tokenů 55" in rano.summary(), rano.summary())
+    row = rano.find_corrections(connect, root, rano.settings(root))
+    check(row["nalezy"] == [] and row["vyrazeno"] == 1 and "1. " in json.loads((tmp / "dostal.json").read_text())[1].split("# ZPRÁVY")[0], "rozhodnuté se nenabídne znovu")
+    check("Strop 2" in rano.morning(connect, root, with_corrections=True), "strop oprav")
+
     for p in patches:
         p.stop()
 
 if CSC.exists():
-    exe, data = here / "windows" / "RanoCheck.exe", here / "windows" / "RanoCheck.tsv"
+    exe, data, data2 = here / "windows" / "RanoCheck.exe", here / "windows" / "RanoCheck.tsv", here / "windows" / "RanoCheck2.tsv"
     try:
         data.write_text(dump + "zlé id\tx\tx\tx\tx\n" + "abcd\tmálo polí\n", encoding="utf-8")
+        data2.write_text(fixes + "zlé id\tx\tx\tx\tx\tx\n" + "abcd\tmálo polí\n", encoding="utf-8")
         line = next(l for l in (here / "windows" / "Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
         line = line.replace("%fx%", r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319").replace("%wm%", r"C:\Windows\System32\WinMetadata").replace("/target:winexe", "/target:exe")
         line = re.sub(r"/win32icon:\S+ ", "", line).replace("/out:Abyssa.exe", "/main:RanoCheckEntry /out:RanoCheck.exe") + r" ..\tests\RanoCheck.cs"
         subprocess.run([str(CSC), *[a.replace('"', "") for a in re.findall(r'(?:[^\s"]|"[^"]*")+', line)][1:]], cwd=here / "windows", check=True)
         exe.chmod(0o755)
-        done = subprocess.run([str(exe), data.name] + (["RanoCheck.png"] if len(sys.argv) > 1 else []), cwd=here / "windows", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        done = subprocess.run([str(exe), data.name, data2.name] + (["RanoCheck.png"] if len(sys.argv) > 1 else []), cwd=here / "windows", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         check(done.returncode == 0, "okno: " + done.stdout + done.stderr)
         if len(sys.argv) > 1:
             Path(sys.argv[1]).write_bytes((here / "windows" / "RanoCheck.png").read_bytes())
     finally:
-        for leftover in (exe, data, here / "windows" / "RanoCheck.png"):
+        for leftover in (exe, data, data2, here / "windows" / "RanoCheck.png"):
             leftover.unlink(missing_ok=True)
 print("RANO-OK" + ("" if CSC.exists() else " (bez okna, chybí .NET)"))

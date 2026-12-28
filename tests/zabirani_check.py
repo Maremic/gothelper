@@ -48,6 +48,19 @@ with tempfile.TemporaryDirectory() as tmp:
     check(connect.claim_source("git worktree add ../wt -b ukol-1400 origin/main") == ("ukol-1400", "ukol-1400"), "větev z worktree add")
     check(connect.claim_source("git checkout -b fix/123-x && git push")[1] == "fix/123-x", "větev z checkout -b")
 
+    # Jen první řádek zprávy a název PR; zmínky v těle a v popisu nejsou práce (quest:100).
+    source = lambda command: (connect.claim_source(command) or (None,))[0]
+    check(source('git commit -m "Hledání (#123)" -m "navazuje na #128"') == "Hledání (#123)", "tělo commitu")
+    check(source("git add -A && git commit -q -F - <<'EOF'\nOprava (#5123)\n\nviz #128\nEOF\ngit push") == "Oprava (#5123)", "commit -F -")
+    check(source("git commit -am \"$(cat <<'EOF'\nOprava „a“ it's (#123)\n\nviz PR #128\nEOF\n)\"") == "Oprava „a“ it's (#123)", "commit z bloku")
+    check(source('git push && gh pr create --title "Hledání (#123)" --body "viz (PR #128)"') == "Hledání (#123)", "popis PR")
+    check(source("gh pr create \\\n --body-file x.md \\\n --title 'Hledání #123'") == "Hledání #123", "PR na více řádků")
+    check(source('git commit -m "A (#123)"; gh pr create -t "B (#124)" -b "#125"') == "A (#123)\nB (#124)", "commit i PR")
+    check(source("git commit --amend --no-edit") == "", "commit bez zprávy")
+    # Zadání workera jen mluví o gitu: koordinátor jeho krok nezabere (quest:197).
+    check(source("connect.py worker w-a <<'EOF'\nudělej quest:195, git worktree add -b x; git commit -m \"(quest:195)\"\nEOF") is None, "zadání workera v bloku")
+    check(source("connect.py worker w-a 'quest:195: na konci git commit -m x a gh pr create'") is None, "zadání workera v uvozovkách")
+
     # Session A commituje → krok je její (větev přebírá z place).
     check(bash(a, 'git commit -m "Hledání (#123)"', "Hledání A") is None, "vlastní zabrání varovalo")
     rows = connect.read_claims()

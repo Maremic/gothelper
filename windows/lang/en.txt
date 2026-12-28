@@ -147,6 +147,14 @@ Odškrtne quest s poznámkou „zahozeno“. Nic se nemaže, v questech ho jde v
 ✕ zahozeno	✕ dropped
 Questy k vyřízení	Quests to settle
 Prošlé termíny	Overdue
+Tohle opravuješ pořád dokola	You keep correcting this
+Návrh: {0}	Suggestion: {0}
+Opravit zdroj	Fix the source
+Zapíše quest: najít a opravit místo, odkud se chyba bere. Samo se nic nezmění.	Adds a quest: find and fix where the mistake comes from. Nothing changes by itself.
+Zapsat pravidlo	Write a rule
+Zapíše quest: doplnit pravidlo pro session. Hodí se, když není co opravit u zdroje.	Adds a quest: add a rule for sessions. Useful when there is no source to fix.
+Znovu to nabídne, jen když se to stane po dnešku.	Offered again only if it happens after today.
+✕ nechávám být	✕ leaving it
 termín {0}	due {0}
 Nesloučené větve a PR	Unmerged branches and PRs
 První krok: {0}	First step: {0}
@@ -164,3 +172,8 @@ předáno → díl {0}	handed over → part {0}
 díl {0}	part {0}
 Díl řetězu: session, která navazuje na předchozí. Stejný název = stejná práce, nejvyšší číslo pokračuje.	Part of a chain: a session that continues the previous one. Same name = same work, the highest number goes on.
 Claude ji pojmenoval: {0}	Claude named it: {0}
+Přečíst WhatsApp	Read WhatsApp
+Čtu, chvilku nesahej…	Reading, hands off for a moment…
+✓ přečteno	✓ read
+Nešlo přečíst	Could not read
+Přečte skupiny: {0}. Na chvíli převezme myš a zprávy označí jako přečtené. Nic nepíše.	Reads these groups: {0}. Takes over the mouse for a moment and marks the messages as read. Types nothing.

@@ -559,6 +559,64 @@ RESTORE_WORKERS = ("[Abyssa · obnova po restartu] Počítač se {kdy} restartov
                    "výsledky), a nedokončené pusť znovu stejnou cestou jako předtím (connect.py worker); hotovým stačí přečíst závěr.")
 
 
+# Obnova nesmí tiše selhat (quest:221). 22. 12. 2026 dvě session hned po restartu naráz spustily npm install -g claude-code,
+# příkaz claude na chvíli zmizel, obnova na něm spadla a karta se přesto odepsala. Proto se nejdřív počká, až claude odpoví,
+# a když neodpoví, session se vrátí do obnova.json, takže ji pult nabídne znovu.
+CLAUDE_WAIT = 180   # tolik sekund trvá i pomalejší instalace nové verze
+
+
+def claude_ready(wait=None):
+    """Cesta ke claude, který opravdu odpovídá na --version, nebo "" (nejde ani po čekání)."""
+    deadline = time.time() + (CLAUDE_WAIT if wait is None else wait)
+    while True:
+        cli = claude_cli()
+        try:
+            if subprocess.run([cli, "--version"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL).returncode == 0:
+                return cli
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if time.time() >= deadline:
+            return ""
+        time.sleep(3)
+
+
+def restore_again(root, entries):
+    """Session, která se neobnovila, vrátit do nabídky (obnova.json), i s workery koordinátora."""
+    with workers_lock("obnova"):
+        target = root.parent / "obnova.json"
+        try:
+            data = json.loads(target.read_text(encoding="utf-8-sig"))
+            known = {e["key"]: e for e in data.get("sessions", []) if isinstance(e, dict)}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            known = {}
+        known.update({e["key"]: e for e in entries})
+        atomic(target, json.dumps({"version": 1, "updated": time.time(), "sessions": list(known.values())}, ensure_ascii=False, indent=1))
+
+
+def trim_transcript(session):
+    """Po výpadku proudu zůstane na konci přepisu blok nul (systém stihl zvětšit soubor, ale ne zapsat text) a claude --resume
+    na něm skončí. Odřízne jen tyhle nuly na konci, jinak do přepisu nesahá."""
+    for path in {os.path.realpath(p) for folder in account_folders() for p in (folder / "projects").glob("*/" + session + ".jsonl")}:
+        try:
+            with open(path, "rb+") as handle:
+                size = keep = handle.seek(0, os.SEEK_END)
+                while keep:
+                    start = max(0, keep - 65536)
+                    handle.seek(start)
+                    text = handle.read(keep - start).rstrip(b"\0")
+                    keep = start + len(text)
+                    if text:
+                        break
+                if keep in (0, size):
+                    continue
+                handle.truncate(keep)
+                handle.seek(max(0, keep - 1))
+                if handle.read(1) != b"\n":
+                    handle.write(b"\n")   # další záznam musí začít na novém řádku
+        except OSError:
+            continue
+
+
 def wake_open(root, key):
     """Uspaná session: znovu ji otevřít (claude --resume) a jako první zprávu jí dát odpověď z pultu."""
     if session_entry(key):
@@ -574,7 +632,12 @@ def wake_open(root, key):
         text = (root / ("vzbudit-" + key + ".txt")).read_text(encoding="utf-8").strip()
     except OSError:
         text = ""
-    cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    cli = claude_ready()
+    if not cli:
+        # Svitek i odpověď (vzbudit-) zůstávají: po WAKE_SECONDS jde odpověď z pultu poslat znovu.
+        restore_log(root, "konektor", "nepovedlo se", key[:8], "claude neodpovídá", lines[9] or lines[2], cwd)
+        raise SystemExit("Příkaz claude neodpovídá (možná se zrovna aktualizuje). Zkus to z pultu za chvíli znovu.")
+    trim_transcript(lines[6])
     restore_log(root, "konektor", "budím", key[:8], "ceka", lines[9] or lines[2], cwd)
     start_account_dialog_watch()
     os.execv(cli, [cli, "--resume", lines[6]] + (["--", pult_prefix() + text] if text else []))
@@ -602,7 +665,12 @@ def restore_open(root, key):
     cwd = str(entry.get("cwd") or "")
     if cwd and Path(cwd).is_dir():
         os.chdir(cwd)
-    cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    workers = [e for e in entries if isinstance(e, dict) and e.get("group") == "worker" and e.get("coordinator") == key]
+    cli = claude_ready()
+    if not cli:
+        restore_again(root, [entry] + workers)
+        restore_log(root, "konektor", "nepovedlo se", key[:8], "claude neodpovídá, vrácena do nabídky", entry.get("title"), cwd)
+        raise SystemExit("Příkaz claude neodpovídá (možná se zrovna aktualizuje). Session jsem vrátila do nabídky Obnovit v pultu.")
     when = time.strftime("%d. %m. %H:%M", time.localtime(float(entry.get("changed") or time.time())))
     if entry.get("group") == "retez" and entry.get("prompt"):
         if not claim_successor(root, key):
@@ -610,18 +678,19 @@ def restore_open(root, key):
             return
         args = [cli, str(entry["prompt"])]
     else:
+        trim_transcript(entry["id"])
         args = [cli, "--resume", entry["id"]]
-        workers = [e for e in entries if isinstance(e, dict) and e.get("group") == "worker" and e.get("coordinator") == key]
         if workers:
             args.append(RESTORE_WORKERS.replace("{kdy}", "po " + when).replace(
                 "{seznam}", "\n".join("- " + (w.get("detail") or w.get("title") or "") + " (session " + str(w.get("id")) + ")"
                                      + "".join("\n  bez zapsaného výsledku, možná proběhlo – před opakováním ověř stav: " + step
-                                               for step in w.get("unfinished") or []) for w in workers)))
+                                               for step in w.get("unfinished") or []) for w in workers))
+                        # Na jiném účtu dostane session nové id: podle značky si svoje workery najde i pod ním (quest:234).
+                        + "\n[Abyssa · koordinátor po " + key + "]")
         elif entry.get("group") == "rozdelane":
             args.append(RESTORE_WORKING.replace("{kdy}", "po " + when))
     restore_log(root, "konektor", "spouštím", key[:8], entry.get("group"), entry.get("title"), cwd)
-    if "--resume" in args:
-        start_account_dialog_watch()   # obnova na jiném účtu, než session začala (quest:215)
+    start_account_dialog_watch(account="--resume" in args)   # obnova na jiném účtu, než session začala (quest:215)
     os.execv(cli, args)
 
 
@@ -1071,7 +1140,7 @@ def machine_prompt(data):
     uživatel tím na nic neodpověděl: otázka na něj, značka převzetí ani počítadla se kvůli takové zprávě nesmí smazat."""
     text = str(data.get("prompt") or "")
     # <task-notification> = Claude Code hlásí doběhlou úlohu na pozadí (quest:189).
-    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip()))
+    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip(), NUDGE_PREFIX.strip()))
 
 
 # Převzatá nebo navázaná session („práci má jiná“). Značka handed-<klíč>.txt v mostě zmizí s koncem procesu (SessionEnd), jenže
@@ -1202,6 +1271,8 @@ def hook(root, event):
             # A helper agent still running in the background means Claude will continue by itself: no "Hotovo" card yet.
             # Totéž, když odpověď končí „Stav: čekám na agenty“ (agenti na pozadí, které hook child-… nevidí).
             waits = session_lines(root / ("brief-" + key + ".txt"))[0].split("|")[0] == "agents"
+            if waits:
+                agents_spawn(key)
             if not any(root.glob("child-" + key + "-*.txt")) and not waits:
                 atomic(root / ("done-" + uuid.uuid4().hex + ".txt"), "done\n" + key)
                 after_turn_offer(root,key,data)
@@ -1211,6 +1282,7 @@ def hook(root, event):
         try:
             chain_adopt(root, key, data)
             worker_adopt(root, key, data)
+            coordinator_adopt(root, key, data)
         except DB_ERRORS + (ValueError,):
             pass  # řetěz je pomůcka, nesmí zdržet zadání
     if event in ("UserPromptSubmit", "PreToolUse"):
@@ -1287,9 +1359,10 @@ def hook(root, event):
 # Abyssa ukáže 🔁 na svitku a řádek v pultu, a Claude před dalším pokusem o tentýž příkaz dostane hlášku „zastav se“.
 # Po úspěchu téhož příkazu se počítání pro něj smaže, po uživatelově zprávě do session celé.
 # Nastavení: %LOCALAPPDATA%\Gothelper\hlidac.txt (řádky „klíč = číslo“, vytvoří Abyssa, windows/Health.cs);
-# klíče: opakovani (stejné selhání, výchozí 3), chyb (jakékoli selhání, výchozí 6), okno (minuty, výchozí 20), vypnuto.
+# klíče: opakovani (stejné selhání, výchozí 3), chyb (jakékoli selhání, výchozí 6), okno (minuty, výchozí 20), vypnuto;
+# agenti (po kolika minutách bez pohybu se pobídne session, která čeká na agenty, výchozí 20, 0 = nepobízet; quest:262).
 FAILS_DIR = Path.home() / ".gothelper" / "chyby"
-WATCH_DEFAULTS = {"opakovani": 3, "chyb": 6, "okno": 20}
+WATCH_DEFAULTS = {"opakovani": 3, "chyb": 6, "okno": 20, "agenti": 20}
 
 
 def watch_settings(root):
@@ -1305,8 +1378,104 @@ def watch_settings(root):
         name, _, number = line.partition("=")
         name = name.strip().lower()
         if name in values and number.strip().isdigit():
-            values[name] = max(1, int(number.strip()))
+            values[name] = max(0 if name == "agenti" else 1, int(number.strip()))
     return values
+
+
+# ---- Session, která čeká na agenty, a nic se neděje (quest:262, quest:207) ----
+# Session s „Stav: čekám na agenty“ má klid: až agent nebo úloha na pozadí doběhne, Claude Code ji sám probudí. Když ale úloha
+# visí, neprobudí ji nikdo – 28. 12. 2026 tak výpočet stál od 2:34 do 5:53. Po takovém konci kola proto hook pustí malý proces,
+# který jednou za minutu porovná čas posledního pohybu a po `agenti` minutách ticha session napíše, ať se podívá. Druhá pobídka
+# v témž čekání přijde až po dvojnásobku, třetí po čtyřnásobku: dlouhý výpočet v pořádku se nemá platit dokola.
+# Pohyb = novější z časů přepisu, přepisů pomocníků a výstupů úloh na pozadí. Záznam: navazovani.log („pobidka-agenti“).
+AGENTS_DIR = Path.home() / ".gothelper" / "hlidani-agentu"
+AGENTS_POLL = 60
+NUDGE_PREFIX = "[Abyssa, automaticky: hlídač úloh na pozadí] "
+
+
+def task_outputs():
+    """Složka, kam Claude Code zapisuje výstupy úloh na pozadí: <složka>/<projekt>/<session>/tasks/*."""
+    return Path("/tmp/claude-" + str(getattr(os, "getuid", lambda: 0)()))
+
+
+def last_progress(session):
+    """Čas posledního pohybu session: přepis, přepisy jejích pomocníků a výstupy úloh na pozadí. 0 = nic se nenašlo."""
+    if not SESSION_ID.fullmatch(session or ""):
+        return 0
+    newest = 0
+    for place in itertools.chain(Path.home().glob(".claude*/projects/*/" + session + ".jsonl"),
+                                 Path.home().glob(".claude*/projects/*/" + session + "/subagents/**/*.jsonl"),
+                                 task_outputs().glob("*/" + session + "/tasks/*")):
+        with contextlib.suppress(OSError):
+            newest = max(newest, place.stat().st_mtime)
+    return newest
+
+
+def agents_note(key):
+    """{"zadani": čas zadání, "pobidek": kolik}: počítání pobídek platí pro jedno zadání uživatele."""
+    try:
+        note = json.loads((AGENTS_DIR / (key + ".json")).read_text(encoding="utf-8"))
+        return note if isinstance(note, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def agents_spawn(key):
+    """Z hooku Stop: pustí hlídání na pozadí. Jen z nainstalovaného konektoru, ať ho nespouštějí testy a pracovní kopie repa."""
+    if BASE != Path.home() / ".gothelper" or os.environ.get("GOTHELPER_BRIDGE_DIR") or os.name == "nt":
+        return
+    with contextlib.suppress(OSError):
+        subprocess.Popen([sys.executable, str(ENTRY), "hlidat-agenty", key], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(BASE), start_new_session=True)
+
+
+def agents_watch(root, key):
+    """`connect.py hlidat-agenty <klíč>`: čeká, dokud session čeká na agenty; při tichu ji jednou pobídne a skončí
+    (po odpovědi na pobídku ho hook pustí znovu). Vrátí True, když pobídl."""
+    import fcntl
+    AGENTS_DIR.mkdir(parents=True, exist_ok=True)
+    with open(AGENTS_DIR / (key + ".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return False   # tuhle session už hlídá jiný proces
+        begun = seen = time.time()
+        while True:
+            time.sleep(AGENTS_POLL)
+            now = time.time()
+            if now - seen > AGENTS_POLL + 300:
+                begun = now   # počítač spal: ticho se počítá až od probuzení
+            seen = now
+            try:
+                if not root.is_dir():
+                    continue
+                lines = session_lines(root / ("session-" + key + ".txt"))
+                kind = session_lines(root / ("brief-" + key + ".txt"))[0].split("|")[0]
+                minutes = watch_settings(root)
+                if lines[0] != "idle" or kind != "agents" or minutes.get("vypnuto") or not minutes["agenti"]:
+                    return False   # pracuje dál, doběhla, nebo je hlídač vypnutý
+                if not session_entry(key):
+                    return False
+                note = agents_note(key)
+                count = note.get("pobidek", 0) if note.get("zadani") == lines[4] else 0
+                quiet = now - max(begun, last_progress(lines[6]))
+                if quiet < minutes["agenti"] * 60 * 2 ** count:
+                    continue
+                if waiting_beats(key):
+                    continue   # na workery čeká wait-workers a při tichu se ozve samo
+                atomic(AGENTS_DIR / (key + ".json"), json.dumps({"zadani": lines[4], "pobidek": count + 1}))
+                deliver(key, "Čekáš na agenty nebo úlohy na pozadí a už " + str(int(quiet // 60)) + " min se nic nezměnilo: ani výstup úloh, "
+                        "ani přepisy agentů. Zkontroluj, jestli opravdu ještě pracují. Co visí nebo už neběží, ukonči, zjisti proč a "
+                        "pokračuj. Je-li to v pořádku a jen to trvá, napiš uživateli jednou větou, co běží a kdy to asi skončí, a "
+                        "čekej dál.", prefix=NUDGE_PREFIX)
+                continue_log(root, "pobidka-agenti", key[:8], str(int(quiet // 60)) + " min bez pohybu", str(count + 1) + ". pobídka")
+                return True
+            except ValueError as error:
+                continue_log(root, "pobidka-agenti", key[:8], "nešlo doručit: " + str(error))
+                return False
+            except OSError as error:
+                if not disk_gone(error):
+                    raise
 
 
 def tool_signature(data):
@@ -2683,11 +2852,11 @@ def rano_module():
 
 
 def rano_run(root, args):
-    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-casovac`, `rano-prehled`."""
+    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-whatsapp`, `rano-casovac`, `rano-prehled`."""
     module, connect = rano_module(), sys.modules[__name__]
     try:
-        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky"}:
-            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args))
+        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky", "--opravy", "--komunita"}:
+            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args, "--opravy" in args, "--komunita" in args))
         elif args[0] == "rano-volba" and len(args) in (3, 4):
             # Důvod jde z okna v base64, ať v něm můžou být uvozovky a háčky.
             module.choose(connect, root, args[1], args[2], base64.b64decode(args[3]).decode("utf-8") if len(args) == 4 else "")
@@ -2695,10 +2864,13 @@ def rano_run(root, args):
             module.settle(connect, root, args[1], args[2])
         elif args[0] == "rano-casovac" and len(args) == 2:
             print(module.timer(connect, root, args[1], ENTRY))
+        elif args == ["rano-whatsapp"]:
+            import komunita   # rano_module() už přidal složku konektoru do cesty
+            print(komunita.read_whatsapp(connect, module, root, module.settings(root)))
         elif args == ["rano-prehled"]:
             print(module.summary())
         else:
-            sys.exit("Použití: rano [--vypis] [--novinky] | rano-volba ID zkusit|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
+            sys.exit("Použití: rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-volba ID zkusit|zdroj|pravidlo|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         sys.exit(" ".join(str(error).split()))
 
@@ -2729,8 +2901,25 @@ def samohlidani_module():
     return samohlidani
 
 
+TEMP_LEFT = re.compile(r"\.(?:[0-9a-f]{32}|\d+)\.tmp$")
+
+
+def sweep_temp(root, age=3600):
+    """Smaže z mostu nedopsané dočasné soubory starší než hodina. atomic() po sobě uklízí samo, jenže stavový řádek
+    Claude Code běžně zabije uprostřed zápisu (přišlo novější překreslení), a pak už uklidit nestihne (quest:213)."""
+    gone = 0
+    with contextlib.suppress(OSError):
+        for path in root.glob("*.tmp"):
+            with contextlib.suppress(OSError):
+                if TEMP_LEFT.search(path.name) and time.time() - path.stat().st_mtime > age:
+                    path.unlink()
+                    gone += 1
+    return gone
+
+
 def self_watch(root, force=False):
     """`connect.py samohlidani [--ted]`: zamrzla nebo spadla Abyssa, dochází paměť WSL? Podrobnosti v samohlidani.py."""
+    sweep_temp(root)
     return samohlidani_module().run(root, {
         "quests": quests, "zapis": doctor_quest, "mask": mask_secrets,
         "karta": lambda root, question, minutes, options: takeover_card(root, question, minutes, options, "samohlídání")
@@ -3362,8 +3551,8 @@ def continuation_prompt(root, key):
         prompt += ("\n\n" + words["navazat-retez.txt"].replace("{retez}", ident).replace("{dil}", str(part))
                    .replace("{slozka}", str(folder)) + "\n" + chain_mark(ident, part, key))
     try:
-        prompt += worker_handover(root, key, words)
-    except OSError:
+        prompt += worker_handover(root, key, words) + coordinator_handover(root, key)
+    except DB_ERRORS:
         pass  # seznam workerů je pomůcka, navázání nesmí shodit
     return prompt
 
@@ -3474,6 +3663,7 @@ def start(root, key):
     prompt = continuation_prompt(root, key)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    start_account_dialog_watch(account=False)
     os.execv(cli, [cli, prompt])
 
 
@@ -3569,6 +3759,7 @@ def begin(root, ident):
             path.unlink()
         except OSError:
             pass
+    start_account_dialog_watch(account=False)
     os.execv(cli, [cli, prompt] if prompt else [cli])
 
 
@@ -4742,8 +4933,9 @@ def context_percent(root, key):
         return -1
 
 
-def takeover_card(root, question, minutes, options=None, label="limit účtu"):
-    """Karta u Abyssy (stejný soubor jako mcp__gothelper__ask); vrací zvolenou volbu, nebo "" (bez odpovědi / v terminálu)."""
+def takeover_card(root, question, minutes, options=None, label="limit účtu", still=None):
+    """Karta u Abyssy (stejný soubor jako mcp__gothelper__ask); vrací zvolenou volbu, nebo "" (bez odpovědi / v terminálu).
+    still = funkce, která řekne, jestli se má ještě na co ptát; vrátí-li False, karta zmizí (vyřídilo se to jinde)."""
     card = uuid.uuid4().hex
     ask_file, answer_file = root / ("ask-" + card + ".txt"), root / ("answer-" + card + ".txt")
     options = options or [TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT]
@@ -4754,7 +4946,7 @@ def takeover_card(root, question, minutes, options=None, label="limit účtu"):
             if answer_file.exists():
                 kind, _, answer = answer_file.read_text(encoding="utf-8-sig").partition("\n")
                 return answer.strip() if kind.strip() == "option" else ""
-            if not ask_file.exists():
+            if not ask_file.exists() or (still and not still()):
                 return ""
             time.sleep(1)
         return ""
@@ -5268,7 +5460,9 @@ def worker_lines(root, coordinator):
             return [(row + [""] * WORKER_COLUMNS)[:WORKER_COLUMNS] for row in state_module().rows(db, coordinator)]
     try:
         text = (root / ("workers-" + coordinator + ".txt")).read_text(encoding="utf-8-sig")
-    except OSError:
+    except OSError as error:
+        if disk_gone(error):
+            raise   # disk Windows je odpojený: prázdný seznam by znamenal „nikdo neběží“ a další zápis by workery smazal (quest:257)
         return []
     return [(line.split("\t") + [""] * WORKER_COLUMNS)[:WORKER_COLUMNS] for line in text.splitlines() if line.count("\t") >= 4]
 
@@ -5847,6 +6041,7 @@ def worker_adopt(root, key, data):
     if not found or not isinstance(session, str):
         return
     name, coordinator = found.groups()
+    coordinator = coordinator_now(coordinator)   # koordinátor mohl mezitím předat práci dál
     with workers_lock(coordinator):
         lines = worker_lines(root, coordinator)
         old = next((line for line in lines if line[0] == name), None)
@@ -5858,6 +6053,102 @@ def worker_adopt(root, key, data):
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else old[3]
         lines.append([name, "", session, cwd, str(int(time.time())), "", "běží", "pokračování " + old[0], old[8]])
         write_worker_lines(root, coordinator, lines)
+
+
+# ---- Koordinátor předá práci i s workery (quest:188, 28. 12. 2026) ----
+# Seznam workerů je uložený pod klíčem session koordinátora. Po Předat, Navázat nebo Převzít má nová session jiný klíč, takže
+# žádné workery neviděla a na jejich konec nikdo nečekal. První zadání nástupce proto nese značku staré session a hook podle ní
+# seznam přepíše na nástupce (stejný princip jako worker_adopt). Kam seznam odešel, si pamatuje malý soubor v Linuxu: worker,
+# který zrovna sám navazuje, má ve své značce ještě starého koordinátora.
+COORDINATOR_MARK = re.compile(r"\[Abyssa · koordinátor po ([0-9a-f]{32})\]")
+COORDINATOR_HEIRS = Path.home() / ".gothelper" / "koordinatori"
+
+
+def coordinator_now(key):
+    """Klíč session, která teď drží workery koordinátora `key` (on sám, nebo jeho nástupce, nástupce nástupce…)."""
+    seen = set()
+    while key not in seen:
+        seen.add(key)
+        try:
+            heir = (COORDINATOR_HEIRS / (key + ".txt")).read_text(encoding="utf-8").strip()
+        except OSError:
+            break
+        if not re.fullmatch(r"[0-9a-f]{32}", heir):
+            break
+        key = heir
+    return key
+
+
+def coordinator_handover(root, key):
+    """Dovětek k prvnímu zadání nástupce koordinátora: koho přebírá a že má na workery znovu čekat. Bez workerů ""."""
+    lines = worker_lines(root, key)
+    if not lines:
+        return ""
+    active = [line for line in lines if line[6] not in WORKER_DONE]
+    return ("\n\nPřebíráš i roli koordinátora, workeři předchozí session teď patří tobě (`python3 ~/.gothelper/connect.py workers`): "
+            + ", ".join(line[0] + " (" + (line[6] or "běží") + ")" for line in lines) + "."
+            + (" Hned pusť `python3 ~/.gothelper/connect.py wait-workers` na pozadí, čekání staré session s ní končí." if active else "")
+            + "\n[Abyssa · koordinátor po " + key + "]")
+
+
+def coordinator_adopt(root, key, data):
+    """UserPromptSubmit nástupce: přepíše seznam workerů staré session na tuhle, i s výsledky a zadáními čekajících."""
+    found = COORDINATOR_MARK.search(str(data.get("prompt") or ""))
+    old = coordinator_now(found.group(1)) if found else key
+    if old == key:
+        return
+    with workers_lock(min(old, key)), workers_lock(max(old, key)):   # vždy ve stejném pořadí, ať se dva zámky nezablokují
+        moved, mine = worker_lines(root, old), worker_lines(root, key)
+        if not moved or {line[0] for line in moved} & {line[0] for line in mine}:
+            return
+        results = [(line, read_result(root, old, line)) for line in moved]
+        store, prompts = worker_db(root), {}
+        if store:
+            store.move(old, key)
+        for line in moved:
+            if not store:
+                with contextlib.suppress(FileNotFoundError):
+                    prompts[line[0]] = worker_brief_path(root, old, line[0]).read_text(encoding="utf-8-sig")
+        for line, result in results:
+            if result:
+                save_result(root, key, line, dict(result, coordinator=key))
+        write_worker_lines(root, key, mine + moved, prompts)   # nejdřív nový seznam, teprve pak smazat starý: nic se neztratí
+        COORDINATOR_HEIRS.mkdir(parents=True, exist_ok=True)
+        atomic(COORDINATOR_HEIRS / (old + ".txt"), key)
+        (COORDINATOR_HEIRS / (key + ".txt")).unlink(missing_ok=True)
+        (root / ("workers-" + old + ".txt")).unlink(missing_ok=True)
+        for line in moved:
+            worker_brief_path(root, old, line[0]).unlink(missing_ok=True)
+            result_path(root, old, line).unlink(missing_ok=True)
+    wake_log(root, key, "převzal workery po " + old[:8] + ": " + ", ".join(line[0] for line in moved))
+
+
+def remove_worker(root, name):
+    """`connect.py remove-worker <jméno>`: vyřadí ze seznamu workera, který už neběží (spadl s počítačem, odebraný přes
+    `claude rm`), aby na něj wait-workers nečekal a jméno šlo použít znovu. Worktree s prací zůstává (quest:179)."""
+    coordinator = own_session_key()
+    if not coordinator:
+        sys.exit("Nenašel jsem session koordinátora (spouštěj z Claude Code).")
+    with workers_lock(coordinator):
+        lines = worker_lines(root, coordinator)
+        line = next((row for row in lines if row[0] == name), None)
+        if not line:
+            sys.exit("Worker " + name + " u tebe není.")
+        if line[6] in ("", "běží", "navazuje"):
+            agents = agents_by_id()
+            if line[1] and not agents:
+                sys.exit("Claude Code teď nevypsal své session, nejde ověřit, že " + name + " neběží. Zkus to za chvíli.")
+            running = agents.get(line[1], {}).get("state") not in (None, "done", "failed", "stopped") if line[1] else False
+            if running or (line[2] and session_entry(hashlib.sha256(line[2].encode("utf-8")).hexdigest()[:32])):
+                sys.exit("Worker " + name + " pořád běží. Nejdřív ho zastav: connect.py stop " + (line[1] or "(id chybí)"))
+        lines.remove(line)
+        write_worker_lines(root, coordinator, lines)
+        if not worker_db(root):
+            worker_brief_path(root, coordinator, name).unlink(missing_ok=True)
+        wake_log(root, coordinator, "vyřazen " + name + " (" + (line[6] or "běží") + ")")
+    after = [row[0] for row in lines if row[6] == "čeká" and name in row[5].split(",")]
+    print("Worker " + name + " je vyřazený, jeho práce zůstala v " + line[3] + "."
+          + (" Čeká na něj " + ", ".join(after) + ": pusť novou práci pod stejným jménem dřív než wait-workers, jinak se zruší." if after else ""))
 
 
 # ---- Registr zabraných kroků (oprava 10. 12. 2026) ----
@@ -5952,7 +6243,7 @@ def claim_row(root, step, key, branch, title, take=False):
 
 
 USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
-         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
   connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
@@ -6091,20 +6382,58 @@ def step_ids(text, repo, branch=False):
     return list(dict.fromkeys(found))[:8]
 
 
+CLAIM_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:^[ \t]*\2[ \t]*$|\Z)", re.DOTALL | re.MULTILINE)
+CLAIM_QUOTED = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", re.DOTALL)
+CLAIM_HELD = re.compile("\x00(\\d+)\x00")
+CLAIM_SUBJECT = re.compile(r"\s(?:-[a-zA-Z]*m|--message)(?:=|\s*)(\S+)")
+CLAIM_TITLE = re.compile(r"\s(?:-t|--title)(?:=|\s*)(\S+)")
+
+
 def claim_source(command):
     """(text, nová větev) příkazu, ze kterého se berou id: u založení větve/worktree jméno větve (zabrání patří k ní),
-    u commitu a PR celý příkaz (zpráva, název). None u ostatních příkazů."""
+    u commitu první řádek zprávy a u PR název. None u ostatních příkazů.
+
+    Tělo zprávy ani popis PR se nečtou: „navazuje na PR #128“ je zmínka, ne práce na #128 (quest:100). Texty v uvozovkách a
+    vložené bloky (<<EOF) se před hledáním příkazů schovají, takže zadání workera, které se o commitu jen zmiňuje, nic nezabere;
+    krok si zabere až worker (quest:197)."""
     if not isinstance(command, str):
         return None
-    if CLAIM_PR.search(command):
-        return command, ""
-    found = CLAIM_GIT.search(command)
-    if not found:
-        return None
-    if found.group(1) == "commit":
-        return command[found.end():], ""
-    branch = re.search(r"\s-[bBcC]\s+([^\s;&|]+)", command[found.start():])
-    return (branch.group(1), branch.group(1)) if branch else None
+    held = []
+
+    def hide(text):
+        held.append(text)
+        return "\x00" + str(len(held) - 1) + "\x00"
+
+    def first_line(word):
+        """Slovo příkazu zpátky na text, který za ním stojí, a z něj první neprázdný řádek."""
+        for _ in range(4):   # "$(cat <<'EOF' … EOF)" = blok schovaný v uvozovkách
+            block = re.match(r"\s*\$\(\s*cat\s*<<\x00(\d+)\x00", word)
+            word = held[int(block.group(1))] if block else CLAIM_HELD.sub(lambda m: held[int(m.group(1))], word)
+        return next((line.strip() for line in word.split("\n") if line.strip()), "")
+
+    plain = CLAIM_HEREDOC.sub(lambda m: "<<" + hide(m.group(4)) + m.group(3) + "\n", command)
+    plain = CLAIM_QUOTED.sub(lambda m: hide(m.group(0)[1:-1]), plain).replace("\\\n", " ")
+    texts, known = [], False
+    for part in re.split(r"[;&|\n]", plain):
+        git, pr = CLAIM_GIT.search(part), CLAIM_PR.search(part)
+        if pr:
+            title = CLAIM_TITLE.search(part, pr.end())
+        elif git and git.group(1) == "commit":
+            title = CLAIM_SUBJECT.search(part, git.end())
+            if not title:   # git commit -F - <<EOF
+                title = re.search(r"\s(?:-F|--file)[=\s]*-\s*<<(\x00\d+\x00)", part[git.end():])
+        elif git:
+            branch = re.search(r"\s-[bBcC]\s+(\S+)", part[git.start():])
+            if branch and not known:
+                name = first_line(branch.group(1))
+                return name, name
+            continue
+        else:
+            continue
+        known = True
+        if title:
+            texts.append(first_line(title.group(1)))
+    return ("\n".join(texts), "") if known else None
 
 
 def claim_warning(row, step, alive):
@@ -6416,6 +6745,48 @@ def wake_log(root, coordinator, text):
         pass
 
 
+def waiting_file(coordinator, kind):
+    return COORDINATOR_HEIRS / (coordinator + "." + kind)
+
+
+def waiting_beats(coordinator):
+    """Čeká na workery téhle session právě teď proces wait-workers? (Každé kolo si na znamení sáhne na svůj soubor.)"""
+    try:
+        return time.time() - waiting_file(coordinator, "ceka").stat().st_mtime < 300
+    except OSError:
+        return False
+
+
+def quiet_workers(root, coordinator, lines, agents, since):
+    """[(jméno, minut, co se děje)] workerů, kteří se `agenti` minut (hlidac.txt) nepohnuli a koordinátor o tom ještě neví.
+    Worker skončí kolo i bez „Stav: hotovo“ (otázka, povolení, zapomenutý závěr); Claude Code ho pak vede jako „blocked“ a
+    wait-workers na něj 20. 12. 2026 čekalo 8 hodin (quest:207). Totéž tiché ticho se podruhé nehlásí."""
+    options = watch_settings(root)
+    if options.get("vypnuto") or not options["agenti"]:
+        return []
+    try:
+        told = json.loads(waiting_file(coordinator, "stoji").read_text(encoding="utf-8"))
+        told = told if isinstance(told, dict) else {}
+    except (OSError, ValueError):
+        told = {}
+    found = []
+    for line in lines:
+        state = agents.get(line[1], {}).get("state") if line[1] else "working"
+        if line[6] not in ("", "běží") or state not in ("working", "blocked") or not line[2]:
+            continue
+        step = last_progress(line[2]) or (int(line[4]) if line[4].isdigit() else 0)
+        minutes = int((time.time() - max(step, since)) // 60)
+        if minutes < options["agenti"] or told.get(line[2]) == int(step):
+            continue
+        told[line[2]] = int(step)
+        found.append((line[0], minutes, "skončil kolo bez „Stav: hotovo“: na něco čeká, nebo závěr zapomněl" if state == "blocked"
+                      else "tváří se, že pracuje, ale neudělal žádný krok"))
+    if found:
+        alive = {line[2] for line in lines}
+        atomic(waiting_file(coordinator, "stoji"), json.dumps({k: v for k, v in told.items() if k in alive}))
+    return found
+
+
 def worker_finished(root, agent, session):
     state = agent.get("state")
     if state in ("done", "failed", "stopped"):
@@ -6566,6 +6937,18 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
         store = worker_db(root)
         changed = False
 
+        def save():
+            """Zápis seznamu hned po každém spuštění. Když zrovna vypadne disk Windows, počká na něj: nezapsaný worker by se
+            po návratu disku spustil podruhé (quest:257)."""
+            while True:
+                try:
+                    write_worker_lines(root, coordinator, lines)
+                    return
+                except OSError as error:
+                    if not disk_gone(error):
+                        raise
+                    time.sleep(WAKE_POLL)
+
         def cancel(line, reason):
             nonlocal changed
             line[6], line[7], changed = "zrušeno", " ".join(reason.split())[:200], True
@@ -6587,6 +6970,7 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
                         started.append(escalate_worker(root, coordinator, lines, line, trouble))
                         known[started[-1]] = lines[-1]   # následníci teď čekají na nového workera
                         changed = True
+                        save()
                         continue
                     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
                         line[7], changed = (line[7] + " · " if line[7] else "") + "Opus nešel", True
@@ -6661,24 +7045,43 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
                             p + " " + sha for p, sha in commits.items())
                     ident, agent = launch_worker(name, Path(line[3]), prompt, model=line[8])
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
+                if disk_gone(err):
+                    raise   # zadání nejde přečíst jen teď; worker zůstane ve frontě a zkusí se znovu
                 line[6], line[7] = "selhalo", ("" if isinstance(err, Unclear) else "nespustil se: ") + " ".join(str(err).split())[:200]
                 changed = True
                 continue
             line[1], line[2], line[4], line[6] = ident, str(agent.get("sessionId") or ""), str(int(time.time())), "běží"
             line[7] = ("překryv: " + json.dumps(overlap, ensure_ascii=False)[:160]) if integrate and overlap else ""
             line[3] = str(agent.get("cwd") or line[3])
+            started.append(name)
+            changed = True
+            save()
             if line[8] == "sonnet":
                 atomic(worker_brief_path(root, coordinator, name), prompt)   # pro přepnutí na Opus (escalate_worker)
             elif not store:
                 worker_brief_path(root, coordinator, name).unlink(missing_ok=True)
-            started.append(name)
-            changed = True
         if changed:
-            write_worker_lines(root, coordinator, lines)
+            save()
     return lines, cancelled, started
 
 
 def wait_workers(root):
+    """Čekání na workery, které přežije výpadek disku Windows (quest:257): 27. 12. 2026 disk na šest minut zmizel, čekání spadlo
+    a koordinátoři se už neozvali. Workeři běží v Linuxu dál, takže stačí počkat, až se disk vrátí, a navázat."""
+    started, told = time.time(), False
+    while True:
+        try:
+            return wait_workers_once(root, started)
+        except OSError as error:
+            if not disk_gone(error) or time.time() - started >= WAKE_LIMIT:
+                raise
+            if not told:
+                told = True
+                print("Disk Windows je odpojený (" + str(error.strerror) + "). Workeři běží dál, čekám, až se vrátí.")
+            time.sleep(WAKE_POLL)
+
+
+def wait_workers_once(root, started):
     """`connect.py wait-workers`: koordinátor ho pouští na pozadí hned po spuštění workerů. Spouští čekající workery
     (--po), jakmile jejich předchůdci doběhnou, a skončí (= probudí koordinátora), až nic neběží a nic nečeká, nebo když
     zrušilo následníky selhaného workera."""
@@ -6694,13 +7097,25 @@ def wait_workers(root):
         return
     # Bez čekání by se workeři ve frontě (--po, málo paměti) nikdy nespustili, proto čekající přebíjí vypínač probouzení.
     wake_log(root, coordinator, "čekám na " + ", ".join(line[0] for line in lines if line[6] not in WORKER_DONE))
-    started = time.time()
     missing = {}
     held_names, stuck_since = [], None
+    round_at = since = time.time()
     while time.time() - started < WAKE_LIMIT:
+        if time.time() - round_at > 900:
+            since = time.time()   # počítač spal: ticho workerů se počítá až od probuzení
+        round_at = time.time()
+        with contextlib.suppress(OSError):
+            COORDINATOR_HEIRS.mkdir(parents=True, exist_ok=True)
+            waiting_file(coordinator, "ceka").touch()
         agents = agents_by_id()
         suggested, held = [], []
         lines, cancelled, launched = schedule_workers(root, coordinator, agents, suggested, held)
+        if not lines and coordinator_now(coordinator) != coordinator:
+            wake_log(root, coordinator, "workery převzala nástupnická session – končím")
+            print("Workery převzala session, která na tuhle navázala, a čeká na ně ona. Nic nedělej.")
+            return
+        if not lines and not root.is_dir():
+            raise OSError(errno.ENODEV, "složka mostu zmizela")   # prázdný seznam tu neznamená „všichni doběhli“
         if [name for name, _ in held] != held_names:   # jen při změně, ne každých 20 s
             held_names = [name for name, _ in held]
             if held:
@@ -6766,7 +7181,17 @@ def wait_workers(root):
         if lost:
             wake_log(root, coordinator, "stav neznámý: " + ", ".join(lost))
             print("Třikrát chyběl stav: " + ", ".join(lost) + ". Výsledek není potvrzen. "
-                  "Zkontroluj workery a po obnovení spojení spusť wait-workers znovu i pro ostatní větve.")
+                  "Zkontroluj workery a po obnovení spojení spusť wait-workers znovu i pro ostatní větve. Kdo už neběží (třeba po "
+                  "restartu počítače), toho vyřaď: connect.py remove-worker JMÉNO, a případně jeho práci pusť znovu.")
+            return
+        quiet = quiet_workers(root, coordinator, lines, agents, since)
+        if quiet:
+            wake_log(root, coordinator, "stojí " + ", ".join(name + " " + str(minutes) + " min" for name, minutes, _ in quiet) + " – probouzím")
+            print("Workeři, kteří se dlouho nepohnuli:\n" + "".join("- " + name + ": " + str(minutes) + " min, " + why + "\n" for name, minutes, why in quiet)
+                  + "Přečti si jejich závěr níž. Má-li worker hotovo, napiš mu (SendMessage), ať odpověď zakončí řádkem „Stav: hotovo“. "
+                  "Čeká-li na uživatele, řekni to uživateli. Dlouhý test je v pořádku. Pak pusť wait-workers znovu na pozadí, "
+                  "totéž ticho už podruhé hlásit nebude.\n\nStav všech workerů:\n")
+            list_workers(root)
             return
         time.sleep(WAKE_POLL)
     wake_log(root, coordinator, "limit 8 h – končím bez shrnutí")
@@ -6805,6 +7230,8 @@ def takeover(root, key):
     if chain:
         # Převzatá session je týž díl řetězu (celá konverzace jde s ní), jen s novým klíčem: značka ji do řetězu zapíše.
         prompt += "\n" + chain_mark(chain[0], chain[1], key)
+    with contextlib.suppress(*DB_ERRORS):
+        prompt += coordinator_handover(root, key)
     (root / ("handoff-" + key + ".txt")).unlink(missing_ok=True)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -6839,28 +7266,90 @@ def account_dialog_keys(screen):
     return None
 
 
-def watch_account_dialog(pane, limit=90):
-    """Na pozadí: do `limit` sekund odklikne v okně tmuxu `pane` dialog jiného účtu (viz výš). Skončí po potvrzení Continue."""
+# ---- Dialog „Trust this folder?“ (quest:259, 28. 12. 2026) ----
+# Ve složce, které Claude na daném účtu ještě nevěří, se před startem zeptá, jestli jí věřit (soubory v ní můžou spouštět kód).
+# Session v tu chvíli ještě není přihlášená u pultu a její terminál není vidět: 27. 12. tak pět session stálo celou noc.
+# Hlídač proto dá do pultu kartu. O důvěře rozhoduje jen člověk: bez kliknutí na TRUST_YES se nic nemačká. Dialog má
+# předvybrané „No, exit“, takže samotný Enter by session ukončil; proto se nejdřív najede na „Yes“ a teprve pak potvrdí.
+TRUST_DIALOG = "Trust this folder?"
+TRUST_YES, TRUST_NO = "Věřit složce a spustit", "Nevěřit, ukončit session"
+
+
+def pane_screen(pane):
+    """Co je teď vidět v okně tmuxu; "" = okno už není."""
+    return subprocess.run(["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True, timeout=5).stdout
+
+
+def trust_dialog_keys(screen, choice=TRUST_YES):
+    """Klávesa, která dialog důvěry posune k volbě choice (Down/Up/Enter), nebo None = dialog na obrazovce není."""
+    lines = [line.strip() for line in screen.split("\n") if line.strip()]
+    if not lines or not lines[-1].lower().startswith("enter to confirm") or not any(TRUST_DIALOG in line for line in lines[-12:]):
+        return None   # bez patičky dialogu je to jen text v konverzaci
+    options = [line for line in lines[-6:-1] if line.lstrip("\u276f ").startswith(("No, exit", "Yes, I trust"))]
+    picked = next((i for i, line in enumerate(options) if line.startswith("\u276f")), None)
+    wanted = next((i for i, line in enumerate(options) if ("Yes" in line) == (choice == TRUST_YES)), None)
+    if len(options) != 2 or picked is None or wanted is None:
+        return None   # jiná podoba dialogu, než známe: radši nic nemačkat
+    return "Enter" if picked == wanted else "Down" if wanted > picked else "Up"
+
+
+def trust_card(root, pane):
+    """Dialog důvěry stojí v okně `pane`: ukázat ho v pultu a udělat jen to, na co člověk klikne. Vrátí se, až dialog zmizí."""
+    def waiting():
+        try:
+            return trust_dialog_keys(pane_screen(pane)) is not None
+        except subprocess.TimeoutExpired:
+            return True   # tmux je jen přetížený, dialog tím nezmizel
+    while waiting():
+        place = subprocess.run(["tmux", "display-message", "-p", "-t", pane, "#{pane_current_path}"],
+                               capture_output=True, text=True, timeout=5).stdout.strip()
+        try:
+            choice = takeover_card(root, "Session čeká na potvrzení složky, jinak nezačne pracovat.\nSložka: " + place + "\nÚčet: "
+                                   + (account_email(Path(config_dir())) or account_slug(Path(config_dir())))
+                                   + "\nVěř jen složce, u které víš, odkud je: soubory v ní můžou spouštět programy.\nV terminálu: tmux -L abyssa attach -t " + pane,
+                                   24 * 60, [TRUST_YES, TRUST_NO], label="potvrzení složky", still=waiting)
+        except OSError:
+            choice = ""   # most je na chvíli pryč (odpojený disk Windows)
+        for _ in range(8):   # po každé klávese znovu přečíst obrazovku, nikdy nepsat naslepo
+            key = trust_dialog_keys(pane_screen(pane), choice) if choice in (TRUST_YES, TRUST_NO) else None
+            if not key:
+                break
+            subprocess.run(["tmux", "send-keys", "-t", pane, key], timeout=5)
+            time.sleep(0.5)
+        else:
+            continue
+        if waiting():
+            time.sleep(60)   # odpověď „v terminálu“: dialog tam pořád stojí, za minutu ho připomenout
+
+
+def watch_account_dialog(pane, limit=90, account=True):
+    """Na pozadí: do `limit` sekund odklikne v okně tmuxu `pane` dialog jiného účtu (viz výš). Skončí po potvrzení Continue.
+    Dialog důvěry ke složce neodklikává, jen ho ukáže v pultu (trust_card). account=False: hlídá se jen důvěra."""
     deadline = time.time() + limit
     while time.time() < deadline:
         time.sleep(0.7)
         try:
-            screen = subprocess.run(["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True, timeout=5).stdout
+            screen = pane_screen(pane)
+            if trust_dialog_keys(screen):
+                trust_card(shared(), pane)
+                deadline = time.time() + limit   # druhý dialog přijde až po tomhle
+                continue
         except (OSError, subprocess.SubprocessError):
             return
-        key = account_dialog_keys(screen)
+        key = account_dialog_keys(screen) if account else None
         if key:
             subprocess.run(["tmux", "send-keys", "-t", pane, key], timeout=5)
             if key == "Enter" and ACCOUNT_COPY in screen:
                 return
 
 
-def start_account_dialog_watch():
-    """Před os.execv(claude --resume …): pustí hlídač jako samostatný proces (exec ho nezabije). Jen v tmuxu."""
+def start_account_dialog_watch(account=True):
+    """Před os.execv(claude …): pustí hlídač jako samostatný proces (exec ho nezabije). Jen v tmuxu.
+    account=False u nové session: ta jiný účet neřeší, hlídá se jen dialog důvěry ke složce."""
     pane = os.environ.get("TMUX_PANE", "")
     if not re.fullmatch(r"%[0-9]+", pane) or not shutil.which("tmux"):
         return
-    subprocess.Popen([sys.executable, str(ENTRY), "dialog-uctu", pane], stdin=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, str(ENTRY), "dialog-uctu", pane] + ([] if account else ["--jen-slozka"]), stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -9295,6 +9784,7 @@ def install(root, everywhere=False, force=False, skills=True):
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
         atomic(target.parent / "rano.py", (BASE / "rano.py").read_text(encoding="utf-8"))  # ranní přehled
+        atomic(target.parent / "komunita.py", (BASE / "komunita.py").read_text(encoding="utf-8"))  # výběr z fór a skupin
         if (BASE.parent / "docs" / "technology-atlas-catalog.json").exists():   # co už bylo posouzené, ať to novinky nenabízejí znovu
             atomic(target.parent / "technology-atlas-catalog.json", (BASE.parent / "docs" / "technology-atlas-catalog.json").read_text(encoding="utf-8"))
         atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
@@ -10178,7 +10668,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","samohlidani.py","claims_check.py","memory_check.py")),
+                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","komunita.py","samohlidani.py","claims_check.py","memory_check.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -10563,13 +11053,13 @@ if __name__ == "__main__":
         skeptik_module().mark(*sys.argv[2:])
     elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
         print(skeptik_module().summary())
-    elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-casovac", "rano-prehled"):
+    elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-whatsapp", "rano-casovac", "rano-prehled"):
         rano_run(shared(), sys.argv[1:])
     elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
         for row in self_watch(shared(), "--ted" in sys.argv[2:]):
             print("\t".join([row["druh"], row["cas"], row["popis"], row.get("predtim", "")]))
-    elif action == ["dialog-uctu"] and len(sys.argv) == 3:
-        watch_account_dialog(sys.argv[2])
+    elif action == ["dialog-uctu"] and len(sys.argv) >= 3:
+        watch_account_dialog(sys.argv[2], account="--jen-slozka" not in sys.argv[3:])
     elif action == ["zavirani"] and len(sys.argv) == 2:
         forget_closed_sessions(shared())   # nejdřív doplnit chybějící svitky živých session a uklidit mrtvé (quest:244)
         close_candidates(shared())
@@ -10631,6 +11121,10 @@ if __name__ == "__main__":
         list_workers(shared())
     elif action == ["wait-workers"]:
         wait_workers(shared())
+    elif action == ["hlidat-agenty"] and len(sys.argv) == 3 and re.fullmatch(r"[0-9a-f]{32}", sys.argv[2]):
+        agents_watch(shared(), sys.argv[2])
+    elif action == ["remove-worker"] and len(sys.argv) == 3:
+        remove_worker(shared(), sys.argv[2])
     elif action in (["attach"], ["stop"]) and len(sys.argv) == 3:
         (attach_worker if action == ["attach"] else stop_worker)(sys.argv[2])
     elif action == ["perms"] and sys.argv[2:] == ["list"]:

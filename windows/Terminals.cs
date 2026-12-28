@@ -236,13 +236,16 @@ partial class Abyssa {
             Say("Tuhle složku neumím otevřít.");return;
         }
         string title=System.Text.RegularExpressions.Regex.Replace(folder??"","[^A-Za-z0-9._ -]","");
+        bool tmux=spread && NewSessionsInTmux;
+        // Prázdná session ve vestavěném terminálu jde taky přes konektor (begin 000000 = bez zadání): ten pohlídá dialog
+        // „Trust this folder?“ a ukáže ho v pultu, jinak by session neviditelně stála (quest:259). V okně je dialog vidět.
         // Účet zvolený v nabídce (Accounts.cs): jiná složka nastavení = jiný přihlášený účet, paměť a session sdílené.
         // account = výslovně vybraný u úkolu; nová session bez volby jde na účet projektu (AutoAccount), navázání a obnova na zvolený.
         var picked=string.IsNullOrEmpty(account)?null:ReadAccounts().FirstOrDefault(a => a.Folder==account);
         string command=(picked!=null?AccountPrefix(picked):key==null && restore==null?AccountPrefix(AutoAccount(cwd)):AccountPrefix())+(restore!=null?"python3 ~/.gothelper/connect.py obnovit "+restore:
-            begin!=null?"python3 ~/.gothelper/connect.py begin "+begin:key==null?"claude":"python3 ~/.gothelper/connect.py "+(takeover?"takeover ":"start ")+key);
+            begin!=null?"python3 ~/.gothelper/connect.py begin "+begin:key==null?(tmux && bridgeEnabled?"python3 ~/.gothelper/connect.py begin 000000":"claude"):"python3 ~/.gothelper/connect.py "+(takeover?"takeover ":"start ")+key);
         // Obnovené session si stůl nebere (byla by jich řada a přeskakovaly by) – zůstanou na svitcích.
-        if(spread && NewSessionsInTmux) {
+        if(tmux) {
             OpenClaudeInTmux(distro,cwd,title,command,restore==null,key,auto,opened => {
                 if(!opened) OpenClaudeWindow(distro,cwd,title,command,key,spread,restore,auto);
                 else if(key!=null) SwimAway();

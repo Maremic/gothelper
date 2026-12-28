@@ -49,7 +49,7 @@ partial class Abyssa {
         }
         Project known;
         if(projects.TryGetValue(key,out known)) return known;
-        var parts=SettingIn(projectsPath,key,"").Split('|').Select(p => p.Trim()).ToArray();
+        var parts=SettingTextIn(projectsPath,key,"").Split('|').Select(p => p.Trim()).ToArray();
         string name=parts[0].Length>0?parts[0]:key,mark=parts.Length>1 && parts[1].Length>0?parts[1]:name.Substring(0,1).ToUpperInvariant();
         var wax=parts.Length>2 && parts[2].Length>0?ParseTone(parts[2]):null;
         var brush=new SolidColorBrush(wax ?? ParseTone(projectWaxes[key.Sum(c => (int)c)%projectWaxes.Length]) ?? Colors.Gray);brush.Freeze();
