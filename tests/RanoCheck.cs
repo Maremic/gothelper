@@ -19,6 +19,9 @@ partial class Abyssa {
         var shown=app.NewsCard(news[0]);
         check(buttons(shown).Length==3,"Zkusit, Ne a Zdroj");
         check(buttons(app.NewsCard(new[] { "abcd","x","x","x","file:///c:/x.exe" })).Length==2,"odkaz na soubor nesmí mít tlačítko");
+        // Doporučení ze skupiny na WhatsAppu nemá odkaz: karta je bez tlačítka Zdroj.
+        var chat=ParseNews("ab12\tBludiště · Zvuky\tHodí se. Licence: MIT.\tVyzkoušet.\t\n");
+        check(chat.Count==1 && buttons(app.NewsCard(chat[0])).Length==2,"doporučení bez odkazu");
         var todo=ParseDayQuests("12\t2026-12-08\tkrátce\tcelý text\r\n12;rm\t\tx\tx\n13\tmálo polí\n");
         check(todo.Count==1 && todo[0][3]=="celý text" && ParseDayQuests(null).Count==0,"questy-dnes.tsv");
         var quest=app.DayQuestCard(todo[0]);
