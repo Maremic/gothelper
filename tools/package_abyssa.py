@@ -22,7 +22,11 @@ import premium_art
 
 FIXED = {
     "README.md", "ASSETS.md", "START-HERE.md", "START-HERE.cs.md", "windows/ART-CREDITS.txt", "LICENSE", "NOTICE", "LICENSE-ART.md",
-    "docs/instalace.md", "docs/prvni-nastaveni.md", "docs/sqlite-koordinator.md",
+    "docs/instalace.md", "docs/prvni-nastaveni.md",
+    # Anglické návody, na které odkazuje README a START-HERE v balíčku.
+    "docs/en/installation.md", "docs/en/first-setup.md", "docs/en/connector.md", "docs/en/messages.md",
+    "docs/en/web-panel.md", "docs/en/built-in-terminal.md", "docs/en/desktop-benchmark.md",
+    "docs/sqlite-koordinator.md",
     "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py", "connector/skeptik.py", "connector/rano.py", "connector/samohlidani.py", "connector/claims_check.py", "connector/memory_check.py", "docs/technology-atlas-catalog.json",
     "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md",
     "connector/skills/koordinator/SKILL.md", "connector/skills/rozhod/SKILL.md",

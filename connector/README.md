@@ -1,3 +1,5 @@
+[English](../docs/en/connector.md) · **Čeština**
+
 # Abyssa a Claude Code
 
 V Abysse otevři **Nástroje → První nastavení a připojení…** a zapni **Místní konektor pro Claude Code**. Potřebuješ Python 3.8+ a Claude Code CLI. Gothelper běží ve Windows. Claude Code může běžet přímo ve Windows nebo ve WSL s povoleným Windows interopem a připojeným diskem C:.
