@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="wallpapers/kostlivec/dual.jpg" alt="Hřbetník the skeleton — free Gothelper wallpaper" width="100%">
+<img src="docs/img/banner.png" alt="Gothelper – Abyssa, the witch of the deep, resting by an underwater window" width="100%">
 
 # Gothelper
 
@@ -130,7 +130,7 @@ Source and issues: [github.com/Maremic/gothelper](https://github.com/Maremic/got
 
 ## Licence
 
-Source code: [Apache License 2.0](LICENSE). The project's own artwork in this repository (free skins, decorations, icon, wallpapers) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); credit "Gothelper contributors (Maremic)" with a link to https://github.com/Maremic/gothelper. Abyssa and the premium skins are shipped only in the official build under the [Gothelper Premium Art License](LICENSE-ART.md). "Gothelper" and "Abyssa" are used as names of the project and its character; see [LICENSE-ART.md](LICENSE-ART.md). Third-party works and their licences are listed in [NOTICE](NOTICE); the origin of the images is described in [ASSETS.md](ASSETS.md) and [windows/ART-CREDITS.txt](windows/ART-CREDITS.txt).
+Source code: [Apache License 2.0](LICENSE). The project's own artwork in this repository (free skins, decorations, icon, wallpapers) is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); credit "Gothelper contributors (Maremic)" with a link to https://github.com/Maremic/gothelper. Abyssa and the premium skins are shipped only in the official build under the [Gothelper Premium Art License](LICENSE-ART.md); the README banner (`docs/img/banner.png`) shows Abyssa and falls under the same licence, not CC BY 4.0. "Gothelper" and "Abyssa" are used as names of the project and its character; see [LICENSE-ART.md](LICENSE-ART.md). Third-party works and their licences are listed in [NOTICE](NOTICE); the origin of the images is described in [ASSETS.md](ASSETS.md) and [windows/ART-CREDITS.txt](windows/ART-CREDITS.txt).
 
 ## Support
 

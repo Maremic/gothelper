@@ -12,7 +12,9 @@ Grimoár (wizard) and Žaltář (knight), the optional Abyssa poses ("sweet-daym
 characters (together, the "Premium Art").
 
 The Premium Art is distributed only in the **official build** of Gothelper. It is not part of the public source
-repository. Each premium skin carries the line `licence = Gothelper Premium Art License` in its `skin.txt`.
+repository, with one exception: the README banner `docs/img/banner.png`, which shows Abyssa. The banner is Premium Art,
+not CC BY 4.0; you may copy it unchanged only as part of a copy or fork of the repository. Each premium skin carries
+the line `licence = Gothelper Premium Art License` in its `skin.txt`.
 
 It does **not** apply to the source code (Apache License 2.0, `LICENSE`) or to the free artwork in the public
 repository (CC BY 4.0, `ASSETS.md`), nor to third-party works listed in `NOTICE`.
@@ -71,7 +73,9 @@ Licence platí pro **prémiovou grafiku** Gothelperu: postavu Abyssu (všechny j
 ikonu aplikace s ní, prémiové skiny Rubrica (nekromantka), Palimpsesta (čarodějnice), Grimoár (čaroděj) a Žaltář
 (rytíř), volitelné pózy Abyssy („sweet-daymares“) a tapety těchto postav (dále „Prémiová grafika“).
 
-Prémiová grafika se šíří jen v **oficiálním sestavení** Gothelperu. Není součástí veřejného repozitáře se zdrojáky.
+Prémiová grafika se šíří jen v **oficiálním sestavení** Gothelperu. Není součástí veřejného repozitáře se zdrojáky,
+s jedinou výjimkou: banner v README `docs/img/banner.png`, na kterém je Abyssa. Banner je Prémiová grafika, ne CC BY 4.0;
+beze změny ho smíš kopírovat jen jako součást kopie nebo forku repozitáře.
 Každý prémiový skin má ve svém `skin.txt` řádek `licence = Gothelper Premium Art License`.
 
 Licence se **nevztahuje** na zdrojový kód (Apache License 2.0, `LICENSE`), na volnou grafiku ve veřejném repozitáři
