@@ -620,8 +620,7 @@ def restore_open(root, key):
         elif entry.get("group") == "rozdelane":
             args.append(RESTORE_WORKING.replace("{kdy}", "po " + when))
     restore_log(root, "konektor", "spouštím", key[:8], entry.get("group"), entry.get("title"), cwd)
-    if "--resume" in args:
-        start_account_dialog_watch()   # obnova na jiném účtu, než session začala (quest:215)
+    start_account_dialog_watch(account="--resume" in args)   # obnova na jiném účtu, než session začala (quest:215)
     os.execv(cli, args)
 
 
@@ -3452,6 +3451,7 @@ def start(root, key):
     prompt = continuation_prompt(root, key)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    start_account_dialog_watch(account=False)
     os.execv(cli, [cli, prompt])
 
 
@@ -3547,6 +3547,7 @@ def begin(root, ident):
             path.unlink()
         except OSError:
             pass
+    start_account_dialog_watch(account=False)
     os.execv(cli, [cli, prompt] if prompt else [cli])
 
 
@@ -4720,8 +4721,9 @@ def context_percent(root, key):
         return -1
 
 
-def takeover_card(root, question, minutes, options=None, label="limit účtu"):
-    """Karta u Abyssy (stejný soubor jako mcp__gothelper__ask); vrací zvolenou volbu, nebo "" (bez odpovědi / v terminálu)."""
+def takeover_card(root, question, minutes, options=None, label="limit účtu", still=None):
+    """Karta u Abyssy (stejný soubor jako mcp__gothelper__ask); vrací zvolenou volbu, nebo "" (bez odpovědi / v terminálu).
+    still = funkce, která řekne, jestli se má ještě na co ptát; vrátí-li False, karta zmizí (vyřídilo se to jinde)."""
     card = uuid.uuid4().hex
     ask_file, answer_file = root / ("ask-" + card + ".txt"), root / ("answer-" + card + ".txt")
     options = options or [TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT]
@@ -4732,7 +4734,7 @@ def takeover_card(root, question, minutes, options=None, label="limit účtu"):
             if answer_file.exists():
                 kind, _, answer = answer_file.read_text(encoding="utf-8-sig").partition("\n")
                 return answer.strip() if kind.strip() == "option" else ""
-            if not ask_file.exists():
+            if not ask_file.exists() or (still and not still()):
                 return ""
             time.sleep(1)
         return ""
@@ -6817,28 +6819,90 @@ def account_dialog_keys(screen):
     return None
 
 
-def watch_account_dialog(pane, limit=90):
-    """Na pozadí: do `limit` sekund odklikne v okně tmuxu `pane` dialog jiného účtu (viz výš). Skončí po potvrzení Continue."""
+# ---- Dialog „Trust this folder?“ (quest:259, 28. 12. 2026) ----
+# Ve složce, které Claude na daném účtu ještě nevěří, se před startem zeptá, jestli jí věřit (soubory v ní můžou spouštět kód).
+# Session v tu chvíli ještě není přihlášená u pultu a její terminál není vidět: 27. 12. tak pět session stálo celou noc.
+# Hlídač proto dá do pultu kartu. O důvěře rozhoduje jen člověk: bez kliknutí na TRUST_YES se nic nemačká. Dialog má
+# předvybrané „No, exit“, takže samotný Enter by session ukončil; proto se nejdřív najede na „Yes“ a teprve pak potvrdí.
+TRUST_DIALOG = "Trust this folder?"
+TRUST_YES, TRUST_NO = "Věřit složce a spustit", "Nevěřit, ukončit session"
+
+
+def pane_screen(pane):
+    """Co je teď vidět v okně tmuxu; "" = okno už není."""
+    return subprocess.run(["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True, timeout=5).stdout
+
+
+def trust_dialog_keys(screen, choice=TRUST_YES):
+    """Klávesa, která dialog důvěry posune k volbě choice (Down/Up/Enter), nebo None = dialog na obrazovce není."""
+    lines = [line.strip() for line in screen.split("\n") if line.strip()]
+    if not lines or not lines[-1].lower().startswith("enter to confirm") or not any(TRUST_DIALOG in line for line in lines[-12:]):
+        return None   # bez patičky dialogu je to jen text v konverzaci
+    options = [line for line in lines[-6:-1] if line.lstrip("\u276f ").startswith(("No, exit", "Yes, I trust"))]
+    picked = next((i for i, line in enumerate(options) if line.startswith("\u276f")), None)
+    wanted = next((i for i, line in enumerate(options) if ("Yes" in line) == (choice == TRUST_YES)), None)
+    if len(options) != 2 or picked is None or wanted is None:
+        return None   # jiná podoba dialogu, než známe: radši nic nemačkat
+    return "Enter" if picked == wanted else "Down" if wanted > picked else "Up"
+
+
+def trust_card(root, pane):
+    """Dialog důvěry stojí v okně `pane`: ukázat ho v pultu a udělat jen to, na co člověk klikne. Vrátí se, až dialog zmizí."""
+    def waiting():
+        try:
+            return trust_dialog_keys(pane_screen(pane)) is not None
+        except subprocess.TimeoutExpired:
+            return True   # tmux je jen přetížený, dialog tím nezmizel
+    while waiting():
+        place = subprocess.run(["tmux", "display-message", "-p", "-t", pane, "#{pane_current_path}"],
+                               capture_output=True, text=True, timeout=5).stdout.strip()
+        try:
+            choice = takeover_card(root, "Session čeká na potvrzení složky, jinak nezačne pracovat.\nSložka: " + place + "\nÚčet: "
+                                   + (account_email(Path(config_dir())) or account_slug(Path(config_dir())))
+                                   + "\nVěř jen složce, u které víš, odkud je: soubory v ní můžou spouštět programy.\nV terminálu: tmux -L abyssa attach -t " + pane,
+                                   24 * 60, [TRUST_YES, TRUST_NO], label="potvrzení složky", still=waiting)
+        except OSError:
+            choice = ""   # most je na chvíli pryč (odpojený disk Windows)
+        for _ in range(8):   # po každé klávese znovu přečíst obrazovku, nikdy nepsat naslepo
+            key = trust_dialog_keys(pane_screen(pane), choice) if choice in (TRUST_YES, TRUST_NO) else None
+            if not key:
+                break
+            subprocess.run(["tmux", "send-keys", "-t", pane, key], timeout=5)
+            time.sleep(0.5)
+        else:
+            continue
+        if waiting():
+            time.sleep(60)   # odpověď „v terminálu“: dialog tam pořád stojí, za minutu ho připomenout
+
+
+def watch_account_dialog(pane, limit=90, account=True):
+    """Na pozadí: do `limit` sekund odklikne v okně tmuxu `pane` dialog jiného účtu (viz výš). Skončí po potvrzení Continue.
+    Dialog důvěry ke složce neodklikává, jen ho ukáže v pultu (trust_card). account=False: hlídá se jen důvěra."""
     deadline = time.time() + limit
     while time.time() < deadline:
         time.sleep(0.7)
         try:
-            screen = subprocess.run(["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True, timeout=5).stdout
+            screen = pane_screen(pane)
+            if trust_dialog_keys(screen):
+                trust_card(shared(), pane)
+                deadline = time.time() + limit   # druhý dialog přijde až po tomhle
+                continue
         except (OSError, subprocess.SubprocessError):
             return
-        key = account_dialog_keys(screen)
+        key = account_dialog_keys(screen) if account else None
         if key:
             subprocess.run(["tmux", "send-keys", "-t", pane, key], timeout=5)
             if key == "Enter" and ACCOUNT_COPY in screen:
                 return
 
 
-def start_account_dialog_watch():
-    """Před os.execv(claude --resume …): pustí hlídač jako samostatný proces (exec ho nezabije). Jen v tmuxu."""
+def start_account_dialog_watch(account=True):
+    """Před os.execv(claude …): pustí hlídač jako samostatný proces (exec ho nezabije). Jen v tmuxu.
+    account=False u nové session: ta jiný účet neřeší, hlídá se jen dialog důvěry ke složce."""
     pane = os.environ.get("TMUX_PANE", "")
     if not re.fullmatch(r"%[0-9]+", pane) or not shutil.which("tmux"):
         return
-    subprocess.Popen([sys.executable, str(ENTRY), "dialog-uctu", pane], stdin=subprocess.DEVNULL,
+    subprocess.Popen([sys.executable, str(ENTRY), "dialog-uctu", pane] + ([] if account else ["--jen-slozka"]), stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
@@ -10546,8 +10610,8 @@ if __name__ == "__main__":
     elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
         for row in self_watch(shared(), "--ted" in sys.argv[2:]):
             print("\t".join([row["druh"], row["cas"], row["popis"], row.get("predtim", "")]))
-    elif action == ["dialog-uctu"] and len(sys.argv) == 3:
-        watch_account_dialog(sys.argv[2])
+    elif action == ["dialog-uctu"] and len(sys.argv) >= 3:
+        watch_account_dialog(sys.argv[2], account="--jen-slozka" not in sys.argv[3:])
     elif action == ["zavirani"] and len(sys.argv) == 2:
         forget_closed_sessions(shared())   # nejdřív doplnit chybějící svitky živých session a uklidit mrtvé (quest:244)
         close_candidates(shared())
