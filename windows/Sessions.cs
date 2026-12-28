@@ -434,24 +434,20 @@ partial class Abyssa {
         // The user 3. 12.: unrolling right on hover made the scrolls jump under the mouse and picking one was hard.
         // Hover only lights the scroll up (you see which one you are on); it unrolls after 0.8 s of resting on it
         // and rolls up 0.3 s after you leave (time to reach its buttons).
-        var unroll=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(800) };
-        var rollUp=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(300) };
         System.Windows.Media.Effects.Effect ownGlow=null;
         // Tichý efekt technické verze: bez záře, najetí jen rozsvítí okraj.
         var hoverGlow=TechScrollGlow(new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=12,ShadowDepth=0,Opacity=.9,Color=ColorOf(Tone("svitek-zare")) });
         Brush ownBorder=null;
-        unroll.Tick+=delegate { unroll.Stop();detail.Visibility=Visibility.Visible;title.MaxWidth=260; };
-        rollUp.Tick+=delegate { rollUp.Stop();detail.Visibility=Visibility.Collapsed;title.MaxWidth=150; };
+        OpenOnRest(paper,actions as FrameworkElement,() => detail.Visibility==Visibility.Visible,delegate { detail.Visibility=Visibility.Visible;title.MaxWidth=260; },
+            delegate { detail.Visibility=Visibility.Collapsed;title.MaxWidth=150;return true; });   // HoverRest.cs
         paper.MouseEnter+=delegate {
-            rollUp.Stop();paper.Opacity=1;
+            paper.Opacity=1;
             if(hoverGlow==null) { if(ownBorder==null) { ownBorder=paper.BorderBrush;paper.BorderBrush=Tone("svitek-zare"); } }
             else if(paper.Effect!=hoverGlow) { ownGlow=paper.Effect;paper.Effect=hoverGlow; }
-            if(detail.Visibility!=Visibility.Visible) unroll.Start();
         };
         paper.MouseLeave+=delegate {
             if(ownBorder!=null) { paper.BorderBrush=ownBorder;ownBorder=null; }
-            unroll.Stop();paper.Effect=ownGlow;paper.Opacity=ScrollOpacity(s,front);
-            if(detail.Visibility==Visibility.Visible) rollUp.Start();
+            paper.Effect=ownGlow;paper.Opacity=ScrollOpacity(s,front);
         };
         if(scrollBitmap!=null) { paper.Child=null;paper.Child=OnParchment(body);Unframe(paper); }
         if(front) {
