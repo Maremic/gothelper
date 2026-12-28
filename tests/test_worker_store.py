@@ -15,6 +15,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"connector"))
 import connect as c
 import worker_store as ws
 
+# Ať test nezávisí na tom, kolik paměti má počítač zrovna volné (hlídání paměti zkouší pamet_workeru_check.py).
+c.worker_room = lambda *_: ("vypnuto", None, "")
+
 
 @unittest.skipUnless(os.name=="posix", "Worker scheduler requires flock")
 class Storage(unittest.TestCase):
