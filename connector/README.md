@@ -2,7 +2,7 @@
 
 # Abyssa a Claude Code
 
-V Abysse otevři **Nastavení → První nastavení a připojení…** a zapni **Místní konektor pro Claude Code**. Potřebuješ Python 3.8+ a Claude Code CLI. Gothelper běží ve Windows. Claude Code může běžet přímo ve Windows nebo ve WSL s povoleným Windows interopem a připojeným diskem C:.
+V Abysse otevři **Nastavení a nástroje → Nastavení → První nastavení a připojení…** a zapni **Místní konektor pro Claude Code**. Potřebuješ Python 3.8+ a Claude Code CLI. Gothelper běží ve Windows. Claude Code může běžet přímo ve Windows nebo ve WSL s povoleným Windows interopem a připojeným diskem C:.
 
 V terminálu **pracovního projektu** spusť instalační příkaz s cestou k rozbalenému ZIPu:
 
@@ -36,7 +36,7 @@ Instalátor zkopíruje adaptér do `~/.gothelper`, přidá místní MCP server p
   Po aktualizaci aplikace a konektoru zkus v Claude Code „Najdi okno Poznámkového bloku přes mcp__gothelper__windows, přečti jeho prvky přes mcp__gothelper__window_inspect a vypiš dostupná tlačítka. Okno nepřepínej.“ Uzel má index, rodiče (-1 pro kořen), typ, příznak povolení a viditelnosti mimo obraz. U tlačítek, odkazů, záložek, přepínačů, zaškrtávacích polí a položek menu může mít název. Hodnoty vstupních polí se nečtou. Názvy se předávají modelu a mohou obsahovat osobní údaje. Snímek nemusí pokrýt celou aplikaci, zejména u více procesů.
 * Po třech minutách bez vstupu z klávesnice nebo myši zobrazená Abyssa usíná. Dokončovací karta zůstává až do potvrzení. Záznamy opuštěných běhů vyprší po 12 hodinách bez události.
 
-Konektor vypneš přes **Nastavení → První nastavení a připojení…**. Pro odebrání z projektu spusť `claude mcp remove --scope local gothelper` a v `.claude/settings.local.json` odstraň pouze položky hooků s příkazem obsahujícím `.gothelper/connect.py`.
+Konektor vypneš přes **Nastavení a nástroje → Nastavení → První nastavení a připojení…**. Pro odebrání z projektu spusť `claude mcp remove --scope local gothelper` a v `.claude/settings.local.json` odstraň pouze položky hooků s příkazem obsahujícím `.gothelper/connect.py`.
 
 ### D4 – klik a psaní v jakémkoli okně, nouzová zkratka
 
@@ -89,7 +89,7 @@ název někde zůstal, `connect.py doctor` ho nahlásí. Běžící session dost
   svitek „čeká na agenty“ (agenti Clauda po doběhnutí probudí sami).
 - `Stav: navazuji` = Claude pokračuje sám (hook Stop, nejvýš `pokracovat_max` kol do tvé další zprávy).
 - Nástroj `mcp__gothelper__continue`: Claude napíše předávku a Abyssa po doběhnutí kola otevře novou session (jako Navázat),
-  nebo jen nabídne tlačítko Navázat. Nastavení `navazovani.txt` (menu → Session → Navazování Clauda), záznam `navazovani.log`.
+  nebo jen nabídne tlačítko Navázat. Nastavení `navazovani.txt` (Nastavení a nástroje → Session → Navazování Clauda), záznam `navazovani.log`.
 - Práh kontextu `kontext_prah` (výchozí 20 %): od něj Claude dostane připomínku navázat a pult nabídne Předat.
 - Samo předání `predat_samo` (výchozí `provadet`, platí jen s `nova_session = provadet`): session nad prahem, která skončí otázkou
   na tebe, napíše předávku sama a otázku ti položí nová session. Radu Předat pak pult ukáže až o `kontext_ptat_navic` bodů
@@ -149,7 +149,7 @@ Když server přihlášení účtu odmítne (chyba „OAuth session expired“),
 
 Po obnově limitu pokračuje session sama – dělá to Claude Code (`autoContinueAtUsageLimit`), dokud okno zůstane otevřené.
 Workery na pozadí, týdenní limit s obnovou za víc než 24 hodin a opakované limity Claude Code sám nerozběhne; ty do pár minut
-po obnově probudí Abyssa (`connect.py probudit`, nastavení `probuzeni.txt` v menu → Session → Probuzení po obnově limitu, záznam
+po obnově probudí Abyssa (`connect.py probudit`, nastavení `probuzeni.txt` v Nastavení a nástroje → Session → Probuzení po obnově limitu, záznam
 `probuzeni.log`). Budí po několika, jen na účtu, kterému limit opravdu volný je, a nikdy nepřesouvá práci na jiný účet. Session, kterou jsi mezitím převzal,
 předal nebo navázal jinde, po obnově sama nepokračuje, aby dvě session nedělaly totéž. Napíšeš-li do ní sám, jede dál.
 
@@ -159,7 +159,7 @@ Nechceš-li na obnovu čekat: když účet narazí na limit a máš přihlášen
 navážou v nové session z předávky, kterou Abyssa sestaví z konce přepisu i s tvou poslední odpovědí – kopie celé dlouhé
 konverzace by se na novém účtu načítala bez cache a stála desítky tisíc tokenů. Workery na pozadí pokračují na druhém účtu
 pod stejným id. Starou session pak zavře Zavírání nepotřebných. Nastavení `prevzeti.txt` (vypnuto / navrhnout / provadet,
-hranice kontextu, workery), záznam `prevzeti.log`, ručně v menu → Session → Probuzení po obnově limitu → Převzít čekající na jiném účtu teď.
+hranice kontextu, workery), záznam `prevzeti.log`, ručně v Nastavení a nástroje → Session → Probuzení po obnově limitu → Převzít čekající na jiném účtu teď.
 
 **Přerušený krok:** spadne-li session uprostřed příkazu, nástupce z Navázat a koordinátor po restartu (u workerů) dostane seznam
 kroků bez zapsaného výsledku s pokynem nejdřív ověřit stav a nepouštět je znovu naslepo. U `claude --resume` to dělá Claude Code sám.
@@ -200,7 +200,7 @@ a napíše, že výsledek není jasný a kde ho ověřit. U workera se nejdřív
 - `mcp__gothelper__session_read` – kde session je: poslední zadání a odpovědi, kontext řetězu, cesta k přepisu;
 - `mcp__gothelper__session_send` – zpráva do jiné session. Příjemce vidí, od koho je a že ji nenapsal uživatel.
 
-Nastavení `%LOCALAPPDATA%/Gothelper/ucty-sessions.txt` (menu → Session → Sessions napříč účty): `mezi_ucty = organizace` (výchozí)
+Nastavení `%LOCALAPPDATA%/Gothelper/ucty-sessions.txt` (Nastavení a nástroje → Session → Sessions napříč účty): `mezi_ucty = organizace` (výchozí)
 propojí jen účty stejné organizace, `vse` i firemní se soukromým, `vypnuto` nechá jen vlastní účet. Je to pravidlo pro
 tyhle nástroje, ne zámek: přepisy všech účtů leží ve společné složce `~/.claude/projects`. Záznam zpráv bez textu je
 v `sessions-zpravy.log`.

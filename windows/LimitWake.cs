@@ -45,7 +45,7 @@ partial class Abyssa {
             else if(failed.Length>0) SayLong(T("Limit se obnovil, ale nepodařilo se probudit: {0}",string.Join(", ",failed)));
             else if(waiting.Length>0 && string.Join(",",waiting)!=wakeOffered) {
                 wakeOffered=string.Join(",",waiting);
-                SayLong(T("Limit se obnovil a čekají: {0}. Probudíš je v menu → Session → Probuzení po obnově limitu.",string.Join(", ",waiting)));
+                SayLong(T("Limit se obnovil a čekají: {0}. Probudíš je v Nastavení a nástroje → Session → Probuzení po obnově limitu.",string.Join(", ",waiting)));
             }
             else if(asked) Say(T("Na obnovený limit teď žádná session nečeká."));
         });

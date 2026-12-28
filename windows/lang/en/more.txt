@@ -50,7 +50,7 @@ Konektor ve WSL neodpověděl: {0}	The connector in WSL did not respond: {0}
 Hledám session na limitu a účet s rezervou – když najdu, ukážu kartu.	Looking for sessions at their limit and an account with room – I'll show a card if I find one.
 Limit se obnovil, pracují dál: {0}	The limit has reset, working again: {0}
 Limit se obnovil, ale nepodařilo se probudit: {0}	The limit has reset, but these could not be woken: {0}
-Limit se obnovil a čekají: {0}. Probudíš je v menu → Session → Probuzení po obnově limitu.	The limit has reset and these are waiting: {0}. Wake them in the menu → Session → Wake after a limit reset.
+Limit se obnovil a čekají: {0}. Probudíš je v Nastavení a nástroje → Session → Probuzení po obnově limitu.	The limit has reset and these are waiting: {0}. Wake them in Settings and tools → Session → Wake after a limit reset.
 Na obnovený limit teď žádná session nečeká.	No session is waiting for a limit reset right now.
 Limit účtu: „{0}“ nepřebírám – projekt má účet {1}, který teď nejde použít. Počká na obnovu.	Account limit: not taking over “{0}” – its project belongs to account {1}, which can't be used now. It will wait for the reset.
 Limit účtu: přebírám „{0}“ na druhém účtu ({1}).	Account limit: taking over “{0}” on the other account ({1}).
@@ -82,7 +82,7 @@ Uprostřed pod terminálem	Centre, below the terminal
 Vpravo nad trasou	Right, above the route
 Vlevo nad svitky	Left, above the scrolls
 Komunikace je ve velínu: {0}.	Messages are in the control room: {0}.
-Uloženo – projeví se po zapnutí velínu (Okna → Velín).	Saved – takes effect when you turn the control room on (Windows → Control room).
+Uloženo – projeví se po zapnutí velínu (Nastavení a nástroje → Okna → Velín).	Saved – takes effect when you turn the control room on (Settings and tools → Windows → Control room).
 Shrnutí poslední odpovědi session na stole. Vypnout krátké karty: velin.txt „karty = plne“, dráhy „spojnice = ne“.	Summary of the last answer of the session on the desk. To turn off short cards: velin.txt “karty = plne”, connecting lines “spojnice = ne”.
 z konce odpovědi	from the end of the answer
 SHRNUTÍ PŘEDCHOZÍ ODPOVĚDI (teď pracuje)	SUMMARY OF THE PREVIOUS ANSWER (working now)
@@ -237,7 +237,7 @@ záložka se na PC nedostala dopředu – zamčeno nebo jiné okno vpředu	the t
 PC teď nemůže do WSL/tmuxu	the PC cannot reach WSL/tmux right now
 Odesláno z mobilu.	Sent from the phone.
 Mail odeslán z mobilu.	E-mail sent from the phone.
-# -- Okna → Terminály session (TerminalMode.cs)
+# -- Nastavení a nástroje → Okna → Terminály session (TerminalMode.cs)
 Terminály session	Session terminals
 rovnou v pultu	right in the desk
 okna kolem, pult si je tahá na stůl	windows around, the desk pulls them in
@@ -247,7 +247,7 @@ Nové session se otevřou ve vestavěném terminálu na stole velínu	New sessio
 Nové session dostanou vlastní okno; na stůl přijde klikem na svitek	New sessions get their own window; click a scroll to bring one to the desk
 Každá session z pultu se otevře i ve vlastním okně, v pultu zůstane	Every session in the desk also opens in its own window and stays in the desk
 Odklopená okna se zavřou, session běží dál v pultu	The opened windows close, the sessions keep running in the desk
-Navázat na svitku: na stůl (mění se v Okna → Terminály session)	Continue from scroll: to the desk (change it in Windows → Session terminals)
+Navázat na svitku: na stůl (mění se v Nastavení a nástroje → Okna → Terminály session)	Continue from scroll: to the desk (change it in Settings and tools → Windows → Session terminals)
 Nastavení se nepodařilo uložit (velin.txt).	Could not save the setting (velin.txt).
 Nové session se otevřou ve vlastních oknech. Na stůl si je přitáhneš klikem na svitek.	New sessions will open in their own windows. Click a scroll to bring one to the desk.
 Nové session se otevřou rovnou v pultu.	New sessions will open right in the desk.
@@ -285,3 +285,12 @@ WSL neodpovídá, zkouším to dál	WSL is not responding, still trying
 V „{0}“ ještě běží práce na pozadí, proto jsem ji nechala. Další Ukončit ji ukončí i s ní.	“{0}” still has work running in the background, so I left it open. End it again to stop that work too.
 Session se do minuty neukončila. Podívej se do jejího terminálu.	The session did not end within a minute. Look in its terminal.
 Session mezitím začala pracovat, nechávám ji.	The session started working in the meantime, leaving it open.
+# -- Nastavení a nástroje (SettingsHub.cs), pult po startu (Pult.cs)
+Nastavení a nástroje…	Settings and tools…
+Abyssa · Nastavení a nástroje	Abyssa · Settings and tools
+Hledat v nastavení a nástrojích	Search settings and tools
+Hledat, třeba „velín“ nebo „barva“	Search, for example “control room” or “colour”
+Nic takového tu není. Zkus jiné slovo.	Nothing like that here. Try another word.
+Ostatní	Other
+Otevřít pult po startu	Open the desk at startup
+Po spuštění se pult ukáže sám. Vypnuto: otevřeš ho klikem na klobouk nebo zkratkou	The desk appears by itself after startup. Off: open it by clicking the hat or with the shortcut

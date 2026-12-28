@@ -242,7 +242,7 @@ partial class Abyssa {
             if(!MarkSleep(key,true)) return null;   // bez značky by otázka z pultu zmizela: nezavírat
             slept.Add(key);return true;
         });
-        SayLong((who=="samo"?Rod("Zavřela","Zavřel")+" jsem ":"Zavírám ")+picked.Length+"× nepotřebnou session. Konverzace zůstanou v claude --resume, záznam v menu → Session → Zavírání nepotřebných session.");
+        SayLong((who=="samo"?Rod("Zavřela","Zavřel")+" jsem ":"Zavírám ")+picked.Length+"× nepotřebnou session. Konverzace zůstanou v claude --resume, záznam v Nastavení a nástroje → Session → Zavírání nepotřebných session.");
     }
 
     // V ručně spuštěném terminálu po /exit zůstane shell. „exit“ se napíše, jen když je jisté, že vpředu je pořád ta záložka:

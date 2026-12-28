@@ -153,7 +153,24 @@ partial class Abyssa {
     SolidColorBrush PultCard { get { return Tone("pult-karta"); } }
     SolidColorBrush PultRim { get { return Tone("pult-okraj"); } }
     SolidColorBrush PultDim { get { return Tone("pult-tlumene"); } }
-    void ShowPult() {
+    // Pult se po startu Abyssy otevře sám (uživatel 28. 12. 2026). Vypíná se v Nastavení a nástroje → Nastavení; soubor
+    // pult-po-startu.txt s „ne“ = vypnuto. Klávesnici si při tom nevezme: Abyssa se spouští i sama po přihlášení a po aktualizaci
+    // a rozepsaná věta by skončila v pultu.
+    static readonly string pultStartPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pult-po-startu.txt");
+    static bool PultAtStart { get { return ReadSetting(pultStartPath)!="ne"; } }
+    void AddStartPultMenu(Forms.ContextMenuStrip menu) {
+        var item=new Forms.ToolStripMenuItem("Otevřít pult po startu") { Checked=PultAtStart,CheckOnClick=true,
+            ToolTipText="Po spuštění se pult ukáže sám. Vypnuto: otevřeš ho klikem na klobouk nebo zkratkou" };
+        item.Click+=delegate { WriteSetting(pultStartPath,item.Checked?"ano":"ne"); };
+        menu.Items.Add(item);
+    }
+    // Loaded má přednost před ApplicationIdle, takže dotaz na jméno nového člověka (Profile.cs) přijde až po pultu a je nad ním.
+    void OpenPultAtStart() {
+        if(!PultAtStart) return;
+        Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(delegate { if(!PultOpen) ShowPult(true); }));
+    }
+    // quiet = ukázat, ale nebrat klávesnici oknu, ve kterém se zrovna píše.
+    void ShowPult(bool quiet=false) {
         if(pult==null) {
             pultList=new StackPanel { Margin=new Thickness(10,6,10,6) };
             pultEmpty=new TextBlock { Text=T("Nikdo na tebe nečeká. Až se Claude zeptá, bude chtít povolení nebo doběhne, objeví se tady."),
@@ -218,7 +235,8 @@ partial class Abyssa {
             DressPult(dock);   // vzhled, šířka a místo z minula (PultLook.cs)
         }
         pultStatus.Text="";
-        pult.Show();pult.Activate();
+        pult.ShowActivated=!quiet;
+        pult.Show();if(!quiet) pult.Activate();
         // Nad připnutá okna (ta jsou také „vždy navrchu“ a klik do nich by je vytáhl nad pult); KeepPinsOnTop ho tam pak drží.
         // Ve velínu (Velin.cs) je pult plocha přes hlavní monitor, ne okno navrchu.
         if(PultKeepsOnTop) SetWindowPos(new WindowInteropHelper(pult).Handle,new IntPtr(-1),0,0,0,0,0x13);

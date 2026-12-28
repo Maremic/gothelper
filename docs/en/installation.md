@@ -20,8 +20,8 @@ A desktop helper for working with **Claude Code** on Windows. It watches what al
 ## Installation
 1. Download the latest `Gothelper-vX.Y.zip` from this repository's **Releases** page (the public build with free skins; the official build with Abyssa will be sold separately and is still in preparation) and unpack it, for example into `C:\Programs\Abyssa`.
 2. Verify the source and the checksum as described in [Start here](../../START-HERE.md). Run `windows\Abyssa.exe`. The build is not code-signed. If a warning appears on a managed computer, ask your administrator.
-3. You are asked **what you want to be called**. Claude sees this name in messages sent from the desk. Change it in the menu → *Settings → What should I call you…*
-4. In the menu (right-click the icon in the notification area) → *Settings → First setup and connections…*, turn on the **Local connector for Claude Code**.
+3. You are asked **what you want to be called**. Claude sees this name in messages sent from the desk. Change it in the menu → *Settings and tools → Settings → What should I call you…*
+4. In the menu (right-click the icon in the notification area) → *Settings and tools → Settings → First setup and connections…*, turn on the **Local connector for Claude Code**.
 5. In a terminal inside **your project**, run the command below. Adjust the path to where you unpacked the ZIP:
    ```bash
    # WSL
@@ -36,7 +36,7 @@ A desktop helper for working with **Claude Code** on Windows. It watches what al
 Details about the connector, quests and two accounts are in [the connector guide](connector.md).
 
 ### Language
-The first start follows Windows (Czech, otherwise English). Change it in the menu → *Settings → Jazyk / Language*. A translation is a plain text file, `windows/lang/<code>.txt` (each line is "Czech text<TAB>translation"; described in `windows/Lang.cs`). For a new language, copy `en.txt`, change the first line (`# Deutsch`) and the translations. Anything missing stays in Czech.
+The first start follows Windows (Czech, otherwise English). Change it in the menu → *Settings and tools → Settings → Jazyk / Language*. A translation is a plain text file, `windows/lang/<code>.txt` (each line is "Czech text<TAB>translation"; described in `windows/Lang.cs`). For a new language, copy `en.txt`, change the first line (`# Deutsch`) and the translations. Anything missing stays in Czech.
 
 ### Update
 Download the new ZIP, quit Gothelper from its menu, replace the folder and run `connect.py install` again. The connector and `Abyssa.exe` must be the same version. Settings and quests stay in `%LOCALAPPDATA%\Gothelper`.

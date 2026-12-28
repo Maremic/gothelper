@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -13,12 +14,13 @@ partial class Abyssa {
         return new SessionInfo { Key=key,Title=title,Folder=folder,Cwd="/home/user/"+folder,Place="/home/user/"+folder+"|main",
             State=state,Activity="",Prompt="",Distro="Ubuntu",Handoff="",HandoffNote="",TmuxPane="%1",Context=30,Changed=at,BriefTime=at };
     }
-    internal static void PanelScreenshot(string output,bool cs) {
+    internal static void PanelScreenshot(string output,bool cs,string kind) {
         new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
         var app=new Abyssa(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png"));
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
+        if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
         File.WriteAllText(pultAllPath,"1");       // všechny karty pod sebou, ne po jedné
         File.WriteAllText(workersOpenPath,"1");   // rozbalení pomocníci
 
@@ -49,21 +51,45 @@ partial class Abyssa {
         app.ShowPult();
         app.pult.Width=700;app.pult.Height=810;
         app.PultFrame();
-        // Nech WPF okno rozložit a vykreslit, pak ho převeď na obrázek ve dvojnásobném rozlišení.
-        app.pult.Dispatcher.Invoke(new Action(delegate {}),System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        var view=(FrameworkElement)app.pult.Content;
+        Capture(app.pult,output);
+        Environment.Exit(0);
+    }
+    // Nech WPF okno rozložit a vykreslit, pak ho převeď na obrázek ve dvojnásobném rozlišení.
+    static void Capture(Window window,string output) {
+        window.Dispatcher.Invoke(new Action(delegate {}),System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        var view=(FrameworkElement)window.Content;
         var picture=new RenderTargetBitmap((int)(view.ActualWidth*2),(int)(view.ActualHeight*2),192,192,PixelFormats.Pbgra32);
         var back=new DrawingVisual();
-        using(var d=back.RenderOpen()) d.DrawRectangle(app.pult.Background,null,new Rect(0,0,view.ActualWidth,view.ActualHeight));
+        using(var d=back.RenderOpen()) d.DrawRectangle(window.Background,null,new Rect(0,0,view.ActualWidth,view.ActualHeight));
         picture.Render(back);picture.Render(view);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(picture));
         using(var file=File.Create(output)) png.Save(file);
-        Environment.Exit(0);
+    }
+    // Okno Nastavení a nástroje nad skutečnou nabídkou (tests/nastaveni_okno_check.py): výjimka = chyba.
+    void HubCheck() {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        var top=mainMenu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
+        need(top.Count<=10,"hlavní nabídka má "+top.Count+" položek");
+        need(!toolGroups.Any(g => g.Name=="Ostatní"),"položky mimo plán");
+        OpenHub();
+        foreach(var g in toolGroups) { hubGroup=g.Name;DrawHub();need(hubPage.Children.Count>1,"prázdná skupina "+g.Name); }
+        Func<int> found=() => hubPage.Children.OfType<System.Windows.Controls.Button>().Count();
+        hubSearch.Text="PULT PO STARTU";
+        bool cs=Language=="cs";
+        if(cs) {
+            need(found()==1,"hledání položky: "+found());
+            hubPage.Children.OfType<System.Windows.Controls.Button>().First().RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            need(!PultAtStart,"klik nevypnul volbu");
+            hubSearch.Text="tenky";need(found()>=2,"hledání v podnabídce bez diakritiky: "+found());
+        }
+        hubSearch.Text="qqqq";need(found()==0,"hledání nesmyslu");
+        hubWindow.Close();
+        hubGroup=null;
     }
 }
 static class PanelScreenshotEntry {
     [STAThread] static int Main(string[] a) {
-        try { Abyssa.PanelScreenshot(a[0],a[1]=="cs"); } catch(Exception e) { Console.Error.WriteLine(e);return 1; }
+        try { Abyssa.PanelScreenshot(a[0],a[1]=="cs",a.Length>2?a[2]:"panel"); } catch(Exception e) { Console.Error.WriteLine(e);return 1; }
         return 0;
     }
 }

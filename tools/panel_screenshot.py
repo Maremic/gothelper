@@ -16,7 +16,7 @@ import sys
 root = pathlib.Path(__file__).resolve().parents[1]
 CSC = pathlib.Path("/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
 DATA = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
-SHOW = "pult.Show();pult.Activate();"
+SHOW = "pult.ShowActivated=!quiet;"
 OUT = {"en": root / "docs/img/panel.png", "cs": root / "docs/img/panel.cs.png"}
 
 
@@ -34,7 +34,11 @@ def build(work):
         assert path.name == "Media.cs" or "LocalApplicationData" not in code, "%s čte skutečnou složku s daty" % path.name
         if path.name == "Pult.cs":
             assert code.count(SHOW) == 1
-            code = code.replace(SHOW, "pult.ShowActivated=false;pult.ShowInTaskbar=false;pult.Left=-20000;pult.Show();")
+            code = code.replace(SHOW, "quiet=true;pult.ShowActivated=false;pult.ShowInTaskbar=false;pult.Left=-20000;")
+        if path.name == "SettingsHub.cs":
+            assert code.count("hubWindow.Show();") == 1
+            code = code.replace("hubWindow.Show();", "hubWindow.WindowStartupLocation=WindowStartupLocation.Manual;hubWindow.Left=-20000;hubWindow.ShowActivated=false;hubWindow.ShowInTaskbar=false;hubWindow.Show();")
+            code = code.replace("hubWindow.Activate();", "")
         path.write_text(code, encoding="utf-8")
     shutil.copyfile(root / "tools/PanelScreenshot.cs", work / "windows/PanelScreenshot.cs")
     line = next(l for l in (root / "windows/Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
@@ -48,23 +52,36 @@ def build(work):
     return exe
 
 
-def main():
+def workdir():
+    """Složka na straně Windows: program ze složky WSL by .NET nespustil s plnými právy."""
     temp = subprocess.run(["/mnt/c/Windows/System32/cmd.exe", "/c", "echo %TEMP%"], cwd="/mnt/c", capture_output=True, text=True).stdout.strip()
     base = pathlib.Path(subprocess.run(["wslpath", temp], capture_output=True, text=True, check=True).stdout.strip())
-    work = base / "gothelper-panel-screenshot"
+    return base / "gothelper-panel-screenshot"
+
+
+def shoot(exe, lang, kind, output):
+    """Spustí sestavený program s prázdnými daty a obrázek zkopíruje do output. kind = panel | nastaveni."""
+    work = exe.parents[1]
+    data = work / "windows/data/Gothelper"
+    shutil.rmtree(data, ignore_errors=True)
+    data.mkdir(parents=True)
+    (data / "jazyk.txt").write_text(lang, encoding="utf-8")
+    (data / "jmeno.txt").write_text("Alex", encoding="utf-8")   # bez jména by se ptala oknem na obrazovce
+    subprocess.run([str(exe), "panel.png", lang, kind], cwd=work / "windows", check=True, timeout=60)
+    shutil.copyfile(work / "windows/panel.png", output)
+
+
+def main():
+    work = workdir()
     shutil.rmtree(work, ignore_errors=True)
     try:
         exe = build(work)
         for lang in sys.argv[1:] or OUT:
-            data = work / "windows/data/Gothelper"
-            shutil.rmtree(data, ignore_errors=True)
-            data.mkdir(parents=True)
-            (data / "jazyk.txt").write_text(lang, encoding="utf-8")
-            subprocess.run([str(exe), "panel.png", lang], cwd=work / "windows", check=True, timeout=60)
-            shutil.copyfile(work / "windows/panel.png", OUT[lang])
+            shoot(exe, lang, "panel", OUT[lang])
             print(OUT[lang].relative_to(root))
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

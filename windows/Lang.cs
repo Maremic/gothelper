@@ -84,7 +84,8 @@ partial class Abyssa {
 
     // Přeloží položky menu včetně podnabídek. Podnabídky, které se plní až při otevření (skiny, účty, rozložení…),
     // se přeloží znovu při každém otevření – obsluha se přidává jako poslední, takže běží až po jejich naplnění.
-    void TranslateMenu(Forms.ToolStripItemCollection items) {
+    void TranslateMenu(Forms.ToolStripItemCollection items) { TranslateItems(items.Cast<Forms.ToolStripItem>().ToList()); }
+    void TranslateItems(IEnumerable<Forms.ToolStripItem> items) {
         if(Language=="cs") return;
         foreach(Forms.ToolStripItem item in items) {
             if(item.Text!=null) item.Text=T(item.Text);

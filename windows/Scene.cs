@@ -189,7 +189,7 @@ partial class Abyssa {
             try { Directory.CreateDirectory(Path.GetDirectoryName(memory)); File.WriteAllText(memory,"1"); }
             catch(IOException) {} catch(UnauthorizedAccessException) {}
         };
-        var menu=new Forms.ContextMenuStrip();mainMenu=menu;
+        var menu=new MainMenu();mainMenu=menu;
         FirstDefaults();   // nový člověk: velín a schovaná Abyssa (Velin.cs)
         LoadTuck();UpdateHatTip();
         var tuck=new Forms.ToolStripMenuItem("Schovat "+Jmeno(4)+" do rohu") { Checked=tuckMode,CheckOnClick=true,ToolTipText="Zůstane jen klobouk se svitky; klik na klobouk = zavolat" };
@@ -272,6 +272,8 @@ partial class Abyssa {
             previewStart=double.NegativeInfinity;
             StartVisit(witch.IsVisible && host!=IntPtr.Zero?host:new WindowInteropHelper(dashboard).Handle,false);
         });
+        menu.Items.Add("Nastavení a nástroje…",null,delegate { OpenHub(); });
+        AddStartPultMenu(menu);
         menu.Items.Add("Ukončit Gothelper", null, delegate { Application.Current.Shutdown(); });
         TechMenu(menu);
         AddProfileMenu(menu);
@@ -287,6 +289,7 @@ partial class Abyssa {
         // when there is nothing to take over (first start of the day).
         // Výběr se sám otevře jen v režimu soustředění (Focus.cs) – bez něj pracovní okna nic nehlídají.
         LoadFocus();
+        OpenPultAtStart();
         if(LoadWork()==0 && focusMode) Pick();
         frames.Interval=TimeSpan.FromMilliseconds(33); frames.Tick+=delegate { Tick(); }; frames.Start();
     }

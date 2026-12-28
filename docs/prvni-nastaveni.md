@@ -8,7 +8,7 @@ hodně a každý se zapojuje jinak. Proto to s tebou projde Claude sám.
 
 ## Nejdřív připoj Claude Code
 
-Pravým tlačítkem na ikonu u hodin otevři **Nastavení → První nastavení a připojení…**. Průvodce funguje i bez nainstalovaných příkazů pro Clauda. Zapni místní konektor a nech Abyssu běžet. Instalaci spusť tam, kde máš příkaz `claude`, ve složce projektu. Otevři v ní novou relaci a pošli přesně zprávu z průvodce. Příjem hooku poznáš podle názvu složky. Připojení MCP ověř samostatně přes `/mcp`, hooky přes `/hooks`.
+Pravým tlačítkem na ikonu u hodin otevři **Nastavení a nástroje → Nastavení → První nastavení a připojení…**. Průvodce funguje i bez nainstalovaných příkazů pro Clauda. Zapni místní konektor a nech Abyssu běžet. Instalaci spusť tam, kde máš příkaz `claude`, ve složce projektu. Otevři v ní novou relaci a pošli přesně zprávu z průvodce. Příjem hooku poznáš podle názvu složky. Připojení MCP ověř samostatně přes `/mcp`, hooky přes `/hooks`.
 
 ### Najít Clauda v počítači
 
@@ -50,7 +50,7 @@ Všechno osobní je ve tvém počítači, ve složce Abyssy (`%LOCALAPPDATA%\Got
 | `profil\prostredi.md` | tvoje prostředí; sekci „Shrnutí pro Clauda“ dostane každá session na začátku |
 | `profil\konektory.md` | které konektory máš, pod jakým účtem a kdy se naposledy ověřily |
 | `profil\zalohy\` | posledních 10 verzí obou souborů, každá změna jde vrátit |
-| `pravidla-claude.md` | pravidla pro Clauda (Abyssa → Pravidla pro Clauda) |
+| `pravidla-claude.md` | pravidla pro Clauda (Abyssa → Nastavení a nástroje → Claude → Pravidla pro Clauda) |
 
 Soubory jsou obyčejný text, upravit je můžeš i v Notepadu. Ve složce Abyssy (`%LOCALAPPDATA%\Gothelper`):
 - **Vypnutí** výtahu z profilu: vytvoř soubor `profil-claude-off`.

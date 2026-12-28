@@ -93,7 +93,7 @@ Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHE
 ## Instalace
 
 1. Aplikace: stáhni ZIP z [Releases](https://github.com/Maremic/gothelper/releases) a rozbal ho do `C:\Programs`, nebo naklonuj repozitář ve Windows (`git clone https://github.com/Maremic/gothelper.git`) a spusť `windows\Spustit.cmd` (přeloží `windows\Abyssa.exe` a spustí ho). Sestavení není podepsané.
-2. Zadej jméno; pak se otevře průvodce (i v nabídce u hodin: *Nastavení → První nastavení a připojení…*). Zapni v něm místní konektor pro Claude Code.
+2. Zadej jméno; pak se otevře průvodce (i v nabídce u hodin: *Nastavení a nástroje → Nastavení → První nastavení a připojení…*). Zapni v něm místní konektor pro Claude Code.
 
    <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/first-setup.png" alt="Průvodce s instalačním příkazem a zkušební zprávou (anglická verze)" width="420">
 3. V terminálu **svého projektu** vlož příkaz z průvodce. Vypadá takhle:

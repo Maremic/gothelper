@@ -27,7 +27,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
    Sestavení není podepsané. Při varování se obrať na správce.
 3. Abyssa se zeptá, **jak tě má oslovovat**. Tohle jméno uvidí Claude ve zprávách z pultu. Změníš ho v menu → *Nastavení
    → Jak tě oslovuji…*
-4. V menu Abyssy (pravý klik na ikonu v oznamovací oblasti) → *Nastavení → První nastavení a připojení…* zapni **Místní konektor pro Claude Code**.
+4. V menu Abyssy (pravý klik na ikonu v oznamovací oblasti) → *Nastavení a nástroje → Nastavení → První nastavení a připojení…* zapni **Místní konektor pro Claude Code**.
 5. V terminálu **svého projektu** spusť (cestu uprav podle toho, kam jsi ZIP rozbalil):
    ```bash
    # WSL
@@ -44,7 +44,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 Podrobnosti ke konektoru, questům a dvěma účtům najdeš v [connector/README.md](../connector/README.md).
 
 ### Jazyk
-Při prvním spuštění podle Windows (čeština, jinak angličtina), změníš v menu → *Nastavení → Jazyk / Language*.
+Při prvním spuštění podle Windows (čeština, jinak angličtina), změníš v menu → *Nastavení a nástroje → Nastavení → Jazyk / Language*.
 Překlad je obyčejný textový soubor `windows/lang/<kód>.txt` (řádek „český text<TAB>překlad“, popis v `windows/Lang.cs`).
 Nový jazyk = zkopírovat `en.txt`, přepsat první řádek (`# Deutsch`) a překlady. Co chybí, zůstane česky.
 

@@ -4,12 +4,12 @@ using Forms=System.Windows.Forms;
 
 // Přehledná nabídka (uživatel 3. 12. 2026: „nástrojů má hodně, má to být přehledné a rychlé“).
 // Položky vznikají na různých místech kódu (každý soubor si přidá svoje); tady se po sestavení jen přeskládají
-// do skupin (MenuPlan): nahoře to, co se dělá denně, pod čarou skupiny podle toho, čeho se věc týká, a nastavení zvlášť.
+// podle MenuPlan: v nabídce je jen to, co se dělá denně, skupiny pod tím se kreslí v okně Nastavení a nástroje (SettingsHub.cs).
 // Přeskládáno 28. 12. 2026 („je jich moc, zvláštně oddělené, něco víckrát jako barva“): třináct položek leželo mimo skupiny.
 // Nová položka: připsat ji do MenuPlan; že na žádnou nezapomeneme, hlídá tests/nabidka_check.py.
-// Položky se hledají podle začátku textu; co se nenajde (přejmenovaná položka), zůstane v hlavní nabídce, nic se neztratí.
+// Položky se hledají podle začátku textu; co se nenajde (přejmenovaná položka), spadne do skupiny Ostatní, nic se neztratí.
 partial class Abyssa {
-    // Skupina "" = přímo v hlavní nabídce, "-" = čára, {1}/{2}/{4} = jméno postavy v tom pádě (Names.cs).
+    // Skupina "" = přímo v hlavní nabídce, pojmenovaná = v okně Nastavení a nástroje, "-" = čára, {1}/{2}/{4} = jméno postavy v tom pádě (Names.cs).
     static readonly string[][] MenuPlan={
         new[]{"","Pult","Nový Claude","Quest","Přehled dne","Komunikace","Ukaž Claudovi","-"},
         new[]{"Session","Svitky session","Projekty na svitcích","-","Navázat na svitku","Navazování Clauda","Pokyny pro Předat a navázat","-",
@@ -21,9 +21,19 @@ partial class Abyssa {
             "S postavou měnit i tapetu","Pozadí pultu","Chapadla kolem monitoru","-","Easter eggy","Přehrát zjevení","Složka na nové obrázky"},
         new[]{"Zábava","YouTube nad prací","Náhodné video","Titulky vedle {2}","-","Kabinet kuriozit"},
         new[]{"Nástroje","Uklidit plochu","Vrátit poslední úklid","Úklid plochy sám","-","Questy v Notepadu","Tým v síti","-","Vestavěný terminál (zkouška)"},
-        new[]{"Nastavení","První nastavení","Jak tě oslovuji","Jazyk / Language","-","Svitek s questy","Claude vidí otevřené questy"},
-        new[]{"","-","Ukončit"}
+        new[]{"Nastavení","První nastavení","Jak tě oslovuji","Jazyk / Language","Otevřít pult po startu","-","Svitek s questy","Claude vidí otevřené questy"},
+        new[]{"","Nastavení a nástroje","-","Ukončit"}
     };
+    // Nabídka, kterou jde připravit bez otevření: okno Nastavení a nástroje potřebuje totéž doplnění (zaškrtnutí, seznamy účtů,
+    // rozložení…), které položky dělají těsně před ukázáním nabídky.
+    sealed class MainMenu : Forms.ContextMenuStrip {
+        static readonly System.Reflection.MethodInfo show=typeof(Forms.ToolStripDropDownItem).GetMethod("OnDropDownShow",
+            System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic);
+        internal void Prepare() { OnOpening(new System.ComponentModel.CancelEventArgs()); }
+        internal static void PrepareSub(Forms.ToolStripMenuItem item) { show.Invoke(item,new object[]{System.EventArgs.Empty}); }
+    }
+    sealed class ToolGroup { public string Name;public List<Forms.ToolStripItem> Items; }
+    readonly List<ToolGroup> toolGroups=new List<ToolGroup>();
     void ArrangeMenu(Forms.ContextMenuStrip menu) {
         var all=menu.Items.Cast<Forms.ToolStripItem>().ToList();
         // Společná podnabídka z DesktopTidy.cs se rozpustí: první nastavení patří k nastavení, úklid k nástrojům.
@@ -45,17 +55,15 @@ partial class Abyssa {
                 if(item!=null) { all.Remove(item);into.Add(item); }
             }
             if(plan[0].Length==0) {
-                // Poslední řádek plánu (Ukončit): před něj přijde všechno, co plán nezná (nová nebo přejmenovaná položka), ať se nic neztratí.
-                if(top.Count>0) { top.AddRange(all);all.Clear(); }
                 top.AddRange(into);continue;
             }
             while(into.Count>0 && into[into.Count-1] is Forms.ToolStripSeparator) into.RemoveAt(into.Count-1);
             if(into.Count==0) continue;
-            var group=new Forms.ToolStripMenuItem(plan[0]);
-            foreach(var item in into) group.DropDownItems.Add(item);
-            top.Add(group);
+            toolGroups.Add(new ToolGroup { Name=plan[0],Items=into });
         }
-        foreach(var item in top.OfType<Forms.ToolStripMenuItem>().SelectMany(g => g.DropDownItems.Cast<Forms.ToolStripItem>()))
+        // Co plán nezná (nová nebo přejmenovaná položka), ať se neztratí.
+        if(all.Count>0) toolGroups.Add(new ToolGroup { Name="Ostatní",Items=all });
+        foreach(var item in toolGroups.SelectMany(g => g.Items))
             if(item.Text!=null && item.Text.StartsWith("Vzhled · ")) item.Text="Průhlednost, mlha a zjevení…";
         menu.Items.Clear();
         foreach(var i in top) menu.Items.Add(i);

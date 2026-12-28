@@ -36,7 +36,7 @@ static class StulShodaCheckEntry {
             if(!stays(false,true,true,0,1,0)) return 6;                                   // řádek se teprve zapisuje
             return 0;
         }
-        // „rezim“ soubor pult|okna: zápis volby Okna → Terminály session do kopie velin.txt.
+        // „rezim“ soubor pult|okna: zápis volby Nastavení a nástroje → Okna → Terminály session do kopie velin.txt.
         if(a[0]=="rezim") { Abyssa.WriteTerminalMode(a[1],a[2]=="pult");return 0; }
         // „spojeni“ distribuce server panelA panelB: skutečný terminál stolu mimo obrazovku (třída níž).
         if(a[0]=="spojeni") return Abyssa.DeskSwitchTrial(a[1],a[2],a[3],a[4]);

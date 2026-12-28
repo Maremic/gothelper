@@ -8,7 +8,7 @@ using System.Windows;
 using Forms=System.Windows.Forms;
 
 // Jak se pracuje s okny session (uživatel 22. 12. 2026: někdo chce všechno rovnou v pultu, někdo okna volně kolem
-// a z pultu si je jen přitahovat na stůl). Nabídka Abyssy → Okna → Terminály session:
+// a z pultu si je jen přitahovat na stůl). Nabídka Abyssy → Nastavení a nástroje → Okna → Terminály session:
 //  • rovnou v pultu = nová session běží ve vestavěném terminálu na stole velínu (Terminals.cs OpenClaudeInTmux),
 //  • okna kolem = nová session dostane vlastní okno Windows Terminalu; na stůl jde klikem na svitek a pak se vrátí na své místo.
 // Volba jen přepíše řádky ve velin.txt (poznámky a ostatní řádky zůstanou), takže jde dál měnit i ručně v Notepadu.

@@ -13,7 +13,7 @@ using Forms=System.Windows.Forms;
 // hlavní – Uživatel: „monitory podle systému“) a přestane být „vždy navrchu“ (je to plocha, ne vyskakovací okno).
 // Ostatní monitory jsou volná plocha: nová okna terminálů se rozprostírají jen tam (WindowSpread.cs) a „Ukázat“ přesune
 // terminál ležící pod pultem na pevné místo na druhém monitoru. S jedním monitorem jde terminál přes pravou polovinu pultu.
-// Zapnutí: nabídka Abyssy → Okna → Velín, nebo ▣ v liště pultu. Vypnutí vrátí pult na jeho místo a velikost z minula.
+// Zapnutí: nabídka Abyssy → Nastavení a nástroje → Okna → Velín, nebo ▣ v liště pultu. Vypnutí vrátí pult na jeho místo a velikost z minula.
 // Na dost širokém monitoru má pult tři sloupce: svitky a questy vlevo, pult uprostřed, trasa a pomocníci vpravo (dole v souboru).
 // Nastavení bez programátora: %LOCALAPPDATA%\Gothelper\velin.txt (existuje = zapnuto), řádek „terminal = vlevo | vpravo | cely“
 // = kam na druhém monitoru „Ukázat“ dá terminál (výchozí vlevo). Řádek „komunikace = pult | vpravo | vlevo“ = kde ve velínu
@@ -22,7 +22,7 @@ using Forms=System.Windows.Forms;
 // Řádky „stitek“, „stitek-vyska“, „stitek-pruhlednost“ = plaketa nad oknem na stole a průhlednost štítku pod myší (VelinPlaque.cs).
 partial class Abyssa {
     static readonly string velinPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","velin.txt");
-    const string VelinDefault="# Velín: pult přes hlavní monitor (Abyssa → Okna → Velín). Vypnutý velín = vedle leží velin-vypnuto, tohle nastavení zůstává.\r\n"+
+    const string VelinDefault="# Velín: pult přes hlavní monitor (Abyssa → Nastavení a nástroje → Okna → Velín). Vypnutý velín = vedle leží velin-vypnuto, tohle nastavení zůstává.\r\n"+
         "# Kam „Ukázat“ dá terminál na druhém monitoru: vlevo | vpravo | cely\r\nterminal = vlevo\r\n"+
         "# Sloupce: vlevo svitky session a questy, uprostřed pult, vpravo trasa a pomocníci (ano | ne)\r\nsloupce = ano\r\n"+
         "# Šířka levého a pravého sloupce v bodech (užší monitor než svitky + panely + 460 = sloupce se nevytvoří)\r\nsvitky = 340\r\npanely = 380\r\n"+
@@ -191,7 +191,7 @@ partial class Abyssa {
             item.Click+=delegate {
                 SetSettingIn(velinPath,"komunikace",value);
                 if(VelinOn) ApplyVelin();
-                Say(VelinOn?T("Komunikace je ve velínu: {0}.",choice[1].ToLowerInvariant()):T("Uloženo – projeví se po zapnutí velínu (Okna → Velín)."));
+                Say(VelinOn?T("Komunikace je ve velínu: {0}.",choice[1].ToLowerInvariant()):T("Uloženo – projeví se po zapnutí velínu (Nastavení a nástroje → Okna → Velín)."));
             };
             menu.Items.Add(item);
         }
