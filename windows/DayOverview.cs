@@ -18,7 +18,8 @@ using Forms=System.Windows.Forms;
 // Nahoře ranní přehled (26. 12. 2026): hotový text z connect.py rano (<datum>-rano.txt) – co čeká, co stojí, termíny, nesloučené
 // větve. Dělá ho časovač ve WSL, i když Abyssa neběží; výchozí je vypnuto (prehled-ranni.txt). Nerozhodnuté týdenní novinky
 // (novinky.tsv) mají u dneška tlačítka: Zkusit = quest, Ne = důvod, který si příští výběr novinek přečte. Pod nimi pár questů
-// bez termínu (questy-dnes.tsv) s Hotovo / Za týden / Zahodit, aby nezapadly, když člověk questy sám neotevírá.
+// bez termínu (questy-dnes.tsv) s Hotovo / Za týden / Zahodit, aby nezapadly, když člověk questy sám neotevírá. Stejná tlačítka
+// mají questy s prošlým termínem (terminy-dnes.tsv), jinak by se v přehledu opakovaly každé ráno.
 partial class Abyssa {
     static readonly string dayDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","prehled");
     Window dayWindow;
@@ -104,7 +105,7 @@ partial class Abyssa {
         return (text??"").Replace("\r","").Split('\n').Select(l => l.Split('\t')).Where(f => f.Length==5 && SafeArg(f[0],"^[0-9a-f]{4,20}$")).ToList();
     }
 
-    // Řádek questy-dnes.tsv: číslo, den vzniku, krátký text, celý text (rano.py publish).
+    // Řádek questy-dnes.tsv: číslo, den vzniku, krátký text, celý text (rano.py publish). V terminy-dnes.tsv je druhý den termínu.
     static List<string[]> ParseDayQuests(string text) {
         return (text??"").Replace("\r","").Split('\n').Select(l => l.Split('\t')).Where(f => f.Length==4 && SafeArg(f[0],"^[0-9]{1,6}$")).ToList();
     }
@@ -115,10 +116,10 @@ partial class Abyssa {
         return "";
     }
 
-    UIElement DayQuestCard(string[] rec) {
+    UIElement DayQuestCard(string[] rec,bool late=false) {
         var card=new StackPanel();
-        DateTime born;
-        string head="quest:"+rec[0]+(DateTime.TryParse(rec[1],out born)?" · "+T("z {0}",born.ToString("d. M.")):"");
+        DateTime day;
+        string head="quest:"+rec[0]+(DateTime.TryParse(rec[1],out day)?" · "+(late?T("termín {0}",day.ToString("d. M.")):T("z {0}",day.ToString("d. M."))):"");
         card.Children.Add(new TextBlock { Text=head,FontSize=11.5,Foreground=Brushes.DimGray });
         card.Children.Add(new TextBlock { Text=rec[2],ToolTip=new TextBlock { Text=rec[3],TextWrapping=TextWrapping.Wrap,MaxWidth=600 },FontSize=13,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,4) });
         var row=new WrapPanel();card.Children.Add(row);
@@ -250,9 +251,11 @@ partial class Abyssa {
         if(day==DateTime.Today) {
             var cards=new StackPanel();
             foreach(var rec in ParseNews(DayFile("novinky.tsv")).Take(4)) cards.Children.Add(NewsCard(rec));
-            var todo=ParseDayQuests(DayFile("questy-dnes.tsv"));
-            if(todo.Count>0) cards.Children.Add(new TextBlock { Text=T("Questy k vyřízení"),FontWeight=FontWeights.SemiBold,FontSize=13,Margin=new Thickness(0,2,0,4) });
-            foreach(var rec in todo) cards.Children.Add(DayQuestCard(rec));
+            foreach(bool late in new[] { true,false }) {
+                var todo=ParseDayQuests(DayFile(late?"terminy-dnes.tsv":"questy-dnes.tsv"));
+                if(todo.Count>0) cards.Children.Add(new TextBlock { Text=late?T("Prošlé termíny"):T("Questy k vyřízení"),FontWeight=FontWeights.SemiBold,FontSize=13,Margin=new Thickness(0,2,0,4) });
+                foreach(var rec in todo) cards.Children.Add(DayQuestCard(rec,late));
+            }
             var scroll=new ScrollViewer { Content=cards,MaxHeight=330,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
             DockPanel.SetDock(scroll,Dock.Top);panel.Children.Add(scroll);
         }

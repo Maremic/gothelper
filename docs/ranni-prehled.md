@@ -6,7 +6,8 @@ a PR a co se od včerejška udělalo. Jednou týdně přidá nejvýš dvě novin
 
 Nový přehled se ozve proužkem nahoře na obrazovce. Ukáže se, až jsi u počítače, nebere klávesnici a zůstane, dokud ho neotevřeš nebo
 nezavřeš. V okně jsou nahoře novinky a nejvýš tři questy bez termínu (`questu`): přijaté novinky, pak nejstarší. **Hotovo** a **Zahodit**
-quest odškrtnou s poznámkou (nic se nemaže), **Za týden** ho jen odloží. Nesloučené větve jsou sbalené dole.
+quest odškrtnou s poznámkou (nic se nemaže), **Za týden** ho jen odloží. Stejná tlačítka mají i questy s prošlým termínem; odložený
+se týden nehlásí, ale má-li v textu ještě pozdější datum, to se připomene. Nesloučené větve jsou sbalené dole.
 
 ## Zapnutí
 1. V `%LOCALAPPDATA%\Gothelper\prehled-ranni.txt` nastav `rezim` (soubor vznikne při prvním `connect.py rano`):

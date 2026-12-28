@@ -47,6 +47,14 @@ quests = [(False, "2026-12-14 10:00", "Zeptat se v týdnu od 14. 12. 2026 na zá
 terms = [(str(when), text.split(" ")[0]) for when, text in rano.quest_terms(quests, today, 7)]
 check(terms == [("2026-12-12", "quest:2"), ("2026-12-22", "quest:7"), ("2027-01-02", "quest:4")], "termíny " + str(terms))
 
+# Prošlé termíny: tlačítka má jen quest s číslem; odložený zmizí na týden, ale jeho pozdější datum se ohlásí dál.
+both = [(False, "2026-12-01 10:00", "Zkusit do 20. 12., nejpozději do 30. 12.", 30)]
+day_of = datetime.date.fromisoformat
+check([q[0] for q in rano.overdue_quests(quests, today, {})] == [2, 7], "prošlé termíny")
+check([q[0] for q in rano.overdue_quests(quests, today, {2: today})] == [7], "odložený prošlý termín")
+check([str(t[0]) for t in rano.quest_terms(both, today, 7)] == ["2026-12-20"] and [str(t[0]) for t in rano.quest_terms(both, today, 7, {30: today})] == ["2026-12-30"], "pozdější datum")
+check([q[0] for q in rano.overdue_quests(both, day_of("2026-12-31"), {30: today})] == [30], "termín prošlý až po odložení")
+
 # Questy k vyřízení: přijatá novinka první, pak nejstarší; bez termínů, připomínek, hotových a odložených; vyřízené ubírají z počtu.
 stamp = time.mktime((2026, 12, 26, 8, 0, 0, 0, 0, -1))
 pool = quests[2:6] + [(False, "2026-12-01 10:00", "Starý", 20), (False, "2026-12-02 10:00", "Mladší", 21), (False, "2026-12-03 10:00", "Třetí", 22),
@@ -246,6 +254,19 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     shown = rano.timer(connect, root, "ukaz", tmp / "s mezerou" / "connect.py")
     check("OnCalendar=*-*-* 07:30:00" in shown and "Persistent=true" in shown and '/s mezerou/connect.py" rano --casovac' in shown, "časovač\n" + shown)
     check(not (tmp / ".config").exists(), "ukázka nesmí zapsat časovač")
+    # Prošlý termín: do okna jde s dnem termínu, Za týden ho schová i z textu a neubere z denního počtu questů bez termínu.
+    late = "- [ ] 2026-01-01 10:00 · quest:3 · Zeptat se do 5. 1. 2026\n"
+    root.parent.joinpath("questy.md").write_text(saved + late)
+    rano.publish(connect, root)
+    check((day / "terminy-dnes.tsv").read_text().split("\t")[:2] == ["3", "2026-01-05"], "termíny pro okno")
+    check("prošlo 5. 1. – quest:3" in rano.morning(connect, root, only_print=True), "prošlý termín v textu")
+    connect.rano_run(root, ["rano-quest", "3", "tyden"])
+    text = rano.morning(connect, root, only_print=True)
+    check((day / "terminy-dnes.tsv").read_text() == "" and "quest:3" not in text and "termíny 0 · questy 2" in text, "odložený termín:\n" + text)
+    check("quest:3" in root.parent.joinpath("questy.md").read_text() and "[x]" not in root.parent.joinpath("questy.md").read_text(), "odložení nesmí odškrtnout")
+    root.parent.joinpath("questy.md").write_text(saved)
+    record.unlink()
+
     for p in patches:
         p.stop()
 

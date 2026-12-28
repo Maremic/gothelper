@@ -146,6 +146,8 @@ Zahodit	Drop
 Odškrtne quest s poznámkou „zahozeno“. Nic se nemaže, v questech ho jde vrátit.	Ticks the quest off as dropped. Nothing is deleted, it can be restored in the quests.
 ✕ zahozeno	✕ dropped
 Questy k vyřízení	Quests to settle
+Prošlé termíny	Overdue
+termín {0}	due {0}
 Nesloučené větve a PR	Unmerged branches and PRs
 První krok: {0}	First step: {0}
 Nezapsalo se: {0}	Not saved: {0}

@@ -23,6 +23,9 @@ partial class Abyssa {
         check(todo.Count==1 && todo[0][3]=="celý text" && ParseDayQuests(null).Count==0,"questy-dnes.tsv");
         var quest=app.DayQuestCard(todo[0]);
         check(buttons(quest).Length==3,"Hotovo, Za týden a Zahodit");
+        var late=app.DayQuestCard(new[] { "86","2026-12-14","krátce","celý text" },true);
+        Func<UIElement,string> head=card => ((StackPanel)((Border)card).Child).Children.OfType<TextBlock>().First().Text;
+        check(buttons(late).Length==3 && head(late)=="quest:86 · termín 14. 12." && head(quest)=="quest:12 · z 8. 12.","prošlý termín: "+head(late));
         // Větve se sbalí, zbytek okna (i části za nimi) zůstane.
         var parts=SplitBranches("── Ráno ──\nčeká\n\n"+DayBranches+"\n\nNESLOUČENÉ · x\n\n── Co session udělaly ──\nkrok");
         check(parts[1]=="NESLOUČENÉ · x" && parts[0]=="── Ráno ──\nčeká\n\n── Co session udělaly ──\nkrok","větve: "+parts[0]+"|"+parts[1]);
@@ -38,7 +41,7 @@ partial class Abyssa {
         strip.RaiseEvent(click());check(opened==1 && closed==1,"klik na proužek");
         if(a.Length>1) {
             bar.Content=null;
-            var all=new StackPanel();all.Children.Add(strip);all.Children.Add(shown);all.Children.Add(quest);
+            var all=new StackPanel();all.Children.Add(strip);all.Children.Add(shown);all.Children.Add(late);all.Children.Add(quest);
             var frame=new Border { Child=all,Background=Brushes.White,Padding=new Thickness(12),Width=700 };
             frame.Measure(new Size(700,1000));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();
             var image=new RenderTargetBitmap(700,(int)frame.ActualHeight,96,96,PixelFormats.Pbgra32);image.Render(frame);
