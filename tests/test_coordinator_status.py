@@ -224,6 +224,33 @@ class WorkerResults(unittest.TestCase):
         self.assertEqual(self.level(**whole), ("partial", ["transcript_failed"]))
         self.assertEqual(self.level(tests="failed", scope="full"), ("failed", []))
 
+    def ran(self, command="pytest"):
+        """Hook po doběhnutém příkazu workera."""
+        with patch.object(c, "worker_of", return_value=("coord", "aa")):
+            c.note_test_run(self.root, self.key, {"tool_name": "Bash", "tool_use_id": "t", "tool_input": {"command": command}})
+
+    def test_tests_ran_on_submitted_commit(self):
+        whole = dict(scope="full", counts=dict(passed=9, failed=0, skipped=0))
+        self.transcript("9 passed in 2s")
+        self.assertEqual(self.level(**whole), ("full", []))        # hook běh neviděl: nevíme, mlčet
+        (self.repo / "sub").mkdir()
+        (self.repo / "sub/a.py").write_text("1")
+        objects = self.git("count-objects")
+        self.ran()
+        self.assertEqual((self.git("count-objects"), self.git("status", "--porcelain")), (objects, "?? sub/"))   # repo beze změny
+        self.git("add", "-A")
+        self.git("commit", "-qm", "test, pak commit")
+        self.assertEqual(self.level(**whole), ("full", []))
+        self.ran("git status")                                     # čtení doklad nepřepíše
+        (self.repo / "sub/a.py").write_text("2")
+        self.git("commit", "-qam", "úprava po testech")
+        self.assertEqual(self.level(**whole), ("partial", ["tested_other"]))
+        self.assertIn("jiném obsahu", c.review_status(self.root, self.key))
+        self.ran()
+        self.assertEqual(self.level(**whole), ("full", []))
+        (self.root / ("testrun-" + self.key + ".txt")).write_text("jine-volani\nabc")
+        self.assertEqual(self.level(**whole), ("full", []))
+
     def test_only_full_suite_is_called_verified(self):
         for fields, word in ((dict(scope="partial"), "Přijato"), (dict(scope="full", counts=dict(passed=9, skipped=0)), "Ověřeno")):
             self.level(**fields)
