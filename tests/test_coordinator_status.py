@@ -191,9 +191,52 @@ class WorkerResults(unittest.TestCase):
         self.assertNotIn("soukromý", note)
         self.assertNotIn("@file", note)
         self.verify()
-        self.assertIn("Ověřeno", c.review_status(self.root, self.key))
+        self.assertIn("Přijato", c.review_status(self.root, self.key))
         (self.repo / "later").write_text("new")
         self.assertIn("nelze potvrdit", c.review_status(self.root, self.key))
+
+    def transcript(self, output):
+        """Přepis workera s jedním během testů."""
+        path = self.root / "transcript.jsonl"
+        rows = [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t", "name": "Bash", "input": {"command": "pytest"}}]}},
+                {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": output}]}}]
+        path.write_text("\n".join(map(json.dumps, rows)))
+        (self.root / ("session-" + self.key + ".txt")).write_text("\n".join([""] * 8 + [str(path)] + [""] * 4))
+
+    def level(self, **fields):
+        self.row[6] = "běží"
+        c.write_worker_lines(self.root, "coord", [self.row, c.worker_lines(self.root, "coord")[1]])
+        self.submit(**fields)
+        return c.observatory_module().test_level(c.read_result(self.root, "coord", self.row))
+
+    def test_partial_and_full_suite(self):
+        whole = dict(scope="full", counts=dict(passed=9, failed=0, skipped=0))
+        self.assertEqual(self.level(), ("partial", ["scope_missing"]))
+        self.assertEqual(self.level(scope="partial", counts=dict(passed=4)), ("partial", ["scope_partial"]))
+        self.assertEqual(self.level(scope="full", counts=dict(passed=9, skipped=2)), ("partial", ["skipped"]))
+        self.assertIn("přeskočeno 2", c.review_status(self.root, self.key))
+        self.assertEqual(self.level(**whole), ("full", []))
+        self.transcript("3 passed, 1 skipped in 2s")
+        self.assertEqual(self.level(**whole), ("partial", ["skipped"]))
+        self.transcript("1 failed, 8 passed in 2s")
+        self.assertEqual(self.level(**whole), ("partial", ["transcript_failed"]))
+        self.assertEqual(self.level(tests="failed", scope="full"), ("failed", []))
+
+    def test_only_full_suite_is_called_verified(self):
+        for fields, word in ((dict(scope="partial"), "Přijato"), (dict(scope="full", counts=dict(passed=9, skipped=0)), "Ověřeno")):
+            self.level(**fields)
+            c.write_worker_lines(self.root, "coord", [self.row[:6] + ["hotovo", ""], c.worker_lines(self.root, "coord")[1]])
+            self.verify()
+            self.assertTrue(c.review_status(self.root, self.key).startswith(word))
+        self.assertEqual(self.poll(), "běží")   # následník se dozví, co testy předchůdce dokládají
+        self.assertIn("Testy předchůdců: aa – prošla celá sada (9 prošlo)", c.launch_worker.call_args.args[2])
+
+    def test_wrong_scope_or_counts(self):
+        for fields in (dict(scope="all"), dict(scope="full"), dict(scope="full", counts=dict(passed=3)), dict(counts=dict(passed=True)),
+                       dict(counts=dict(passed=-1)), dict(counts=[1]), dict(counts=dict(passed=3, failed=1))):
+            with self.assertRaises(SystemExit):
+                self.submit(**fields)
+        self.assertIsNone(c.read_result(self.root, "coord", self.row))
 
     def test_review_failed_tests_and_questions(self):
         self.submit(tests="failed", questions=["Co dál?"])

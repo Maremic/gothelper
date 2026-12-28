@@ -98,6 +98,38 @@ def snapshot(store, scope, day, records):
             "suggestions":hints}
 
 
+def test_level(record):
+    """Co testy workera opravdu dokládají: (úroveň, důvody). Úrovně: failed, not_run, partial, full.
+
+    full = celá sada, nic nespadlo ani nebylo přeskočeno. Všechno ostatní, co prošlo, je partial: cílené testy, build,
+    lint, i starší výsledek bez údaje o rozsahu. `seen` je poslední běh testů z přepisu workera (claims_check.last_run)."""
+    if record["tests"]!="passed":
+        return record["tests"], []
+    counts = record.get("counts") or {}
+    seen = record.get("seen") or {}
+    why = []
+    if record.get("scope")!="full":
+        why.append("scope_partial" if record.get("scope")=="partial" else "scope_missing")
+    if max(counts.get("skipped") or 0,(seen.get("counts") or {}).get("skipped") or 0):
+        why.append("skipped")
+    if seen.get("ok") is False:
+        why.append("transcript_failed")
+    return ("partial" if why else "full"), why
+
+
+def level_text(record):
+    """Totéž pro člověka, jedna věta bez volných textů workera."""
+    level, why = test_level(record)
+    counts = record.get("counts") or {}
+    skipped = max(counts.get("skipped") or 0,((record.get("seen") or {}).get("counts") or {}).get("skipped") or 0)
+    text = {"failed":"testy selhaly","not_run":"testy nespuštěny","partial":"prošlo částečně","full":"prošla celá sada"}[level]
+    reasons = {"scope_partial":"jen cílené testy","scope_missing":"rozsah neuveden",
+               "skipped":"přeskočeno " + str(skipped),"transcript_failed":"⚠ poslední běh v přepisu workera spadl"}
+    numbers = [str(counts[k]) + " " + word for k,word in (("passed","prošlo"),("failed","spadlo")) if counts.get(k)]
+    details = numbers + [reasons[w] for w in why]
+    return text + (" (" + ", ".join(details) + ")" if details else "")
+
+
 def review_queue(rows, read, head):
     """Classify evidence without executing commands supplied by workers."""
     items = []
@@ -123,6 +155,7 @@ def review_queue(rows, read, head):
         if not issues and record["status"]=="verified":
             continue
         blocked = [r[0] for r in rows if r[6]=="čeká" and name in r[5].split(",")]
-        items.append({"task":name,"commit":record["commit"] if record else None,
+        level, why = test_level(record) if record else (None,[])
+        items.append({"task":name,"commit":record["commit"] if record else None,"tests":level,"tests_why":why,
                       "action":"repair" if issues else "review","issues":issues,"waiting":blocked})
     return sorted(items,key=lambda i:(-len(i["waiting"]),i["action"],i["task"]))

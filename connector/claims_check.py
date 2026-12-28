@@ -126,6 +126,46 @@ def outcome(text):
     return last
 
 
+COUNTED = {"passed": r"passed|passing", "failed": r"failed|failing|failures|errors?", "skipped": r"skipped|incomplete|todo|pending"}
+
+
+def counts(text):
+    """Počty z posledního souhrnu testů: {"passed", "failed", "skipped"}. Bez poznaného souhrnu None.
+    Tvary: „Tests: 1 failed, 2 skipped, 8 passed“, „3 passed, 1 skipped in 2s“, „Ran 9 tests“ + „OK (skipped=2)“,
+    „Tests: 9, Assertions: 20, Skipped: 1.“"""
+    found, ran = None, 0
+    for line in ANSI.sub("", text).splitlines():
+        line = line.strip()[:400]
+        unittest = re.match(r"Ran (\d+) tests? in", line)
+        if unittest:
+            ran = int(unittest.group(1))
+            continue
+        phpunit = re.match(r"Tests: (\d+), Assertions: \d+", line) or re.match(r"OK \((\d+) tests?\b", line)
+        short = re.match(r"(?:OK|FAILED)(?: \((?=[^)]*=)|$)", line) if ran else None
+        if not (phpunit or short or PASSED.search(line) or FAILED.search(line)) or (line.startswith("OK") and not (phpunit or short)):
+            continue
+        one = {}
+        for name, words in COUNTED.items():
+            before = re.findall(r"(?<![\w.])(\d+) (?:" + words + r")\b", line, re.I)
+            after = re.findall(r"\b(?:" + words + r")(?:: |=)(\d+)", line, re.I)
+            one[name] = sum(map(int, after if phpunit or short else before))
+        if phpunit or short:
+            one["passed"] = max(0, (int(phpunit.group(1)) if phpunit else ran) - one["failed"] - one["skipped"])
+            ran = 0
+        if any(one.values()):
+            found = one
+    return found
+
+
+def tries(command):
+    """Zkouší příkaz kód? Slovo „test“ ve zprávě commitu nebo v odevzdaném výsledku workera zkouška není."""
+    bare = re.sub(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\b", "", command, flags=re.S | re.M)
+    bare = re.sub(r"\"[^\"]*\"|'[^']*'", "", bare)
+    if not re.search(r"\bgit\b[^|;&\n]*\bcommit\b|\bworker-result\b", bare):
+        return bool(TRY.search(command))
+    return bool(TRY.search(re.sub(r"\bgit\s+(?:-C\s+\S+\s+)?(?:add|commit)\b[^|;&\n]*|\S*connect\.py\s+worker-result\b", "", bare)))
+
+
 def only_reads(command):
     """Příkaz jen čte (cat, grep, git status…). Co nejde poznat, se bere jako práce."""
     if "<<" in command or REDIRECT.search(command) or "$(" in command:
@@ -158,6 +198,7 @@ class Seen:
         self.tried = self.agents = self.heard = False
         self.last = None        # poslední známý výsledek testů
         self.command = ""       # čím se k němu přišlo
+        self.counts = None      # kolik jich v tom běhu prošlo, spadlo a bylo přeskočeno
         self.acted = ""         # vstupy nástrojů, které něco dělají
         self.told = ""          # co přišlo od člověka nebo z výstupů: převzaté údaje
         self.edits = {}         # jméno souboru -> povedla se poslední úprava?
@@ -194,11 +235,11 @@ class Seen:
         known = outcome(text)
         if known is None:
             # Zkouška, z jejíhož výstupu nejde nic poznat (výsledek šel do souboru, běží na pozadí): starší neúspěch už neplatí.
-            if name in ("Bash", "PowerShell") and not only_reads(command) and TRY.search(command):
-                self.last = None
+            if name in ("Bash", "PowerShell") and not only_reads(command) and tries(command):
+                self.last = self.counts = None
             self.hear(text)
         elif known or (TRY.search(command) and not only_reads(command)):
-            self.last, self.command = known, command
+            self.last, self.command, self.counts = known, command, counts(text)
             self.tried = True
 
     def hear(self, text):
@@ -213,6 +254,19 @@ class Seen:
             return self.start is not None and (full if full.is_absolute() else Path(self.cwd) / full).stat().st_mtime >= self.start
         except OSError:
             return False
+
+
+def last_run(rows):
+    """Poslední běh testů, jehož výsledek je v přepisu vidět: {"ok", "command", "counts"}, jinak None."""
+    seen = Seen()
+    for row in rows:
+        content = (row.get("message") or {}).get("content")
+        if row.get("isSidechain") or row.get("type") not in ("user", "assistant") or not isinstance(content, list):
+            continue
+        for part in content:
+            if isinstance(part, dict) and part.get("type") in ("tool_use", "tool_result"):
+                (seen.use if part["type"] == "tool_use" else seen.result)(part)
+    return None if seen.last is None else {"ok": seen.last, "command": seen.command, "counts": seen.counts}
 
 
 def partial(sentence):
