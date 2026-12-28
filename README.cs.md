@@ -32,7 +32,7 @@ Jsou to hooky, místní server MCP a obyčejné soubory vedle tvého Claude Code
 
 ## Co dělá
 
-Popis odpovídá současné větvi `main`. Nejnovější části přibyly až po v0.3.0-alpha; do dalšího vydání je získáš sestavením ze zdrojáků.
+Popis odpovídá verzi v0.4.0-alpha. Větev `main` může být o něco napřed před posledním [vydáním](https://github.com/Maremic/gothelper/releases).
 
 - **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)). Pruh nahoře ukazuje jednu věc, která tě potřebuje nejvíc, a pracující session svítí.
 - **Koordinace:** vše [výše](#koordinace-session), k tomu zprávy mezi session, více účtů Claude a pokračování session na jiném tvém účtu.

@@ -35,7 +35,7 @@ It is a set of hooks, a local MCP server and plain files next to your existing C
 
 ## What it does
 
-This describes the current `main` branch. The newest parts came after v0.3.0-alpha; until the next release, build from source to get them.
+This describes v0.4.0-alpha. The `main` branch may already be ahead of the latest [release](https://github.com/Maremic/gothelper/releases).
 
 - **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/en/built-in-terminal.md](docs/en/built-in-terminal.md)). A strip at the top shows the one thing that needs you most, and working sessions glow.
 - **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts.

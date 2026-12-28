@@ -18,7 +18,7 @@ A desktop helper for working with **Claude Code** on Windows. It watches what al
 - Python 3.8+, in the same place where Claude Code runs
 
 ## Installation
-1. Download the latest `Gothelper-vX.Y.zip` from this repository's **Releases** page (the public build with free skins; the official build with Abyssa is separate) and unpack it, for example into `C:\Programs\Abyssa`.
+1. Download the latest `Gothelper-vX.Y.zip` from this repository's **Releases** page (the public build with free skins; the official build with Abyssa will be sold separately and is still in preparation) and unpack it, for example into `C:\Programs\Abyssa`.
 2. Verify the source and the checksum as described in [Start here](../../START-HERE.md). Run `windows\Abyssa.exe`. The build is not code-signed. If a warning appears on a managed computer, ask your administrator.
 3. You are asked **what you want to be called**. Claude sees this name in messages sent from the desk. Change it in the menu → *Claude and scrolls → What should I call you…*
 4. In the menu (right-click the icon in the notification area) → *Tools → First setup and connections…*, turn on the **Local connector for Claude Code**.
