@@ -39,6 +39,7 @@ You can stop here if you do not use Claude Code.
 
 Good to know:
 
+- *Help* in the menu, or “?” in the desk's title bar, explains the scrolls, the labels and how to work with Abyssa.
 - Claude receives your project context, including quests and notes you allow, and uses your plan or credits.
 - The desk keeps its state in plain files. SQLite storage is optional and experimental; leave it off for a first try.
 - Add the coordinator and the guided setup later by repeating the installation without `--bez-skills`. Existing skills with the same name are backed up to `~/.gothelper/skill-backups`.

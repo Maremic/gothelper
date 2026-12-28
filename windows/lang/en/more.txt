@@ -294,3 +294,11 @@ Nic takového tu není. Zkus jiné slovo.	Nothing like that here. Try another wo
 Ostatní	Other
 Otevřít pult po startu	Open the desk at startup
 Po spuštění se pult ukáže sám. Vypnuto: otevřeš ho klikem na klobouk nebo zkratkou	The desk appears by itself after startup. Off: open it by clicking the hat or with the shortcut
+# -- velín a okna: dřív nepřeložené
+SHRNUTÍ POSLEDNÍ ODPOVĚDI	SUMMARY OF THE LAST ANSWER
+✓ Hotovo	✓ Done
+Komunikace	Messages
+Projekt: {0}	Project: {0}
+Odpověď není dostupná. Otevři Academy v Toolboxu.	The answer is not available. Open Academy in the Toolbox.
+Odklopit	Unfold
+Tahle postava je zatím zamčená	This character is locked for now

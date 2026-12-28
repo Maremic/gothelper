@@ -39,6 +39,7 @@ Pokud Claude Code nepoužíváš, tady můžeš skončit.
 
 Dobré vědět:
 
+- Co znamenají svitky, štítky a jak se s Abyssou pracuje, vysvětlí *Nápověda* v nabídce nebo „?“ v liště pultu.
 - Claude dostává kontext projektu včetně questů a poznámek, které povolíš, a čerpá tvůj tarif nebo kredity.
 - Pult drží stav v obyčejných souborech. Úložiště SQLite je volitelné a experimentální, pro první zkoušku ho nech vypnuté.
 - Koordinátora a průvodce nastavením přidáš později opakovanou instalací bez `--bez-skills`. Stejnojmenné skilly se zazálohují do `~/.gothelper/skill-backups`.

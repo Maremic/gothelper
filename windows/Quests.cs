@@ -517,7 +517,7 @@ partial class Abyssa {
         var due=open.Where(q => questDue.Contains(q.Key)).ToList();
         var ink=Tone("svitek-inkoust");
         var head=new StackPanel { Orientation=Orientation.Horizontal };
-        head.Children.Add(new TextBlock { Text="Questy",FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text=T("Questy"),FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=ink,VerticalAlignment=VerticalAlignment.Center });
         head.Children.Add(new TextBlock { Text=open.Count>0?"  · "+open.Count:"",FontSize=12,Foreground=Tone("svitek-tlumene"),VerticalAlignment=VerticalAlignment.Center });
         if(due.Count>0) head.Children.Add(new TextBlock { Text=T("  · připomínka"),FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=Brushes.DarkOrange,VerticalAlignment=VerticalAlignment.Center });
         var add=new Button { Content="+",ToolTip="Nový quest ("+questHotkey+")",FontSize=12,Padding=new Thickness(6,0,6,0),Margin=new Thickness(8,0,0,0),Cursor=Cursors.Hand,Focusable=false };

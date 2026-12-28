@@ -21,6 +21,7 @@ partial class Abyssa {
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
         if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
+        if(kind=="ruka") { app.BoneCheck(output);Environment.Exit(0); }
         if(kind.StartsWith("napoveda")) { app.HelpCheck();int.TryParse(kind.Substring(8),out app.helpChapter);app.OpenHelp();Capture(app.helpWindow,output);Environment.Exit(0); }
         File.WriteAllText(pultAllPath,"1");       // všechny karty pod sebou, ne po jedné
         File.WriteAllText(workersOpenPath,"1");   // rozbalení pomocníci
@@ -49,21 +50,84 @@ partial class Abyssa {
         }
         File.WriteAllLines(Path.Combine(app.bridgeDir,"workers-"+lead.Key+".txt"),lines);
 
+        if(kind=="velin") { app.ControlRoom(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         app.ShowPult();
         app.pult.Width=700;app.pult.Height=810;
         app.PultFrame();
         Capture(app.pult,output);
         Environment.Exit(0);
     }
+    // Velín: svitky a karty vlevo, terminál uprostřed, trasa a pomocníci vpravo. Terminál na stole je jen vymyšlený text;
+    // „stul-terminal = okno“ zaručí, že se snímek nepřipojí ke skutečnému tmuxu.
+    void ControlRoom(bool cs,SessionInfo pay,SessionInfo docs,SessionInfo search) {
+        File.WriteAllText(velinPath,VelinDefault.Replace("stul-terminal = vestaveny","stul-terminal = okno").Replace("nove-session = tmux","nove-session = okno"));
+        File.WriteAllLines(questPath,cs?new[]{"- [ ] 2026-01-12 09:10 · Zkontrolovat zálohy","- [ ] 2026-01-12 10:25 · Napsat poznámky k vydání"}:
+            new[]{"- [ ] 2026-01-12 09:10 · Check the backups","- [ ] 2026-01-12 10:25 · Write release notes"});
+        LoadQuests(true);
+        foreach(var s in sessions.Values) s.Context=12;
+        docs.BriefContext=cs?"Návod je hotový kromě příkladů. Popisuje přihlášení, stránkování a chyby.":"The guide is finished except for the examples. It covers sign-in, paging and errors.";
+        ShowPult();
+        Action settle=delegate { pult.Dispatcher.Invoke(new Action(delegate {}),System.Windows.Threading.DispatcherPriority.ApplicationIdle); };
+        settle();
+        deskKey=docs.Key;pultCurrentKey=docs.Key;deskByClick=true;
+        PultFrame();UpdateReel();UpdateQuests();settle();
+        var text=new System.Windows.Controls.TextBlock { FontFamily=new FontFamily("Consolas"),FontSize=15,Foreground=Tone("pult-terminal-text"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(18,14,18,14) };
+        Action<string,string> say=(tone,line) => text.Inlines.Add(new System.Windows.Documents.Run(line+"\n") { Foreground=Tone(tone) });
+        say("pult-terminal-ty",cs?"> Napiš návod k našemu API pro nové vývojáře.\n":"> Write a guide to our API for new developers.\n");
+        say("pult-terminal-nastroj","● Read(src/api/routes.ts)");
+        say("pult-terminal-vysledek",cs?"  ⎿  Přečteno 214 řádků\n":"  ⎿  Read 214 lines\n");
+        say("pult-terminal-nastroj","● Write(docs/api-guide.md)");
+        say("pult-terminal-vysledek",cs?"  ⎿  Zapsáno 126 řádků do docs/api-guide.md\n":"  ⎿  Wrote 126 lines to docs/api-guide.md\n");
+        say("pult-terminal-text",(cs?"● Návod je hotový kromě příkladů. Popisuje přihlášení, stránkování a chyby.\n\n  ":"● The guide is finished except for the examples. It covers sign-in, paging and errors.\n\n  ")+docs.BriefQuestion);
+        deskSpot.Child=text;deskSpot.Background=Tone("pult-terminal");
+        deskKey=docs.Key;DeskHeight();VelinBoardTick();settle();VelinBoardTick();
+    }
     // Nech WPF okno rozložit a vykreslit, pak ho převeď na obrázek ve dvojnásobném rozlišení.
-    static void Capture(Window window,string output) {
+    static void Capture(Window window,string output,double zoom=2) {
         window.Dispatcher.Invoke(new Action(delegate {}),System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         var view=(FrameworkElement)window.Content;
-        var picture=new RenderTargetBitmap((int)(view.ActualWidth*2),(int)(view.ActualHeight*2),192,192,PixelFormats.Pbgra32);
+        var picture=new RenderTargetBitmap((int)(view.ActualWidth*zoom),(int)(view.ActualHeight*zoom),96*zoom,96*zoom,PixelFormats.Pbgra32);
         var back=new DrawingVisual();
         using(var d=back.RenderOpen()) d.DrawRectangle(window.Background,null,new Rect(0,0,view.ActualWidth,view.ActualHeight));
         picture.Render(back);picture.Render(view);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(picture));
+        using(var file=File.Create(output)) png.Save(file);
+    }
+    // Kostěná ruka (tests/ruka_check.py): kosti drží délku, ruka vyrůstá z okraje a nesahá na protější, u všech čtyř stran.
+    // Výstup: 40 snímků pohybu po řádcích, vysunutí a potom plazení.
+    void BoneCheck(string output) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        need(BoneArms,"kostlivec nemá zapnuté kostěné ruce");
+        foreach(double bend in new[]{-1.0,1}) for(int x=-90;x<=90;x+=15) for(int y=-20;y<=120;y+=10) {
+            var shoulder=new Point(0,0);var wrist=new Point(x,y);
+            var elbow=Elbow(shoulder,ref wrist,40,34,bend);
+            need(Math.Abs((elbow-shoulder).Length-40)<.01 && Math.Abs((wrist-elbow).Length-34)<.01,"kost změnila délku u "+x+","+y);
+        }
+        const int size=170;
+        Func<RenderTargetBitmap,Int32Rect,int> filled=(b,r) => { var px=new byte[r.Width*r.Height*4];b.CopyPixels(r,px,r.Width*4,0);return px.Where((v,i) => i%4==3 && v>40).Count(); };
+        var arm=new RenderTargetBitmap(size,size,96,96,PixelFormats.Pbgra32);
+        var near=new[]{new Int32Rect(0,0,size,3),new Int32Rect(0,size-3,size,3),new Int32Rect(0,0,3,size),new Int32Rect(size-3,0,3,size)};
+        int[] far={1,0,3,2};
+        for(int side=0;side<4;side++) for(int k=0;k<60;k++) {
+            PaintBoneArm(arm,side,1,k*.7,1,k%2==0?1:-1);
+            need(filled(arm,near[side])>10,"ruka nevyrůstá z okraje "+side);
+            need(filled(arm,near[far[side]])==0,"ruka je useknutá o protější stranu, okraj "+side+", čas "+k*.7);
+        }
+        var idle=System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;var watch=System.Diagnostics.Stopwatch.StartNew();
+        for(int k=0;k<200;k++) PaintBoneArm(arm,0,1,k*.08,1,1);
+        Console.WriteLine("ruka: "+(watch.Elapsed.TotalMilliseconds/200).ToString("0.00")+" ms, procesor "+((System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime-idle).TotalMilliseconds/200).ToString("0.00")+" ms na překreslení");
+        var film=new RenderTargetBitmap(size*10,size*4,96,96,PixelFormats.Pbgra32);var strip=new DrawingVisual();
+        using(var dc=strip.RenderOpen()) {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(58,66,74)),null,new Rect(0,0,size*10,size*4));
+            for(int k=0;k<40;k++) {
+                double e=Math.Min(1,k/12.0);e=e*e*(3-2*e);
+                int x=k%10*size,y=k/10*size;
+                var frame=new RenderTargetBitmap(size,size,96,96,PixelFormats.Pbgra32);PaintBoneArm(frame,0,1,3+k*.32,e,1);
+                dc.PushClip(new RectangleGeometry(new Rect(x,y,size,size)));dc.DrawImage(frame,new Rect(x,y-(1-e)*size,size,size));dc.Pop();
+            }
+        }
+        film.Render(strip);
+        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(film));
         using(var file=File.Create(output)) png.Save(file);
     }
     // Nápověda (tests/napoveda_check.py): každá kapitola má obsah, anglicky v ní nezbyla čeština a karta ji nabídne jen jednou.
@@ -110,6 +174,17 @@ partial class Abyssa {
         hubSearch.Text="qqqq";need(found()==0,"hledání nesmyslu");
         hubWindow.Close();
         hubGroup=null;
+        // Skiny: dodaná postava mimo nabídku je zamčená, vlastní ne, vybraná zůstane a bez Abyssy naběhne kostlivec.
+        string app=AppDomain.CurrentDomain.BaseDirectory;
+        Action<string,string> skin=(folder,name) => { Directory.CreateDirectory(folder);File.WriteAllText(Path.Combine(folder,"skin.txt"),"nazev = "+name); };
+        skin(Path.Combine(app,"skins","aaa"),"Dodana");skin(Path.Combine(ArtDir,"skins","moje"),"Moje");
+        Func<string,System.Windows.Forms.ToolStripItem> find=text => SkinMenu(app).DropDownItems.Cast<System.Windows.Forms.ToolStripItem>().FirstOrDefault(i => i.Text==text);
+        need(FirstSkin(app)=="kostlivec","bez Abyssy naběhne "+FirstSkin(app));
+        need(find("🔒 Dodana")!=null && !find("🔒 Dodana").Enabled,"dodaná postava není zamčená");
+        need(find("Moje")!=null && find("Moje").Enabled,"vlastní skin je zamčený");
+        need(SkinMenu(app).DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Count(i => i.Text.StartsWith("🔒"))==1,"zamčené je i něco z nabídky");
+        string was=skinId;skinId="aaa";need(find("Dodana")!=null && find("Dodana").Enabled,"vybraná postava se zamkla");skinId=was;
+        File.WriteAllText(skinOfferPath,"nabizet = vse");need(find("Dodana")!=null,"odemčení v skiny.txt neplatí");File.Delete(skinOfferPath);
     }
 }
 static class PanelScreenshotEntry {
