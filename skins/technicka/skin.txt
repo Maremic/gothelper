@@ -5,7 +5,7 @@ autor = Gothelper contributors
 licence = CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), viz ASSETS.md
 # neon = linky jemně svítí, ticha = bez záře (jen linky a barvy). Přepíše volba v nabídce Vzhled → Efekt technické verze.
 efekt = neon
-# krvava (černo-červená) | jedova | fialova | ledova | jantarova. Přepíše volba Vzhled → Barva technické verze.
+# krvava (černo-červená) | jedova | fialova | ledova | jantarova. Přepíše volba Vzhled → Barva postavy a oken.
 akcent = krvava
 znak = ◉
 

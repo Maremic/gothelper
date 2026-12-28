@@ -87,8 +87,19 @@ barva.tech-text = #F2EADB
 barva.tech-tlumene = #E8D8C2
 barva.papir = #ECE1CB
 
-# Barva postavy (Vzhled → Barva postavy): kosti i kožený oděv mají stejný hnědý odstín, nejdou od sebe oddělit →
-# bez „odstin“ se přebarví jen rozhraní, postava zůstane.
+# Barva postavy a oken (windows/SkinTint.cs): obarví se kožený oděv (odstín 3–31), mech (48–112) a plamen lucerny (135–195).
+# Kosti (33–45) a kámen (téměř bez sytosti) zůstanou. Každá oblast: střed, ± rozsah, sytost od, světlost do.
+odstin-oblasti = 17 14 0.28 0.6; 80 32 0.2 0.9; 165 30 0.12 0.97
+# Velké obrázky mají oděv méně sytý než malé pózy.
+odstin-oblasti.finished = 20 14 0.14 0.5
+odstin-oblasti.povoleni = 20 14 0.14 0.5
+odstin-oblasti.pripominka = 20 14 0.14 0.5
+odstin-oblasti.visit = 20 14 0.14 0.5; 165 30 0.12 0.97
+odstin-oblasti.peek-hat = 20 16 0.2 0.55
+# Praskliny v kostech rohu jsou světlejší než řemínky.
+odstin-oblasti.terminal-corner = 17 14 0.28 0.33
+odstin-posileni = 1.4
+
 # Jméno v hláškách (windows/Names.cs) – odkaz na staré knihy (hřbet knihy i páteř). Pády 1.–7., čí, rod (z/m).
 jmeno = Hřbetník | Hřbetníka | Hřbetníkovi | Hřbetníka | Hřbetníku | Hřbetníkovi | Hřbetníkem
 jmeno-privl = Hřbetníkův

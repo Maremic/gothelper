@@ -24,7 +24,7 @@ using Forms=System.Windows.Forms;
 //      meritko = 3                           pixel art: zvětšit všechny pózy stejně (3×), jinak každá vyplní rám
 //      barva.ramecek-terminalu = #3A4A6B     barvy jako v barvy.txt (Tones.cs); barvy.txt má i tak přednost
 //      hlaska.napij-se = Doplň čutoru.|…     hlášky oddělené |
-//      odstin = 345 (+ odstin-rozsah, odstin-sytost)   odstín kostýmu pro Vzhled → Barva postavy (SkinTint.cs)
+//      odstin-oblasti = 17 14 0.28 0.6; …    které odstíny obarví Vzhled → Barva postavy a oken (SkinTint.cs)
 //      jmeno = Rubrica | Rubriky | … (7 pádů), jmeno-privl, rod = z/m   jméno postavy v hláškách (Names.cs)
 //  • Vybraný skin je v %LOCALAPPDATA%\Gothelper\vybrany-skin.txt (id složky; prázdné = Abyssa). Přepíná se v nabídce
 //    Vzhled → Postava; Abyssa se pak restartuje, aby načetla nové obrázky. Abyssa sama je prémiová grafika jen

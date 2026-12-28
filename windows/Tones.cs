@@ -12,7 +12,7 @@ using System.Windows.Media.Imaging;
 // přímo v kódu a obrázek Abyssy na kartách se nepřebarvoval – při černofialové Abysse proto karta zůstala zelená.
 //
 // Jak to funguje:
-//  • Každá barva má jméno (klíč) a dvě podoby: pro černozelenou a černofialovou Abyssu (Vzhled → Barva Abyssy, palette.txt).
+//  • Každá barva má jméno (klíč) a dvě podoby: pro černozelenou a černofialovou Abyssu (Vzhled → Barva postavy a oken, palette.txt).
 //    Barvy s významem (riziko, stav session) mají jen jednu podobu – nebezpečí je oranžové v obou paletách.
 //  • Přepsat jde kteroukoli barvu bez programátora: soubor %LOCALAPPDATA%\Gothelper\barvy.txt, řádek
 //    „klíč = #RRGGBB“ (obě palety) nebo „klíč = #RRGGBB / #RRGGBB“ (zelená / fialová); #AARRGGBB = s průhledností.
@@ -104,7 +104,7 @@ partial class Abyssa {
         { "svitek-zare",            new[] { "#F0E6A8" } },
         { "svitek-predni",          new[] { "#B07CF0" } },
         // Technická verze bez postavy (Tech.cs, skins\technicka\skin.txt): linky a podklad doku, karet a panelů.
-        // Linky určuje zvolená barva (Vzhled → Barva technické verze); tady jen záloha mimo technickou verzi.
+        // Linky určuje zvolená barva (Vzhled → Barva postavy a oken); tady jen záloha mimo technickou verzi.
         { "tech-linka",             new[] { "#E0203A" } },
         { "tech-zare",              new[] { "#FF4D5E" } },
         { "tech-linka-slaba",       new[] { "#5A1420" } },

@@ -17,7 +17,7 @@ partial class Abyssa {
         new[]{"Claude","Toolbox Clauda","Povolení Clauda a hlídač","Ovládání plochy","Pravidla pro Clauda"},
         new[]{"Okna","Velín","Terminály session","Rozložení oken","-","Připnout okna","Vrátit připnuté okno","Připnutá okna: kouř nebo neon","-",
             "Rámeček kolem terminálů","Velikost rámečku","-","Režim soustředění","Pracovní okna a nastavení"},
-        new[]{"Vzhled","Schovat {4}","Postava (skin)","Barva postavy","Barva technické verze","Efekt technické verze","Vzhled · barva","-",
+        new[]{"Vzhled","Schovat {4}","Postava (skin)","Barva postavy a oken","Efekt technické verze","Vzhled · barva","-",
             "S postavou měnit i tapetu","Pozadí pultu","Chapadla kolem monitoru","-","Easter eggy","Přehrát zjevení","Složka na nové obrázky"},
         new[]{"Zábava","YouTube nad prací","Náhodné video","Titulky vedle {2}","-","Kabinet kuriozit"},
         new[]{"Nástroje","Uklidit plochu","Vrátit poslední úklid","Úklid plochy sám","-","Questy v Notepadu","Tým v síti","-","Vestavěný terminál (zkouška)"},
@@ -41,8 +41,6 @@ partial class Abyssa {
             all.Remove(box);all.AddRange(box.DropDownItems.Cast<Forms.ToolStripItem>().ToList());
         }
         all.RemoveAll(i => i is Forms.ToolStripSeparator);
-        // V technické verzi postava není, její barva by tu byla podruhé a zašedlá.
-        if(TechMode) all.RemoveAll(i => i.Text!=null && i.Text.StartsWith("Barva postavy"));
         var top=new List<Forms.ToolStripItem>();
         foreach(var plan in MenuPlan) {
             var into=new List<Forms.ToolStripItem>();

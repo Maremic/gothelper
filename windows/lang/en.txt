@@ -67,7 +67,6 @@ Efekt technické verze	Technical version effect
 Neon – linky jemně svítí	Neon – lines glow softly
 Tichý – bez záře, jen linky a barvy	Quiet – no glow, just lines and colours
 Corrupted – rozladěný signál	Corrupted – detuned signal
-Barva technické verze	Technical version colour
 Krvavá (černo-červená)	Blood (black and red)
 Jedová (zelená)	Poison (green)
 Fialová	Purple

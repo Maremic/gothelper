@@ -21,6 +21,7 @@ partial class Abyssa {
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
         if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
+        if(kind=="barvy") { app.ColorCheck(output);Environment.Exit(0); }
         if(kind=="ruka") { app.BoneCheck(output);Environment.Exit(0); }
         if(kind.StartsWith("napoveda")) { app.HelpCheck();int.TryParse(kind.Substring(8),out app.helpChapter);app.OpenHelp();Capture(app.helpWindow,output);Environment.Exit(0); }
         File.WriteAllText(pultAllPath,"1");       // všechny karty pod sebou, ne po jedné
@@ -92,6 +93,68 @@ partial class Abyssa {
         picture.Render(back);picture.Render(view);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(picture));
         using(var file=File.Create(output)) png.Save(file);
+    }
+    // Barva postavy (tests/barva_postavy_check.py): kostlivci se obarví oděv a kosti ne, barva se volí na jediném místě
+    // a technická verze umí i vlastní. Výstup: všechny obrázky kostlivce, řádky původní a tři barvy.
+    void ColorCheck(string output) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        var colors=toolGroups.SelectMany(g => g.Items).Where(i => i.Text!=null && (i.Text.StartsWith("Barva") || i.Text.Contains("colour"))).ToList();
+        need(colors.Count==1,"položek s barvou: "+string.Join(", ",colors.Select(i => i.Text)));
+        need(skinId=="kostlivec","skin "+skinId);
+        Func<BitmapSource,byte[]> bytes=art => {
+            var flat=new FormatConvertedBitmap(art,PixelFormats.Bgra32,null,0);
+            var px=new byte[flat.PixelWidth*flat.PixelHeight*4];flat.CopyPixels(px,flat.PixelWidth*4,0);return px;
+        };
+        var files=Directory.GetFiles(skinDirs[0],"*.png").OrderBy(f => f).ToArray();
+        string[] tones={null,"#E0203A","#A66BFF","#38C8FF"};
+        const int cell=150,row=165,across=11;
+        int rows=(files.Length+across-1)/across;
+        var visual=new DrawingVisual();
+        RenderOptions.SetBitmapScalingMode(visual,BitmapScalingMode.NearestNeighbor);
+        using(var d=visual.RenderOpen()) {
+            d.DrawRectangle(new SolidColorBrush(Color.FromRgb(50,60,70)),null,new Rect(0,0,cell*across,row*rows*tones.Length));
+            for(int t=0;t<tones.Length;t++) for(int i=0;i<files.Length;i++) {
+                skinTintRead=true;skinTint=null;
+                var plain=LoadArtRaw(files[i]);
+                if(tones[t]!=null) skinTint=ParseTone(tones[t]);
+                var art=LoadArtRaw(files[i]);
+                string name=Path.GetFileNameWithoutExtension(files[i]);
+                byte[] was=bytes(plain),now=bytes(art);
+                int seen=0,changed=0,bone=0,skull=0;
+                for(int p=0;p<was.Length;p+=4) {
+                    if(was[p+3]==0) continue;
+                    seen++;
+                    if(was[p]==now[p] && was[p+1]==now[p+1] && was[p+2]==now[p+2]) continue;
+                    changed++;
+                    double h,s,l;ToHsl(Color.FromRgb(was[p+2],was[p+1],was[p]),out h,out s,out l);
+                    if(h>38 && h<46) bone++;
+                    if(p/4/plain.PixelWidth<10) skull++;
+                }
+                if(tones[t]==null) need(changed==0,name+" se mění i bez zvolené barvy");
+                else {
+                    need(bone==0,name+": obarvilo se "+bone+" bodů kosti");
+                    if(name.StartsWith("idle") || name.StartsWith("claude-") || name.StartsWith("finished") || name.StartsWith("povoleni") || name=="peek-hat" || name=="visit")
+                        need(changed>seen*.08,name+": obarvilo se jen "+changed+" bodů z "+seen);
+                    if(name.StartsWith("idle")) need(skull<=6,name+": obarvená lebka ("+skull+")");
+                }
+                double k=Math.Min((cell-6.0)/art.PixelWidth,(row-6.0)/art.PixelHeight);
+                d.DrawImage(art,new Rect(i%across*cell+3,(t*rows+i/across)*row+3,art.PixelWidth*k,art.PixelHeight*k));
+            }
+        }
+        skinTint=null;
+        var sheet=new RenderTargetBitmap(cell*across,row*rows*tones.Length,96,96,PixelFormats.Pbgra32);sheet.Render(visual);
+        var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(sheet));
+        using(var file=File.Create(output)) png.Save(file);
+        need(ParseAreas("17 14 0.28 0.6; nesmysl; 1 2").Count==1,"oblast s překlepem");
+        // Technická verze: předvolba i vlastní barva, nesmysl v souboru = výchozí.
+        string skinWas=skinId;
+        File.WriteAllText(skinChoicePath,"technicka");LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
+        need(TechMode,"technická verze nenaběhla");
+        techAccent="#123456";need(ParseTone(TechColors.Shift)!=null && Tone("tech-linka").Color!=ParseTone("#E0203A"),"vlastní barva technické verze");
+        need(TintMenu().DropDownItems.OfType<System.Windows.Forms.ToolStripMenuItem>().Count(i => i.Checked)==1,"vlastní barva není v nabídce zaškrtnutá");
+        techAccent="ledova";need(TintCurrent()==techAccents["ledova"].Line,"předvolba technické verze");
+        techAccent="#nesmysl";need(TechAccent=="krvava","neplatná barva technické verze");
+        techAccent=null;File.Delete(skinChoicePath);LoadSkin(AppDomain.CurrentDomain.BaseDirectory);need(skinId==skinWas,"návrat ke kostlivci");
     }
     // Kostěná ruka (tests/ruka_check.py): kosti drží délku, ruka vyrůstá z okraje a nesahá na protější, u všech čtyř stran.
     // Výstup: 40 snímků pohybu po řádcích, vysunutí a potom plazení.

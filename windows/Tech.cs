@@ -27,8 +27,8 @@ using Forms=System.Windows.Forms;
 //      glitch = „corrupted“ (uživatel 7. 12.: „futuristic corrupted feel, ale aby to kolegu neuráželo“): místo záře
 //               ostrá kopie linky posunutá o 2 px v doplňkové barvě (tech-posun), jako lehce rozladěný monitor;
 //               svitky mají záři stavu stejně posunutou. Statické – stojí stejně jako neon. Výchozí zůstává neon.
-//  • Barva (Vzhled → Barva technické verze, soubor tech-barva.txt): krvavá (černo-červená, výchozí), jedová (zelená),
-//    fialová, ledová (modrá), jantarová. Barva mění jen akcent (linky, záře, rámeček terminálu); podklad zůstává černý.
+//  • Barva (Vzhled → Barva postavy a oken, SkinTint.cs; soubor tech-barva.txt): krvavá (černo-červená, výchozí), jedová (zelená),
+//    fialová, ledová (modrá), jantarová nebo vlastní #RRGGBB (ostatní odstíny se dopočtou). Barva mění jen akcent (linky, záře, rámeček terminálu); podklad zůstává černý.
 //    Přesné odstíny jdou přepsat v barvy.txt (Tones.cs) – ten má přednost před vším, i před zvolenou barvou.
 //  • Vypnuto: postava, pózy, oko, chapadla (i kolem monitoru), zjevení, kabinet, easter eggy,
 //    obrázky na kartách (místo nich tmavý panel s linkou) a kreslené svitky/rohy terminálu.
@@ -55,7 +55,20 @@ partial class Abyssa {
     static string TechAccent {
         get {
             if(techAccent==null) techAccent=ReadSmall(techAccentPath) ?? SkinValue("akcent","krvava");
-            return techAccents.ContainsKey(techAccent)?techAccent:"krvava";
+            return techAccents.ContainsKey(techAccent) || CustomAccent(techAccent)?techAccent:"krvava";
+        }
+    }
+    static bool CustomAccent(string value) { return value.StartsWith("#") && ParseTone(value)!=null; }
+    // Barvy zvoleného akcentu; k vlastní barvě se záře, tlumená linka, podklad a doplňková barva dopočtou podobně jako u předvoleb.
+    static TechAccentInfo TechColors {
+        get {
+            TechAccentInfo known;
+            if(techAccents.TryGetValue(TechAccent,out known)) return known;
+            double h,s,l;ToHsl(ParseTone(TechAccent).Value,out h,out s,out l);
+            Func<double,double,double,string> hex=(hue,sat,light) => { var c=FromHsl(hue%360,sat,light,255);return "#"+c.R.ToString("X2")+c.G.ToString("X2")+c.B.ToString("X2"); };
+            // Linka na černém podkladu musí být vidět i u velmi tmavé volby.
+            return new TechAccentInfo { Title=TechAccent,Line=l<.35?hex(h,s,.35):TechAccent,Glow=hex(h,s,Math.Min(.9,Math.Max(l,.35)+.16)),
+                Dim=hex(h,s*.7,.21),Frame=hex(h,s*.7,.13),Shift=hex(h+180,s,.6) };
         }
     }
     static string ReadSmall(string path) {
@@ -78,7 +91,7 @@ partial class Abyssa {
     // Barvy, které určuje akcent (klíč z Tones.cs → část akcentu). Volá Tone() před skinem, po barvy.txt.
     static string[] TechTone(string key) {
         if(!TechMode) return null;
-        var a=techAccents[TechAccent];
+        var a=TechColors;
         switch(key) {
             case "tech-linka": case "svitek-okraj": case "karta-okraj": case "pult-okraj": return new[]{a.Line};
             case "tech-zare": case "svitek-zare": case "svitek-predni": case "pripnuto-neon": return new[]{a.Glow};
@@ -229,16 +242,6 @@ partial class Abyssa {
             effect.DropDownItems.Add(item);
         }
         menu.Items.Add(effect);
-        var accent=new Forms.ToolStripMenuItem("Barva technické verze");
-        foreach(var pair in techAccents) {
-            string id=pair.Key;
-            var item=new Forms.ToolStripMenuItem(pair.Value.Title) { Checked=TechAccent==id };
-            item.Click+=delegate { if(!item.Checked) SaveTechChoice(techAccentPath,id); };
-            accent.DropDownItems.Add(item);
-        }
-        accent.DropDownItems.Add(new Forms.ToolStripSeparator());
-        accent.DropDownItems.Add("Vlastní odstíny (barvy.txt)…",null,delegate { OpenTonesFile(); });
-        menu.Items.Add(accent);
     }
     // Volba se uloží a Abyssa se restartuje (barvy se zapékají do karet a panelů při jejich vzniku).
     void SaveTechChoice(string path,string value) {

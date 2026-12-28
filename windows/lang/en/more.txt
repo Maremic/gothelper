@@ -169,8 +169,8 @@ Počet pracovních oken: 	Number of work windows:
 # -- vzhled a postava
 Krytí postavy: 	Character opacity: 
 Krytí mlhy: 	Fog opacity: 
-Barva postavy	Character colour
-Technická verze má vlastní volbu Barva technické verze.	Technical mode has its own option, Technical mode colour.
+Barva postavy a oken	Character and window colour
+Obarví postavu, rámečky, svitky i pult. Každá postava si pamatuje svou barvu.	Colours the character, frames, scrolls and the panel. Each character remembers its own colour.
 Vlastní…	Custom…
 S postavou měnit i tapetu plochy	Change the desktop wallpaper with the character
 Tapeta podle postavy (dva monitory = jedna přes oba). Odškrtnutí vrátí tvou původní tapetu.	Wallpaper to match the character (two monitors = one across both). Unticking restores your original wallpaper.
