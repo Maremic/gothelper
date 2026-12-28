@@ -89,7 +89,7 @@ partial class Abyssa {
         var pose=restPoses[activePose];
         pose.Visibility=Visibility.Visible; pose.Opacity=mix;
         upper.Opacity=tip.Opacity=1-mix;
-        if(activePose==1) recoil.ScaleY+=.04*Math.Sin(age/duration*Math.PI);
+        if(activePose==1 && !CalmMotion) recoil.ScaleY+=.04*Math.Sin(age/duration*Math.PI);
         return true;
     }
     readonly WatchingEye eye=new WatchingEye { IsHitTestVisible=false };
@@ -360,7 +360,7 @@ partial class Abyssa {
     void Pace() {
         bool moving=pressed || cursed || Now-jump<HopSeconds+ShadowDelay+ShadowHop || (visitWindow!=null && visitWindow.IsVisible) ||
             (film!=null && film.IsVisible) || edgeMoving || Now-previewStart<12;
-        bool still=!witch.IsVisible || workArt.Visibility==Visibility.Visible || sleepPose || moodShown.Length>0;
+        bool still=CalmMotion || !witch.IsVisible || workArt.Visibility==Visibility.Visible || sleepPose || moodShown.Length>0;
         var interval=TimeSpan.FromMilliseconds(!moving && still?100:33);
         if(frames.Interval!=interval) frames.Interval=interval;
     }
@@ -402,6 +402,7 @@ partial class Abyssa {
     
     double peekBottom=double.PositiveInfinity;
     static double Reveal(double t,double duration) {
+        if(CalmMotion) return t<duration-.75?1:0;   // bez vysouvání: je tu, nebo není
         double v=Math.Max(0,Math.Min(1,Math.Min(t/1.8,(duration-.75-t)/1.8)));
         return v*v*(3-2*v);
     }
@@ -461,8 +462,8 @@ partial class Abyssa {
         Point current=Pointer();
         double dx=current.X-cursorLast.X;
         TrackShake(dx);
-        lean=.68*lean+.32*Math.Max(-19,Math.Min(19,-dx*1.7));
-        sway.Angle=lean+2*Math.Sin(6*Now);
+        lean=CalmMotion?0:.68*lean+.32*Math.Max(-19,Math.Min(19,-dx*1.7));
+        sway.Angle=lean+2*Math.Sin(6*MotionNow);
         cursorLast=current;
         Place(witch,current.X-gripOffset.X,current.Y-gripOffset.Y);
     }
@@ -606,7 +607,7 @@ partial class Abyssa {
         double screenTop=area.Top*scale.M22;
         double rim=Math.Max(screenTop,rect.Top*scale.M22);
         double y=Math.Max(screenTop, rim-.66*Height);
-        double t=Now-jump, p=Math.Min(1,t/HopSeconds), q=Math.Max(0,Math.Min(1,(t-ShadowDelay)/ShadowHop));
+        double t=CalmMotion?1e6:Now-jump, p=Math.Min(1,t/HopSeconds), q=Math.Max(0,Math.Min(1,(t-ShadowDelay)/ShadowHop));
         p=p*p*(3-2*p); q=q*q*(3-2*q);
         double start=jumpOrigin.X, end=right?b:a;
         if(perchHost==displayHost) { end=rect.Left*scale.M11+perchOffset.X; y=rect.Top*scale.M22+perchOffset.Y; }
@@ -617,12 +618,12 @@ partial class Abyssa {
         double stream=(Now%2.8)/2.8;
         drip.RenderTransform=new TranslateTransform(0,(full?100:31)+52*stream*stream);
         drip.Opacity=1-stream;
-        double breath=Math.Sin(Now*1.65);
+        double breath=Math.Sin(MotionNow*1.65);
         // Cizí postava (skin) nemá chapadla: spodek obrázku se neohýbá.
-        curl.AngleX=SkinForeign?0:t>2.5?4*Math.Sin(Now*1.4)+2*Math.Sin(Now*.7):0;
-        mantleBend.AngleX=!haunting && !jumping && !SkinForeign?3.5*Math.Sin(Now*.91)+1.2*Math.Sin(Now*1.52):0;
+        curl.AngleX=SkinForeign?0:t>2.5?4*Math.Sin(MotionNow*1.4)+2*Math.Sin(MotionNow*.7):0;
+        mantleBend.AngleX=!haunting && !jumping && !SkinForeign?3.5*Math.Sin(MotionNow*.91)+1.2*Math.Sin(MotionNow*1.52):0;
         tipJoint.X=Height*.18*Math.Tan(mantleBend.AngleX*Math.PI/180);
-        double wiggle=Math.Sin(Math.Min(1,(Now-pulse)/.42)*Math.PI);
+        double wiggle=CalmMotion?0:Math.Sin(Math.Min(1,(Now-pulse)/.42)*Math.PI);
         recoil.ScaleX=1+.07*wiggle; recoil.ScaleY=1-.06*wiggle+(haunting?0:.012*breath);
         if(!haunting && t>=HopSeconds && t<HopSeconds+.56) {
             double landing=(t-HopSeconds)/.56;
@@ -651,7 +652,7 @@ partial class Abyssa {
         } else {
             if(film!=null) film.Hide();
             ((UIElement)witch.Content).Clip=null;
-            smokeDrift.X=3*Math.Sin(2*Now); smokeDrift.Y=-3+2*Math.Cos(2.5*Now);
+            smokeDrift.X=3*Math.Sin(2*MotionNow); smokeDrift.Y=-3+2*Math.Cos(2.5*MotionNow);
             bool restoreStack=!shadow.IsVisible && witch.IsVisible;
             Place(shadow,start+(end-start)*q+3,jumpOrigin.Y+(y-jumpOrigin.Y)*q+3-22*Math.Sin(q*Math.PI));
             // The shadow only takes clicks while it can be "caught" right after a hop; otherwise its blurred fringe lets clicks through.
@@ -672,7 +673,7 @@ partial class Abyssa {
             if(CompanionPose(!jumping,IdleSeconds())) { if(Now>bubbleUntil) bubble.IsOpen=false;return; }
             if(MoodPose(!jumping,false)) { if(Now>bubbleUntil) bubble.IsOpen=false;return; }
             double level=0;
-            bool dancing=!jumping && DanceLevel(out level);
+            bool dancing=!CalmMotion && !jumping && DanceLevel(out level);
             if(!dancing) ClearDance();
             if(dancing) EndPose();
             bool posing=!dancing && !jumping && RestingPose(close);

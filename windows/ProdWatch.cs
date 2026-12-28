@@ -430,13 +430,13 @@ partial class Abyssa {
     }
 
     UIElement BuildProdLine(ProdErrorEntry e) {
-        var brush=e.AlertKind=="new"?Tone("riziko-nebezpeci"):e.AlertKind=="surge"?Tone("stav-otazka"):Tone("stav-ceka");
+        var brush=e.AlertKind=="new" || e.AlertKind=="surge"?Tone("riziko-nebezpeci"):Tone("stav-ceka");   // nová a prudce rostoucí jsou stejně vážné
         var box=new StackPanel { Margin=new Thickness(2,4,0,2) };
         var text=new TextBlock { TextWrapping=TextWrapping.Wrap,ToolTip=e.Fingerprint };
         text.Inlines.Add(new System.Windows.Documents.Run(e.Label) { FontWeight=FontWeights.SemiBold,Foreground=Tone("pult-kontext"),FontSize=12 });
         text.Inlines.Add(new System.Windows.Documents.Run("  "+e.AlertText) { Foreground=brush,FontSize=12 });
         // Stav z konektoru nebo ruční: „řeší se #789“ (opravené a odložené na svitku nejsou).
-        if(e.State=="working") text.Inlines.Add(new System.Windows.Documents.Run(" · "+e.StateText()) { Foreground=Tone("stav-ceka"),FontSize=12 });
+        if(e.State=="working") text.Inlines.Add(new System.Windows.Documents.Run(" · "+e.StateText()) { Foreground=Tone("stav-pracuje"),FontSize=12 });
         text.Inlines.Add(new System.Windows.Documents.LineBreak());
         text.Inlines.Add(new System.Windows.Documents.Run("celkem "+e.Count+"× · naposledy "+e.Last.ToString(e.Last.Date==DateTime.Today?"HH:mm":"d. M. HH:mm")+
             (e.FirstDeploy.Length>0?" · od deploye "+e.FirstDeploy.Substring(0,Math.Min(7,e.FirstDeploy.Length)):"")) { Foreground=PultDim,FontSize=11.5 });

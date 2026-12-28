@@ -244,7 +244,7 @@ partial class Abyssa {
         }
         film.Width=width; film.Height=height;
         if(surface.Palette==null || surface.Violet!=violetVisit) InkLook(surface);
-        surface.Violet=violetVisit; surface.Growth=progress; surface.Clock=Now; surface.InvalidateVisual();
+        surface.Violet=violetVisit; surface.Growth=progress; surface.Clock=MotionNow; surface.InvalidateVisual();
         Place(film,left,top);
     }
     [StructLayout(LayoutKind.Sequential)]

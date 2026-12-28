@@ -13,7 +13,8 @@ using Forms=System.Windows.Forms;
 // sometimes flickers like a corrupted system (colour split, torn rows), and slides back out of the way as soon as
 // the mouse comes near – it never covers anything for long. Clicks always pass through.
 // Each arm is one small click-through window (like the terminal frame), so Windows redraws only a few pixels;
-// nothing moves while no arm is out. How often: Abyssa's menu "Chapadla kolem monitoru" (file chapadla-monitor.txt).
+// nothing moves while no arm is out. With animations switched off in Windows (CalmMotion) an arm just appears, holds one pose
+// without glitches and disappears. How often: Abyssa's menu "Chapadla kolem monitoru" (file chapadla-monitor.txt).
 partial class Abyssa {
     static readonly string[] EdgeModeNames={"vypnuto","občas","často"};
     readonly string edgeModePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","chapadla-monitor.txt");
@@ -118,8 +119,8 @@ partial class Abyssa {
             }
             double speed=a.Target>a.Reach?.8:4;
             double before=a.Reach;
-            a.Reach=a.Target>a.Reach?Math.Min(a.Target,a.Reach+speed*dt):Math.Max(a.Target,a.Reach-speed*dt);
-            bool glitching=now<a.GlitchUntil && a.Reach>0;
+            a.Reach=CalmMotion?a.Target:a.Target>a.Reach?Math.Min(a.Target,a.Reach+speed*dt):Math.Max(a.Target,a.Reach-speed*dt);
+            bool glitching=!CalmMotion && now<a.GlitchUntil && a.Reach>0;
             if(a.Reach!=before || glitching) edgeMoving=true;
             PaintEdgeArm(a,glitching);
         }
@@ -203,9 +204,9 @@ partial class Abyssa {
             default: x=hidden;y=jitter;break;
         }
         // Slow sway around the root (a few degrees, two waves mixed so it does not look mechanical).
-        double t=Now+a.Phase,angle=a.Bones!=null?0:Math.Round((5*Math.Sin(t*.7)+2.5*Math.Sin(t*1.9+1))*e,1);
+        double t=MotionNow+a.Phase,angle=a.Bones!=null?0:Math.Round((5*Math.Sin(t*.7)+2.5*Math.Sin(t*1.9+1))*e,1);
         // Kostěná ruka se nekýve celá: pohne klouby, stejně úsporně (6× za sekundu, při vysouvání 25×; jedno překreslení ~3 ms).
-        if(a.Bones!=null && Now>=a.NextPose) { a.NextPose=Now+(a.Reach<1?.04:.16);PaintBoneArm(a.Bones,a.Side,DeviceScale(),t,e,a.Bend); }
+        if(a.Bones!=null && Now>=a.NextPose) { a.NextPose=CalmMotion?Now+1:Now+(a.Reach<1?.04:.16);PaintBoneArm(a.Bones,a.Side,DeviceScale(),t,e,a.Bend); }
         double cx=size/2,cy=size/2;
         switch(a.Side) { case 0: cy=0;break; case 1: cy=size;break; case 2: cx=0;break; default: cx=size;break; }
         // Every change repaints the arm's whole see-through window on the CPU: the sway (~3.5 degrees a second) is updated

@@ -394,7 +394,7 @@ partial class Abyssa {
         questCard.Width=width;questCard.Height=width*2/3;
         // Bottom right, so it does not cover the "Hotovo" card in the middle.
         Place(questCard,(area.Right*scale.M11)-width-12,area.Bottom*scale.M22-questCard.Height);
-        questRise.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,new System.Windows.Media.Animation.DoubleAnimation(400,0,TimeSpan.FromSeconds(1.15)) {
+        if(!CalmMotion) questRise.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,new System.Windows.Media.Animation.DoubleAnimation(400,0,TimeSpan.FromSeconds(1.15)) {
             EasingFunction=new System.Windows.Media.Animation.CubicEase { EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut },
             FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop });
     }

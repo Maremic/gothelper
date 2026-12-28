@@ -58,6 +58,16 @@ partial class Abyssa {
         must(perm.Title=="povolení čeká 12 min" && perm.Detail.StartsWith("chce povolení: Spustit příkaz · od "),"text povolení: "+perm.Title+" / "+perm.Detail);
         must(PultItemLabel(items.First(i => i.Key=="limit")).StartsWith("došel limit") && PultItemLabel(items.First(i => i.Key=="pád")).StartsWith("spadla"),"štítek karty nerozlišil pád a limit");
 
+        // Jedna barva = jeden stav: svitek (StateTone) a karta (ItemTone) se shodnou, zelená je jen hotová, otázka a volba jsou totéž.
+        Func<string,string> tone=k => { var i=items.First(x => x.Key==k);string own=ItemToneKey(i);must(i.Ask!=null || Health(i.Session)!=null || own==StateToneKey(i.Session),"barva karty a svitku se liší: "+k);return own; };
+        must(tone("hotová")=="stav-hotovo" && tone("ptá")=="stav-otazka" && tone("volba")=="stav-ceka" && tone("povolení")=="stav-ceka","barvy hotovo / čeká");
+        must(tone("pád")=="riziko-nebezpeci" && tone("limit")=="riziko-nebezpeci" && tone("smyčka")=="riziko-nebezpeci" && tone("pořád")=="pult-tlumene","barvy potíží a připomínky");
+        must(StateToneKey(sessions["pracuje"])=="stav-pracuje" && StateToneKey(sessions["agenti"])=="pult-tlumene","barva práce");
+        must(Tone("stav-otazka").Color==Tone("stav-ceka").Color,"otázka a volba mají mít stejnou barvu");
+        must(new[]{"stav-ceka","stav-pracuje","stav-hotovo","riziko-nebezpeci"}.Select(k => Tone(k).Color).Distinct().Count()==4,"dva stavy mají stejnou barvu");
+        must(SessionStateText(sessions["ptá"])=="ptá se" && SessionStateText(sessions["pád"])=="spadla" && SessionStateText(sessions["hotová"])=="hotovo","slova na svitku");
+        must(TopInSight(0,90,600) && TopInSight(500,300,600) && !TopInSight(-30,90,600) && !TopInSight(560,90,600),"kdy je karta ve sloupci vidět");
+
         // 2. Pruh: jen nejhorší, ostatní až po rozbalení; v „Po jednom“ se ostatní neopakují.
         BuildPultAlarm();
         PultAlarmFrame(items,items,false);

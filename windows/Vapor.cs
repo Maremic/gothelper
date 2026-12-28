@@ -96,7 +96,7 @@ partial class Abyssa {
         if(vape!=null) ShowPart(vape,false);
     }
     void Chill(double left,double top,double rightEdge,double bottom,bool jumping) {
-        if(!fogEnabled || !vapeEnabled || jumping || Now-jump<2.5) { RestFog(); return; }
+        if(CalmMotion || !fogEnabled || !vapeEnabled || jumping || Now-jump<2.5) { RestFog(); return; }
         if(double.IsNaN(puffAt)) puffAt=Now+14;
         double age=Now-puffAt;
         if(age<0) return;

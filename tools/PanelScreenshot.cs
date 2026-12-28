@@ -51,6 +51,7 @@ partial class Abyssa {
         }
         File.WriteAllLines(Path.Combine(app.bridgeDir,"workers-"+lead.Key+".txt"),lines);
 
+        if(kind=="prehlednost") { app.ClarityCheck(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         if(kind=="velin") { app.ControlRoom(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         app.ShowPult();
         app.pult.Width=700;app.pult.Height=810;
@@ -81,7 +82,58 @@ partial class Abyssa {
         say("pult-terminal-vysledek",cs?"  ⎿  Zapsáno 126 řádků do docs/api-guide.md\n":"  ⎿  Wrote 126 lines to docs/api-guide.md\n");
         say("pult-terminal-text",(cs?"● Návod je hotový kromě příkladů. Popisuje přihlášení, stránkování a chyby.\n\n  ":"● The guide is finished except for the examples. It covers sign-in, paging and errors.\n\n  ")+docs.BriefQuestion);
         deskSpot.Child=text;deskSpot.Background=Tone("pult-terminal");
-        deskKey=docs.Key;DeskHeight();VelinBoardTick();settle();VelinBoardTick();
+        deskKey=docs.Key;DeskHeight();VelinBoardTick();settle();QueueRest();VelinBoardTick();
+    }
+    // Přehlednost pultu (tests/prehlednost_check.py): barvy stavů kostlivce, karta hotové session, pruh ve velínu jen pro to, co
+    // vlevo není vidět, a klid při vypnutých animacích Windows.
+    void ClarityCheck(bool cs,SessionInfo pay,SessionInfo docs,SessionInfo search) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        need(Tone("stav-otazka").Color==Tone("stav-ceka").Color,"otázka a volba mají jinou barvu");
+        need(new[]{"stav-ceka","stav-pracuje","stav-hotovo","riziko-nebezpeci"}.Select(k => Tone(k).Color).Distinct().Count()==4,"dva stavy mají stejnou barvu");
+
+        // Karta hotové session: Navázat první a výrazné, Ukončit poslední a stranou, zbytek pod „⋯“. Karta s otázkou beze změny.
+        Func<string,List<System.Windows.Controls.Button>> buttons=key => ((System.Windows.Controls.Panel)BuildPultRow(PultItems().First(i => i.Key==key)).Buttons).Children.OfType<System.Windows.Controls.Button>().ToList();
+        var done=buttons(search.Key);
+        string names=string.Join(",",done.Select(b => b.Content));
+        need((string)done[0].Content==T("Navázat") && done[0].FontWeight==FontWeights.SemiBold,"první má být Navázat: "+names);
+        need((string)done[done.Count-1].Content==T("Ukončit") && done[done.Count-1].Margin.Left>10,"Ukončit má být stranou na konci: "+names);
+        need((string)done[done.Count-2].Content=="⋯" && done.Count<=5,"méně časté patří pod ⋯: "+names);
+        foreach(string rare in new[]{T("Předat"),T("Zobrazit změny"),T("Prověřit"),T("Na později")}) {
+            need(!names.Contains(rare),rare+" má být v nabídce: "+names);
+            need(((string)done[done.Count-2].ToolTip).Contains(rare),rare+" v nabídce chybí");
+        }
+        need(buttons(docs.Key).Any(b => (string)b.Content==T("Předat")),"karta s otázkou se změnila");
+
+        // Velín: karty vlevo jsou vidět → pruh není; odrolovaná karta ho vrátí, stejně tak filtr projektu.
+        ControlRoom(cs,pay,docs,search);
+        Action look=delegate { pult.Dispatcher.Invoke(new Action(delegate {}),System.Windows.Threading.DispatcherPriority.ApplicationIdle);PultFrame(); };
+        look();
+        need(QueueInScrolls && Alarms(PultItems()).Count==2,"zkouška má mít velín a dvě čekající");
+        need(pultAlarm.Visibility==Visibility.Collapsed,"karty jsou vidět a pruh je opakuje");
+        DependencyObject up=velinQueue;while(!(up is System.Windows.Controls.ScrollViewer)) up=VisualTreeHelper.GetParent(up);
+        var column=(System.Windows.Controls.ScrollViewer)up;
+        velinQueue.Margin=new Thickness(8,8,8,3000);look();   // dlouhý sloupec, ať je kam rolovat
+        column.ScrollToVerticalOffset(2000);look();
+        need(pultAlarm.Visibility==Visibility.Visible && pultAlarm.Children.Count==1,"odrolované karty: pruh chybí a čekající session není nikde vidět");
+        column.ScrollToVerticalOffset(0);look();
+        need(pultAlarm.Visibility==Visibility.Collapsed,"po návratu nahoru má pruh zmizet");
+        projectFilter=ProjectOf(search).Key;look();   // jen shop: otázka z docs zmizí ze sloupce
+        need(pultAlarm.Visibility==Visibility.Visible,"filtr projektu schoval otázku a pruh ji neukázal");
+        projectFilter=null;velinQueue.Margin=new Thickness(8);look();look();
+
+        // Vypnuté animace: ruka stojí a neukáže se napůl; se zapnutými se hýbe.
+        var arm=NewEdgeArm(0,0);arm.Win.Left=-20000;arm.Win.Top=0;arm.Win.Width=arm.Win.Height=100;arm.Reach=1;
+        Func<byte[]> pose=delegate {
+            arm.Bones=new RenderTargetBitmap(100,100,96,96,PixelFormats.Pbgra32);arm.Clean=arm.Bones;arm.Glitched=new BitmapSource[]{arm.Bones,arm.Bones};arm.NextPose=0;arm.Bend=1;
+            PaintEdgeArm(arm,false);var px=new byte[40000];arm.Bones.CopyPixels(px,400,0);return px;
+        };
+        foreach(bool calm in new[]{true,false}) {
+            calmForced=calm;
+            var first=pose();System.Threading.Thread.Sleep(400);var second=pose();
+            need(first.Any(b => b>0) && first.SequenceEqual(second)==calm,calm?"ruka se hýbe i při vypnutých animacích":"ruka se nehýbe");
+            need((MotionNow==0)==calm && (Reveal(.5,9)==1)==calm,"postava nerespektuje nastavení animací");
+        }
+        calmForced=null;arm.Win.Close();
     }
     // Nech WPF okno rozložit a vykreslit, pak ho převeď na obrázek ve dvojnásobném rozlišení.
     static void Capture(Window window,string output,double zoom=2) {

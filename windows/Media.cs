@@ -308,7 +308,7 @@ partial class Abyssa {
         ReloadPinLookIfChanged();
         UpdatePinNeon(player);
         if(PinStyle!="kour" || !fogEnabled || PinIntensity==0 || editing || sessionLocked) { HideMists();return; }
-        bool still=IdleSeconds()>=180;
+        bool still=CalmMotion || IdleSeconds()>=180;
         mistKeys.Clear();mistKeys.AddRange(pins.Keys);
         foreach(var h in mistKeys) if(IsPin(h) && h!=player) PaintFrameMist(h,still);
         if(player!=IntPtr.Zero) PaintFrameMist(player,still);

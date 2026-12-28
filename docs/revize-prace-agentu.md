@@ -4,7 +4,7 @@ Návrh k diskusi. Při práci v PhpStormu zdržovalo přepínání mezi agenty. 
 
 ## Jak má vypadat jedna kontrola
 
-1. U dokončené odpovědi v pultu otevřu **Zobrazit změny**. Vidím zadání, projekt, větev a rozsah porovnání. Dokončení odpovědi samo o sobě nepotvrzuje úspěch testů.
+1. U dokončené odpovědi v pultu otevřu „⋯“ → **Zobrazit změny**. Vidím zadání, projekt, větev a rozsah porovnání. Dokončení odpovědi samo o sobě nepotvrzuje úspěch testů.
 2. Vyberu soubor a přečtu si přidané a odebrané řádky s okolním kódem. Náhled je pouze pro čtení. Přímo z diffu můžu rozbalit celý soubor, vyhledat v projektu použití změněné metody a vrátit se na původní řádek. U obrázku nebo binárního souboru stačí uvést druh změny.
 3. U konkrétního řádku můžu napsat „Co se stane, když objednávka nemá adresu?“ Připomínka se souborem, řádkem a úryvkem se pošle session daného úkolu. Pult drží místo v seznamu, takže můžu rovnou zkontrolovat dalšího workera.
 4. Až worker připomínku zapracuje, otevřu změny od poslední kontroly a ověřím opravu přímo v pultu.

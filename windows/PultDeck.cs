@@ -102,7 +102,7 @@ partial class Abyssa {
                 Foreground=newest?Brushes.Ivory:PultDim,FontWeight=newest?FontWeights.SemiBold:FontWeights.Normal };
             line.Inlines.Add(new System.Windows.Documents.Run(l.At.ToString("HH:mm:ss")+"  ") { Foreground=PultDim,FontWeight=FontWeights.Normal });
             // Zpráva jiné session: název session zvýrazněný, klik = Ukázat (přepne do jejího okna).
-            if(l.Session!=null) line.Inlines.Add(new System.Windows.Documents.Run(l.Name+" · ") { Foreground=Tone("stav-hotovo"),FontWeight=FontWeights.SemiBold });
+            if(l.Session!=null) line.Inlines.Add(new System.Windows.Documents.Run(l.Name+" · ") { Foreground=Tone("pult-titulek"),FontWeight=FontWeights.SemiBold });
             line.Inlines.Add(new System.Windows.Documents.Run(l.Text));
             var box=new Border { Child=line,BorderBrush=newest?PultRim:Brushes.Transparent,BorderThickness=new Thickness(3,0,0,0),
                 Background=newest?PultCard:Brushes.Transparent,Padding=new Thickness(8,newest?5:1,6,newest?5:1),Margin=new Thickness(0,newest?4:0,0,0) };

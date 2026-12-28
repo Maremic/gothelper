@@ -12,6 +12,8 @@ using System.Windows.Media.Effects;
 // Proč: při více session se pult četl odshora dolů, než bylo jasné, co spěchá, a session, která zrovna pracuje, v něm vidět nebyla.
 //  • Pruh nahoře ukáže jen JEDNU, nejhorší věc: spadla → zasekla se → čeká na povolení → ptá se → došel limit účtu. Ostatní jsou
 //    pod „+N další“, „Ukázat“ skočí na kartu. V „Po jednom“ ostatní vypisuje řádek fronty (PultQueueLine), pruh je neopakuje.
+//  • Ve velínu leží karta čekající session vlevo (VelinQueue.cs). Pruh proto ukáže jen ty, na jejichž kartu teď nevidíš (odrolovaná,
+//    schovaná filtrem projektu); když je vidíš všechny, pruh není (dřív tam byla každá věc dvakrát, 28. 12. 2026).
 //  • Když nic nehoří, zbude jeden tichý řádek: kolik session pracuje a kolik čeká (pořád stejná prosba, uspaná, doběhlí pomocníci).
 //  • Session, která pracuje, má vlastní kartu se svítícím rámem, hned za povoleními (v „Po jednom“ pod tou, kterou řešíš). Nebliká; po skončení pomalu zhasne. Ve velínu
 //    má každá pracující svitek, tam svítí ten. Vypnuté animace ve Windows nebo tichá technická verze = jen linka bez záře.
@@ -65,6 +67,7 @@ partial class Abyssa {
 
     // ---- pruh ----
     StackPanel pultAlarm;
+    TextBlock pultHead;        // nadpis „Kdo na tebe čeká“; ve velínu ho má rám se svitky vlevo, tady by zbyl podruhé
     bool pultAlarmOpen;        // rozbalené „+N další“
     string pultAlarmSignature;
     UIElement BuildPultAlarm() { return pultAlarm=new StackPanel { Margin=new Thickness(12,4,12,6) }; }
@@ -73,6 +76,13 @@ partial class Abyssa {
     void PultAlarmFrame(List<PultItem> items,List<PultItem> shown,bool oneByOne) {
         if(pultAlarm==null) return;
         var alarms=Alarms(items);
+        int all=alarms.Count;
+        if(QueueInScrolls) alarms.RemoveAll(a => CardInSight(a.Item.Key));
+        var head=QueueInScrolls?Visibility.Collapsed:Visibility.Visible;
+        if(pultHead!=null && pultHead.Visibility!=head) pultHead.Visibility=head;
+        bool seen=all>0 && alarms.Count==0;   // čekají, ale karty všech máš na očích
+        if(pultAlarm.Visibility!=(seen?Visibility.Collapsed:Visibility.Visible)) pultAlarm.Visibility=seen?Visibility.Collapsed:Visibility.Visible;
+        if(seen) { pultAlarmSignature=null;pultAlarmOpen=false;pultAlarm.Children.Clear();return; }
         int working=sessions.Values.Count(s => s.State=="working" || s.State=="background");
         string calm=CalmText(working,items.Count(i => i.Order!=3 || i.Session!=null && i.Session.BriefRepeat));
         var others=oneByOne?new List<Alarm>():alarms.Skip(1).ToList();
@@ -90,7 +100,7 @@ partial class Abyssa {
             return;
         }
         var worst=alarms[0];
-        var tone=AlarmTone(worst.Rank);
+        var tone=ItemTone(worst.Item);
         var row=new DockPanel();
         var mark=new Border { Width=24,Height=24,CornerRadius=new CornerRadius(12),Background=tone,Margin=new Thickness(0,0,10,0),VerticalAlignment=VerticalAlignment.Center,
             Child=new TextBlock { Text=worst.Rank==AlarmQuestion?"?":"!",FontSize=15,FontWeight=FontWeights.Bold,Foreground=Tone("pult-hlubina"),
@@ -117,16 +127,30 @@ partial class Abyssa {
         if(pultAlarmOpen) foreach(var a in others) box.Children.Add(AlarmLine(a));
         pultAlarm.Children.Add(new Border { Child=box,Padding=new Thickness(9,7,9,7),CornerRadius=new CornerRadius(5),BorderBrush=tone,BorderThickness=new Thickness(1.5),Background=Faded(tone,0x2C) });
     }
+    // Je karta mezi svitky vidět, aspoň její vršek (kdo a na co se ptá)? Nejistota = není: raději pruh navíc než ztracená prosba.
+    bool CardInSight(string key) {
+        PultRow row;
+        if(!pultRows.TryGetValue(key,out row) || !row.View.IsVisible) return false;
+        if(!row.View.IsArrangeValid || row.View.ActualHeight<=0) return true;   // právě přibyla a ještě se rozkládá; za vteřinu se ptá znovu
+        DependencyObject up=row.View;
+        while(up!=null && !(up is ScrollViewer)) up=VisualTreeHelper.GetParent(up);
+        var view=up as ScrollViewer;
+        if(view==null) return false;
+        double top=row.View.TransformToAncestor(view).Transform(new Point(0,0)).Y;
+        return TopInSight(top,row.View.ActualHeight,view.ActualHeight);
+    }
+    // Okraje sloupce se vytrácejí do ztracena (QuietScroller), proto se spodních 5 % nepočítá.
+    internal static bool TopInSight(double top,double height,double room) { return top>=-4 && top+Math.Min(height,48)<=room*.95; }
+
     UIElement AlarmLine(Alarm a) {
         var text=new TextBlock { FontSize=12.5,Foreground=PultDim,Background=Brushes.Transparent,TextTrimming=TextTrimming.CharacterEllipsis,Cursor=Cursors.Hand,Margin=new Thickness(34,5,0,0),ToolTip=a.Detail };
-        text.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground=AlarmTone(a.Rank) });
+        text.Inlines.Add(new System.Windows.Documents.Run("● ") { Foreground=ItemTone(a.Item) });
         text.Inlines.Add(new System.Windows.Documents.Run(a.Title) { Foreground=Brushes.Ivory });
         text.Inlines.Add(new System.Windows.Documents.Run("  "+a.Detail));
         string key=a.Item.Key;
         text.MouseLeftButtonUp+=delegate(object sender,MouseButtonEventArgs e) { e.Handled=true;PultReveal(key); };
         return text;
     }
-    SolidColorBrush AlarmTone(int rank) { return Tone(rank==AlarmQuestion?"stav-otazka":rank==AlarmLimit?"stav-ceka":"riziko-nebezpeci"); }
     static SolidColorBrush Faded(SolidColorBrush b,byte alpha) { var f=new SolidColorBrush(Color.FromArgb(alpha,b.Color.R,b.Color.G,b.Color.B));f.Freeze();return f; }
 
     // „Ukázat“ v pruhu: karta do zorného pole. V „Po jednom“ se na ni pult přepne stejně jako klikem ve frontě, ve velínu jde session i na stůl.
@@ -214,7 +238,12 @@ partial class Abyssa {
     }
 
     // ---- svítící rám ----
-    static bool CalmMotion { get { return !SystemParameters.ClientAreaAnimation; } }   // Windows → Usnadnění → Efekty animace
+    // Vypnuté animace ve Windows (Nastavení → Usnadnění → Vizuální efekty → Efekty animace, bývá i přes vzdálenou plochu). Platí i pro postavu,
+    // chapadla a kostěné ruce: jsou vidět, ale stojí, přeskok je hned na místě a z okrajů se nic nesune. Změna platí hned.
+    static bool CalmMotion { get { return calmForced ?? !SystemParameters.ClientAreaAnimation; } }
+    internal static bool? calmForced;   // jen testy
+    // Hodiny ozdobného pohybu (dech, houpání, vlnění): v klidu stojí na nule, takže každá vlna drží jednu pózu.
+    double MotionNow { get { return CalmMotion?0:Now; } }
     void WorkFrameOn(Border card) {
         card.BorderBrush=Tone("stav-pracuje");card.BorderThickness=new Thickness(2);
         card.Effect=WorkGlow();

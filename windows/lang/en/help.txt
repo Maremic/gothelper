@@ -64,9 +64,9 @@ Session pracuje sama. Až bude něco potřebovat, objeví se v pultu.	The sessio
 3. Odpověz	3. Answer
 Přímo v pultu, bez hledání okna. Text pro pracující session počká, až dokončí, co dělá.	Right on the desk, without hunting for the window. Text for a working session waits until it finishes what it is doing.
 4. Pokračuj s čistou hlavou	4. Continue with a clear head
-„Předat“: session napíše předávku a otevře se nová. „Navázat“: pokračuje se hned, podle paměti a poslední předávky.	“Hand over”: the session writes a handover and a new one opens. “Continue”: work goes on right away, from memory and the last handover.
+„Předat“: session napíše předávku a otevře se nová. „Navázat“: pokračuje se hned, podle paměti a poslední předávky. U hotové session je Navázat první, Předat a další možnosti jsou pod „⋯“.	“Hand over”: the session writes a handover and a new one opens. “Continue”: work goes on right away, from memory and the last handover. On a finished session Continue comes first; Hand over and the other options are under “⋯”.
 5. Ukonči	5. End it
-Tlačítko Ukončit na kartě, druhé klepnutí potvrdí. Příkazem /resume se k rozhovoru vrátíš.	The End button on the card; a second click confirms. Type /resume to return to the conversation.
+Tlačítko Ukončit stojí na kartě stranou, druhé klepnutí potvrdí. Příkazem /resume se k rozhovoru vrátíš.	The End button stands apart on the card; a second click confirms. Type /resume to return to the conversation.
 Nápad mimo úkol	An idea outside the task
 Zapiš si ho jako quest ({0}). Questy najdeš v nabídce i na svitku.	Note it down as a quest ({0}). You will find quests in the menu and on their scroll.
 Připojit Claude Code	Connect Claude Code
@@ -90,3 +90,5 @@ Povolení a pravidla	Permissions and rules
 Nevíš, co znamenají svitky a štítky? V nápovědě je to na pár řádcích. Najdeš ji i pod „?“ v liště pultu.	Not sure what the scrolls and labels mean? Help explains it in a few lines. It is also under “?” in the desk's title bar.
 Otevřít nápovědu	Open help
 Nápověda: pult, svitky, štítky a jak se pracuje	Help: desk, scrolls, labels and how to work
+Barva znamená všude totéž, na svitku, v pultu i u terminálu: žlutá čeká na tebe, zelená je hotová, oranžová má potíž, tlumená čeká na pomocníky. Pracující má vlastní barvu a svítící rám.	A colour means the same everywhere, on the scroll, on the desk and around the terminal: yellow waits for you, green is done, orange has a problem, a muted one waits for its helpers. A working session has its own colour and a glowing frame.
+Skončila chybou, zasekla se nebo jí došel limit účtu.	It ended with an error, got stuck or its account hit the limit.

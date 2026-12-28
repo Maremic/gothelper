@@ -34,11 +34,13 @@ partial class Abyssa {
         { "riziko-zmena",           new[] { "#DCD7C8" } },
         { "riziko-cte",             new[] { "#96E1A0" } },
         { "riziko-prikaz",          new[] { "#AFAABE" } },
-        // Stav session v pultu (štítek a proužek vlevo u řádku).
-        { "stav-otazka",            new[] { "#CDA0FF" } },
+        // Stav session: jedna barva = jeden stav všude (svitek, pult, velín, plaketa, Nápověda); přiděluje je StateTone a ItemTone níž.
+        // Čeká na tebe žlutě, pracuje fialově, hotovo zeleně (a nic jiného), potíž oranžově („riziko-nebezpeci“), čeká na pomocníky
+        // tlumeně („pult-tlumene“). Otázka a volba v terminálu jsou pro tebe totéž, proto mají „stav-otazka“ a „stav-ceka“ stejnou hodnotu.
+        { "stav-otazka",            new[] { "#F0CD6E" } },
         { "stav-ceka",              new[] { "#F0CD6E" } },
         { "stav-hotovo",            new[] { "#96E1A0" } },
-        { "stav-pracuje",           new[] { "#B07CFF" } },   // svítící rám session, která právě pracuje (PultAlarm.cs); červená by vypadala jako poplach
+        { "stav-pracuje",           new[] { "#B07CFF" } },   // i svítící rám (PultAlarm.cs); červená by vypadala jako poplach
         // Svitek „zamotaný“ – dvě session zapisují do stejného adresáře (Sessions.cs, Guide.cs Collisions).
         { "srazka",                 new[] { "#FF8C3C" } },
         { "srazka-text",            new[] { "#B4460A" } },
@@ -174,10 +176,30 @@ partial class Abyssa {
     }
 
     // Karta povolení: barva podle nejhoršího rizika v otázce. Bez řádků rizik (běžná otázka) = barva palety.
-    SolidColorBrush RiskTone(string question,string calm) {
+    SolidColorBrush RiskTone(string question,string calm) { return Tone(RiskKey(question,calm)); }
+    static string RiskKey(string question,string calm) {
         var lines=(question??"").Split('\n').Skip(1).ToArray();
-        if(lines.Any(l => l.StartsWith("⚠"))) return Tone("riziko-nebezpeci");
-        return Tone(calm);
+        if(lines.Any(l => l.StartsWith("⚠"))) return "riziko-nebezpeci";
+        return calm;
+    }
+
+    // Barva stavu session: svitek, rámeček terminálu, plaketa na stole. Doběhlá session s otázkou není „hotovo“, čeká na tebe.
+    SolidColorBrush StateTone(SessionInfo s) { return Tone(StateToneKey(s)); }
+    static string StateToneKey(SessionInfo s) {
+        if(s.State=="working") return "stav-pracuje";
+        if(s.State=="waiting") return "stav-ceka";
+        if(s.State=="background" || s.BriefRepeat) return "pult-tlumene";   // čeká na pomocníky / připomínka, kterou už znáš
+        if(s.FailKind.Length>0) return "riziko-nebezpeci";
+        return s.BriefKind=="question"?"stav-otazka":"stav-hotovo";
+    }
+    // Barva položky v pultu (štítek a proužek karty, pruh nahoře, fronta „Po jednom“): stejná pravidla, navíc karta povolení
+    // (rizikový příkaz oranžově), hlídač zaseknutí a koordinátor, kterému doběhli pomocníci.
+    // Jméno barvy (ne barvu) posílá webový pult na mobil (WebPult.cs, app.css „barva-…“).
+    SolidColorBrush ItemTone(PultItem i) { return Tone(ItemToneKey(i)); }
+    string ItemToneKey(PultItem i) {
+        if(i.Ask!=null) return IsPermItem(i)?RiskKey(i.Ask.Question,"stav-ceka"):"stav-otazka";
+        if(i.Stable!=null && i.Stable.StartsWith("helpers|")) return "stav-ceka";
+        return Health(i.Session)!=null?"riziko-nebezpeci":StateToneKey(i.Session);
     }
 
     // Obrázek Abyssy v aktuální paletě (zdrojové PNG jsou zelené). Přebarvené se pamatuje k původnímu obrázku.

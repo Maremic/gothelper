@@ -59,6 +59,7 @@ partial class Abyssa {
         HelpPoint(T("⚙ Volby pultu"),T("Ukazovat věci po jedné, nebo všechny pod sebou. Shrnutí odpovědí od malého modelu Haiku."));
         HelpButtons(T("Otevřít pult"),delegate { ShowPult(); },T("Nastavit okna a velín"),delegate { OpenHub(null,"Okna"); });
     }
+    // Barvy a štítky tady berou stejné klíče jako svitky a pult (Tones.cs StateToneKey), takže se s nimi nemůžou rozejít.
     void HelpScrolls() {
         HelpText(T("Svitek je jedna otevřená session Claude Code. Visí u postavy nebo u klobouku, ve velínu leží v levém sloupci."));
         HelpScroll("working",T("Oprava košíku"),18,0,T("Claude pracuje, nic nepotřebuje."));
@@ -70,11 +71,14 @@ partial class Abyssa {
         HelpButtons(T("Nastavit svitky"),delegate { OpenHub(null,"Session"); });
     }
     void HelpMarks() {
+        HelpText(T("Barva znamená všude totéž, na svitku, v pultu i u terminálu: žlutá čeká na tebe, zelená je hotová, oranžová má potíž, tlumená čeká na pomocníky. Pracující má vlastní barvu a svítící rám."));
         HelpText(T("Štítek na kartě v pultu říká, co session potřebuje:"));
+        HelpRow(HelpChip(T("pracuje"),"stav-pracuje"),T("Claude pracuje, nic nepotřebuje."));
         HelpRow(HelpChip(T("ptá se"),"stav-otazka"),T("Na konci odpovědi má otázku. Odpověz do pole."));
-        HelpRow(HelpChip(T("chce povolení"),"riziko-zmena"),T("Stojí, dokud nepovolíš nebo nezamítneš. Oranžový štítek = rizikový příkaz."));
+        HelpRow(HelpChip(T("chce povolení"),"stav-ceka"),T("Stojí, dokud nepovolíš nebo nezamítneš. Oranžový štítek = rizikový příkaz."));
         HelpRow(HelpChip(T("čeká v terminálu"),"stav-ceka"),T("Volba, kterou jde udělat jen v okně session."));
         HelpRow(HelpChip(T("hotovo"),"stav-hotovo"),T("Doběhla a čeká na další úkol."));
+        HelpRow(HelpChip(T("spadla"),"riziko-nebezpeci"),T("Skončila chybou, zasekla se nebo jí došel limit účtu."));
         HelpText(T("Značky, které stojí za pozornost:"));
         HelpRow(HelpMark(T("🔗 zamotaná")),T("Dvě session zapisují do stejné složky a mohly by si přepsat práci."));
         HelpRow(HelpMark(T("📝 nezapsáno")),T("Claude dokončil větší krok a ještě si nezapsal, co udělal. Pomůže tlačítko „Ať zapíše kontext“."));
@@ -93,8 +97,8 @@ partial class Abyssa {
         HelpPoint(T("1. Začni"),T("V nabídce Nový Claude vyber složku projektu. Napiš, co chceš a jak se pozná, že je hotovo."));
         HelpPoint(T("2. Dělej něco jiného"),T("Session pracuje sama. Až bude něco potřebovat, objeví se v pultu."));
         HelpPoint(T("3. Odpověz"),T("Přímo v pultu, bez hledání okna. Text pro pracující session počká, až dokončí, co dělá."));
-        HelpPoint(T("4. Pokračuj s čistou hlavou"),T("„Předat“: session napíše předávku a otevře se nová. „Navázat“: pokračuje se hned, podle paměti a poslední předávky."));
-        HelpPoint(T("5. Ukonči"),T("Tlačítko Ukončit na kartě, druhé klepnutí potvrdí. Příkazem /resume se k rozhovoru vrátíš."));
+        HelpPoint(T("4. Pokračuj s čistou hlavou"),T("„Předat“: session napíše předávku a otevře se nová. „Navázat“: pokračuje se hned, podle paměti a poslední předávky. U hotové session je Navázat první, Předat a další možnosti jsou pod „⋯“."));
+        HelpPoint(T("5. Ukonči"),T("Tlačítko Ukončit stojí na kartě stranou, druhé klepnutí potvrdí. Příkazem /resume se k rozhovoru vrátíš."));
         HelpPoint(T("Nápad mimo úkol"),T("Zapiš si ho jako quest ({0}). Questy najdeš v nabídce i na svitku.",questHotkey));
         HelpButtons(T("Připojit Claude Code"),delegate { OpenSetup(); });
     }

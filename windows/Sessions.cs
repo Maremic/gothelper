@@ -240,17 +240,20 @@ partial class Abyssa {
         {"working","pracuje"},{"waiting","čeká na tebe"},{"idle","hotovo, čeká na další úkol"},{"background","pomocník ještě běží na pozadí, pak bude pokračovat"}
     };
     static int StateOrder(string state) { return state=="waiting"?0:state=="working" || state=="background"?1:2; }
-    static Brush StateBrush(string state) {
-        return state=="waiting"?Brushes.DarkOrange:state=="working"?Brushes.MediumSeaGreen:state=="background"?Brushes.CadetBlue:Brushes.SlateGray;
-    }
     static string Ago(DateTime utc) {
         double minutes=(DateTime.UtcNow-utc).TotalMinutes;
         return minutes<1?T("teď"):minutes<60?T("před {0} min",(int)minutes):T("před {0} h",(int)(minutes/60));
     }
-    // Stav session slovy (svitek, webový pult WebPult.cs): „pracuje – čte soubory“, „čeká na tebe“, „hotovo“.
+    // Stav session slovy (svitek, webový pult WebPult.cs): „pracuje – čte soubory“, „čeká na tebe“, „ptá se“, „hotovo“. Barva: StateTone (Tones.cs).
     string SessionStateText(SessionInfo s) {
         return s.State=="working"?T(ActivityText.ContainsKey(s.Activity)?ActivityText[s.Activity]:ActivityText["think"]):
-            s.State=="waiting"?T("čeká na tebe"):s.State=="background"?(s.BriefKind=="agents"?T("čeká na agenty"):T("pomocník běží")):T("hotovo");
+            s.State=="waiting"?T("čeká na tebe"):s.State=="background"?(s.BriefKind=="agents"?T("čeká na agenty"):T("pomocník běží")):
+            s.BriefRepeat?T("pořád čeká"):s.FailKind.Length>0?(s.FailKind=="rate_limit"?T("došel limit"):T("spadla")):s.BriefKind=="question"?T("ptá se"):T("hotovo");
+    }
+    // Totéž celou větou (rozbalený svitek, rámeček terminálu): „hotovo, čeká na další úkol“; doběhlá s otázkou zůstane „ptá se“.
+    string StateWords(SessionInfo s) {
+        string brief=SessionStateText(s);
+        return s.State=="working" || s.State=="idle" && brief!=T("hotovo") || !StateText.ContainsKey(s.State)?brief:T(StateText[s.State]);
     }
     List<SessionInfo> ShownSessions() {
         return WithTransits(OrderScrolls(sessions.Values));   // díly jednoho řetězu u sebe (Chains.cs)
@@ -367,7 +370,7 @@ partial class Abyssa {
     string frontSession;
     UIElement Scroll(SessionInfo s) {
         bool front=s.Key==frontSession;
-        var dot=new Border { Width=9,Height=9,CornerRadius=new CornerRadius(5),Background=StateBrush(s.State),
+        var dot=new Border { Width=9,Height=9,CornerRadius=new CornerRadius(5),Background=StateTone(s),
             Margin=new Thickness(0,0,6,0),VerticalAlignment=VerticalAlignment.Center };
         var title=new TextBlock { Text=(front?"▶ ":"")+(s.ChainPart>0?ChainTitle(s):ScrollLabel(s)),FontSize=13,FontWeight=FontWeights.SemiBold,
             Foreground=Tone("svitek-inkoust"),TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150 };
@@ -397,8 +400,8 @@ partial class Abyssa {
         string brief=SessionStateText(s);
         if(s.Children>0) brief+=" · "+(s.Children==1?T("{0} pomocník",s.Children):s.Children<5?T("{0} pomocníci",s.Children):T("{0} pomocníků",s.Children));
         // Ve velínu je stav plný barevný štítek, ať jde svitky přejet očima (uživatel 15. 12. 2026: „je míň vidět, že svitek čeká“).
-        if(VelinDocked) head.Children.Add(new Border { Background=StateBrush(s.State),CornerRadius=new CornerRadius(8),Padding=new Thickness(7,0,7,1),Margin=new Thickness(7,0,0,0),
-            VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock { Text=brief,FontSize=11.5,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=130 } });
+        if(VelinDocked) head.Children.Add(new Border { Background=StateTone(s),CornerRadius=new CornerRadius(8),Padding=new Thickness(7,0,7,1),Margin=new Thickness(7,0,0,0),
+            VerticalAlignment=VerticalAlignment.Center,Child=new TextBlock { Text=brief,FontSize=11.5,FontWeight=FontWeights.SemiBold,Foreground=PultCard,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=130 } });
         else head.Children.Add(new TextBlock { Text="  "+brief,FontSize=12,Foreground=Tone("svitek-tlumene"),
             VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=140 });
         // Kontext session (jak plná je „paměť“ rozhovoru), se slovem „kontext“: samotné „hotovo 9 %“ uživatel četl jako splnění úkolu.
@@ -408,7 +411,7 @@ partial class Abyssa {
             ToolTip=T("Kontext session: {0} % (od {1} % je lepší předat)",s.Context,ContextWarn),FontWeight=s.Context>=ContextWarn?FontWeights.Bold:FontWeights.Normal,
             Foreground=s.Context>=ContextHigh?Brushes.Firebrick:s.Context>=ContextWarn?Brushes.DarkOrange:Tone("svitek-tlumene") });
         // Unrolled part: state, what Claude does, start of the last prompt, how long ago.
-        string doing=s.State=="working"?T(ActivityText.ContainsKey(s.Activity)?ActivityText[s.Activity]:ActivityText["think"]):StateText.ContainsKey(s.State)?T(StateText[s.State]):s.State;
+        string doing=StateWords(s);
         var detail=new StackPanel { Margin=new Thickness(15,2,0,0),Visibility=Visibility.Collapsed };
         detail.Children.Add(new TextBlock { FontSize=12,Foreground=Tone("svitek-detail"),TextWrapping=TextWrapping.Wrap,MaxWidth=260,
             Text=doing+" · "+Ago(s.Changed)+"\n📁 "+SessionWhere(s)+(s.ChainPart>0 && s.Title.Length>0 && s.Title!=ChainTitle(s)?"\n"+T("Claude ji pojmenoval: {0}",s.Title):"")+(s.Prompt.Length>0?"\n„"+s.Prompt+"“":"")+
@@ -459,8 +462,8 @@ partial class Abyssa {
         } else if(here) {
             // The session whose terminal Abyssa sits on: same glow as its frame, so scroll and window read as one.
             if(scrollBitmap==null) paper.BorderThickness=new Thickness(reelRight?4:2,2,reelRight?2:4,2);
-            paper.Effect=TechScrollGlow(new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=10,ShadowDepth=0,Color=((SolidColorBrush)StateBrush(s.State)).Color });
-            if(TechQuiet) paper.BorderBrush=StateBrush(s.State);
+            paper.Effect=TechScrollGlow(new System.Windows.Media.Effects.DropShadowEffect { BlurRadius=10,ShadowDepth=0,Color=StateTone(s).Color });
+            if(TechQuiet) paper.BorderBrush=StateTone(s);
         }
         if(tangled!=null && !front) {
             // Zamotaná: oranžová záře (i u kresleného pergamenu) a silnější oranžový okraj u papírového proužku.
@@ -589,7 +592,7 @@ partial class Abyssa {
         // The terminal you are in right now (the user 3. 12.: tab titles often say "abyssa", so the scroll must show it).
         frontSession=SessionOfWindow(GetForegroundWindow());
         if(VelinDocked && frontSession==null) frontSession=pultCurrentKey;   // ve velínu jsi v pultu: svítí jeho aktuální session
-        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.FailKind+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
+        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.FailKind+s.BriefKind+s.BriefRepeat+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
             TransitMark(s.Key)+handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
         // Not while the mouse is over a scroll: rebuilding would collapse the one you are reading or clicking.
         if(signature!=reelSignature && (reelForce || !mouseOver)) {
@@ -824,7 +827,7 @@ partial class Abyssa {
     }
     // A little octopus with the bottle swims up and away from Abyssa when a new session opens (only if the picture exists).
     void SwimAway() {
-        if(octopusArt==null || !witch.IsVisible) return;
+        if(octopusArt==null || !witch.IsVisible || CalmMotion) return;
         var image=new Image { Source=octopusArt,Width=72,Height=72 };ArtScaling(image,octopusArt);
         var swimmer=Layer(image);swimmer.Width=swimmer.Height=72;
         swimmer.Left=witch.Left+Width*.5;swimmer.Top=witch.Top+Height*.5;swimmer.Show();
