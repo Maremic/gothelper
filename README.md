@@ -25,9 +25,9 @@ Starting five Claude Code sessions is easy. The trouble comes after: two of them
 
 - **Sessions know about each other.** A session that creates a branch, commits or opens a pull request with a task number claims that task, and another session that picks it up is told who has it. Claude also gets a warning before editing a file that a live session is changing in another worktree. Claims are advisory and expire.
 - **Workers with dependencies.** `/koordinator` splits a task, shows you the plan and, after your yes, starts each part as a background session in its own Git worktree. A part can wait for another to finish, for its commit to be checked, or for several verified commits to be merged into a fresh worktree. On a merge conflict the next worker does not start.
-- **"Done" is a claim, not proof.** Workers can hand in a result with the commit, the test command and its outcome. The coordinator checks it before dependent work continues.
-- **Work outlives the context window.** A session writes a handoff and a fresh one carries on. The whole chain shares a folder with its goal, decisions and remaining steps.
-- **Work outlives a restart.** After a crash or reboot, Gothelper offers to reopen the sessions that were running.
+- **"Done" is a claim, not proof.** Workers can hand in a result with the commit, the test command and its outcome. The coordinator checks it before dependent work continues. A targeted test run counts as "partly passed"; only the full suite counts as verified, and skipped tests are listed.
+- **Work outlives the context window.** A session writes a handoff and a fresh one carries on. The whole chain shares a folder with its goal, decisions and remaining steps. If you let it, a session that is running out of context while waiting for you hands over by itself, and the new one asks you the same question.
+- **Work outlives a restart.** After a crash or reboot, Gothelper offers to reopen the sessions that were running. When you continue an interrupted session in a new one, it gets a list of steps with no recorded result, so it checks them first instead of running them again.
 - **You decide, once.** Questions and permission requests from every session arrive as cards in one place. Each answer ends with a status line, so the desk knows who is done, who carries on and who needs you.
 - **Limits in view.** Weekly pace against your plan limit, an optional saving mode, and a suggested model for each worker.
 
@@ -35,9 +35,15 @@ It is a set of hooks, a local MCP server and plain files next to your existing C
 
 ## What it does
 
-- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech).
+This describes the current `main` branch. The newest parts came after v0.3.0-alpha; until the next release, build from source to get them.
+
+- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech). A strip at the top shows the one thing that needs you most, and working sessions glow.
 - **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts.
-- **Review:** a queue of finished results and a read-only view of what a session changed in the repository since it started.
+- **Review:** a queue of finished results and a read-only view of what a session changed in the repository since it started. Experimental: a second, read-only Claude session can check finished work and must quote the code for each finding (uses your plan limit).
+- **Claims check:** `connect.py tvrzeni` compares what a session said ("tests passed", "I edited X") with what actually ran. Fixed rules, no AI, no tokens.
+- **Morning overview:** what is waiting, what is stuck, due dates and unmerged branches. The scheduled run is off by default.
+- **Tidying up:** suggests closing sessions that have nothing left to do; optionally it closes them itself, and a question left unanswered stays on the desk.
+- **Self-check:** notices when Abyssa freezes or crashes, or when WSL runs low on memory, and writes it down as a quest. `connect.py doctor` also looks for lost notes and dead links in Claude's memory.
 - **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.
 - **Messages:** new Slack messages and mail from Gmail or any IMAP mailbox in one window; Claude can draft a reply, nothing is sent until you confirm it ([docs/komunikace.md](docs/komunikace.md), Czech).
 - **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/webovy-pult.md](docs/webovy-pult.md), Czech).
@@ -45,7 +51,7 @@ It is a set of hooks, a local MCP server and plain files next to your existing C
 - **Mirror:** optional before-and-after check of a local web page: Claude records it, makes the change and replays the same steps to compare (needs Playwright; [connector/README.md](connector/README.md), Czech).
 - **Watchtower:** group errors from Laravel logs, local or over SSH, without spending AI credits.
 - **Desktop helpers:** quests and reminders in a plain Markdown file, window and region captures with your approval, window layouts, desktop tidying with undo, focus sessions.
-- **Desktop control for Claude:** optional and off by default; reading windows, clicking and typing, with an emergency stop shortcut.
+- **Desktop control for Claude:** optional and off by default; reading windows, clicking, typing and handling Open and Save dialogs, with an emergency stop shortcut. A small repeatable benchmark measures accuracy, time and cost ([docs/zkouska-plochy.md](docs/zkouska-plochy.md), Czech).
 - **Academy:** short lessons about the change you are working on, on request; saving them needs the optional SQLite storage (Czech for now).
 - **Skins and wallpapers:** several animated characters and matching wallpapers for one or two monitors.
 

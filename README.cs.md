@@ -22,9 +22,9 @@ Pustit pět session Claude Code je snadné. Potíže přijdou potom: dvě opravu
 
 - **Session o sobě vědí.** Když session založí větev, commitne nebo otevře pull request s číslem úkolu, úkol si zabere. Další session, která po něm sáhne, se dozví, kdo ho má. Claude dostane upozornění i před úpravou souboru, který právě mění jiná živá session v jiné worktree. Zabrání nic neblokuje a po čase vyprší.
 - **Workeři s návaznostmi.** `/koordinator` rozdělí úkol, ukáže ti plán a po tvém „ano“ pustí každou část jako session na pozadí ve vlastní git worktree. Část může počkat, až jiná doběhne, až se zkontroluje její commit, nebo až se několik ověřených commitů složí do nové worktree. Při konfliktu se další worker nespustí.
-- **„Hotovo“ je tvrzení, ne důkaz.** Worker může odevzdat výsledek s commitem, příkazem testů a jejich výsledkem. Koordinátor ho zkontroluje, než naváže další práce.
-- **Práce přežije konec kontextu.** Session zapíše předávku a nová pokračuje. Celý řetěz sdílí složku s cílem, rozhodnutími a zbývajícími kroky.
-- **Práce přežije restart.** Po pádu nebo restartu počítače Gothelper nabídne znovu otevřít session, které běžely.
+- **„Hotovo“ je tvrzení, ne důkaz.** Worker může odevzdat výsledek s commitem, příkazem testů a jejich výsledkem. Koordinátor ho zkontroluje, než naváže další práce. Cílené testy znamenají jen „prošlo částečně“, „ověřeno“ platí až po celé sadě a přeskočené testy jsou vypsané.
+- **Práce přežije konec kontextu.** Session zapíše předávku a nová pokračuje. Celý řetěz sdílí složku s cílem, rozhodnutími a zbývajícími kroky. Když to povolíš, session, které dochází kontext a čeká na tebe, se předá sama a stejnou otázku ti položí ta nová.
+- **Práce přežije restart.** Po pádu nebo restartu počítače Gothelper nabídne znovu otevřít session, které běžely. Když na přerušenou session navážeš v nové, dostane seznam kroků bez zapsaného výsledku, takže je nejdřív ověří a nepouští je naslepo znovu.
 - **Rozhoduješ ty, na jednom místě.** Otázky a žádosti o povolení ze všech session chodí jako karty. Každá odpověď končí řádkem se stavem, takže pult ví, kdo je hotový, kdo pokračuje a kdo tě potřebuje.
 - **Limity na očích.** Týdenní tempo proti limitu tarifu, volitelný úsporný režim a návrh modelu pro každého workera.
 
@@ -32,9 +32,15 @@ Jsou to hooky, místní server MCP a obyčejné soubory vedle tvého Claude Code
 
 ## Co dělá
 
-- **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)).
+Popis odpovídá současné větvi `main`. Nejnovější části přibyly až po v0.3.0-alpha; do dalšího vydání je získáš sestavením ze zdrojáků.
+
+- **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)). Pruh nahoře ukazuje jednu věc, která tě potřebuje nejvíc, a pracující session svítí.
 - **Koordinace:** vše [výše](#koordinace-session), k tomu zprávy mezi session, více účtů Claude a pokračování session na jiném tvém účtu.
-- **Kontrola práce:** fronta hotových výsledků a náhled (jen pro čtení), co session v repozitáři od začátku změnila.
+- **Kontrola práce:** fronta hotových výsledků a náhled (jen pro čtení), co session v repozitáři od začátku změnila. Na zkoušku: druhá session Claude jen pro čtení umí hotovou práci prověřit a ke každému nálezu musí citovat kód (čerpá limit tarifu).
+- **Kontrola tvrzení:** `connect.py tvrzeni` porovná, co session tvrdila („testy prošly“, „upravil jsem X“), s tím, co opravdu běželo. Pevná pravidla, bez AI a bez tokenů.
+- **Ranní přehled:** co čeká, co stojí, termíny a nesloučené větve. Pravidelné spouštění je ve výchozím stavu vypnuté.
+- **Úklid session:** navrhne zavřít session, které už nemají co dělat; když to povolíš, zavře je sama a nezodpovězená otázka zůstane v pultu.
+- **Samohlídání:** pozná, že Abyssa zamrzla nebo spadla nebo že WSL dochází paměť, a zapíše to do questu. `connect.py doctor` navíc hledá ztracené poznámky a mrtvé odkazy v paměti Clauda.
 - **Průvodce nastavením:** najde Claude Code ve Windows, WSL i Dockeru, dá ti instalační příkaz a potvrdí, že spojení funguje.
 - **Komunikace:** nové zprávy ze Slacku a pošta z Gmailu nebo jakékoli schránky IMAP v jednom okně; Claude navrhne odpověď, nic neodejde bez tvého potvrzení ([docs/komunikace.md](docs/komunikace.md)).
 - **Pult v mobilu:** volitelná webová stránka přes tvoji síť Tailscale, ve výchozím stavu vypnutá ([docs/webovy-pult.md](docs/webovy-pult.md)).
@@ -42,7 +48,7 @@ Jsou to hooky, místní server MCP a obyčejné soubory vedle tvého Claude Code
 - **Mirror:** volitelné porovnání místní webové stránky před změnou a po ní: Claude ji zaznamená, provede úpravu a přehraje stejné kroky (potřebuje Playwright; [connector/README.md](connector/README.md)).
 - **Strážní věž:** seskupené chyby z logů Laravelu, místních nebo přes SSH, bez spotřeby AI kreditů.
 - **Pomocníci na ploše:** questy a připomínky v obyčejném Markdownu, snímky oken a výřezů po tvém souhlasu, rozložení oken, úklid plochy s možností vrácení, soustředění.
-- **Ovládání plochy Claudem:** volitelné, ve výchozím stavu vypnuté; čtení oken, klikání a psaní s nouzovou zkratkou.
+- **Ovládání plochy Claudem:** volitelné, ve výchozím stavu vypnuté; čtení oken, klikání, psaní a práce s dialogy Otevřít a Uložit, s nouzovou zkratkou. Malá opakovatelná zkouška měří správnost, čas a cenu ([docs/zkouska-plochy.md](docs/zkouska-plochy.md)).
 - **Academy:** krátké lekce ke změně, na které pracuješ, na vyžádání; ukládání potřebuje volitelnou databázi SQLite.
 - **Skiny a tapety:** několik animovaných postav a tapety pro jeden i dva monitory.
 
