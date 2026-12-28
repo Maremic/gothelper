@@ -224,9 +224,10 @@ def session_items(connect, root, now):
 DATE = re.compile(r"(?<![\d.])(\d{1,2})\. ?(\d{1,2})\.(?: ?(20\d{2}))?(?!\d)")
 
 
-def quest_dates(quests, today):
+def quest_dates(quests, today, later=None):
     """[(datum, text, id)] otevřených questů s termínem, i prošlým. V textu bývá spousta dat z minulosti („oprava
-    9. 12.“), proto je termín jen datum pozdější než den, kdy quest vznikl; ze dne vzniku jen se slovem do / dnes / večer."""
+    9. 12.“), proto je termín jen datum pozdější než den, kdy quest vznikl; ze dne vzniku jen se slovem do / dnes / večer.
+    later = {id: den odložení}: termín, který byl v den odložení už prošlý, se vynechá; pozdější datum téhož questu platí dál."""
     found = []
     for done, stamp, text, ident in quests:
         if done:
@@ -250,14 +251,28 @@ def quest_dates(quests, today):
             # Budoucí datum je termín vždy, prošlé jen s předložkou; bez ní to bývá poznámka „(Claude, 17. 12.)“.
             if when > born and (when > today or linked) or when == born and same_day:
                 dates.append(when)
+        put_off = (later or {}).get(ident)
+        if put_off:
+            dates = [when for when in dates if when >= put_off]
         if dates:
             found.append((min(dates), text, ident))
     return found
 
 
-def quest_terms(quests, today, ahead):
+def postponed(everything, now):
+    """{id: den} questů, které člověk v posledním týdnu odložil tlačítkem „Za týden“."""
+    return {row["id"]: datetime.date.fromtimestamp(row["cas"]) for row in everything
+            if row.get("druh") == "quest" and row["volba"] == "tyden" and now - row["cas"] < POSTPONE}
+
+
+def overdue_quests(quests, today, later):
+    """[(id, termín, text)] questů s prošlým termínem, nejstarší první. Bez tlačítek by v přehledu visely každé ráno."""
+    return [(ident, when, text) for when, text, ident in sorted(quest_dates(quests, today, later)) if when < today and ident]
+
+
+def quest_terms(quests, today, ahead, later=None):
     """Termíny do `ahead` dní a prošlé, jako řádky přehledu."""
-    return sorted((when, ("quest:" + str(ident) + " · " if ident else "") + cut(text, 170)) for when, text, ident in quest_dates(quests, today)
+    return sorted((when, ("quest:" + str(ident) + " · " if ident else "") + cut(text, 170)) for when, text, ident in quest_dates(quests, today, later)
                   if when <= today + datetime.timedelta(days=ahead))
 
 
@@ -267,9 +282,9 @@ REMINDS = re.compile(r"(?<!\S)@(?:-?\d|(?:po|út|ut|st|čt|ct|pá|pa|so|ne|vš|v
 def daily_quests(quests, today, most, everything, now):
     """Questy bez termínu k dnešnímu vyřízení: nejdřív přijaté novinky, pak nejstarší. Bez toho by quest, který člověk sám neotevře,
     zapadl. Termíny a questy s připomínkou (@10:00) se hlásí samy, odložené počkají týden. Co už dnes člověk vyřídil, se počítá do
-    denního počtu, ať místo každého vyřízeného hned nenaskočí další."""
-    decided = [row for row in everything if row.get("druh") == "quest"]
-    later = {row["id"] for row in decided if row["volba"] == "tyden" and now - row["cas"] < POSTPONE}
+    denního počtu, ať místo každého vyřízeného hned nenaskočí další; questy s prošlým termínem mají vlastní část a nepočítají se."""
+    decided = [row for row in everything if row.get("druh") == "quest" and not row.get("termin")]
+    later = postponed(everything, now)
     left = most - sum(datetime.date.fromtimestamp(row["cas"]) == today for row in decided)
     dated = {ident for _, _, ident in quest_dates(quests, today)}
     pool = [(not text.startswith(TRY), stamp or "9999", ident, text) for done, stamp, text, ident in quests
@@ -397,7 +412,7 @@ def overview(connect, root, options, now=None, note=""):
     today, limit = datetime.date.fromtimestamp(now), options["radku"]
     waiting, stalled = session_items(connect, root, now)
     terms = [(("prošlo " if when < today else "dnes " if when == today else "") + ("" if when == today else str(when.day) + ". " + str(when.month) + ". ")
-              + "– " + text) for when, text in quest_terms(connect.quests(root), today, options["dni_terminu"])]
+              + "– " + text) for when, text in quest_terms(connect.quests(root), today, options["dni_terminu"], postponed(rows(), now))]
     repos = repositories(options["repa"])
     with ThreadPoolExecutor(4) as pool:
         states = [state for state in pool.map(lambda repo: repo_state(repo, options["dni_vetvi"], now), repos) if state]
@@ -652,24 +667,28 @@ def settle(connect, root, ident, choice):
     if not any(number == int(ident) and not done for done, _, _, number in connect.quests(root)):
         publish(connect, root)          # mezitím ho odškrtl někdo jiný: není co dělat, jen zmizí z nabídky
         return
+    late = any(number == int(ident) for number, _, _ in overdue_quests(connect.quests(root), datetime.date.today(), {}))
     if choice != "tyden":
         answer = connect.quest_done(root, "quest:" + ident, {"hotovo": "hotovo", "zahodit": "zahozeno"}[choice] + ": ranní přehled")
         if not answer.startswith("Odškrtnuto"):
             raise ValueError(answer)
-    log({"druh": "quest", "id": int(ident), "volba": choice})
+    log({"druh": "quest", "id": int(ident), "volba": choice, "termin": late})
     publish(connect, root)
 
 
 def publish(connect, root, options=None):
     """Co má okno Přehled dne ukázat s tlačítky (.NET 4 bez knihovny na JSON). novinky.tsv: id, název, přínos, první krok, odkaz;
-    questy-dnes.tsv: číslo, den vzniku, krátký text, celý text."""
+    questy-dnes.tsv: číslo, den vzniku, krátký text, celý text; terminy-dnes.tsv: totéž pro prošlé termíny, místo vzniku den termínu."""
+    options = options or settings(root)
     lines = ["\t".join(squeeze(rec[name]) for name in ("id", "nazev", "prinos", "prvni_krok", "odkaz")) for rec in recommendations() if not rec["volba"]]
     folder = root.parent / "prehled"
     folder.mkdir(parents=True, exist_ok=True)
     connect.atomic(folder / "novinky.tsv", "".join(line + "\n" for line in lines))
-    now = time.time()
-    chosen = daily_quests(connect.quests(root), datetime.date.fromtimestamp(now), (options or settings(root))["questu"], rows(), now)
-    connect.atomic(folder / "questy-dnes.tsv", "".join("\t".join([str(ident), stamp[:10], cut(text, 220), squeeze(text)]) + "\n" for ident, stamp, text in chosen))
+    now, quests, everything = time.time(), connect.quests(root), rows()
+    today = datetime.date.fromtimestamp(now)
+    for name, chosen in (("questy-dnes.tsv", daily_quests(quests, today, options["questu"], everything, now)),
+                         ("terminy-dnes.tsv", overdue_quests(quests, today, postponed(everything, now))[:options["radku"]])):
+        connect.atomic(folder / name, "".join("\t".join([str(ident), str(day)[:10], cut(text, 220), squeeze(text)]) + "\n" for ident, day, text in chosen))
 
 
 # ── příkazy ──
