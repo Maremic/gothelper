@@ -15,29 +15,40 @@ using System.Windows.Media;
 // Každá rada má klíč, takže se stejná věc neopakuje; když pomine (session skončila, kontext klesl), zmizí sama.
 //
 // Zdroje rad (každý je jedna metoda Guide…, volá je GuideFrame jednou za pár sekund):
-// - kontext session (statusline → context-<key>.txt): od ContextWarn % (kontext_prah) nabídne Předat, od ContextHigh důrazněji,
+// - kontext session (statusline → context-<key>.txt): od ContextWarn % (kontext_prah) nabídne Předat, od ContextHigh důrazněji;
+//   s predat_samo = provadet předávají session samy a rada se ukáže až od ContextHigh,
 // - kredity (limits.txt jako lucerna): 5h okno skoro pryč → lehčí úkoly / méně pomocníků do obnovy;
 //   týdenní tempo: když při dnešní spotřebě limit dojde před obnovou, řekne kdy.
 // Další zdroje (povolení z karty, srážky session v jednom repu, tipy k nástrojům) se přidávají sem.
 partial class Abyssa {
     // Práh kontextu = kontext_prah v navazovani.txt (stejný čte konektor; rozhodnutí 9. 12. 2026: předávat mnohem dřív než na 70 %,
-    // dlouhá session pálí kredity – každé kolo posílá celý kontext znovu). ContextHigh = o 20 bodů výš. Soubor se čte nejvýš 1× za 30 s.
+    // dlouhá session pálí kredity – každé kolo posílá celý kontext znovu). ContextHigh = o kontext_ptat_navic bodů výš (výchozí 20). Soubor se čte nejvýš 1× za 30 s.
     // Výchozí 20 % (rozhodnutí 9. 12. 2026, s řetězem kontextu: předávka je krátká a detail zůstává ve složce řetězu, tak se vyplatí navazovat často).
-    int contextWarn=20; DateTime contextWarnRead=DateTime.MinValue;
-    int ContextWarn { get {
+    int contextWarn=20,contextAskExtra=20; bool handoffAlone; DateTime contextWarnRead=DateTime.MinValue;
+    int ContextWarn { get { ReadContextSettings();return contextWarn; } }
+    // Předává se bez ptaní? (konektor auto_handoff: predat_samo i nova_session = provadet). Pak se rada ukáže až od ContextHigh.
+    bool HandoffAlone { get { ReadContextSettings();return handoffAlone; } }
+    void ReadContextSettings() {
         if(DateTime.Now-contextWarnRead>TimeSpan.FromSeconds(30)) {
             contextWarnRead=DateTime.Now;
             try {
+                // Chybějící řádek = stejná výchozí hodnota jako v konektoru (CONTINUE_DEFAULT, continue_settings).
+                string alone="provadet",open="navrhnout";
                 foreach(var line in File.ReadAllLines(Path.Combine(Path.GetDirectoryName(bridgeDir),"navazovani.txt"))) {
-                    var m=System.Text.RegularExpressions.Regex.Match(line.Split('#')[0],@"^\s*kontext_prah\s*=\s*(\d+)");
-                    int v;
-                    if(m.Success && int.TryParse(m.Groups[1].Value,out v)) contextWarn=Math.Max(5,Math.Min(95,v));
+                    var m=System.Text.RegularExpressions.Regex.Match(line.Split('#')[0],@"^\s*(\w+)\s*=\s*(\w+)");
+                    if(!m.Success) continue;
+                    string name=m.Groups[1].Value.ToLowerInvariant(),word=m.Groups[2].Value.ToLowerInvariant().Replace('á','a').Replace('ě','e').Replace('é','e');
+                    int v;bool number=int.TryParse(word,out v);
+                    if(name=="kontext_prah" && number) contextWarn=Math.Max(5,Math.Min(95,v));
+                    else if(name=="kontext_ptat_navic" && number) contextAskExtra=Math.Max(0,Math.Min(95,v));
+                    else if(name=="predat_samo") alone=word;
+                    else if(name=="nova_session") open=word;
                 }
+                handoffAlone=alone=="provadet" && open=="provadet";
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
-        return contextWarn;
-    } }
-    int ContextHigh { get { return Math.Min(95,ContextWarn+20); } }
+    }
+    int ContextHigh { get { return Math.Min(95,ContextWarn+contextAskExtra); } }
     const double FiveWarn=80, SnoozeMinutes=20;
 
     sealed class GuideHint {
@@ -110,6 +121,9 @@ partial class Abyssa {
         foreach(var s in sessions.Values) {
             if(s.Context<ContextWarn || s.Handed || s.Handoff=="writing" || handoffRequested.Contains(s.Key)) continue;
             bool high=s.Context>=ContextHigh;
+            // Předává-li Abyssa sama (28. 12. 2026: „ptát se jen u těch, co to hodně překročí“), rada patří jen přerostlým session.
+            // Hotová nemá co předat; napíše-li jí uživatel znovu, dostane připomínku od konektoru (context_note).
+            if(HandoffAlone && (!high || (s.State=="idle" && s.BriefKind=="done"))) continue;
             // Klíč podle prahu: po „✕“ u 70 % se rada ozve znovu, až session přejde 85 %.
             var hint=Hint(live,"ctx-"+s.Key+(high?"-high":""),high?80:60,
                 ScrollLabel(s)+": kontext "+s.Context+" %."+(high?" Brzy ho zkrátí kompaktace a zapomene detaily – teď je čas předat."
