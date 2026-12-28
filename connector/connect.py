@@ -559,6 +559,64 @@ RESTORE_WORKERS = ("[Abyssa · obnova po restartu] Počítač se {kdy} restartov
                    "výsledky), a nedokončené pusť znovu stejnou cestou jako předtím (connect.py worker); hotovým stačí přečíst závěr.")
 
 
+# Obnova nesmí tiše selhat (quest:221). 22. 12. 2026 dvě session hned po restartu naráz spustily npm install -g claude-code,
+# příkaz claude na chvíli zmizel, obnova na něm spadla a karta se přesto odepsala. Proto se nejdřív počká, až claude odpoví,
+# a když neodpoví, session se vrátí do obnova.json, takže ji pult nabídne znovu.
+CLAUDE_WAIT = 180   # tolik sekund trvá i pomalejší instalace nové verze
+
+
+def claude_ready(wait=None):
+    """Cesta ke claude, který opravdu odpovídá na --version, nebo "" (nejde ani po čekání)."""
+    deadline = time.time() + (CLAUDE_WAIT if wait is None else wait)
+    while True:
+        cli = claude_cli()
+        try:
+            if subprocess.run([cli, "--version"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL).returncode == 0:
+                return cli
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if time.time() >= deadline:
+            return ""
+        time.sleep(3)
+
+
+def restore_again(root, entries):
+    """Session, která se neobnovila, vrátit do nabídky (obnova.json), i s workery koordinátora."""
+    with workers_lock("obnova"):
+        target = root.parent / "obnova.json"
+        try:
+            data = json.loads(target.read_text(encoding="utf-8-sig"))
+            known = {e["key"]: e for e in data.get("sessions", []) if isinstance(e, dict)}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            known = {}
+        known.update({e["key"]: e for e in entries})
+        atomic(target, json.dumps({"version": 1, "updated": time.time(), "sessions": list(known.values())}, ensure_ascii=False, indent=1))
+
+
+def trim_transcript(session):
+    """Po výpadku proudu zůstane na konci přepisu blok nul (systém stihl zvětšit soubor, ale ne zapsat text) a claude --resume
+    na něm skončí. Odřízne jen tyhle nuly na konci, jinak do přepisu nesahá."""
+    for path in {os.path.realpath(p) for folder in account_folders() for p in (folder / "projects").glob("*/" + session + ".jsonl")}:
+        try:
+            with open(path, "rb+") as handle:
+                size = keep = handle.seek(0, os.SEEK_END)
+                while keep:
+                    start = max(0, keep - 65536)
+                    handle.seek(start)
+                    text = handle.read(keep - start).rstrip(b"\0")
+                    keep = start + len(text)
+                    if text:
+                        break
+                if keep in (0, size):
+                    continue
+                handle.truncate(keep)
+                handle.seek(max(0, keep - 1))
+                if handle.read(1) != b"\n":
+                    handle.write(b"\n")   # další záznam musí začít na novém řádku
+        except OSError:
+            continue
+
+
 def wake_open(root, key):
     """Uspaná session: znovu ji otevřít (claude --resume) a jako první zprávu jí dát odpověď z pultu."""
     if session_entry(key):
@@ -574,7 +632,12 @@ def wake_open(root, key):
         text = (root / ("vzbudit-" + key + ".txt")).read_text(encoding="utf-8").strip()
     except OSError:
         text = ""
-    cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    cli = claude_ready()
+    if not cli:
+        # Svitek i odpověď (vzbudit-) zůstávají: po WAKE_SECONDS jde odpověď z pultu poslat znovu.
+        restore_log(root, "konektor", "nepovedlo se", key[:8], "claude neodpovídá", lines[9] or lines[2], cwd)
+        raise SystemExit("Příkaz claude neodpovídá (možná se zrovna aktualizuje). Zkus to z pultu za chvíli znovu.")
+    trim_transcript(lines[6])
     restore_log(root, "konektor", "budím", key[:8], "ceka", lines[9] or lines[2], cwd)
     start_account_dialog_watch()
     os.execv(cli, [cli, "--resume", lines[6]] + (["--", pult_prefix() + text] if text else []))
@@ -602,7 +665,12 @@ def restore_open(root, key):
     cwd = str(entry.get("cwd") or "")
     if cwd and Path(cwd).is_dir():
         os.chdir(cwd)
-    cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
+    workers = [e for e in entries if isinstance(e, dict) and e.get("group") == "worker" and e.get("coordinator") == key]
+    cli = claude_ready()
+    if not cli:
+        restore_again(root, [entry] + workers)
+        restore_log(root, "konektor", "nepovedlo se", key[:8], "claude neodpovídá, vrácena do nabídky", entry.get("title"), cwd)
+        raise SystemExit("Příkaz claude neodpovídá (možná se zrovna aktualizuje). Session jsem vrátila do nabídky Obnovit v pultu.")
     when = time.strftime("%d. %m. %H:%M", time.localtime(float(entry.get("changed") or time.time())))
     if entry.get("group") == "retez" and entry.get("prompt"):
         if not claim_successor(root, key):
@@ -610,13 +678,15 @@ def restore_open(root, key):
             return
         args = [cli, str(entry["prompt"])]
     else:
+        trim_transcript(entry["id"])
         args = [cli, "--resume", entry["id"]]
-        workers = [e for e in entries if isinstance(e, dict) and e.get("group") == "worker" and e.get("coordinator") == key]
         if workers:
             args.append(RESTORE_WORKERS.replace("{kdy}", "po " + when).replace(
                 "{seznam}", "\n".join("- " + (w.get("detail") or w.get("title") or "") + " (session " + str(w.get("id")) + ")"
                                      + "".join("\n  bez zapsaného výsledku, možná proběhlo – před opakováním ověř stav: " + step
-                                               for step in w.get("unfinished") or []) for w in workers)))
+                                               for step in w.get("unfinished") or []) for w in workers))
+                        # Na jiném účtu dostane session nové id: podle značky si svoje workery najde i pod ním (quest:234).
+                        + "\n[Abyssa · koordinátor po " + key + "]")
         elif entry.get("group") == "rozdelane":
             args.append(RESTORE_WORKING.replace("{kdy}", "po " + when))
     restore_log(root, "konektor", "spouštím", key[:8], entry.get("group"), entry.get("title"), cwd)

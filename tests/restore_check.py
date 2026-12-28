@@ -111,6 +111,32 @@ with tempfile.TemporaryDirectory() as tmp:
     (tmp / "Gothelper" / "obnova.json").rename(tmp / "Gothelper" / "obnova-vyrizeno.json")
     check("ARG:--resume" in run("obnovit", keys["chotovo"]), "obnovit čte i obnova-vyrizeno.json")
 
+    check("[Abyssa · koordinátor po " + keys["aprace"] + "]" in run("obnovit", keys["aprace"]), "kopie na jiném účtu by své workery nenašla")
+
+    # Přepis s nulami na konci (výpadek proudu): před otevřením se odříznou, zbytek zůstane (quest:221).
+    saved = home / ".claude" / "projects" / "-projekt" / "11111111-1111-1111-1111-111111111111.jsonl"
+    saved.parent.mkdir(parents=True)
+    saved.write_bytes(b'{"a": "\\u0000"}\n{"b": 2}' + b"\0" * 70000)
+    run("obnovit", keys["aprace"])
+    check(saved.read_bytes() == b'{"a": "\\u0000"}\n{"b": 2}\n', "nuly na konci přepisu: " + repr(saved.read_bytes()[-40:]))
+    run("obnovit", keys["aprace"])
+    check(saved.read_bytes() == b'{"a": "\\u0000"}\n{"b": 2}\n', "zdravý přepis se nesmí měnit")
+
+    # Claude se zrovna přeinstalovává (quest:221): počkat na něj; nevrátí-li se, session zůstane v nabídce i s workery.
+    good = fake.read_text(encoding="utf-8")
+    fake.write_text("#!/bin/sh\nif [ ! -e " + str(tmp / "podruhe") + " ]; then touch " + str(tmp / "podruhe") + "; exit 1; fi\n" + good[len("#!/bin/sh\n"):], encoding="utf-8")
+    check("ARG:--resume" in run("obnovit", keys["chotovo"]) and (tmp / "podruhe").exists(), "obnova nepočkala, až claude naběhne")
+    fake.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    code = ("import importlib.util as u, sys; from pathlib import Path; s = u.spec_from_file_location('connect', sys.argv[1]); "
+            "c = u.module_from_spec(s); s.loader.exec_module(c); c.CLAUDE_WAIT = 0; c.restore_open(Path(sys.argv[2]), sys.argv[3])")
+    done = subprocess.run([sys.executable, "-c", code, str(connect), str(root), keys["aprace"]], env=env, cwd=work, capture_output=True, text=True)
+    check(done.returncode and "vrátila do nabídky" in done.stderr, "nefunkční claude: " + done.stdout + done.stderr[-400:])
+    offered = json.loads((tmp / "Gothelper" / "obnova.json").read_text(encoding="utf-8"))["sessions"]
+    check({e["key"] for e in offered} > {keys["aprace"]} and any(e["group"] == "worker" for e in offered), "session se do nabídky nevrátila: " + str(offered))
+    check("nepovedlo se" in (tmp / "Gothelper" / "obnova.log").read_text(encoding="utf-8"), "neúspěch chybí v obnova.log")
+    fake.write_text(good, encoding="utf-8")
+    (tmp / "Gothelper" / "obnova.json").unlink()
+
     # Vypnuto: nic se nezachytí, svitky se jen smažou jako dřív.
     (tmp / "Gothelper" / "obnova.txt").write_text("rezim = vypnuto\n", encoding="utf-8")
     session("f" * 32, "working", "66666666-6666-6666-6666-666666666666")
