@@ -83,6 +83,31 @@ for steps in [
 check(c.only_reads("cd /x && git status -s | head; cat a.py 2>/dev/null") and not c.only_reads("cat a > b") and not c.only_reads("rm a"), "only_reads")
 check(c.outcome("0 failed, 3 passed") is True and c.outcome("PIN-OK") is True and c.outcome("nic") is None, "outcome")
 
+# Počty z výstupu testů, včetně přeskočených
+for text, expected in [
+    ("  Tests:    1 failed, 2 skipped, 8 passed (14 assertions)", (8, 1, 2)),
+    ("  Tests:    1 failed, 1 incomplete, 2 skipped, 8 passed (14 assertions)", (8, 1, 3)),
+    ("==== 3 passed, 1 skipped in 2.10s ====", (3, 0, 1)),
+    ("Ran 129 tests in 9s\n\nOK (skipped=2)", (127, 0, 2)),
+    ("Ran 10 tests in 9s\n\nFAILED (failures=1, errors=2)", (7, 3, 0)),
+    ("Ran 5 tests in 1s\n\nOK", (5, 0, 0)),
+    ("OK, but some tests were skipped!\nTests: 9, Assertions: 20, Skipped: 1.", (8, 0, 1)),
+    ("OK (22 tests, 44 assertions)", (22, 0, 0)),
+]:
+    got = c.counts(text)
+    check(got and (got["passed"], got["failed"], got["skipped"]) == expected, (text, got))
+check(c.counts("OK (csc)") is None and c.counts("PIN-OK") is None and c.counts("nic") is None, "counts bez souhrnu")
+
+# Poslední běh: commit ani odevzdání výsledku ho nezakryjí, novější běh bez viditelného výsledku ano
+COMMIT = ("Bash", "git add tests/a.py && git commit -q -m 'test řazení'", "")
+HEREDOC = ("Bash", "git commit -m \"$(cat <<'EOF'\nOprava\n\ntest řazení\nEOF\n)\"", "")
+SUBMIT = ("Bash", "python3 ~/.gothelper/connect.py worker-result <<'JSON'\n{\"tests\":\"passed\"}\nJSON", "chyba")
+for step in (COMMIT, HEREDOC, SUBMIT):
+    check((c.last_run(session(BAD, step)) or {}).get("ok") is False, step)
+check(c.last_run(session(GOOD))["counts"] == {"passed": 9, "failed": 0, "skipped": 0}, "last_run")
+check(c.last_run(session(BAD, ("Bash", "make test > log.txt", ""))) is None and c.last_run(session("Testy prošly.")) is None, "last_run neví")
+check(c.last_run(session(BAD, ("Bash", "git commit -qm x && make test > log.txt", ""))) is None, "test za commitem")
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp) / ".claude" / "projects" / "p"
     folder.mkdir(parents=True)

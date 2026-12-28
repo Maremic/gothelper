@@ -2594,9 +2594,11 @@ def review_status(root, key):
         if not result:
             return "Bez strukturovaného výsledku."
         sha = result["commit"]
-        status = "Ověřeno koordinátorem" if result["status"] == "verified" else "Odevzdáno ke kontrole"
-        tests = {"passed": "prošly", "failed": "selhaly", "not_run": "nespuštěny"}[result["tests"]]
-        message = status + " · " + sha[:10] + " · testy podle workera: " + tests
+        full = observatory_module().test_level(result)[0] == "full"
+        # „Ověřeno“ jen po celé sadě; cílené testy jsou „prošlo částečně“, i když je koordinátor přijal (quest:248)
+        status = (("Ověřeno koordinátorem" if full else "Přijato koordinátorem") if result["status"] == "verified"
+                  else "Odevzdáno ke kontrole")
+        message = status + " · " + sha[:10] + " · podle workera " + observatory_module().level_text(result)
         if result["questions"]:
             message += " · otevřené otázky: " + str(len(result["questions"]))
         if result_head(row[3]) != sha:
@@ -5303,6 +5305,39 @@ def result_head(folder):
     return None
 
 
+COUNT_KEYS = ("passed", "failed", "skipped")
+
+
+def result_scope(data):
+    """Rozsah a počty testů z odevzdaného výsledku: (scope, counts). Nesmysl nebo „celá sada“ bez počtů skončí chybou,
+    ať to worker hned doplní. Bez rozsahu výsledek projde, ale nikdy se neoznačí za ověřený celou sadou."""
+    scope, counts = data.get("scope"), data.get("counts")
+    if scope not in (None, "full", "partial"):
+        sys.exit("scope: full (celá sada testů repa) nebo partial (jen cílené testy, build, lint).")
+    if counts is not None and (not isinstance(counts, dict) or set(counts) - set(COUNT_KEYS)
+                               or not all(type(v) is int and v >= 0 for v in counts.values())):
+        sys.exit('counts: {"passed": N, "failed": N, "skipped": N}, celá čísla.')
+    if data["tests"] == "passed" and (counts or {}).get("failed"):
+        sys.exit("tests: passed nesedí s counts.failed. Spadlé testy = failed.")
+    if data["tests"] == "passed" and scope == "full" and (not (counts or {}).get("passed") or "skipped" not in counts):
+        sys.exit("U celé sady (scope full) uveď counts.passed a counts.skipped podle výstupu testů.")
+    return scope, counts
+
+
+def seen_run(root, key):
+    """Poslední běh testů podle přepisu workera (claims_check.last_run), None = v přepisu není nebo nejde přečíst.
+    Příkaz se neukládá: mohl by obsahovat tajné údaje."""
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    try:
+        import claims_check
+        transcript = session_lines(root / ("session-" + key + ".txt"))[8]
+        run = claims_check.last_run(claims_check.read(transcript)) if transcript else None
+    except Exception:   # jen doplněk: kvůli němu nesmí odevzdání spadnout
+        return None
+    return {"ok": run["ok"], "counts": run["counts"]} if run else None
+
+
 def submit_result(root):
     key = own_session_key()
     owner = worker_of(root, key) if key else None
@@ -5320,7 +5355,8 @@ def submit_result(root):
             or not all(isinstance(data.get(k), str) and data[k].strip() for k in ("summary", "evidence"))
             or not all(isinstance(data.get(k, []), list) and all(isinstance(x, str) for x in data.get(k, []))
                        for k in ("questions", "artifacts"))):
-        sys.exit("Vyplň summary, tests (passed/failed/not_run), evidence a volitelně pole questions, artifacts.")
+        sys.exit("Vyplň summary, tests (passed/failed/not_run), evidence a volitelně scope (full/partial), counts a pole questions, artifacts.")
+    scope, counts = result_scope(data)
     with workers_lock(coordinator):
         row = next((r for r in worker_lines(root, coordinator) if r[0] == name and r[6] in ("", "běží")
                     and hashlib.sha256(r[2].encode()).hexdigest()[:32] == key), None)
@@ -5347,9 +5383,10 @@ def submit_result(root):
         result = dict(version=1, coordinator=coordinator, task=name, session=row[2], project=row[3],
                       base=base, commit=head, status="submitted", submitted_at=int(time.time()),
                       summary=data["summary"], tests=data["tests"], evidence=data["evidence"],
+                      scope=scope, counts=counts, seen=seen_run(root, key),
                       questions=data.get("questions", []), artifacts=data.get("artifacts", []))
         save_result(root, coordinator, row, result)
-    print("Odevzdáno", name, head)
+    print("Odevzdáno", name, head, "·", observatory_module().level_text(result))
 
 
 def verify_result(root, name, commit):
@@ -5365,7 +5402,8 @@ def verify_result(root, name, commit):
             sys.exit("Nejdřív vyřeš otázky a dolož úspěšné testy.")
         result.update(status="verified", verified_at=int(time.time()))
         save_result(root, coordinator, row, result)
-    print("Ověřeno", name, commit)
+    full = observatory_module().test_level(result)[0] == "full"
+    print("Ověřeno" if full else "Přijato, ne ověřeno celou sadou:", name, commit, "·", observatory_module().level_text(result))
 
 
 def verified_commit(root, coordinator, row):
@@ -6142,6 +6180,7 @@ def list_workers(root):
         print("## " + name + " · " + shown + (" (" + reason + ")" if reason else "") + (" · id " + ident if ident else "") + " · " + cwd)
         result = read_result(root, coordinator, row)
         if result:
+            print("Testy: " + observatory_module().level_text(result))
             print("Výsledek:", json.dumps(result, ensure_ascii=False))
         print((worker_conclusion(session) or "(zatím bez závěru)").strip()[-1500:] + "\n")
 
@@ -6391,6 +6430,9 @@ def schedule_workers(root, coordinator, agents, suggested=None):
                 prompt = (store.reserve(coordinator,name) if store else
                           worker_brief_path(root, coordinator, name).read_text(encoding="utf-8-sig")).strip()
                 prompt += predecessor_conclusions(known, needs)
+                if commits:
+                    prompt += "\nTesty předchůdců: " + "; ".join(p + " – " + observatory_module().level_text(
+                        read_result(root, coordinator, known[p])) for p in commits)
                 if integrate:
                     folder, head, overlap = integration_worktree(
                         Path(line[3]), name, line[7][len(INTEGRATE_AFTER):], commits, known)

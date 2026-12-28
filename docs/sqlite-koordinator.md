@@ -191,4 +191,8 @@ V session koordinátora použij `python3 ~/.gothelper/connect.py worker-review`.
 Výstup řadí výsledky podle počtu přímých čekajících následníků. `repair` označuje
 selhání, otázky, chybějící důkaz nebo změnu worktree, `review` čeká na nezávislou kontrolu.
 Výsledek se může po vypsání změnit. Příkaz nic neschvaluje, nespouští testy ani opravy.
+Pole `tests` rozlišuje `full` (celá sada, nic nespadlo ani se nepřeskočilo), `partial` (prošlo jen něco),
+`failed` a `not_run`; `tests_why` uvádí důvod: `scope_partial` cílené testy, `scope_missing` worker rozsah neuvedl,
+`skipped` přeskočené testy, `transcript_failed` poslední běh testů v přepisu workera spadl. Rozsah a počty udává worker,
+přeskočené a spadlé testy se navíc čtou z jeho přepisu. Částečný výsledek jde přijmout, jen se neoznačí za ověřený.
 Kontrola worktree používá git status a HEAD. Přesný commit znovu ověří verify-worker.
