@@ -91,14 +91,13 @@ partial class Abyssa {
     }
 
     // ---- Klid pod rukama (uživatel 15. 12. 2026: „s větší prodlevou, aby to neskákalo pod rukama“) ----
-    // Tlačítka karty se rozvinou až po chvíli klidu myši a sbalí 0,3 s po odjetí, stejně jako svitky na ploše (Sessions.cs).
+    // Tlačítka karty se rozvinou až po chvíli klidu myši a sbalí 0,3 s po odjetí, stejně jako svitky (HoverRest.cs).
     void QueueHover(PultRow row) {
-        var open=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(VelinNumber("prodleva",800)) };
-        var close=new System.Windows.Threading.DispatcherTimer { Interval=TimeSpan.FromMilliseconds(300) };
-        open.Tick+=delegate { open.Stop();row.Hover=true;row.Buttons.Visibility=Visibility.Visible; };
-        close.Tick+=delegate { close.Stop();if(row.View.IsMouseOver || row.View.IsKeyboardFocusWithin) return;row.Hover=false;row.Buttons.Visibility=Visibility.Collapsed; };
-        row.View.MouseEnter+=delegate { close.Stop();if(!row.Hover) open.Start(); };
-        row.View.MouseLeave+=delegate { open.Stop();close.Start(); };
+        OpenOnRest(row.View,row.Buttons,() => row.Hover,delegate { row.Hover=true;row.Buttons.Visibility=Visibility.Visible; },delegate {
+            if(row.View.IsKeyboardFocusWithin) return false;
+            row.Hover=false;if(row.Paper) row.Buttons.Visibility=Visibility.Collapsed;   // karta mimo svitky: sbalí ji VelinBoard.cs, na stole zůstane
+            return true;
+        });
     }
 
     // Nahoře ti, kdo něco chtějí, hotové pod nimi. Dokud je myš nad kartami, zůstanou na svých místech a nové přibudou dospod.

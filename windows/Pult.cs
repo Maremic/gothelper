@@ -651,11 +651,7 @@ partial class Abyssa {
         row.Body=body;
         row.View=paper?QueueCard(body,labelBrush,s!=null?s.Key:null):new Border { Child=body,Background=PultCard,BorderBrush=labelBrush,BorderThickness=new Thickness(3,0,0,0),CornerRadius=new CornerRadius(4),
             Padding=compact?new Thickness(10,5,10,4):new Thickness(10,8,10,6),Margin=new Thickness(0,0,0,compact?5:8) };
-        if(compact && paper) QueueHover(row);
-        else if(compact) {
-            row.View.MouseEnter+=delegate { row.Hover=true;buttons.Visibility=Visibility.Visible; };
-            row.View.MouseLeave+=delegate { row.Hover=false; };   // schová je další tik VelinBoard.cs (u session na stole zůstanou)
-        }
+        if(compact) QueueHover(row);
         return row;
     }
 
