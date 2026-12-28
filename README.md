@@ -31,13 +31,13 @@ Starting five Claude Code sessions is easy. The trouble comes after: two of them
 - **You decide, once.** Questions and permission requests from every session arrive as cards in one place. Each answer ends with a status line, so the desk knows who is done, who carries on and who needs you.
 - **Limits in view.** Weekly pace against your plan limit, an optional saving mode, and a suggested model for each worker.
 
-It is a set of hooks, a local MCP server and plain files next to your existing Claude Code; there is no hosted service of ours in between. Coordination details: [connector/README.md](connector/README.md) (Czech).
+It is a set of hooks, a local MCP server and plain files next to your existing Claude Code; there is no hosted service of ours in between. Coordination details: [docs/en/connector.md](docs/en/connector.md).
 
 ## What it does
 
 This describes the current `main` branch. The newest parts came after v0.3.0-alpha; until the next release, build from source to get them.
 
-- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md), Czech). A strip at the top shows the one thing that needs you most, and working sessions glow.
+- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/en/built-in-terminal.md](docs/en/built-in-terminal.md)). A strip at the top shows the one thing that needs you most, and working sessions glow.
 - **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts.
 - **Review:** a queue of finished results and a read-only view of what a session changed in the repository since it started. Experimental: a second, read-only Claude session can check finished work and must quote the code for each finding (uses your plan limit).
 - **Claims check:** `connect.py tvrzeni` compares what a session said ("tests passed", "I edited X") with what actually ran. Fixed rules, no AI, no tokens.
@@ -45,13 +45,13 @@ This describes the current `main` branch. The newest parts came after v0.3.0-alp
 - **Tidying up:** suggests closing sessions that have nothing left to do; optionally it closes them itself, and a question left unanswered stays on the desk.
 - **Self-check:** notices when Abyssa freezes or crashes, or when WSL runs low on memory, and writes it down as a quest. `connect.py doctor` also looks for lost notes and dead links in Claude's memory.
 - **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.
-- **Messages:** new Slack messages and mail from Gmail or any IMAP mailbox in one window; Claude can draft a reply, nothing is sent until you confirm it ([docs/komunikace.md](docs/komunikace.md), Czech).
-- **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/webovy-pult.md](docs/webovy-pult.md), Czech).
+- **Messages:** new Slack messages and mail from Gmail or any IMAP mailbox in one window; Claude can draft a reply, nothing is sent until you confirm it ([docs/en/messages.md](docs/en/messages.md)).
+- **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/en/web-panel.md](docs/en/web-panel.md)).
 - **Command guard:** review and revoke "Always allow" permission rules, choose commands that must always ask, detect stalled sessions and repeated failures. With [gitleaks](https://github.com/gitleaks/gitleaks) installed, a commit or push by Claude that contains a secret stops and asks you.
-- **Mirror:** optional before-and-after check of a local web page: Claude records it, makes the change and replays the same steps to compare (needs Playwright; [connector/README.md](connector/README.md), Czech).
+- **Mirror:** optional before-and-after check of a local web page: Claude records it, makes the change and replays the same steps to compare (needs Playwright; [docs/en/connector.md](docs/en/connector.md)).
 - **Watchtower:** group errors from Laravel logs, local or over SSH, without spending AI credits.
 - **Desktop helpers:** quests and reminders in a plain Markdown file, window and region captures with your approval, window layouts, desktop tidying with undo, focus sessions.
-- **Desktop control for Claude:** optional and off by default; reading windows, clicking, typing and handling Open and Save dialogs, with an emergency stop shortcut. A small repeatable benchmark measures accuracy, time and cost ([docs/zkouska-plochy.md](docs/zkouska-plochy.md), Czech).
+- **Desktop control for Claude:** optional and off by default; reading windows, clicking, typing and handling Open and Save dialogs, with an emergency stop shortcut. A small repeatable benchmark measures accuracy, time and cost ([docs/en/desktop-benchmark.md](docs/en/desktop-benchmark.md)).
 - **Academy:** short lessons about the change you are working on, on request; saving them needs the optional SQLite storage (Czech for now).
 - **Skins and wallpapers:** several animated characters and matching wallpapers for one or two monitors.
 
@@ -112,7 +112,7 @@ For maintainers: the premium artwork lives outside the repository in a folder na
 4. Start a new Claude Code session and paste the test message from the guide. `/mcp` should list `gothelper` and `/hooks` should show entries with `connect.py`.
 5. Check the setup with `python3 ~/.gothelper/connect.py doctor`. To disconnect a project, run `python3 ~/.gothelper/connect.py uninstall` in its folder.
 
-More detail, including privacy notes, unofficial parts of Claude Code the project relies on, and uninstalling: [START-HERE.md](START-HERE.md), [docs/instalace.md](docs/instalace.md) (the latter Czech for now) and [connector/README.md](connector/README.md). With skills installed, `/gothelper-nastaveni` in Claude Code runs a guided setup ([docs/prvni-nastaveni.md](docs/prvni-nastaveni.md)).
+More detail, including privacy notes, unofficial parts of Claude Code the project relies on, and uninstalling: [START-HERE.md](START-HERE.md), [docs/en/installation.md](docs/en/installation.md) and [docs/en/connector.md](docs/en/connector.md). With skills installed, `/gothelper-nastaveni` in Claude Code runs a guided setup ([docs/en/first-setup.md](docs/en/first-setup.md)).
 
 ## On the horizon
 
@@ -120,7 +120,7 @@ Ideas under consideration (not finished features): visual verification after des
 
 ## Project status
 
-**Early alpha / developer preview.** Features are evolving and some are experimental. Part of the integration depends on unofficial behaviour of Claude Code, so an update of Claude Code can break it. The application is in English or Czech, following Windows. Most of the documentation, Academy and the instructions Claude receives are still in Czech. Known limitations: [START-HERE.md](START-HERE.md#known-limitations-of-the-alpha).
+**Early alpha / developer preview.** Features are evolving and some are experimental. Part of the integration depends on unofficial behaviour of Claude Code, so an update of Claude Code can break it. The application is in English or Czech, following Windows. The user guides are in English too; the design notes, Academy and the instructions Claude receives are still in Czech. Known limitations: [START-HERE.md](START-HERE.md#known-limitations-of-the-alpha).
 
 ## Repository layout
 
@@ -128,7 +128,7 @@ Ideas under consideration (not finished features): visual verification after des
 - `connector/` — the Claude Code connector: MCP server, hooks and coordinator skills.
 - `skins/`, `wallpapers/` — free characters and wallpapers (premium ones are not in the repository).
 - `tests/` — standalone checks for the modules and the connector.
-- `docs/` — design notes and guides (mostly Czech).
+- `docs/en/` — user guides in English; `docs/` — Czech originals and design notes (mostly Czech).
 
 ## Contributing and security
 

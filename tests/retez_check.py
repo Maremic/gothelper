@@ -151,4 +151,21 @@ with tempfile.TemporaryDirectory() as tmp:
     connect.chain_cleanup(root, force=True)
     check(old.exists(), "vypnutý úklid mazal")
 
+    # Strop samo navázání za hodinu platí pro jeden řetěz (28. 12. 2026): souběžné úkoly se nesčítají, smyčka jednoho se zastaví.
+    settings.write_text(settings.read_text(encoding="utf-8").replace("nova_session = navrhnout", "nova_session = provadet"), encoding="utf-8")
+    check("nova_session_za_hodinu = 3" in settings.read_text(encoding="utf-8"), "výchozí strop už není 3, uprav zkoušku")
+
+    def wish(session):
+        connect.own_session_key = lambda: key_of(session)
+        connect.continue_new(root, {"handoff": "Cíl: zkouška stropu navázání za hodinu, jinak nic dalšího.", "why": "test"}, {"online": True})
+        return (root / ("continue-" + key_of(session) + ".txt")).read_text(encoding="utf-8").split("\n")
+    for number in range(5):
+        session_file("u" + str(number), "Úkol " + str(number))
+        check(wish("u" + str(number))[0] == "provadet", "strop sečetl různé řetězy (úkol " + str(number) + ")")
+    session_file("smycka", "Smyčka")
+    for _ in range(3):
+        check(wish("smycka") == ["provadet", "test"], "strop zastavil řetěz moc brzy")
+    mode, why = wish("smycka")
+    check(mode == "navrhnout" and "3× (strop 3); test" in why, "smyčku jednoho řetězu strop nezastavil nebo chybí důvod: " + repr((mode, why)))
+
 print("RETEZ-OK")

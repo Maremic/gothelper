@@ -1,3 +1,5 @@
+[English](en/messages.md) · **Čeština**
+
 # Okno Komunikace
 
 Nové zprávy ze Slacku (přímé zprávy, skupiny, kanály), z Gmailu a z jakékoli schránky přes IMAP na jednom místě. U každé zprávy jsou tři akce:

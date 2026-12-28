@@ -1,3 +1,5 @@
+[English](en/installation.md) · **Čeština**
+
 # Abyssa – instalace a používání (česky)
 
 Pomocnice na ploše Windows pro práci s **Claude Code**. Hlídá, co dělají všechny tvoje session, a dovolí ti je řídit

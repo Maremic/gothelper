@@ -3626,7 +3626,8 @@ pokracovat_max = 5
 # nova_session = co udělá mcp__gothelper__continue (Claude chce navázat v nové session): provadet (Abyssa ji otevře sama, až kolo doběhne)
 #   | navrhnout (v pultu se ukáže rada s tlačítkem Navázat) | vypnuto
 nova_session = navrhnout
-# nova_session_za_hodinu = strop samo otevřených session za hodinu (pak jen návrh)
+# nova_session_za_hodinu = kolikrát za hodinu smí jeden řetěz session navázat sám (pak se Abyssa zeptá); pojistka proti
+#   session, která by navazovala dokola. Každý řetěz (úkol) se počítá zvlášť, souběžná práce se nesčítá.
 nova_session_za_hodinu = 3
 # kontext_prah = od kolika % kontextu má Claude navázat v nové session a pult nabídne Předat (šetří kredity:
 #   každé kolo posílá celý kontext znovu, takže dlouhá session je dražší než krátká předávka; kontext se neztratí,
@@ -4039,17 +4040,23 @@ def continue_new(root, args, state):
     _, _, mode, per_hour = continue_settings(root)
     if mode == "vypnuto":
         return "Navazování v nové session je vypnuté (navazovani.txt). Napiš to uživateli v odpovědi.", True
+    lines = session_lines(root / ("session-" + key + ".txt"))
+    target = handoff_target(root, key, lines)
+    # Pojistka proti smyčce (session navazuje sama na sebe pořád dokola): po per_hour navázáních za hodinu se Abyssa zeptá.
+    # Počítá se jen tenhle řetěz = předávky ve stejné složce. Dřív se sčítaly všechny session, takže při několika úkolech
+    # naráz se ptala i na zdravé navázání (28. 12. 2026: 10 navázání v pěti a více úkolech, dalších 7 čekalo na klik).
     recent = 0
     try:
         hour_ago = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - 3600))
         recent = sum(1 for line in (root.parent / "navazovani.log").read_text(encoding="utf-8").splitlines()
-                     if "\tnova-session\t" in line and line[:19] >= hour_ago and line.split("\t")[3] == "provadet")
+                     if "\tnova-session\t" in line and line[:19] >= hour_ago and line.split("\t")[3] == "provadet"
+                     and Path(line.split("\t")[5]).parent == target.parent)
     except (OSError, IndexError):
         pass
     if mode == "provadet" and recent >= per_hour:
         mode = "navrhnout"
-    lines = session_lines(root / ("session-" + key + ".txt"))
-    target = handoff_target(root, key, lines)
+        # Důvod je vidět na kartě i v záznamu, ať je jasné, proč se Abyssa ptá, když má navazovat sama.
+        why = ("ptám se, protože tenhle úkol už za hodinu navázal " + str(recent) + "× (strop " + str(per_hour) + "); " + why).rstrip("; ")
     atomic(target, text + "\n")
     atomic(root / ("handoff-" + key + ".txt"), "ready\n" + str(target))
     atomic(root / ("continue-" + key + ".txt"), mode + "\n" + why)

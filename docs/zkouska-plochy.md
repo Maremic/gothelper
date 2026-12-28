@@ -1,3 +1,5 @@
+[English](en/desktop-benchmark.md) · **Čeština**
+
 # Zkouška ovládání plochy
 
 Pět malých úkolů, na kterých se dá změřit, jak dobře Claude ovládá okna přes nástroje Abyssy: jestli úkol opravdu splnil, za jak dlouho a za kolik. Pouštěj ji před změnou nástroje (`window_inspect`, `click`, `type`, `screen`…), jeho popisu nebo modelu a po ní.
