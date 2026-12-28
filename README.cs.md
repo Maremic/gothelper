@@ -72,7 +72,7 @@ Oficiální sestavení přidává **Abyssu** (výchozí postavu), **Rubricu** (n
 
 Zdrojový kód je zdarma (Apache-2.0) a kdokoli si z něj sestaví plně funkční Gothelper. Grafika je rozdělená:
 
-| | Volné sestavení (ze zdrojáků nebo veřejný ZIP) | Oficiální sestavení (placené, pár eur na itch.io) |
+| | Volné sestavení (ze zdrojáků nebo veřejný ZIP) | Oficiální sestavení (placené, připravujeme na itch.io) |
 |---|---|---|
 | Kód a všechny funkce | ✔ | ✔ |
 | Skiny | Hřbetník (kostlivec), technický režim bez postavy | volné skiny + Abyssa, Rubrica, Palimpsesta, Grimoár, Žaltář |
@@ -80,7 +80,7 @@ Zdrojový kód je zdarma (Apache-2.0) a kdokoli si z něj sestaví plně funkčn
 | Ikona aplikace | neutrální lucerna | Abyssa |
 | Licence grafiky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | volná část CC BY 4.0, prémiová [Gothelper Premium Art License](LICENSE-ART.md) |
 
-Bez prémiové grafiky aplikace naběhne s prvním dostupným skinem (kostlivec) a Abyssu v nabídce nenabízí. Texty, které o Abysse mluví, zůstávají – v oficiálním sestavení existuje. Koupí oficiálního sestavení podpoříš vývoj; prémiová grafika v tomhle repu není (kromě banneru v README) a dál se šířit nesmí.
+Bez prémiové grafiky aplikace naběhne s prvním dostupným skinem (kostlivec) a Abyssu v nabídce nenabízí. Texty, které o Abysse mluví, zůstávají – v oficiálním sestavení existuje. Oficiální sestavení se zatím neprodává; až bude, jeho koupí podpoříš vývoj. Do té doby má volné sestavení všechny funkce; prémiová grafika v tomhle repu není (kromě banneru v README) a dál se šířit nesmí.
 
 Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHELPER_PREMIUM_DIR` (stejné cesty jako v repu). `python3 tools/premium_art.py install` ji nakopíruje do pracovní kopie (git ji ignoruje), `python3 tools/package_abyssa.py <verze> --premium` sestaví oficiální ZIP, samotné `python3 tools/package_abyssa.py <verze>` veřejný.
 

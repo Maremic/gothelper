@@ -20,7 +20,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 - Python 3.8+ (tam, kde běží Claude Code)
 
 ## Instalace
-1. Na stránce **Releases** tohoto repa stáhni nejnovější `Gothelper-vX.Y.zip` (veřejné sestavení s volnými skiny; oficiální sestavení s Abyssou se prodává zvlášť) a rozbal ho třeba do `C:\Programs\Abyssa`.
+1. Na stránce **Releases** tohoto repa stáhni nejnovější `Gothelper-vX.Y.zip` (veřejné sestavení s volnými skiny; oficiální sestavení s Abyssou se bude prodávat zvlášť, zatím ho připravujeme) a rozbal ho třeba do `C:\Programs\Abyssa`.
 2. Ověř zdroj a kontrolní součet podle [rychlého startu](../START-HERE.cs.md). Spusť `windows\Abyssa.exe`.
    Sestavení není podepsané. Při varování se obrať na správce.
 3. Abyssa se zeptá, **jak tě má oslovovat**. Tohle jméno uvidí Claude ve zprávách z pultu. Změníš ho v menu → *Claude a svitky
