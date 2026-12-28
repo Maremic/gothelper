@@ -45,6 +45,8 @@ with tempfile.TemporaryDirectory() as tmp:
     spec = importlib.util.spec_from_file_location("connect", here / "connector" / "connect.py")
     connect = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(connect)
+    # Ať test nezávisí na tom, kolik paměti má počítač zrovna volné (hlídání paměti zkouší pamet_workeru_check.py).
+    connect.worker_room = lambda *_: ("vypnuto", None, "")
 
     def trust(*folders, config=profile / ".claude.json"):
         config.write_text(json.dumps({"projects": {str(f): {"hasTrustDialogAccepted": True} for f in folders}}), encoding="utf-8")

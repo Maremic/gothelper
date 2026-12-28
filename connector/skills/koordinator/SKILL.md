@@ -56,6 +56,8 @@ režimu buď sám pustí znovu na Opusu jako `w-<jméno>-opus`, nebo ti `wait-wo
 (mcp__gothelper__ask) a po souhlasu spusť `python3 ~/.gothelper/connect.py na-opus w-<jméno>`.
 Worker s předchůdci: na konec prvního řádku přidej `--po w-<předchůdce>[,w-<další>]` (předchůdce musí být spuštěný dřív).
 Takový worker se hned nespustí – čeká a spustí ho `wait-workers`, až předchůdci doběhnou.
+Stejně čeká i worker, který se zrovna nevejde do paměti WSL (příkaz vypíše „čeká na paměť“). Řekni to uživateli, nepouštěj ho
+znovu ani jinak, spustí ho `wait-workers`. Chování a hranice jsou v `koordinator.txt` (`pamet = vypnuto | varovat | cekat`).
 
 ### Když má následník čekat na ověřený commit
 

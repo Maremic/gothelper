@@ -172,6 +172,10 @@ počet. Nic neopravuje ani neukončuje. Běží mimo okno Abyssy, takže funguje
 (vypnuto / navrhnout / provadet, hranice paměti), záznam `~/.gothelper/samohlidani/zaznam.jsonl`, ručně
 `connect.py samohlidani --ted`.
 
+Před spuštěním každého workera se spočítá, jestli se ještě vejde do paměti WSL. Když ne, počká ve frontě a spustí se, až se
+paměť uvolní. Nastavení `koordinator.txt`: `pamet` (vypnuto / varovat / cekat), paměť na workera, rezerva a po kolika
+minutách marného čekání se má koordinátor ozvat.
+
 Umí poznat i odpojený disk Windows: když WSL na chvíli ztratí `/mnt/c` („Input/output error“), hooky se k pultu nedostanou.
 Hlásí se to jako jeden vlastní nález, ne jako vada konektoru. Session, které výpadek spolkl událost, mají značku
 v `~/.gothelper/zmeskane/` a po návratu disku se jejich stav v pultu sám opraví.
