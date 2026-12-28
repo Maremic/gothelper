@@ -3287,6 +3287,26 @@ def handoff_in_session(root, key, marker):
     return False
 
 
+def handoff_on_limit(root, key, lines, marker):
+    """Předat u session, která stojí na limitu účtu: sama nic nenapíše (každá výzva skončí zase limitem) a pult by jen 10 minut
+    čekal se schovanými tlačítky (28. 12. 2026). Předávku proto hned sestaví konektor z přepisu, bez volání Clauda.
+    Účet, na kterém se pokračuje, vybrala Abyssa (CLAUDE_CONFIG_DIR). True = vyřízeno, False = session na limitu nestojí."""
+    stop = limit_stop(lines[8]) if lines[8] else None
+    if not stop or stop[0] <= time.time():
+        return False
+    source, target = Path(lines[11] or config_dir()), Path(config_dir())
+    if source == target:
+        atomic(marker, "failed\nÚčet je na limitu a žádný jiný přihlášený nemá rezervu. Session počká na obnovu v "
+               + time.strftime("%H:%M" if stop[0] - time.time() < 86400 else "%d. %m. %H:%M", time.localtime(stop[0])) + ".")
+        return True
+    try:
+        takeover_handoff(root, key, source, target, stop[0])
+        continue_log(root, "predat", key[:8], "limit", "předávka z přepisu, pokračuje " + account_slug(target))
+    except (OSError, ValueError, IndexError) as err:
+        atomic(marker, "failed\n" + " ".join(str(err).split())[:300])
+    return True
+
+
 def handoff(root, key):
     """Předat: předávku napíše běžící session sama (handoff_in_session), jinak kopie session na pozadí (--fork-session),
     která původní session nechá být. Výsledek ve značce handoff-<klíč>.txt: writing / ready + cesta / failed + důvod."""
@@ -3296,6 +3316,8 @@ def handoff(root, key):
         continue_log(root, "predat-zruseno", key[:8], "nástupce se právě otevřel jinou cestou")
         return
     atomic(marker, "writing")
+    if handoff_on_limit(root, key, lines, marker):
+        return
     if handoff_in_session(root, key, marker):
         return
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")

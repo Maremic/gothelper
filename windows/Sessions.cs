@@ -588,7 +588,7 @@ partial class Abyssa {
         // The terminal you are in right now (the user 3. 12.: tab titles often say "abyssa", so the scroll must show it).
         frontSession=SessionOfWindow(GetForegroundWindow());
         if(VelinDocked && frontSession==null) frontSession=pultCurrentKey;   // ve velínu jsi v pultu: svítí jeho aktuální session
-        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
+        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.FailKind+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
             handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
         // Not while the mouse is over a scroll: rebuilding would collapse the one you are reading or clicking.
         if(signature!=reelSignature && (reelForce || !mouseOver)) {
@@ -697,7 +697,7 @@ partial class Abyssa {
         if(CanDetach(s)) add("odklopit",T("Odklopit"),T("Otevře tuhle session i v samostatném okně Windows Terminalu (třeba na druhý monitor). Na stole zůstane, obě místa jsou živá."),
             false,true,delegate { SessionInfo info; if(sessions.TryGetValue(key,out info)) DetachToWindow(info); });
         if(s.Handed || !CanContinue(s) || s.State=="waiting" || busy) return list;
-        if(s.State=="idle" && OnOtherAccount(s)) add("prevzit",T("Převzít"),TakeOverTip(s),false,false,delegate {
+        if(s.State=="idle" && TakeOverTarget(s)!=null) add("prevzit",T("Převzít"),TakeOverTip(s),false,false,delegate {
             SessionInfo info; if(sessions.TryGetValue(key,out info)) TakeOver(info); });
         if(s.State=="idle") add("navazat",T("Navázat"),ContinueInSameWindow?
             T("V tomhle okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume). Přepnout jde v menu: Navázat na svitku."):
@@ -742,8 +742,10 @@ partial class Abyssa {
         try { File.Delete(Path.Combine(bridgeDir,"handoff-"+s.Key+".txt")); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         s.Handoff="writing";s.HandoffNote="";
         // Předávku píše Claude na účtu zvoleném v Abysse (Accounts.cs) – po přepnutí účtu ne na starém, který už může být bez kreditů.
+        // Session na limitu: konektor podle téhle předpony pozná, na kterém účtu se bude pokračovat (connect.py handoff).
+        var rescue=LimitRescue(s);
         try {
-            Process.Start(new ProcessStartInfo("wsl.exe","-d "+s.Distro+" -- bash -lc \""+AccountPrefix()+"python3 ~/.gothelper/connect.py handoff "+s.Key+"\"") {
+            Process.Start(new ProcessStartInfo("wsl.exe","-d "+s.Distro+" -- bash -lc \""+(rescue!=null?AccountPrefix(rescue):AccountPrefix())+"python3 ~/.gothelper/connect.py handoff "+s.Key+"\"") {
                 UseShellExecute=false,CreateNoWindow=true });
             handoffRequested.Add(s.Key);reelSignature="";NoteSuccessorDue(s.Key);
             Say(T("Píšu předávku na pozadí, pak otevřu novou session."));
@@ -756,10 +758,11 @@ partial class Abyssa {
     void TakeOver(SessionInfo s,string account=null,bool auto=false) {
         if(!CanContinue(s)) { Say("Session nemá uloženou složku – pošli v ní další zprávu.");return; }
         PrepareHandover(s);
+        if(account==null) { var rescue=LimitRescue(s);if(rescue!=null) account=rescue.Folder; }
         OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,true,null,account,auto);
     }
     string TakeOverTip(SessionInfo s) {
-        var now=ChosenAccount(ReadAccounts());
+        var now=TakeOverTarget(s);
         return "Session běží na "+AccountNameOf(s.Account)+". Převzít otevře kopii celé konverzace na "+(now!=null?AccountName(now):"zvoleném účtu")+
                " a pokračuje se vším, co session ví; stará zůstane, jak je."+
                (s.Context>=ContextWarn?"\nKontext "+s.Context+" %: nový účet ho celý načte znovu – úspornější je Předat (jen předávka).":"");
@@ -796,6 +799,8 @@ partial class Abyssa {
         if(!CanContinue(s)) { Say(T("Session nemá uloženou složku – pošli v ní další zprávu."));return; }
         NoteSuccessorDue(s.Key);
         PrepareHandover(s);
+        // Session na limitu naváže na účtu s rezervou, ne na tom vyčerpaném (Accounts.cs LimitRescue).
+        if(account==null) { var rescue=LimitRescue(s);if(rescue!=null) account=rescue.Folder; }
         OpenClaude(s.Distro,s.Cwd,s.Folder,s.Key,null,true,false,null,account,auto);
     }
     // Pravidla pro Clauda a nastavení navazování: soubory zakládá konektor (connect.py claude_rules / continue_settings)

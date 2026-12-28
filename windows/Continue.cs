@@ -73,6 +73,7 @@ partial class Abyssa {
         if(NewSessionsInTmux) return false;
         if(!ContinueInSameWindow || continuing || s.State!="idle" || !sessionHosts.TryGetValue(s.Key,out host) || !IsWindow(host)) return false;
         if(WrongTab(s,host)!=null) return false;   // jiná záložka vpředu → raději nové okno
+        if(LimitRescue(s)!=null) return false;      // účet je na limitu → nové okno na účtu s rezervou
         if(OnOtherAccount(s)) return false;         // /clear ve starém okně by zůstal na starém účtu → nové okno na zvoleném
         if(IsIconic(host)) ShowWindowAsync(host,9);
         VelinPlaceTerminal(host);   // ve velínu na druhý monitor, ne přes pult
