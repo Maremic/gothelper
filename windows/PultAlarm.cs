@@ -148,14 +148,15 @@ partial class Abyssa {
     // Z PultFrame. waiting = klíče, které už kartu mají (nahoře). Ve velínu nic: pracující má svitek.
     void PultWorkFrame(HashSet<string> waiting,bool oneByOne) {
         if(pultWork==null) return;
-        var show=VelinDocked?new List<SessionInfo>():sessions.Values.Where(s => (s.State=="working" || s.State=="background") && !waiting.Contains(s.Key) && !QuietWorker(s,null))
+        var show=VelinDocked?new List<SessionInfo>():WithTransits(sessions.Values.ToList()).Where(s => transits.ContainsKey(s.Key) && !waiting.Contains(s.Key) || (s.State=="working" || s.State=="background") && !waiting.Contains(s.Key) && !QuietWorker(s,null))
             .OrderBy(s => s.PromptStamp).ThenBy(s => s.Key).ToList();
         foreach(string key in workCards.Keys.Where(k => !show.Any(s => s.Key==k)).ToList()) workCards.Remove(key);
         foreach(var s in show) {
             bool window=CanShowTerminal(s),glows=s.State=="working";
-            string signature=SessionName(s)+"|"+glows+"|"+window+"|"+oneByOne+"|"+violetVisit+"|"+s.Account;
+            string signature=SessionName(s)+"|"+glows+"|"+window+"|"+oneByOne+"|"+violetVisit+"|"+s.Account+"|"+TransitMark(s.Key);
             WorkCard card;
             if(!workCards.TryGetValue(s.Key,out card) || card.Signature!=signature) workCards[s.Key]=card=BuildWorkCard(s,signature,window,oneByOne);
+            if(transits.ContainsKey(s.Key)) { card.Chip.Text=T(InTransit(s.Key)?"převádí se":"převod se nepovedl");card.Doing.Text="";continue; }
             // Text se mění co pár vteřin; karta se kvůli němu nepřestavuje, ať tlačítko nezmizí pod myší.
             string lasted=s.PromptStamp>0?Lasted(new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(s.PromptStamp)):"";
             card.Chip.Text=(glows?T("pracuje"):SessionStateText(s))+(lasted.Length>0?" · "+lasted:"");
@@ -192,7 +193,10 @@ partial class Abyssa {
         head.Children.Add(new Border { Child=card.Chip,CornerRadius=new CornerRadius(9),Padding=new Thickness(8,1,8,2),VerticalAlignment=VerticalAlignment.Center,
             Background=Faded(tone,0x30),BorderBrush=tone,BorderThickness=new Thickness(1) });
         card.Doing=new TextBlock { FontSize=13,Foreground=Tone("pult-kontext"),TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,5,0,1) };
-        var body=new StackPanel();body.Children.Add(head);body.Children.Add(card.Doing);
+        var body=new StackPanel();body.Children.Add(head);
+        var transit=TransitView(s.Key,Tone("pult-kontext"));
+        if(transit!=null) body.Children.Add(transit);   // přesýpací hodiny převodu (Transit.cs)
+        body.Children.Add(card.Doing);
         if(!brief) {   // „Po jednom“ má být klid: jen kdo a co dělá
             var buttons=new WrapPanel { Margin=new Thickness(0,6,0,0) };
             string key=s.Key;

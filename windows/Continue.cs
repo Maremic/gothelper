@@ -79,6 +79,7 @@ partial class Abyssa {
         VelinPlaceTerminal(host);   // ve velínu na druhý monitor, ne přes pult
         SetForegroundWindow(host);
         continuing=true;
+        TransitStart(s,"otevira");TransitLoose(s.Key);
         string key=s.Key,distro=s.Distro;
         Say("Navazuji v tomhle okně…");
         // connect.py here: 1. řádek pid procesu Claude Code (po /clear zůstává stejný), pak prompt. Starší konektor „here“
@@ -127,6 +128,7 @@ partial class Abyssa {
             try { Clipboard.SetText(prompt); } catch(ExternalException) { ok=false; }
             if(!ok || !fresh) {
                 continuing=false;
+                TransitFail(s.Key,T("Kontext do nové session nedorazil, je ve schránce."));
                 // Kontext zůstává ve schránce (původní obsah nevracíme), ať ho jde vložit ručně.
                 SayLong(Rod("Udělala","Udělal")+" jsem /clear, ale "+(fresh?"okno mezitím přestalo být vpředu":"nová session se neohlásila")+
                     ". Kontext je ve schránce: vlož ho do okna (Ctrl+Shift+V) a odešli.");
@@ -160,6 +162,7 @@ partial class Abyssa {
             continuing=false;
             string answer=lines!=null && lines.Count>0?lines[0]:"error\t"+(error??"konektor neodpověděl");
             if(answer.StartsWith("ok")) return;
+            TransitFail(s.Key,T("Kontext do nové session nedorazil, je ve schránce."));
             // Kontext nedorazil: do schránky, ať ho jde vložit ručně (původní obsah schránky se tu nevrací).
             try { Clipboard.SetText(prompt); } catch(ExternalException) {}
             SayLong(Rod("Udělala","Udělal")+" jsem /clear, ale kontext do nové session nedorazil ("+answer.Replace("error\t","")+
