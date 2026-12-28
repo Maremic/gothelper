@@ -113,6 +113,7 @@ partial class Abyssa {
             var ask=openAsks.Where(a => AskOfSession(a,s.Key)).OrderBy(a => a.Key.StartsWith("perm")?0:1).ThenBy(a => a.Created).FirstOrDefault();
             if(ask!=null) attached.Add(ask.Key);
             if(QuietWorker(s,ask)) continue;   // worker koordinátora: řádek v bloku koordinátora (PultWorkers.cs)
+            if(ask==null && InTransit(s.Key)) continue;   // převádí se: svitek nebo karta mezi pracujícími (Transit.cs), nečeká na tebe
             bool done=s.State=="idle" && !s.Handed && s.BriefKind.Length>0;
             // Koordinátor, jehož pomocníci všichni doběhli (PultWorkers.cs HelpersFinished): čeká na pokyn ke shrnutí.
             var helpers=ask==null?HelpersFinished(s):null;
@@ -132,7 +133,7 @@ partial class Abyssa {
             string sick=health!=null?health.Kind:"";
             items.Add(new PultItem { Key=s.Key,Session=s,Ask=ask,Order=order,Since=ask!=null?ask.Created:repeat?s.BriefAsked:done?s.BriefTime:s.Changed,
                 Stable=repeat?"repeat|"+s.BriefAsked.Ticks:s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.PromptStamp+"|"+sick,
-                Signature=s.State+"|"+s.Asleep+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+SkepticLabel(s.Key) });
+                Signature=s.State+"|"+s.Asleep+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+SkepticLabel(s.Key)+"|"+TransitMark(s.Key) });
         }
         // Otázky přes mcp__gothelper__ask nevědí, ze které session jsou (MCP server session nezná): samostatný řádek se složkou.
         foreach(var ask in openAsks.Where(a => !attached.Contains(a.Key)))
@@ -490,6 +491,9 @@ partial class Abyssa {
             head.Children.Add(new TextBlock { Text="📝",FontSize=13,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,
                 ToolTip=T("Nezapsaný kontext po: {0} (tlačítko Ať zapíše kontext)",string.Join("; ",s.Unsaved)) });
         body.Children.Add(head);
+        // Nepovedený převod na jinou session: řádek zůstal a řekne proč (Transit.cs).
+        var transit=s!=null?TransitView(s.Key,ink):null;
+        if(transit!=null) body.Children.Add(transit);
         // Štítek drží skutečný stav i u řádku, který se zrovna nepřestavuje (píšeš v něm).
         if(s!=null && ask==null) {
             string key0=s.Key,first=label;var firstBrush=labelBrush;

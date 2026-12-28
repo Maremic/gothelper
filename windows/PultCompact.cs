@@ -41,7 +41,7 @@ partial class Abyssa {
     // zřídka potřebný Nový úkol (/clear). Tlačítko, které teď nejde (session pracuje, předávka běží), je vidět zašedlé s důvodem.
     void PultRowActions(Func<string,string,bool,Action,Button> button,SessionInfo s,PultItem item,PultRow row,bool hasWindow,bool canSend) {
         string key=s.Key,itemKey=item.Key,stable=item.Stable;
-        bool busy=s.Handoff=="writing" || handoffWaiting.Contains(key) || handoffRequested.Contains(key);
+        bool busy=s.Handoff=="writing" || handoffWaiting.Contains(key) || handoffRequested.Contains(key) || InTransit(key);
         bool free=!s.Handed && CanContinue(s) && !busy;
         Func<Button,string,Button> off=(b,why) => { b.IsEnabled=false;b.ToolTip=why;ToolTipService.SetShowOnDisabled(b,true);b.Opacity=.5;b.Template=PlainButton();return b; };
         var cont=button(T("Navázat"),ContinueInSameWindow?T("V jejím okně napíše /clear a vloží kontext (stará konverzace zůstane v /resume)."):
