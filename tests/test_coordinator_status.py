@@ -15,6 +15,8 @@ import connect as c
 
 REAL_CONCLUSION = c.worker_conclusion
 REAL_LAUNCH = c.launch_worker
+# Ať test nezávisí na tom, kolik paměti má počítač zrovna volné (hlídání paměti zkouší pamet_workeru_check.py).
+c.worker_room = lambda *_: ("vypnuto", None, "")
 
 
 class WorkerStatus(unittest.TestCase):

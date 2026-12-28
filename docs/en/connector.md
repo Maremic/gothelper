@@ -144,6 +144,8 @@ If you don't want to wait: when an account reaches its limit and another signed-
 
 While a session is working, the connector checks at most once every 10 minutes whether Gothelper has frozen or crashed (Windows events) and whether WSL is running out of memory. It writes a finding to a quest; there is only one open quest per kind, and repeats raise the count in it. It repairs and ends nothing. It runs outside Gothelper's window, so it works even when that is frozen. Settings: `samohlidani.txt` (off / suggest / do it, memory limits), log `~/.gothelper/samohlidani/zaznam.jsonl`, by hand `connect.py samohlidani --ted`.
 
+Before each worker starts, the connector works out whether it still fits into WSL memory. If not, the worker waits in the queue and starts once memory is free. Settings in `koordinator.txt`: `pamet` (`vypnuto` / `varovat` / `cekat`: off / warn / wait), memory per worker, the reserve, and after how many minutes of fruitless waiting the coordinator should speak up.
+
 It also recognises a disconnected Windows drive: when WSL loses `/mnt/c` for a while ("Input/output error"), the hooks cannot reach the desk. This is reported as a single finding of its own, not as a fault in the connector. Sessions that lost an event during the outage are marked in `~/.gothelper/zmeskane/`, and their state on the desk corrects itself when the drive returns.
 
 ### The connector's launcher

@@ -5538,6 +5538,59 @@ def launch_worker(name, place, prompt, prepared=False, model=""):
     return ident, agent
 
 
+# ---- Vejde se další worker do paměti? (quest:260, 28. 12. 2026) ----
+# Workeři běží v linuxové části počítače (WSL), která má jen část jeho paměti. Od 26. do 28. 12. 2026 tam paměť docházela 9×
+# (quest:242). Když dojde úplně, systém některý program násilím ukončí a rozdělaná práce spadne. Proto se před spuštěním
+# spočítá, kolik workerů se ještě vejde: (volná paměť − rezerva) / paměť na jednoho workera. Nevejde-li se, worker počká ve
+# stejné frontě jako worker s --po a spustí ho wait-workers, až se paměť uvolní.
+# Plný odkládací prostor (swap) se nepočítá: bývá plný i při 7 GB volné paměti, protože v něm leží dávno nečinné session.
+# 800 MB na workera je naměřené 28. 12. 2026 (7 min, 11 session i s konektory): v klidu 200–285 MB, s prohlížečem a testy 780–1130 MB.
+COORDINATOR_DEFAULT = """# Abyssa – koordinátor a jeho workeři. Změny platí hned. Záznam: koordinator-zaznam.tsv.
+# probouzet = ano | ne (když workeři doběhnou, koordinátor se sám ozve)
+probouzet = ano
+# pamet = co dělat, když se další worker nevejde do paměti WSL:
+#   vypnuto (nehlídat) | varovat (spustit, ale upozornit) | cekat (nechat ho ve frontě, spustí se, až se paměť uvolní)
+pamet = cekat
+# Kolik MB počítat na jednoho workera i s jeho pomocnými programy (konektory, testy, prohlížeč).
+pamet_worker_mb = 800
+# Kolik MB má vždy zůstat volných pro ostatní.
+pamet_rezerva_mb = 1500
+# Po kolika minutách marného čekání, když žádný worker neběží, se má koordinátor ozvat.
+pamet_ozvat_min = 30
+"""
+MEMORY_MODES = ("vypnuto", "varovat", "cekat")
+WORKER_WARMUP = 120   # čerstvě spuštěný worker si paměť teprve bere; tolik sekund se mu proto drží místo
+
+
+def coordinator_settings(root):
+    values = {"pamet": "cekat", "pamet_worker_mb": 800, "pamet_rezerva_mb": 1500, "pamet_ozvat_min": 30}
+    for line in ensure_text(root.parent / "koordinator.txt", COORDINATOR_DEFAULT).split("\n"):
+        name, _, value = (part.strip().lower() for part in line.split("#", 1)[0].partition("="))
+        if name == "pamet":
+            value = value.replace("č", "c").replace("á", "a")
+            values["pamet"] = value if value in MEMORY_MODES else "cekat"
+        elif name in values and value.isdigit() and int(value) > 0:
+            values[name] = int(value)
+    return values
+
+
+def worker_room(root, lines):
+    """(režim, kolik workerů se ještě vejde, vysvětlení pro člověka). Počet None = nehlídá se nebo paměť nejde zjistit
+    (jiný systém než Linux); pak se spouští jako dřív."""
+    options = coordinator_settings(root)
+    if options["pamet"] == "vypnuto":
+        return "vypnuto", None, ""
+    free = samohlidani_module().memory().get("volno")
+    if free is None:
+        return options["pamet"], None, ""
+    warming = sum(1 for line in lines if line[6] in ("", "běží") and line[4].isdigit()
+                  and 0 <= time.time() - int(line[4]) < WORKER_WARMUP)
+    room = max(0, (free - options["pamet_rezerva_mb"]) // options["pamet_worker_mb"] - warming)
+    return options["pamet"], room, ("volných %d MB, rezerva %d MB, na workera %d MB" % (
+        free, options["pamet_rezerva_mb"], options["pamet_worker_mb"])
+        + (", místo se drží pro právě spuštěné: %d" % warming if warming else ""))
+
+
 def spawn_worker(root, name, folder, after=(), verify=False, integrate=False, model=""):
     """`connect.py worker <jméno> <složka> [--po A,B]`, zadání na stdin. Volá koordinátor (Bash) po uživatelově schválení
     rozpisu. S --po se worker jen zapíše jako „čeká“ a spustí ho `wait-workers`, až předchůdci doběhnou."""
@@ -5588,6 +5641,17 @@ def spawn_worker(root, name, folder, after=(), verify=False, integrate=False, mo
             print("Worker " + name + " čeká na " + ", ".join(after) + ". Spustí ho `connect.py wait-workers` (pusť ho na pozadí "
                   "po posledním workerovi), až předchůdci doběhnou.")
             return
+        memory_mode, room, detail = worker_room(root, lines)
+        if room == 0 and memory_mode == "cekat":
+            lines.append([name, "", "", str(place), str(int(time.time())), "", "čeká", "", model])
+            write_worker_lines(root, coordinator, lines, {name: prompt})
+            wake_log(root, coordinator, "čeká na paměť " + name + " (" + detail + ")")
+            print("Worker " + name + " čeká na paměť WSL (" + detail + "). Spustí ho `connect.py wait-workers` (pusť ho na pozadí), "
+                  "až se paměť uvolní. Řekni to uživateli: pomůže zavřít nepotřebné session, hranice jsou v koordinator.txt.")
+            return
+        if room == 0:
+            wake_log(root, coordinator, "málo paměti, přesto spouštím " + name + " (" + detail + ")")
+            print("Pozor, paměť WSL dochází (" + detail + "). Další workery teď radši nespouštěj a řekni to uživateli.")
         try:
             ident, agent = launch_worker(name, place, prompt, model=model)
         except RuntimeError as err:
@@ -6178,8 +6242,12 @@ def list_workers(root):
         print("Žádní workeři.")
         return
     agents = agents_by_id()
+    states = {row[0]: row[6] for row in lines}
     for row in lines:
         name, ident, session, cwd, _, after, state, reason = row[:8]
+        if state == "čeká" and not reason and all(states.get(p) == "hotovo" for p in after.split(",") if p):
+            print("## " + name + " · čeká na volnou paměť (spustí ho wait-workers) · " + cwd + "\n")
+            continue
         if state == "čeká":
             print("## " + name + (" · čeká na integraci " if reason.startswith(INTEGRATE_AFTER) else " · čeká na ověření " if reason == VERIFY_AFTER else " · čeká na ") + after.replace(",", ", ") + " · " + cwd + "\n")
             continue
@@ -6354,11 +6422,12 @@ def escalate_command(root, name):
     print("Práce workera " + name + " běží znovu na Opusu jako " + name + "-opus. Pusť wait-workers na pozadí, pokud neběží.")
 
 
-def schedule_workers(root, coordinator, agents, suggested=None):
+def schedule_workers(root, coordinator, agents, suggested=None, held=None):
     """Jedno kolo plánovače (pod zámkem): doběhlé workery zapíše jako hotovo/selhalo, následníky selhaných zruší
     a spustí čekající, jejichž předchůdci jsou hotovi. Vrací (řádky, zrušení [(jméno, proč)], spuštění [jméno]).
     Worker na Sonnetu, který selhal, má neprošlé testy nebo stojí (U2, sonnet_trouble), se v režimu provadet pustí znovu
-    na Opusu hned (escalate_worker), v režimu navrhnout se přidá do `suggested` [(jméno, proč)] pro koordinátora."""
+    na Opusu hned (escalate_worker), v režimu navrhnout se přidá do `suggested` [(jméno, proč)] pro koordinátora.
+    Kdo by mohl začít, ale nevejde se do paměti (worker_room), zůstane čekat a přidá se do `held` [(jméno, proč)]."""
     from graphlib import CycleError, TopologicalSorter
     cancelled, started = [], []
     models = model_settings(root)
@@ -6433,6 +6502,14 @@ def schedule_workers(root, coordinator, agents, suggested=None):
                 commits = {p: verified_commit(root, coordinator, known[p]) for p in needs}
                 if not commits or not all(commits.values()):
                     continue
+            # Paměť se měří až tady, před rezervací zadání: rezervovaný worker už se podruhé spustit nesmí.
+            memory_mode, room, detail = worker_room(root, lines)
+            if room == 0 and memory_mode == "cekat":
+                if held is not None:
+                    held.append((name, detail))
+                continue
+            if room == 0:
+                wake_log(root, coordinator, "málo paměti, přesto spouštím " + name + " (" + detail + ")")
             try:
                 prompt = (store.reserve(coordinator,name) if store else
                           worker_brief_path(root, coordinator, name).read_text(encoding="utf-8-sig")).strip()
@@ -6486,14 +6563,19 @@ def wait_workers(root):
         wake_log(root, coordinator, "vypnuto")
         print("Probouzení koordinátora je vypnuté (koordinator.txt: probouzet = ne). Zkontroluj workery, až tě uživatel vyzve.")
         return
-    # Bez čekání by se workeři s --po nikdy nespustili, proto čekající přebíjí vypínač probouzení.
+    # Bez čekání by se workeři ve frontě (--po, málo paměti) nikdy nespustili, proto čekající přebíjí vypínač probouzení.
     wake_log(root, coordinator, "čekám na " + ", ".join(line[0] for line in lines if line[6] not in WORKER_DONE))
     started = time.time()
     missing = {}
+    held_names, stuck_since = [], None
     while time.time() - started < WAKE_LIMIT:
         agents = agents_by_id()
-        suggested = []
-        lines, cancelled, launched = schedule_workers(root, coordinator, agents, suggested)
+        suggested, held = [], []
+        lines, cancelled, launched = schedule_workers(root, coordinator, agents, suggested, held)
+        if [name for name, _ in held] != held_names:   # jen při změně, ne každých 20 s
+            held_names = [name for name, _ in held]
+            if held:
+                wake_log(root, coordinator, "čeká na paměť " + ", ".join(held_names) + " (" + held[0][1] + ")")
         for name in launched:
             wake_log(root, coordinator, "spuštěn " + name)
         if suggested:
@@ -6523,6 +6605,19 @@ def wait_workers(root):
                       + ". Zkontroluj výsledek, potvrď přes verify-worker a znovu spusť wait-workers.")
                 list_workers(root)
                 return
+        # Nikdo neběží a paměť drží jiné programy: vlastní workeři ji neuvolní, tak se po chvíli ozvat místo tichého čekání.
+        if held and all(r[6] in WORKER_DONE + ("čeká",) for r in lines):
+            stuck_since = stuck_since or time.time()
+            minutes = coordinator_settings(root)["pamet_ozvat_min"]
+            if time.time() - stuck_since >= minutes * 60:
+                wake_log(root, coordinator, "paměť se neuvolnila " + str(minutes) + " min – probouzím")
+                print("Na paměť WSL čekají už " + str(minutes) + " min: " + ", ".join(held_names) + " (" + held[0][1] + "). Nikdo z tvých "
+                      "workerů neběží, paměť drží něco jiného. Řekni to uživateli: může zavřít nepotřebné session nebo změnit "
+                      "hranice v koordinator.txt. Pak pusť wait-workers znovu na pozadí.\n\nStav všech workerů:\n")
+                list_workers(root)
+                return
+        else:
+            stuck_since = None
         # Krátký výpadek překleneme, při delším upozorníme koordinátora místo čekání 8 h.
         absent = {}
         for name, ident, session, _, _, _, state, _ in (line[:8] for line in lines):
@@ -6546,7 +6641,7 @@ def wait_workers(root):
             return
         time.sleep(WAKE_POLL)
     wake_log(root, coordinator, "limit 8 h – končím bez shrnutí")
-    print("Workeři po 8 hodinách pořád pracují. Podívej se na ně (connect.py workers) a řekni uživateli, jak to vypadá.")
+    print("Workeři po 8 hodinách pořád nejsou hotovi" + (" (na paměť čekají " + ", ".join(held_names) + ")" if held_names else "") + ". Podívej se na ně (connect.py workers) a řekni uživateli, jak to vypadá.")
 
 
 def attach_worker(ident):
