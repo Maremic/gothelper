@@ -41,7 +41,7 @@ partial class Abyssa {
         int at=badgeAccounts.FindIndex(a => a.Folder==s.Account);
         if(at<0 || badgeAccounts.Count<2) return null;
         var account=badgeAccounts[at];
-        var parts=SettingIn(badgesPath,Path.GetFileName(account.Folder),"").Split('|').Select(p => p.Trim()).ToArray();
+        var parts=SettingTextIn(badgesPath,Path.GetFileName(account.Folder),"").Split('|').Select(p => p.Trim()).ToArray();
         return new BadgeInfo { Name=parts[0].Length>0?parts[0]:BadgeName(account.Folder,account.Email),
             Color=(parts.Length>1 && parts[1].Length>0?ParseTone(parts[1]):null) ?? ParseTone(badgeColors[at%badgeColors.Length]) ?? Colors.SteelBlue,
             Tip=T("Účet: {0}",AccountName(account)+AccountCredits(account)) };

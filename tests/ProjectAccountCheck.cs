@@ -29,6 +29,14 @@ partial class Abyssa {
         same(BadgeName("/home/x/.claude-firma","a@b.cz"),"firma","jméno podle složky");
         same(BadgeName("/home/x/.claude","prvni@example.cz"),"prvni","výchozí účet podle e-mailu");
         same(BadgeName("/home/x/.claude",""),"claude","účet bez e-mailu");
+        // Jméno z nastavení se ukáže tak, jak ho uživatel napsal (quest:190); přepínače se dál čtou malými písmeny.
+        string file=Path.GetTempFileName();
+        try {
+            File.WriteAllText(file,".claude-firma = Firma | #2E7D8C\r\n");
+            same(SettingTextIn(file,".claude-firma",""),"Firma | #2E7D8C","velká písmena ve jménu");
+            same(SettingIn(file,".claude-firma",""),"firma | #2e7d8c","přepínač malými písmeny");
+            same(SettingTextIn(file,"chybi","nic"),"nic","chybějící řádek");
+        } finally { File.Delete(file); }
         same(BadgeShort("info")+BadgeShort("janicka"),"infojani.","zkrácení na svitku");
         Console.WriteLine("PROJECT-ACCOUNT-OK");
     }
