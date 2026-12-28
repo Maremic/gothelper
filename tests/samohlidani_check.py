@@ -207,6 +207,14 @@ with tempfile.TemporaryDirectory() as tmp:
     c.self_watch_spawn()
     c.subprocess.Popen = popen
 
+    # 13. nedopsané dočasné soubory v mostě: staré pryč, čerstvé a cizí zůstanou (quest:213)
+    old, fresh, foreign = root / ("limits.txt." + "a" * 32 + ".tmp"), root / ("limits.txt." + "b" * 32 + ".tmp"), root / "neco.tmp"
+    for path in (old, fresh, foreign):
+        path.write_text("", encoding="utf-8")
+    for path in (old, foreign):
+        os.utime(path, (time.time() - 7200,) * 2)
+    check(c.sweep_temp(root) == 1 and not old.exists() and fresh.exists() and foreign.exists(), "úklid dočasných souborů")
+
     if "--windows" in sys.argv:
         rows, end = real_events("2026-12-20T00:00:00.0Z")
         check(end.endswith("Z") and real_events("")[0] == [] and real_events(end)[0] == [], "čtení skutečných událostí")

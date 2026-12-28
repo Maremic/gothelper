@@ -2898,8 +2898,25 @@ def samohlidani_module():
     return samohlidani
 
 
+TEMP_LEFT = re.compile(r"\.(?:[0-9a-f]{32}|\d+)\.tmp$")
+
+
+def sweep_temp(root, age=3600):
+    """Smaže z mostu nedopsané dočasné soubory starší než hodina. atomic() po sobě uklízí samo, jenže stavový řádek
+    Claude Code běžně zabije uprostřed zápisu (přišlo novější překreslení), a pak už uklidit nestihne (quest:213)."""
+    gone = 0
+    with contextlib.suppress(OSError):
+        for path in root.glob("*.tmp"):
+            with contextlib.suppress(OSError):
+                if TEMP_LEFT.search(path.name) and time.time() - path.stat().st_mtime > age:
+                    path.unlink()
+                    gone += 1
+    return gone
+
+
 def self_watch(root, force=False):
     """`connect.py samohlidani [--ted]`: zamrzla nebo spadla Abyssa, dochází paměť WSL? Podrobnosti v samohlidani.py."""
+    sweep_temp(root)
     return samohlidani_module().run(root, {
         "quests": quests, "zapis": doctor_quest, "mask": mask_secrets,
         "karta": lambda root, question, minutes, options: takeover_card(root, question, minutes, options, "samohlídání")
@@ -6340,20 +6357,58 @@ def step_ids(text, repo, branch=False):
     return list(dict.fromkeys(found))[:8]
 
 
+CLAIM_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:^[ \t]*\2[ \t]*$|\Z)", re.DOTALL | re.MULTILINE)
+CLAIM_QUOTED = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", re.DOTALL)
+CLAIM_HELD = re.compile("\x00(\\d+)\x00")
+CLAIM_SUBJECT = re.compile(r"\s(?:-[a-zA-Z]*m|--message)(?:=|\s*)(\S+)")
+CLAIM_TITLE = re.compile(r"\s(?:-t|--title)(?:=|\s*)(\S+)")
+
+
 def claim_source(command):
     """(text, nová větev) příkazu, ze kterého se berou id: u založení větve/worktree jméno větve (zabrání patří k ní),
-    u commitu a PR celý příkaz (zpráva, název). None u ostatních příkazů."""
+    u commitu první řádek zprávy a u PR název. None u ostatních příkazů.
+
+    Tělo zprávy ani popis PR se nečtou: „navazuje na PR #128“ je zmínka, ne práce na #128 (quest:100). Texty v uvozovkách a
+    vložené bloky (<<EOF) se před hledáním příkazů schovají, takže zadání workera, které se o commitu jen zmiňuje, nic nezabere;
+    krok si zabere až worker (quest:197)."""
     if not isinstance(command, str):
         return None
-    if CLAIM_PR.search(command):
-        return command, ""
-    found = CLAIM_GIT.search(command)
-    if not found:
-        return None
-    if found.group(1) == "commit":
-        return command[found.end():], ""
-    branch = re.search(r"\s-[bBcC]\s+([^\s;&|]+)", command[found.start():])
-    return (branch.group(1), branch.group(1)) if branch else None
+    held = []
+
+    def hide(text):
+        held.append(text)
+        return "\x00" + str(len(held) - 1) + "\x00"
+
+    def first_line(word):
+        """Slovo příkazu zpátky na text, který za ním stojí, a z něj první neprázdný řádek."""
+        for _ in range(4):   # "$(cat <<'EOF' … EOF)" = blok schovaný v uvozovkách
+            block = re.match(r"\s*\$\(\s*cat\s*<<\x00(\d+)\x00", word)
+            word = held[int(block.group(1))] if block else CLAIM_HELD.sub(lambda m: held[int(m.group(1))], word)
+        return next((line.strip() for line in word.split("\n") if line.strip()), "")
+
+    plain = CLAIM_HEREDOC.sub(lambda m: "<<" + hide(m.group(4)) + m.group(3) + "\n", command)
+    plain = CLAIM_QUOTED.sub(lambda m: hide(m.group(0)[1:-1]), plain).replace("\\\n", " ")
+    texts, known = [], False
+    for part in re.split(r"[;&|\n]", plain):
+        git, pr = CLAIM_GIT.search(part), CLAIM_PR.search(part)
+        if pr:
+            title = CLAIM_TITLE.search(part, pr.end())
+        elif git and git.group(1) == "commit":
+            title = CLAIM_SUBJECT.search(part, git.end())
+            if not title:   # git commit -F - <<EOF
+                title = re.search(r"\s(?:-F|--file)[=\s]*-\s*<<(\x00\d+\x00)", part[git.end():])
+        elif git:
+            branch = re.search(r"\s-[bBcC]\s+(\S+)", part[git.start():])
+            if branch and not known:
+                name = first_line(branch.group(1))
+                return name, name
+            continue
+        else:
+            continue
+        known = True
+        if title:
+            texts.append(first_line(title.group(1)))
+    return ("\n".join(texts), "") if known else None
 
 
 def claim_warning(row, step, alive):
