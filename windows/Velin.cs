@@ -115,11 +115,17 @@ partial class Abyssa {
     // Řádek „název = hodnota“ z nastavovacího souboru (# = poznámka), malými písmeny; chybí-li, vrátí fallback.
     // Společné pro velin.txt a pult-hlasky.txt.
     static string SettingIn(string path,string name,string fallback) {
+        string value=SettingTextIn(path,name,null);
+        return value==null?fallback:value.ToLowerInvariant();
+    }
+
+    // Totéž beze změny velikosti písmen: pro jména, která uživatel uvidí (odznaky účtů, projekty; quest:190).
+    static string SettingTextIn(string path,string name,string fallback) {
         try {
             foreach(string line in File.ReadAllLines(path)) {
                 if(line.TrimStart().StartsWith("#")) continue;
                 int eq=line.IndexOf('=');
-                if(eq>0 && line.Substring(0,eq).Trim().Equals(name,StringComparison.OrdinalIgnoreCase)) return line.Substring(eq+1).Trim().ToLowerInvariant();
+                if(eq>0 && line.Substring(0,eq).Trim().Equals(name,StringComparison.OrdinalIgnoreCase)) return line.Substring(eq+1).Trim();
             }
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
         return fallback;
