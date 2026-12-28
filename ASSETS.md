@@ -7,7 +7,8 @@ Kód je pod Apache License 2.0 (`LICENSE`). Grafika je rozdělená (rozhodnutí 
   https://creativecommons.org/licenses/by/4.0/. Uvedení autora: „Gothelper contributors (Maremic)“ a odkaz na
   repozitář https://github.com/Maremic/gothelper.
 - **Prémiová grafika** (postava Abyssa, její ikona, ilustrace a tapety, skiny čaroděj, čarodějnice, nekromantka,
-  rytíř a sweet-daymares s tapetami) v repu není. Je jen v oficiálním sestavení pod licencí
+  rytíř a sweet-daymares s tapetami) v repu není, s jedinou výjimkou: banner v README `docs/img/banner.png`
+  (výřez z tapety Abyssy s textem; není pod CC BY 4.0). Jinak je jen v oficiálním sestavení pod licencí
   **Gothelper Premium Art License** (`LICENSE-ART.md`). Seznam, co je prémiové: `tools/premium_art.py`.
 
 Cizí díla mají svou licenci, viz tabulka a `NOTICE`.
@@ -42,6 +43,7 @@ Leží ve složce z proměnné `GOTHELPER_PREMIUM_DIR` se stejnými cestami jako
 | Rubrica (nekromantka) | `skins/nekromant/` | Gothelper contributors – vlastní generovaná grafika (Vlna 2 a 3) | Gothelper Premium Art License |
 | Grimoár (čaroděj) | `skins/carodej/` | Gothelper contributors – vlastní generovaná grafika (Vlna 2 a 3) | Gothelper Premium Art License |
 | Palimpsesta (čarodějnice) | `skins/carodejnice/` | Gothelper contributors – vlastní generovaná grafika (od 7. 12. 2026) | Gothelper Premium Art License |
+| Banner v README s Abyssou (jediná prémiová grafika ve veřejném repu) | `docs/img/banner.png` v repu | Gothelper contributors – výřez z tapety Abyssy `dual.jpg` s textem | Gothelper Premium Art License |
 | Tapety Abyssy a prémiových postav | `wallpapers/{abyssa,rytir,nekromant,carodej,carodejnice}/` | Gothelper contributors – vlastní generované ilustrace (Vlna 3) | Gothelper Premium Art License |
 
 Pozor při zveřejnění: prémiová grafika je ve starší historii gitu tohoto repa. Veřejné repo má vzniknout bez ní

@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="wallpapers/kostlivec/dual.jpg" alt="Hřbetník — volná tapeta Gothelperu" width="100%">
+<img src="docs/img/banner.png" alt="Gothelper – Abyssa, čarodějnice z hlubin, u podmořského okna" width="100%">
 
 # Gothelper
 
@@ -74,7 +74,7 @@ Zdrojový kód je zdarma (Apache-2.0) a kdokoli si z něj sestaví plně funkčn
 | Ikona aplikace | neutrální lucerna | Abyssa |
 | Licence grafiky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | volná část CC BY 4.0, prémiová [Gothelper Premium Art License](LICENSE-ART.md) |
 
-Bez prémiové grafiky aplikace naběhne s prvním dostupným skinem (kostlivec) a Abyssu v nabídce nenabízí. Texty, které o Abysse mluví, zůstávají – v oficiálním sestavení existuje. Koupí oficiálního sestavení podpoříš vývoj; prémiová grafika v tomhle repu není a dál se šířit nesmí.
+Bez prémiové grafiky aplikace naběhne s prvním dostupným skinem (kostlivec) a Abyssu v nabídce nenabízí. Texty, které o Abysse mluví, zůstávají – v oficiálním sestavení existuje. Koupí oficiálního sestavení podpoříš vývoj; prémiová grafika v tomhle repu není (kromě banneru v README) a dál se šířit nesmí.
 
 Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHELPER_PREMIUM_DIR` (stejné cesty jako v repu). `python3 tools/premium_art.py install` ji nakopíruje do pracovní kopie (git ji ignoruje), `python3 tools/package_abyssa.py <verze> --premium` sestaví oficiální ZIP, samotné `python3 tools/package_abyssa.py <verze>` veřejný.
 
@@ -127,7 +127,7 @@ Zdroj a hlášení chyb: [github.com/Maremic/gothelper](https://github.com/Marem
 
 ## Licence
 
-Zdrojový kód: [Apache License 2.0](LICENSE). Vlastní grafika projektu v tomhle repu (volné skiny, ozdoby, ikona, tapety) je pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); uveď „Gothelper contributors (Maremic)“ a odkaz na https://github.com/Maremic/gothelper. Abyssa a prémiové skiny jsou jen v oficiálním sestavení pod [Gothelper Premium Art License](LICENSE-ART.md). „Gothelper“ a „Abyssa“ jsou názvy projektu a jeho postavy, viz [LICENSE-ART.md](LICENSE-ART.md). Díla třetích stran a jejich licence jsou v [NOTICE](NOTICE); původ obrázků popisuje [ASSETS.md](ASSETS.md) a [windows/ART-CREDITS.txt](windows/ART-CREDITS.txt).
+Zdrojový kód: [Apache License 2.0](LICENSE). Vlastní grafika projektu v tomhle repu (volné skiny, ozdoby, ikona, tapety) je pod [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); uveď „Gothelper contributors (Maremic)“ a odkaz na https://github.com/Maremic/gothelper. Abyssa a prémiové skiny jsou jen v oficiálním sestavení pod [Gothelper Premium Art License](LICENSE-ART.md); banner v README (`docs/img/banner.png`) ukazuje Abyssu a platí pro něj stejná licence, ne CC BY 4.0. „Gothelper“ a „Abyssa“ jsou názvy projektu a jeho postavy, viz [LICENSE-ART.md](LICENSE-ART.md). Díla třetích stran a jejich licence jsou v [NOTICE](NOTICE); původ obrázků popisuje [ASSETS.md](ASSETS.md) a [windows/ART-CREDITS.txt](windows/ART-CREDITS.txt).
 
 ## Podpora
 
