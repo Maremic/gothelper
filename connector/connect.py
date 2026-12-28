@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -1131,6 +1132,8 @@ def hook(root, event):
             mask_tool_output(data)
         except Exception:  # noqa: BLE001 – maskování nesmí shodit hook (pult by o session nevěděl)
             pass
+        with contextlib.suppress(Exception):   # doklad pro koordinátora, nesmí shodit hook
+            note_test_run(root, key, data)
     path = root / ("session-" + key + ".txt")
     machine = event == "UserPromptSubmit" and (machine_prompt(data) or handoff_request(root, data))
     if event == "UserPromptSubmit" and stop_taken_over(root, key, data):
@@ -1184,7 +1187,7 @@ def hook(root, event):
             retire_session(root, path)
             for child in root.glob("child-" + key + "-*.txt"):
                 child.unlink(missing_ok=True)
-            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-"):
+            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-"):
                 (root / (name + key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".predano")).unlink(missing_ok=True)
@@ -5359,8 +5362,62 @@ def result_scope(data):
     return scope, counts
 
 
-def seen_run(root, key):
+def content_tree(folder, limit=2.5):
+    """Otisk obsahu celé složky (git tree): stejné soubory = stejný otisk, ať už jsou v commitu, nebo ještě ne.
+    Commit po testech ho proto nezmění, úprava souboru ano. Počítá se v dočasném indexu a dočasném úložišti, do repa
+    se nic nezapíše. Nestihne-li se (obří repo, hook má jen 5 s), vrátí None = nevíme."""
+    end = time.monotonic() + limit
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+    def git(*args):
+        out = subprocess.run(["git", "-C", str(folder), *args], env=env, capture_output=True, timeout=max(0.1, end - time.monotonic()))
+        if out.returncode:
+            raise ValueError("git " + args[0])
+        return out.stdout.decode("utf-8", "replace").strip()
+
+    try:
+        top, index, objects = git("rev-parse", "--path-format=absolute", "--show-toplevel", "--git-path", "index",
+                                  "--git-path", "objects").splitlines()
+        folder = top   # „add -A“ z podsložky by minul zbytek repa
+        with tempfile.TemporaryDirectory(prefix="abyssa-otisk-") as tmp:
+            if Path(index).exists():
+                shutil.copy2(index, Path(tmp) / "index")
+            env.update(GIT_INDEX_FILE=str(Path(tmp) / "index"), GIT_OBJECT_DIRECTORY=tmp, GIT_ALTERNATE_OBJECT_DIRECTORIES=objects)
+            git("add", "-A")
+            return git("write-tree")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def note_test_run(root, key, data):
+    """PostToolUse: worker něco zkoušel → zapamatovat si, na jakém obsahu složky (quest:270). Jen poslední běh."""
+    command, call = (data.get("tool_input") or {}).get("command"), data.get("tool_use_id")
+    if data.get("tool_name") != "Bash" or not isinstance(command, str) or not isinstance(call, str):
+        return
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import claims_check
+    if claims_check.only_reads(command) or not claims_check.tries(command):
+        return
+    owner = worker_of(root, key)
+    row = next((r for r in worker_lines(root, owner[0]) if r[0] == owner[1]), None) if owner else None
+    if row:
+        atomic(root / ("testrun-" + key + ".txt"), call + "\n" + (content_tree(row[3]) or ""))
+
+
+def tested_same(root, key, call, folder, head):
+    """Běžely testy (volání `call`) na stejném obsahu, jaký má odevzdaný commit? None = nevíme."""
+    try:
+        noted, tree = ((root / ("testrun-" + key + ".txt")).read_text(encoding="utf-8").splitlines() + ["", ""])[:2]
+        now = (git_text(folder, "rev-parse", head + "^{tree}") or "").strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return tree == now if call and noted == call and tree and now else None
+
+
+def seen_run(root, key, folder, head):
     """Poslední běh testů podle přepisu workera (claims_check.last_run), None = v přepisu není nebo nejde přečíst.
+    `same` = běžel na obsahu odevzdaného commitu.
     Příkaz se neukládá: mohl by obsahovat tajné údaje."""
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
@@ -5370,7 +5427,7 @@ def seen_run(root, key):
         run = claims_check.last_run(claims_check.read(transcript)) if transcript else None
     except Exception:   # jen doplněk: kvůli němu nesmí odevzdání spadnout
         return None
-    return {"ok": run["ok"], "counts": run["counts"]} if run else None
+    return {"ok": run["ok"], "counts": run["counts"], "same": tested_same(root, key, run["id"], folder, head)} if run else None
 
 
 def submit_result(root):
@@ -5418,7 +5475,7 @@ def submit_result(root):
         result = dict(version=1, coordinator=coordinator, task=name, session=row[2], project=row[3],
                       base=base, commit=head, status="submitted", submitted_at=int(time.time()),
                       summary=data["summary"], tests=data["tests"], evidence=data["evidence"],
-                      scope=scope, counts=counts, seen=seen_run(root, key),
+                      scope=scope, counts=counts, seen=seen_run(root, key, row[3], head),
                       questions=data.get("questions", []), artifacts=data.get("artifacts", []))
         save_result(root, coordinator, row, result)
     print("Odevzdáno", name, head, "·", observatory_module().level_text(result))

@@ -61,6 +61,20 @@ with tempfile.TemporaryDirectory() as tmp:
     check(doing() == "run", "PreToolUse Bash má dát run, je " + repr(doing()))
     hook("PostToolUse", tool_name="Bash", tool_input={"command": "ls"}, tool_response={})
     check(doing() == "think", "po PostToolUse má být think, je " + repr(doing()))
+    # Doklad testů (quest:270): jen u workera a jen po příkazu, který zkouší kód, se zapíše otisk obsahu jeho složky.
+    def tested(command):
+        hook("PostToolUse", tool_name="Bash", tool_use_id="toolu_1", tool_input={"command": command}, tool_response={})
+        runs = list(root.glob("testrun-*.txt"))
+        return runs[0].read_text(encoding="utf-8").splitlines() if runs else None
+
+    subprocess.run(["git", "init", "-q", str(work)], check=True, env=env)
+    check(tested("pytest") is None, "otisk testů se zapsal i mimo workera")
+    workers = root / "workers-koord.txt"
+    workers.write_text("\t".join(["aa", "id", session, str(work), "1", "", "běží", "", ""]) + "\n", encoding="utf-8")
+    check(tested("ls tests") is None, "čtení není běh testů")
+    run = tested("pytest")
+    check(run and run[0] == "toolu_1" and len(run[1]) == 40, "otisk běhu testů: " + repr(run))
+    workers.unlink()
     hook("PreToolUse", tool_name="Bash", tool_input={"command": "false"})
     hook("PostToolUseFailure", tool_name="Bash", tool_input={"command": "false"}, error="exit 1")
     check(doing() == "think", "po PostToolUseFailure má být think, je " + repr(doing()))

@@ -198,6 +198,7 @@ class Seen:
         self.tried = self.agents = self.heard = False
         self.last = None        # poslední známý výsledek testů
         self.command = ""       # čím se k němu přišlo
+        self.id = ""            # které volání nástroje to bylo (tool_use_id)
         self.counts = None      # kolik jich v tom běhu prošlo, spadlo a bylo přeskočeno
         self.acted = ""         # vstupy nástrojů, které něco dělají
         self.told = ""          # co přišlo od člověka nebo z výstupů: převzaté údaje
@@ -240,6 +241,7 @@ class Seen:
             self.hear(text)
         elif known or (TRY.search(command) and not only_reads(command)):
             self.last, self.command, self.counts = known, command, counts(text)
+            self.id = str(part.get("tool_use_id") or "")
             self.tried = True
 
     def hear(self, text):
@@ -257,7 +259,7 @@ class Seen:
 
 
 def last_run(rows):
-    """Poslední běh testů, jehož výsledek je v přepisu vidět: {"ok", "command", "counts"}, jinak None."""
+    """Poslední běh testů, jehož výsledek je v přepisu vidět: {"ok", "command", "counts", "id"}, jinak None."""
     seen = Seen()
     for row in rows:
         content = (row.get("message") or {}).get("content")
@@ -266,7 +268,7 @@ def last_run(rows):
         for part in content:
             if isinstance(part, dict) and part.get("type") in ("tool_use", "tool_result"):
                 (seen.use if part["type"] == "tool_use" else seen.result)(part)
-    return None if seen.last is None else {"ok": seen.last, "command": seen.command, "counts": seen.counts}
+    return None if seen.last is None else {"ok": seen.last, "command": seen.command, "counts": seen.counts, "id": seen.id}
 
 
 def partial(sentence):

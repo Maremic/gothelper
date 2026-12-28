@@ -114,6 +114,8 @@ def test_level(record):
         why.append("skipped")
     if seen.get("ok") is False:
         why.append("transcript_failed")
+    if seen.get("same") is False:
+        why.append("tested_other")
     return ("partial" if why else "full"), why
 
 
@@ -124,7 +126,8 @@ def level_text(record):
     skipped = max(counts.get("skipped") or 0,((record.get("seen") or {}).get("counts") or {}).get("skipped") or 0)
     text = {"failed":"testy selhaly","not_run":"testy nespuštěny","partial":"prošlo částečně","full":"prošla celá sada"}[level]
     reasons = {"scope_partial":"jen cílené testy","scope_missing":"rozsah neuveden",
-               "skipped":"přeskočeno " + str(skipped),"transcript_failed":"⚠ poslední běh v přepisu workera spadl"}
+               "skipped":"přeskočeno " + str(skipped),"transcript_failed":"⚠ poslední běh v přepisu workera spadl",
+               "tested_other":"⚠ testy běžely na jiném obsahu, než je v commitu"}
     numbers = [str(counts[k]) + " " + word for k,word in (("passed","prošlo"),("failed","spadlo")) if counts.get(k)]
     details = numbers + [reasons[w] for w in why]
     return text + (" (" + ", ".join(details) + ")" if details else "")
