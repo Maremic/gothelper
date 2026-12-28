@@ -103,7 +103,7 @@ a nepokoušej se ji obcházet jiným spuštěním.
 ```
 python3 ~/.gothelper/connect.py wait-workers
 ```
-Může skončit i při čekání na ověření nebo při ztrátě stavu. Tehdy vyřeš hlášení a obnov čekání. Po dokončení vypíše stav a závěry. Čekající workery mezitím samo spouští – bez něj
+Může skončit i při čekání na ověření, při ztrátě stavu nebo když se worker dlouho nepohne (`agenti` v `hlidac.txt`, výchozí 20 min). Tehdy vyřeš hlášení a obnov čekání. Po dokončení vypíše stav a závěry. Čekající workery mezitím samo spouští – bez něj
 by se nespustili. Skončí i dřív, když zruší následníky selhaného workera: řekni to uživateli, a když ostatní běží dál,
 pusť ho znovu. Claude Code tě jeho skončením sám probudí, takže
 se uživateli ozveš bez jeho pobídky. Pak řekni uživateli, že workeři běží a že se ozveš, až doběhnou, a ukonči tah.

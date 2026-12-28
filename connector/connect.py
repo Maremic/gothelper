@@ -1140,7 +1140,7 @@ def machine_prompt(data):
     uživatel tím na nic neodpověděl: otázka na něj, značka převzetí ani počítadla se kvůli takové zprávě nesmí smazat."""
     text = str(data.get("prompt") or "")
     # <task-notification> = Claude Code hlásí doběhlou úlohu na pozadí (quest:189).
-    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip()))
+    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip(), NUDGE_PREFIX.strip()))
 
 
 # Převzatá nebo navázaná session („práci má jiná“). Značka handed-<klíč>.txt v mostě zmizí s koncem procesu (SessionEnd), jenže
@@ -1271,6 +1271,8 @@ def hook(root, event):
             # A helper agent still running in the background means Claude will continue by itself: no "Hotovo" card yet.
             # Totéž, když odpověď končí „Stav: čekám na agenty“ (agenti na pozadí, které hook child-… nevidí).
             waits = session_lines(root / ("brief-" + key + ".txt"))[0].split("|")[0] == "agents"
+            if waits:
+                agents_spawn(key)
             if not any(root.glob("child-" + key + "-*.txt")) and not waits:
                 atomic(root / ("done-" + uuid.uuid4().hex + ".txt"), "done\n" + key)
                 after_turn_offer(root,key,data)
@@ -1357,9 +1359,10 @@ def hook(root, event):
 # Abyssa ukáže 🔁 na svitku a řádek v pultu, a Claude před dalším pokusem o tentýž příkaz dostane hlášku „zastav se“.
 # Po úspěchu téhož příkazu se počítání pro něj smaže, po uživatelově zprávě do session celé.
 # Nastavení: %LOCALAPPDATA%\Gothelper\hlidac.txt (řádky „klíč = číslo“, vytvoří Abyssa, windows/Health.cs);
-# klíče: opakovani (stejné selhání, výchozí 3), chyb (jakékoli selhání, výchozí 6), okno (minuty, výchozí 20), vypnuto.
+# klíče: opakovani (stejné selhání, výchozí 3), chyb (jakékoli selhání, výchozí 6), okno (minuty, výchozí 20), vypnuto;
+# agenti (po kolika minutách bez pohybu se pobídne session, která čeká na agenty, výchozí 20, 0 = nepobízet; quest:262).
 FAILS_DIR = Path.home() / ".gothelper" / "chyby"
-WATCH_DEFAULTS = {"opakovani": 3, "chyb": 6, "okno": 20}
+WATCH_DEFAULTS = {"opakovani": 3, "chyb": 6, "okno": 20, "agenti": 20}
 
 
 def watch_settings(root):
@@ -1375,8 +1378,104 @@ def watch_settings(root):
         name, _, number = line.partition("=")
         name = name.strip().lower()
         if name in values and number.strip().isdigit():
-            values[name] = max(1, int(number.strip()))
+            values[name] = max(0 if name == "agenti" else 1, int(number.strip()))
     return values
+
+
+# ---- Session, která čeká na agenty, a nic se neděje (quest:262, quest:207) ----
+# Session s „Stav: čekám na agenty“ má klid: až agent nebo úloha na pozadí doběhne, Claude Code ji sám probudí. Když ale úloha
+# visí, neprobudí ji nikdo – 28. 12. 2026 tak výpočet stál od 2:34 do 5:53. Po takovém konci kola proto hook pustí malý proces,
+# který jednou za minutu porovná čas posledního pohybu a po `agenti` minutách ticha session napíše, ať se podívá. Druhá pobídka
+# v témž čekání přijde až po dvojnásobku, třetí po čtyřnásobku: dlouhý výpočet v pořádku se nemá platit dokola.
+# Pohyb = novější z časů přepisu, přepisů pomocníků a výstupů úloh na pozadí. Záznam: navazovani.log („pobidka-agenti“).
+AGENTS_DIR = Path.home() / ".gothelper" / "hlidani-agentu"
+AGENTS_POLL = 60
+NUDGE_PREFIX = "[Abyssa, automaticky: hlídač úloh na pozadí] "
+
+
+def task_outputs():
+    """Složka, kam Claude Code zapisuje výstupy úloh na pozadí: <složka>/<projekt>/<session>/tasks/*."""
+    return Path("/tmp/claude-" + str(getattr(os, "getuid", lambda: 0)()))
+
+
+def last_progress(session):
+    """Čas posledního pohybu session: přepis, přepisy jejích pomocníků a výstupy úloh na pozadí. 0 = nic se nenašlo."""
+    if not SESSION_ID.fullmatch(session or ""):
+        return 0
+    newest = 0
+    for place in itertools.chain(Path.home().glob(".claude*/projects/*/" + session + ".jsonl"),
+                                 Path.home().glob(".claude*/projects/*/" + session + "/subagents/**/*.jsonl"),
+                                 task_outputs().glob("*/" + session + "/tasks/*")):
+        with contextlib.suppress(OSError):
+            newest = max(newest, place.stat().st_mtime)
+    return newest
+
+
+def agents_note(key):
+    """{"zadani": čas zadání, "pobidek": kolik}: počítání pobídek platí pro jedno zadání uživatele."""
+    try:
+        note = json.loads((AGENTS_DIR / (key + ".json")).read_text(encoding="utf-8"))
+        return note if isinstance(note, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def agents_spawn(key):
+    """Z hooku Stop: pustí hlídání na pozadí. Jen z nainstalovaného konektoru, ať ho nespouštějí testy a pracovní kopie repa."""
+    if BASE != Path.home() / ".gothelper" or os.environ.get("GOTHELPER_BRIDGE_DIR") or os.name == "nt":
+        return
+    with contextlib.suppress(OSError):
+        subprocess.Popen([sys.executable, str(ENTRY), "hlidat-agenty", key], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(BASE), start_new_session=True)
+
+
+def agents_watch(root, key):
+    """`connect.py hlidat-agenty <klíč>`: čeká, dokud session čeká na agenty; při tichu ji jednou pobídne a skončí
+    (po odpovědi na pobídku ho hook pustí znovu). Vrátí True, když pobídl."""
+    import fcntl
+    AGENTS_DIR.mkdir(parents=True, exist_ok=True)
+    with open(AGENTS_DIR / (key + ".lock"), "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return False   # tuhle session už hlídá jiný proces
+        begun = seen = time.time()
+        while True:
+            time.sleep(AGENTS_POLL)
+            now = time.time()
+            if now - seen > AGENTS_POLL + 300:
+                begun = now   # počítač spal: ticho se počítá až od probuzení
+            seen = now
+            try:
+                if not root.is_dir():
+                    continue
+                lines = session_lines(root / ("session-" + key + ".txt"))
+                kind = session_lines(root / ("brief-" + key + ".txt"))[0].split("|")[0]
+                minutes = watch_settings(root)
+                if lines[0] != "idle" or kind != "agents" or minutes.get("vypnuto") or not minutes["agenti"]:
+                    return False   # pracuje dál, doběhla, nebo je hlídač vypnutý
+                if not session_entry(key):
+                    return False
+                note = agents_note(key)
+                count = note.get("pobidek", 0) if note.get("zadani") == lines[4] else 0
+                quiet = now - max(begun, last_progress(lines[6]))
+                if quiet < minutes["agenti"] * 60 * 2 ** count:
+                    continue
+                if waiting_beats(key):
+                    continue   # na workery čeká wait-workers a při tichu se ozve samo
+                atomic(AGENTS_DIR / (key + ".json"), json.dumps({"zadani": lines[4], "pobidek": count + 1}))
+                deliver(key, "Čekáš na agenty nebo úlohy na pozadí a už " + str(int(quiet // 60)) + " min se nic nezměnilo: ani výstup úloh, "
+                        "ani přepisy agentů. Zkontroluj, jestli opravdu ještě pracují. Co visí nebo už neběží, ukonči, zjisti proč a "
+                        "pokračuj. Je-li to v pořádku a jen to trvá, napiš uživateli jednou větou, co běží a kdy to asi skončí, a "
+                        "čekej dál.", prefix=NUDGE_PREFIX)
+                continue_log(root, "pobidka-agenti", key[:8], str(int(quiet // 60)) + " min bez pohybu", str(count + 1) + ". pobídka")
+                return True
+            except ValueError as error:
+                continue_log(root, "pobidka-agenti", key[:8], "nešlo doručit: " + str(error))
+                return False
+            except OSError as error:
+                if not disk_gone(error):
+                    raise
 
 
 def tool_signature(data):
@@ -6566,6 +6665,48 @@ def wake_log(root, coordinator, text):
         pass
 
 
+def waiting_file(coordinator, kind):
+    return COORDINATOR_HEIRS / (coordinator + "." + kind)
+
+
+def waiting_beats(coordinator):
+    """Čeká na workery téhle session právě teď proces wait-workers? (Každé kolo si na znamení sáhne na svůj soubor.)"""
+    try:
+        return time.time() - waiting_file(coordinator, "ceka").stat().st_mtime < 300
+    except OSError:
+        return False
+
+
+def quiet_workers(root, coordinator, lines, agents, since):
+    """[(jméno, minut, co se děje)] workerů, kteří se `agenti` minut (hlidac.txt) nepohnuli a koordinátor o tom ještě neví.
+    Worker skončí kolo i bez „Stav: hotovo“ (otázka, povolení, zapomenutý závěr); Claude Code ho pak vede jako „blocked“ a
+    wait-workers na něj 20. 12. 2026 čekalo 8 hodin (quest:207). Totéž tiché ticho se podruhé nehlásí."""
+    options = watch_settings(root)
+    if options.get("vypnuto") or not options["agenti"]:
+        return []
+    try:
+        told = json.loads(waiting_file(coordinator, "stoji").read_text(encoding="utf-8"))
+        told = told if isinstance(told, dict) else {}
+    except (OSError, ValueError):
+        told = {}
+    found = []
+    for line in lines:
+        state = agents.get(line[1], {}).get("state") if line[1] else "working"
+        if line[6] not in ("", "běží") or state not in ("working", "blocked") or not line[2]:
+            continue
+        step = last_progress(line[2]) or (int(line[4]) if line[4].isdigit() else 0)
+        minutes = int((time.time() - max(step, since)) // 60)
+        if minutes < options["agenti"] or told.get(line[2]) == int(step):
+            continue
+        told[line[2]] = int(step)
+        found.append((line[0], minutes, "skončil kolo bez „Stav: hotovo“: na něco čeká, nebo závěr zapomněl" if state == "blocked"
+                      else "tváří se, že pracuje, ale neudělal žádný krok"))
+    if found:
+        alive = {line[2] for line in lines}
+        atomic(waiting_file(coordinator, "stoji"), json.dumps({k: v for k, v in told.items() if k in alive}))
+    return found
+
+
 def worker_finished(root, agent, session):
     state = agent.get("state")
     if state in ("done", "failed", "stopped"):
@@ -6878,7 +7019,14 @@ def wait_workers_once(root, started):
     wake_log(root, coordinator, "čekám na " + ", ".join(line[0] for line in lines if line[6] not in WORKER_DONE))
     missing = {}
     held_names, stuck_since = [], None
+    round_at = since = time.time()
     while time.time() - started < WAKE_LIMIT:
+        if time.time() - round_at > 900:
+            since = time.time()   # počítač spal: ticho workerů se počítá až od probuzení
+        round_at = time.time()
+        with contextlib.suppress(OSError):
+            COORDINATOR_HEIRS.mkdir(parents=True, exist_ok=True)
+            waiting_file(coordinator, "ceka").touch()
         agents = agents_by_id()
         suggested, held = [], []
         lines, cancelled, launched = schedule_workers(root, coordinator, agents, suggested, held)
@@ -6955,6 +7103,15 @@ def wait_workers_once(root, started):
             print("Třikrát chyběl stav: " + ", ".join(lost) + ". Výsledek není potvrzen. "
                   "Zkontroluj workery a po obnovení spojení spusť wait-workers znovu i pro ostatní větve. Kdo už neběží (třeba po "
                   "restartu počítače), toho vyřaď: connect.py remove-worker JMÉNO, a případně jeho práci pusť znovu.")
+            return
+        quiet = quiet_workers(root, coordinator, lines, agents, since)
+        if quiet:
+            wake_log(root, coordinator, "stojí " + ", ".join(name + " " + str(minutes) + " min" for name, minutes, _ in quiet) + " – probouzím")
+            print("Workeři, kteří se dlouho nepohnuli:\n" + "".join("- " + name + ": " + str(minutes) + " min, " + why + "\n" for name, minutes, why in quiet)
+                  + "Přečti si jejich závěr níž. Má-li worker hotovo, napiš mu (SendMessage), ať odpověď zakončí řádkem „Stav: hotovo“. "
+                  "Čeká-li na uživatele, řekni to uživateli. Dlouhý test je v pořádku. Pak pusť wait-workers znovu na pozadí, "
+                  "totéž ticho už podruhé hlásit nebude.\n\nStav všech workerů:\n")
+            list_workers(root)
             return
         time.sleep(WAKE_POLL)
     wake_log(root, coordinator, "limit 8 h – končím bez shrnutí")
@@ -10883,6 +11040,8 @@ if __name__ == "__main__":
         list_workers(shared())
     elif action == ["wait-workers"]:
         wait_workers(shared())
+    elif action == ["hlidat-agenty"] and len(sys.argv) == 3 and re.fullmatch(r"[0-9a-f]{32}", sys.argv[2]):
+        agents_watch(shared(), sys.argv[2])
     elif action == ["remove-worker"] and len(sys.argv) == 3:
         remove_worker(shared(), sys.argv[2])
     elif action in (["attach"], ["stop"]) and len(sys.argv) == 3:
