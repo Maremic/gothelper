@@ -260,3 +260,15 @@ Vestavěný terminál neodpověděl, okna zůstala.	The built-in terminal did no
 Zavřená odklopená okna: {0}. Session běží dál v pultu.	Windows closed: {0}. The sessions keep running in the desk.
 Přepínám na vybranou session – WSL zatím neodpovídá, zkouším to dál. Pod tímto řádkem může být ještě předchozí session; klávesy se teď neposílají.	Switching to the selected session – WSL is not responding yet, still trying. The previous session may still be shown below; keystrokes are not being sent.
 Tahle session v tmuxu už skončila. Vyber v pultu jinou.	This tmux session has already ended. Pick another one on the desk.
+# -- převod session (Transit.cs)
+Nová session se neozvala. Podívej se do svitků a terminálů, jestli neběží; když ne, zkus to znovu.	The new session did not respond. Check the scrolls and terminals to see if it is running; if not, try again.
+Píše se předávka	Writing the handoff
+Převádí se na účet {0}	Moving to account {0}
+Otevírá se nová session	Opening a new session
+trvá to déle než obvykle	this is taking longer than usual
+✓ Převod hotový, pokračuje tady	✓ Move finished, it continues here
+Session se už převádí.	The session is already being moved.
+převádí se	moving
+převod se nepovedl	move failed
+Kontext do nové session nedorazil, je ve schránce.	The context did not reach the new session; it is in the clipboard.
+Nepodařilo se otevřít Windows Terminal: {0}	Could not open Windows Terminal: {0}

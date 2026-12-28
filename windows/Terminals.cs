@@ -233,6 +233,7 @@ partial class Abyssa {
     void OpenClaude(string distro,string cwd,string folder,string key,string begin=null,bool spread=true,bool takeover=false,string restore=null,string account=null,bool auto=false) {
         if(!SafeArg(distro,"^[A-Za-z0-9._-]+$") || !SafeArg(cwd,"^/[^\"';&|`$]*$") || (key!=null && !SafeArg(key,"^[0-9a-f]{1,64}$"))
            || (begin!=null && !SafeArg(begin,"^[0-9a-f]{6,32}$")) || (restore!=null && !SafeArg(restore,"^[0-9a-f]{32}$"))) {
+            TransitFail(key,T("Tuhle složku neumím otevřít."));
             Say("Tuhle složku neumím otevřít.");return;
         }
         string title=System.Text.RegularExpressions.Regex.Replace(folder??"","[^A-Za-z0-9._ -]","");
@@ -261,9 +262,10 @@ partial class Abyssa {
             Process.Start(new ProcessStartInfo("wt.exe","-w new nt --title \"Claude · "+title+"\" wsl.exe -d "+distro+" --cd \""+cwd+
                 "\" -- bash -lc \""+command+"\"") { UseShellExecute=true });
             WatchNewTerminal(spread,back:back);
+            TransitLoose(key);
             if(restore==null) Say(key==null?"Otevírám nového Clauda.":"Otevírám novou session ve Windows Terminalu.");
             if(key!=null) SwimAway();
-        } catch(System.ComponentModel.Win32Exception ex) { ClaudeSetupProblem("Nepodařilo se otevřít Windows Terminal (wt.exe). "+ex.Message); }
+        } catch(System.ComponentModel.Win32Exception ex) { TransitFail(key,T("Nepodařilo se otevřít Windows Terminal: {0}",ex.Message));ClaudeSetupProblem("Nepodařilo se otevřít Windows Terminal (wt.exe). "+ex.Message); }
     }
     // Vestavěný terminál K4 – Odklopit: tutéž session z tmuxu Abyssy otevře i v samostatném okně Windows Terminalu
     // (třeba na druhý monitor). Obě místa jsou živě zároveň – tmux k jedné session pustí víc „klientů“, co napíšeš
@@ -325,6 +327,7 @@ partial class Abyssa {
             string error,pane=StartInTmux("wsl.exe",args,3,8000,2000,out error);
             ui.BeginInvoke(new Action(delegate {
                 if(pane==null) { Say("Session v tmuxu se nespustila"+(error.Length>0?": "+error:"")+" – otevírám okno.");done(false);return; }
+                TransitPane(from,pane);
                 if(pull) {
                     deskPending[pane]=new DeskPending { Started=clicked,From=from,Desk=desk,Auto=auto };
                     Say(DeskAvailable?"Spouštím session ve vestavěném terminálu – na stole se ukáže, jakmile se ozve.":

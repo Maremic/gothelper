@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+
+// Převod session (Převzít, Navázat, Předat) je vidět (uživatel 28. 12. 2026: „zmizela a najednou se objevila, chybí nám nějaký
+// loading feedback“). Od kliknutí, než se nová session ozve, uplyne i půl minuty; stará se mezitím schovala jako předaná a na
+// pultu nebylo nic. Teď na jejím místě zůstane svitek s přesýpacími hodinami: co se děje, na který účet a jak dlouho už to trvá.
+// Čas běží, protože u čekání nad 10 s samotné točení nestačí (nngroup.com/articles/progress-indicators); procenta neukazujeme,
+// konec předem neznáme. Když se nová session neozve, svitek to řekne, místo aby se točil donekonečna.
+// WaitBadge (hodiny + text + čas) je samostatný prvek, ať ho jde použít i jinde, kde se čeká.
+partial class Abyssa {
+    sealed class Transit {
+        public SessionInfo Old;            // jak session vypadala při kliknutí (svitek ji drží, i když už skončila)
+        public string Stage="otevira";     // pise = píše se předávka, otevira = startuje nová session, chyba = neozvala se
+        public string Account="",Problem="",Pane="";   // Account = jméno cílového účtu, když se mění; Pane = panel tmuxu nové session
+        public bool Loose;                 // nová session v okně: panel neznáme, pozná se podle složky
+        public DateTime Started,StageAt;
+        public HashSet<string> Before;     // session, které už běžely (nástupce mezi nimi není)
+    }
+    readonly Dictionary<string,Transit> transits=new Dictionary<string,Transit>();
+    readonly Dictionary<string,DateTime> arrivals=new Dictionary<string,DateTime>();   // čerstvě ozvaná session chvíli svítí
+    const int ArrivalSeconds=8;
+
+    bool InTransit(string key) { Transit t;return transits.TryGetValue(key,out t) && t.Stage!="chyba"; }
+    bool Arrived(string key) { DateTime at;return arrivals.TryGetValue(key,out at) && (DateTime.UtcNow-at).TotalSeconds<ArrivalSeconds; }
+    // Do podpisu svitku a karty: bez času, jinak by se svitek každou vteřinu přestavěl a hodiny začaly znovu.
+    string TransitMark(string key) { Transit t;return transits.TryGetValue(key,out t)?t.Stage+t.Account+t.Problem:Arrived(key)?"nova":""; }
+
+    string ChosenFolder() { var a=ChosenAccount(ReadAccounts());return a!=null?a.Folder:null; }
+    // Začátek převodu. Navázání po předávce pokračuje v témže převodu, čas běží od kliknutí.
+    void TransitStart(SessionInfo s,string stage,string accountFolder=null) {
+        Transit t;DateTime now=DateTime.UtcNow;
+        if(!transits.TryGetValue(s.Key,out t) || t.Stage=="chyba") transits[s.Key]=t=new Transit { Started=now };
+        t.Old=s;t.Stage=stage;t.StageAt=now;t.Problem="";t.Pane="";t.Loose=false;
+        t.Before=new HashSet<string>(sessions.Keys);
+        var account=string.IsNullOrEmpty(accountFolder)?null:ReadAccounts().FirstOrDefault(a => a.Folder==accountFolder);
+        t.Account=account!=null && account.Folder!=s.Account?AccountName(account):"";
+        reelSignature="";nextReelCheck=0;   // ukázat hned, i pod myší
+        reelForce=true;
+    }
+    void TransitFail(string key,string problem) {
+        Transit t;
+        if(key==null || !transits.TryGetValue(key,out t)) return;
+        t.Stage="chyba";t.StageAt=DateTime.UtcNow;t.Problem=problem;
+    }
+    void TransitPane(string key,string pane) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) t.Pane=pane; }
+    void TransitLoose(string key) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) t.Loose=true; }
+
+    // Každou vteřinu z EndSessions: ozvala se nová session, nebo už je to moc dlouho?
+    void TransitTick() {
+        DateTime now=DateTime.UtcNow;
+        foreach(string gone in arrivals.Where(a => (now-a.Value).TotalSeconds>ArrivalSeconds).Select(a => a.Key).ToList()) arrivals.Remove(gone);
+        foreach(string key in transits.Keys.ToList()) {
+            var t=transits[key];
+            var next=t.Stage=="pise"?null:Successor(t.Old,sessions.Values,t.Before,t.Pane,t.Loose);
+            string step=TransitStep(t.Stage,next!=null,(now-t.StageAt).TotalSeconds);
+            if(step=="hotovo") { transits.Remove(key);arrivals[next.Key]=now; }
+            else if(step=="chyba") TransitFail(key,T("Nová session se neozvala. Podívej se do svitků a terminálů, jestli neběží; když ne, zkus to znovu."));
+            else if(step=="zapomenout") transits.Remove(key);
+        }
+    }
+    // Co s převodem. Samostatně kvůli testu (tests/prevod_check.py).
+    internal static string TransitStep(string stage,bool arrived,double seconds) {
+        if(arrived) return "hotovo";
+        if(stage=="chyba") return seconds>600?"zapomenout":"";
+        return seconds>(stage=="pise"?900:180)?"chyba":"";
+    }
+    // Od kdy říct, že to trvá déle než obvykle.
+    internal static bool TransitSlow(string stage,double seconds) { return seconds>(stage=="pise"?180:45); }
+    // Nová session: podle panelu, ve kterém ji Abyssa spustila, podle řetězu (po kom navázala), a u okna podle složky.
+    static SessionInfo Successor(SessionInfo old,IEnumerable<SessionInfo> all,HashSet<string> before,string pane,bool loose) {
+        var fresh=all.Where(o => o.Key!=old.Key && !before.Contains(o.Key)).ToList();
+        return fresh.FirstOrDefault(o => pane.Length>0 && o.TmuxPane==pane && o.Distro==old.Distro) ??
+            fresh.FirstOrDefault(o => o.ChainParent.Length>0 && old.Key.StartsWith(o.ChainParent)) ??
+            (loose?fresh.FirstOrDefault(o => !string.IsNullOrEmpty(old.Cwd) && o.Cwd==old.Cwd):null);
+    }
+    // Předaná session se bez otevřeného nástupce mezi svitky neukazuje (Chains.cs); po dobu převodu tu ale být má.
+    List<SessionInfo> WithTransits(List<SessionInfo> shown) {
+        foreach(var t in transits.Values.OrderByDescending(x => x.Started)) if(!shown.Any(s => s.Key==t.Old.Key)) shown.Insert(0,t.Old);
+        return shown;
+    }
+
+    string TransitText(Transit t) {
+        if(t.Stage=="chyba") return t.Problem;
+        bool slow=TransitSlow(t.Stage,(DateTime.UtcNow-t.StageAt).TotalSeconds);
+        string text=t.Stage=="pise"?T("Píše se předávka"):t.Account.Length>0?T("Převádí se na účet {0}",t.Account):T("Otevírá se nová session");
+        return text+(slow?" – "+T("trvá to déle než obvykle"):"");
+    }
+    UIElement TransitView(string key,Brush ink) {
+        Transit t;
+        if(transits.TryGetValue(key,out t)) return WaitBadge(() => TransitText(t),t.Started,ink,t.Stage=="chyba");
+        if(Arrived(key)) return new TextBlock { Text=T("✓ Převod hotový, pokračuje tady"),FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=ink,Margin=new Thickness(15,3,0,0) };
+        return null;
+    }
+
+    // ---- čekání: přesýpací hodiny, text a běžící čas ----
+    static UIElement WaitBadge(Func<string> text,DateTime started,Brush ink,bool failed) {
+        var label=new TextBlock { FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=ink,TextWrapping=TextWrapping.Wrap,MaxWidth=240,
+            VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(7,0,0,0) };
+        Action write=delegate { label.Text=text()+(failed?"":" · "+WaitTime((DateTime.UtcNow-started).TotalSeconds)); };
+        write();
+        var line=new StackPanel { Orientation=Orientation.Horizontal,Margin=new Thickness(2,4,0,2) };
+        line.Children.Add(failed?new TextBlock { Text="⚠",FontSize=15,Foreground=ink }:Hourglass(ink));
+        line.Children.Add(label);
+        if(!failed) {
+            // Čas běží jen, dokud je prvek vidět; po přestavění svitku starý zmizí i s časovačem.
+            var tick=new DispatcherTimer { Interval=TimeSpan.FromSeconds(1) };
+            tick.Tick+=delegate { write(); };
+            line.Loaded+=delegate { tick.Start(); };line.Unloaded+=delegate { tick.Stop(); };
+        }
+        return line;
+    }
+    internal static string WaitTime(double seconds) {
+        int s=Math.Max(0,(int)seconds);
+        return s<60?s+"\u00a0s":s/60+"\u00a0min\u00a0"+s%60+"\u00a0s";   // pevné mezery: čas se nezalomí
+    }
+    // Kreslené v barvě písma, takže sedí na pergamen, tmavý pult i technický vzhled. Písek přeteče a hodiny se otočí.
+    // S vypnutými animacemi ve Windows (CalmMotion) stojí a pohyb ukazuje jen běžící čas.
+    static UIElement Hourglass(Brush ink) {
+        var box=new Canvas { Width=14,Height=18,LayoutTransform=new ScaleTransform(1.35,1.35),RenderTransformOrigin=new Point(.5,.5),VerticalAlignment=VerticalAlignment.Center };
+        Func<string,ScaleTransform,double,Path> sand=(data,scale,opacity) => new Path { Data=Geometry.Parse(data),Fill=ink,Opacity=opacity,RenderTransform=scale };
+        var above=new ScaleTransform(1,1,7,9);var below=new ScaleTransform(1,0,7,16);   // horní písek mizí k hrdlu, dolní roste ode dna
+        box.Children.Add(sand("M3,3 L11,3 L7,9 Z",above,.75));
+        box.Children.Add(sand("M7,9 L11,16 L3,16 Z",below,.75));
+        box.Children.Add(new Path { Data=Geometry.Parse("M1,1 L13,1 M1,17 L13,17 M2.5,1 L2.5,3 L7,9 L2.5,15 L2.5,17 M11.5,1 L11.5,3 L7,9 L11.5,15 L11.5,17"),Stroke=ink,StrokeThickness=1.4 });
+        if(CalmMotion) { above.ScaleY=.5;below.ScaleY=.5;return box; }
+        var turn=new RotateTransform();box.RenderTransform=turn;
+        Func<double,double,double,double,DoubleAnimationUsingKeyFrames> run=(from,to,start,end) => {
+            var a=new DoubleAnimationUsingKeyFrames { Duration=TimeSpan.FromSeconds(2.6),RepeatBehavior=RepeatBehavior.Forever };
+            a.KeyFrames.Add(new DiscreteDoubleKeyFrame(from,KeyTime.FromTimeSpan(TimeSpan.FromSeconds(start))));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(to,KeyTime.FromTimeSpan(TimeSpan.FromSeconds(end))));
+            return a;
+        };
+        // 2 s teče písek, 0,6 s se hodiny otáčejí; po otočení o 180° vypadají stejně jako na začátku.
+        box.Loaded+=delegate {
+            above.BeginAnimation(ScaleTransform.ScaleYProperty,run(1,0,0,2));
+            below.BeginAnimation(ScaleTransform.ScaleYProperty,run(0,1,0,2));
+            turn.BeginAnimation(RotateTransform.AngleProperty,run(0,180,2,2.6));
+        };
+        box.Unloaded+=delegate {
+            above.BeginAnimation(ScaleTransform.ScaleYProperty,null);below.BeginAnimation(ScaleTransform.ScaleYProperty,null);turn.BeginAnimation(RotateTransform.AngleProperty,null);
+        };
+        return box;
+    }
+}

@@ -58,7 +58,7 @@ partial class Abyssa {
             .OrderBy(g => g.Min(s => s.Handed?9:StateOrder(s.State))).ThenBy(g => g.Min(s => s.Folder)).ThenBy(g => g.Key)
             .SelectMany(g => g.OrderBy(s => s.Handed?1:0).ThenByDescending(s => s.ChainPart).ThenBy(s => s.Key)).ToList();
     }
-    double ScrollOpacity(SessionInfo s,bool front) { return front?1:s.Handed && s.State=="idle"?.5:s.State=="idle"?.78:1; }
+    double ScrollOpacity(SessionInfo s,bool front) { return front || TransitMark(s.Key).Length>0?1:s.Handed && s.State=="idle"?.5:s.State=="idle"?.78:1; }
     UIElement ChainTag(SessionInfo s,double size) {
         string badge=ChainBadge(s);
         if(badge.Length==0) return null;
