@@ -51,6 +51,7 @@ partial class Abyssa {
                 // Schránka nejde (starší Claude Code, starý konektor): text vrátit do pole a zkusit to postaru přes terminál.
                 if(row.Input!=null && row.Input.Text.Length==0) row.Input.Text=text;
                 PultSay(T("Bez okna to nešlo ({0}) – zkouším přes terminál.",answer.Replace("error\t","")));
+                SentToastEnd();
                 SendToSession(key,text,row,sentNote,viaTerminal:true);
                 return;
             }

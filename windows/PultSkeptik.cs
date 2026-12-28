@@ -24,6 +24,7 @@ partial class Abyssa {
         public string Id="",Error="",Summary="";
         public int Seconds,Tokens,Dropped;
         public bool Cut,Running;
+        public DateTime Started;   // odkdy kontrola běží (hodiny na tlačítku a v okně)
         public readonly List<SkepticFinding> Findings=new List<SkepticFinding>();
     }
 
@@ -39,6 +40,12 @@ partial class Abyssa {
         SkepticRun run;
         if(skepticRuns==null || !skepticRuns.TryGetValue(key,out run)) return T("Prověřit");
         return run.Running?T("Prověřuji…"):run.Error.Length>0?T("Kontrola selhala"):T("Výsledek kontroly ({0})",run.Findings.Count);
+    }
+
+    // Běžící kontrola má na tlačítku místo nápisu hodiny s časem; kliknout jde dál (otevře okno kontroly).
+    void SkepticWait(Button b,string key) {
+        SkepticRun run;
+        if(skepticRuns.TryGetValue(key,out run) && run.Running) b.Content=WaitSmall(T("Prověřuji…"),run.Started,b.Foreground,b.FontSize);
     }
 
     void ShowSkeptic(SessionInfo s) {
@@ -60,7 +67,7 @@ partial class Abyssa {
 
     void StartSkeptic(SessionInfo s) {
         string key=s.Key,distro=s.Distro,name=SessionName(s);
-        skepticRuns[key]=new SkepticRun { Running=true };
+        skepticRuns[key]=new SkepticRun { Running=true,Started=DateTime.UtcNow };
         Task.Factory.StartNew(() => RunSkeptic(distro,"skeptik "+key),TaskCreationOptions.LongRunning).ContinueWith(task => skepticWindow.Dispatcher.BeginInvoke((Action)delegate {
             var run=skepticRuns[key]=ParseSkeptic(task.Result);
             string done=run.Error.Length>0?T("Kontrola „{0}“ se nepovedla.",name):T("Kontrola „{0}“ doběhla, nálezů: {1}.",name,run.Findings.Count);
@@ -129,7 +136,8 @@ partial class Abyssa {
         SkepticRun run;
         if(key==null || !skepticRuns.TryGetValue(key,out run)) return;
         if(run.Running) {
-            say(T("Prověřuji… Trvá to pár minut. Okno můžeš zavřít: až kontrola doběhne, ozve se okénko a výsledek zůstane na tlačítku u session."),Brushes.Ivory,14);return;
+            skepticBody.Children.Add(WaitBadge(() => T("Prověřuji…").TrimEnd('…'),run.Started,Brushes.Ivory,false,16));
+            say(T("Trvá to pár minut. Okno můžeš zavřít: až kontrola doběhne, ozve se okénko a výsledek zůstane na tlačítku u session."),Brushes.Ivory,14);return;
         }
         if(run.Error.Length>0) say(run.Error,Tone("zmeny-varovani"),14);
         else {

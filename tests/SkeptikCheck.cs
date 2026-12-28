@@ -25,7 +25,7 @@ partial class Abyssa {
             .SetValue(app,new Dictionary<string,SkepticRun> { { "k",run },{ "bezi",new SkepticRun { Running=true } },{ "chyba",ParseSkeptic(null) } });
         check(app.SkepticLabel("bezi")!=app.SkepticLabel("neznama") && app.SkepticLabel("k").Contains("1") && app.SkepticLabel("chyba")!=app.SkepticLabel("k"),"tlačítko ukazuje stav");
         app.skepticBody=new StackPanel { Width=700,Background=app.PultPaper };
-        app.skepticKey="bezi";app.FillSkeptic();check(app.skepticBody.Children.Count==1,"běžící kontrola");
+        app.skepticKey="bezi";app.FillSkeptic();check(app.skepticBody.Children.Count==2,"běžící kontrola: hodiny a vysvětlení");
         app.skepticKey="chyba";app.FillSkeptic();check(app.skepticBody.Children.Count==2,"chyba a Prověřit znovu");
         run.Findings[0].Verdict="skutecna";
         app.skepticKey="k";app.FillSkeptic();check(app.skepticBody.Children.OfType<Border>().Count()==1,"karta nálezu");

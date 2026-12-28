@@ -108,7 +108,7 @@ partial class Abyssa {
         routeCoordinator.IsChecked=on;
         if(on) { FillFolders(routeFolder,"");routeFolder.Items.Insert(0,RouteAutoFolder);routeFolder.Text=RouteAutoFolder; }
         routeFolder.Visibility=on?Visibility.Visible:Visibility.Collapsed;
-        routeButton.Content=on?T("Spustit koordinátora"):T("Rozhodit");
+        if(routeWaiting==null) routeButton.Content=on?T("Spustit koordinátora"):T("Rozhodit");
     }
 
     // Distribuce WSL, ve které běží Claude: z běžící session, jinak z naposledy použitých složek.
@@ -152,7 +152,7 @@ partial class Abyssa {
         } catch(System.ComponentModel.Win32Exception ex) { PultSay(T("Nepodařilo se spustit rozdělení: {0}",ex.Message));return; }
         routeCoordinatorText=routeCoordinator.IsChecked==true?text:null;   // „podle zadání“: složku najde rozdělovač (RouteFrame)
         routeWaiting=id;routeSince=DateTime.Now;
-        routeButton.IsEnabled=false;routeButton.Content=T("Claude rozděluje…");
+        WaitButton(routeButton,T("Claude rozděluje…"));
         PultSay(routeCoordinatorText!=null?T("Abyssa hledá složku pro koordinátora (pár sekund)."):T("Claude rozděluje text na úkoly (pár sekund)."));
     }
 
@@ -287,7 +287,7 @@ partial class Abyssa {
         t.View=new Border { Child=body,Padding=new Thickness(6,4,6,4),Margin=new Thickness(0,0,0,4),Background=PultCard,CornerRadius=new CornerRadius(4) };
         routeList.Children.Add(t.View);
     }
-    void RouteDone() { routeWaiting=null;routeButton.IsEnabled=true;routeButton.Content=routeCoordinator.IsChecked==true?T("Spustit koordinátora"):T("Rozhodit"); }
+    void RouteDone() { routeWaiting=null;WaitButtonDone(routeButton,routeCoordinator.IsChecked==true?T("Spustit koordinátora"):T("Rozhodit")); }
 
     // Session, která má pustit agenta: ta, co úkol navrhla, jinak doporučená běžící session. Bez ní je tlačítko šedé.
     string AgentSession(RouteTask t) {

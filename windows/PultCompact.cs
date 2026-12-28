@@ -73,6 +73,7 @@ partial class Abyssa {
         // Prověřit (PultSkeptik.cs, pokus 23. 12. 2026): nová session jen pro čtení zkusí hotovou práci vyvrátit. Jen na klepnutí.
         var skeptic=button(SkepticLabel(key),T("Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a hledá skutečné chyby. Jen čte; trvá minuty a stojí tokeny z limitu účtu."),false,
             delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowSkeptic(info); });
+        SkepticWait(skeptic,key);
         if(s.State!="idle" && !SkepticKnown(key)) off(skeptic,T("Jde, až session doběhne."));
         string note=LaterNote(s);
         button(T("Na později"),T("Zapíše připomínku do questů a řádek schová. Session se nic neposílá."),false,

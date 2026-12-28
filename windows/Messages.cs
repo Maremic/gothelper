@@ -41,6 +41,8 @@ partial class Abyssa {
     Window messagesWindow;
     StackPanel messagesList;
     TextBlock messagesHead;
+    Border messagesWait;          // hodiny pod nadpisem okna, když se zprávy stahují déle než vteřinu
+    DateTime messagesFetchSince;
     Button pultMessagesButton;
     // Rozepsané odpovědi podle id zprávy: přestavění seznamu po novém stažení je nesmaže.
     readonly Dictionary<string,string> messagesDrafts=new Dictionary<string,string>();
@@ -102,11 +104,17 @@ partial class Abyssa {
 
     void MessagesFetch() {
         messagesFetching=true;messagesNextFetch=DateTime.UtcNow.AddMinutes(messagesInterval);
-        if(messagesHead!=null) messagesHead.Text="Stahuji…";
+        messagesFetchSince=DateTime.UtcNow;
+        After(1000,MessagesWaitShow);   // stahuje se samo každých pár minut; krátké stažení by jen problikávalo
         RunConnector("messages fetch",delegate(List<string> lines,string error) {
-            messagesFetching=false;
+            messagesFetching=false;MessagesWaitShow();
             if(error!=null && messagesHead!=null) messagesHead.Text=T("Stažení selhalo: ")+error;
         });
+    }
+
+    void MessagesWaitShow() {
+        if(messagesWait==null) return;
+        messagesWait.Child=messagesFetching?WaitSmall("Stahuji…",messagesFetchSince,PultDim,12):null;
     }
 
     HashSet<string> MessagesHidden() {
@@ -254,9 +262,9 @@ partial class Abyssa {
     }
 
     void MessagesDraft(Dictionary<string,object> item,TextBox reply,Button suggest) {
-        suggest.IsEnabled=false;suggest.Content="Píšu…";
+        WaitButton(suggest,"Píšu…");
         MessagesRequestDraft(item,reply.Text,delegate(string text,string error) {
-            suggest.IsEnabled=true;suggest.Content="Navrhnout";
+            WaitButtonDone(suggest,"Navrhnout");
             if(error==null) reply.Text=text;
             else Say("Návrh nevyšel: "+error);
         });
@@ -276,7 +284,7 @@ partial class Abyssa {
         card.Children.Add(box);reply.IsReadOnly=true;
         no.Click+=delegate { card.Children.Remove(box);reply.IsReadOnly=false; };
         yes.Click+=delegate {
-            yes.IsEnabled=false;no.IsEnabled=false;yes.Content="Odesílám…";
+            WaitButton(yes,"Odesílám…");no.IsEnabled=false;
             MessagesSendReply(item,text,delegate(string error) {
                 if(error==null) Say("Odesláno.");
                 else { Say("Neodešlo se: "+error);card.Children.Remove(box);reply.IsReadOnly=false; }
@@ -355,7 +363,7 @@ partial class Abyssa {
             Action unlock=delegate { confirm.Children.Clear();send.IsEnabled=true;foreach(var f in fields) f.IsEnabled=true; };
             back.Click+=delegate { unlock(); };
             yes.Click+=delegate {
-                yes.IsEnabled=false;back.IsEnabled=false;yes.Content="Odesílám…";
+                WaitButton(yes,"Odesílám…");back.IsEnabled=false;
                 MessagesSendNew(mail,delegate(string error) {
                     if(error==null) { Say("Mail odeslán.");if(newMailWindow!=null) newMailWindow.Close(); }
                     else { Say("Neodešlo se: "+error);unlock(); }
@@ -402,11 +410,13 @@ partial class Abyssa {
         tool("Záznam","Co Abyssa stáhla a odeslala (bez textu zpráv a jmen)",delegate { MessagesEdit(MessagesLogPath); });
         DockPanel.SetDock(top,Dock.Top);dock.Children.Add(top);
         DockPanel.SetDock(messagesHead,Dock.Top);dock.Children.Add(messagesHead);
+        messagesWait=new Border { Margin=new Thickness(12,0,12,4) };MessagesWaitShow();
+        DockPanel.SetDock(messagesWait,Dock.Top);dock.Children.Add(messagesWait);
         messagesList=new StackPanel { Margin=new Thickness(12,0,12,10) };
         dock.Children.Add(new ScrollViewer { Content=messagesList,VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
         messagesWindow=new Window { Title="Abyssa · komunikace",Width=520,Height=680,MinWidth=340,MinHeight=260,Background=PultPaper,Content=dock,
             WindowStartupLocation=WindowStartupLocation.CenterScreen };
-        messagesWindow.Closed+=delegate { messagesWindow=null;messagesList=null;messagesHead=null; };
+        messagesWindow.Closed+=delegate { messagesWindow=null;messagesList=null;messagesHead=null;messagesWait=null; };
         messagesWindow.KeyDown+=delegate(object sender,KeyEventArgs e) { if(e.Key==Key.Escape) messagesWindow.Close(); };
         messagesWindow.Show();
         // Soubor s nastavením (výchozí: vypnuto) založí konektor při prvním „messages fetch“; okno ho rovnou ukáže.
