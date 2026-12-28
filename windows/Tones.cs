@@ -71,6 +71,11 @@ partial class Abyssa {
         { "chapadla-obrys",         new[] { "#EB0C1114" } },
         { "chapadla-tus",           new[] { "#EB0A1612","#EB1A0E20" } },
         { "chapadla-tus-okraj",     new[] { "#960E221C","#96281430" } },
+        // Kostěná ruka z okraje (BoneArm.cs): kost zůstává kostěná, řemínek se řídí Barvou postavy.
+        { "ruka-kost",              new[] { "#E0D0AC" } },
+        { "ruka-kost-stin",         new[] { "#A98F6A" } },
+        { "ruka-kost-obrys",        new[] { "#2A1C14" } },
+        { "ruka-reminek",           new[] { "#7A3E24" } },
         // Mlha kolem připnutých oken (Media.cs), Abyssino oko a stín (Status.cs) – dřív natvrdo, hodnoty stejné.
         { "mlha-svetla",            new[] { "#AEC5BB","#C2B0D0" } },
         { "mlha-tmava",             new[] { "#9DB8B1","#B09BBE" } },

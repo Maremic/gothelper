@@ -59,6 +59,8 @@ partial class Abyssa {
         internal double Reach,Target;             // 0 = hidden behind the edge, 1 = fully out
         internal double ShowAt,HideAt,GlitchAt,GlitchUntil;
         internal bool Violet;
+        internal RenderTargetBitmap Bones;        // kostěná ruka (BoneArm.cs): překresluje se, protože se hýbou klouby
+        internal double Bend,NextPose;
     }
     readonly List<EdgeArm> edgeArms=new List<EdgeArm>();
     readonly Random edgeRandom=new Random();
@@ -163,6 +165,11 @@ partial class Abyssa {
             int kinds=EdgeSkinArms().Count>0?EdgeSkinArms().Count:6;
             var art=EdgeArt(edgeRandom.Next(kinds),side,size,dpi,violetVisit,edgeRandom.Next(2)==0);
             a.Clean=art[0];a.Glitched=new[]{art[1],art[2]};
+            a.Bones=null;
+            if(BoneArms) {
+                a.Bones=new RenderTargetBitmap(size,size,96*dpi,96*dpi,PixelFormats.Pbgra32);a.Clean=a.Bones;
+                a.Bend=edgeRandom.Next(2)==0?-1:1;a.NextPose=0;
+            }
             a.Picture.Source=a.Clean;
             var toDip=1/dpi;
             a.Win.Width=a.Win.Height=size*toDip;a.Picture.Width=a.Picture.Height=size*toDip;
@@ -196,7 +203,9 @@ partial class Abyssa {
             default: x=hidden;y=jitter;break;
         }
         // Slow sway around the root (a few degrees, two waves mixed so it does not look mechanical).
-        double t=Now+a.Phase,angle=Math.Round((5*Math.Sin(t*.7)+2.5*Math.Sin(t*1.9+1))*e,1);
+        double t=Now+a.Phase,angle=a.Bones!=null?0:Math.Round((5*Math.Sin(t*.7)+2.5*Math.Sin(t*1.9+1))*e,1);
+        // Kostěná ruka se nekýve celá: pohne klouby, stejně úsporně (6× za sekundu, při vysouvání 25×; jedno překreslení ~3 ms).
+        if(a.Bones!=null && Now>=a.NextPose) { a.NextPose=Now+(a.Reach<1?.04:.16);PaintBoneArm(a.Bones,a.Side,DeviceScale(),t,e,a.Bend); }
         double cx=size/2,cy=size/2;
         switch(a.Side) { case 0: cy=0;break; case 1: cy=size;break; case 2: cx=0;break; default: cx=size;break; }
         // Every change repaints the arm's whole see-through window on the CPU: the sway (~3.5 degrees a second) is updated
@@ -213,6 +222,7 @@ partial class Abyssa {
     List<BitmapSource> edgeSkinArms;
     List<BitmapSource> EdgeSkinArms() {
         if(edgeSkinArms!=null) return edgeSkinArms;
+        if(BoneArms) return edgeSkinArms=BoneArmStills();   // kostlivec: ruce kreslí BoneArm.cs
         edgeSkinArms=new List<BitmapSource>();
         foreach(string file in ArtVariants("okraj")) {
             try { edgeSkinArms.Add(LoadArtRaw(file)); }

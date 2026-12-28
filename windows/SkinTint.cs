@@ -25,7 +25,7 @@ using Forms=System.Windows.Forms;
 // Technická verze má dál vlastní volbu (Tech.cs).
 partial class Abyssa {
     static readonly string skinTintPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","barva-postavy.txt");
-    static readonly string[] TintKeep={"riziko-","stav-","srazka","priorita-","zmeny-"};
+    static readonly string[] TintKeep={"riziko-","stav-","srazka","priorita-","zmeny-","ruka-kost"};
     static bool skinTintRead;
     static Color? skinTint;
 
