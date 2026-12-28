@@ -112,6 +112,10 @@ Přidáš-li později dalšího workera, čekání pusť znovu jen tehdy, když 
 ## 3. Průběh
 - Worker, který navázal v nové session (předávka, Navázat), zůstává pod tebou pod stejným jménem; starý díl uvidíš jako
   `<jméno>-d1 · navázáno`. Jeho následníci čekají až na nástupce.
+- Když předáš práci ty (Předat, Navázat, Převzít), workery převezme nástupnická session; její první zadání jí řekne, ať pustí
+  `wait-workers` sama.
+- Worker, který po restartu počítače už neběží („stav neznámý“), drží jméno i čekání. Vyřadíš ho přes
+  `python3 ~/.gothelper/connect.py remove-worker w-api` (běžícího nevyřadí, worktree zůstane) a práci pak můžeš pustit znovu pod stejným jménem.
 - Stav a poslední závěr každého workera: `python3 ~/.gothelper/connect.py workers` (stav working/blocked/hotovo/selhalo, u čekajících „čeká na …“, u zrušených důvod).
 - Neptej se v kruhu (žádné opakované `workers` ani `sleep`): na konec čeká `wait-workers` z kroku 2. Ručně zkontroluj, jen když tě uživatel vyzve. Na povolení a otázky workerů odpovídá uživatel
   v pultu (karta povolení) nebo v okně `claude attach <id>` – ty za něj nerozhoduješ.

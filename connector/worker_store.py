@@ -102,6 +102,14 @@ class Store:
                 raise RuntimeError("Chybí čekající úkol.")
             return item[0]
 
+    def move(self, old, new):
+        """Workery koordinátora `old` přepíše na jeho nástupce (connect.py coordinator_adopt); výsledky ukládá volající."""
+        with self.open() as db:
+            db.execute("BEGIN IMMEDIATE")
+            for table in ("worker", "launch", "history"):
+                db.execute("UPDATE " + table + " SET coordinator=? WHERE coordinator=?", (new, old))
+            db.execute("DELETE FROM result WHERE coordinator=?", (old,))
+
     def result(self, coord, row, payload=None):
         identity = (coord,row[0],row[2])
         with self.open() as db:

@@ -1210,6 +1210,7 @@ def hook(root, event):
         try:
             chain_adopt(root, key, data)
             worker_adopt(root, key, data)
+            coordinator_adopt(root, key, data)
         except DB_ERRORS + (ValueError,):
             pass  # řetěz je pomůcka, nesmí zdržet zadání
     if event in ("UserPromptSubmit", "PreToolUse"):
@@ -3339,8 +3340,8 @@ def continuation_prompt(root, key):
         prompt += ("\n\n" + words["navazat-retez.txt"].replace("{retez}", ident).replace("{dil}", str(part))
                    .replace("{slozka}", str(folder)) + "\n" + chain_mark(ident, part, key))
     try:
-        prompt += worker_handover(root, key, words)
-    except OSError:
+        prompt += worker_handover(root, key, words) + coordinator_handover(root, key)
+    except DB_ERRORS:
         pass  # seznam workerů je pomůcka, navázání nesmí shodit
     return prompt
 
@@ -5829,6 +5830,7 @@ def worker_adopt(root, key, data):
     if not found or not isinstance(session, str):
         return
     name, coordinator = found.groups()
+    coordinator = coordinator_now(coordinator)   # koordinátor mohl mezitím předat práci dál
     with workers_lock(coordinator):
         lines = worker_lines(root, coordinator)
         old = next((line for line in lines if line[0] == name), None)
@@ -5840,6 +5842,102 @@ def worker_adopt(root, key, data):
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else old[3]
         lines.append([name, "", session, cwd, str(int(time.time())), "", "běží", "pokračování " + old[0], old[8]])
         write_worker_lines(root, coordinator, lines)
+
+
+# ---- Koordinátor předá práci i s workery (quest:188, 28. 12. 2026) ----
+# Seznam workerů je uložený pod klíčem session koordinátora. Po Předat, Navázat nebo Převzít má nová session jiný klíč, takže
+# žádné workery neviděla a na jejich konec nikdo nečekal. První zadání nástupce proto nese značku staré session a hook podle ní
+# seznam přepíše na nástupce (stejný princip jako worker_adopt). Kam seznam odešel, si pamatuje malý soubor v Linuxu: worker,
+# který zrovna sám navazuje, má ve své značce ještě starého koordinátora.
+COORDINATOR_MARK = re.compile(r"\[Abyssa · koordinátor po ([0-9a-f]{32})\]")
+COORDINATOR_HEIRS = Path.home() / ".gothelper" / "koordinatori"
+
+
+def coordinator_now(key):
+    """Klíč session, která teď drží workery koordinátora `key` (on sám, nebo jeho nástupce, nástupce nástupce…)."""
+    seen = set()
+    while key not in seen:
+        seen.add(key)
+        try:
+            heir = (COORDINATOR_HEIRS / (key + ".txt")).read_text(encoding="utf-8").strip()
+        except OSError:
+            break
+        if not re.fullmatch(r"[0-9a-f]{32}", heir):
+            break
+        key = heir
+    return key
+
+
+def coordinator_handover(root, key):
+    """Dovětek k prvnímu zadání nástupce koordinátora: koho přebírá a že má na workery znovu čekat. Bez workerů ""."""
+    lines = worker_lines(root, key)
+    if not lines:
+        return ""
+    active = [line for line in lines if line[6] not in WORKER_DONE]
+    return ("\n\nPřebíráš i roli koordinátora, workeři předchozí session teď patří tobě (`python3 ~/.gothelper/connect.py workers`): "
+            + ", ".join(line[0] + " (" + (line[6] or "běží") + ")" for line in lines) + "."
+            + (" Hned pusť `python3 ~/.gothelper/connect.py wait-workers` na pozadí, čekání staré session s ní končí." if active else "")
+            + "\n[Abyssa · koordinátor po " + key + "]")
+
+
+def coordinator_adopt(root, key, data):
+    """UserPromptSubmit nástupce: přepíše seznam workerů staré session na tuhle, i s výsledky a zadáními čekajících."""
+    found = COORDINATOR_MARK.search(str(data.get("prompt") or ""))
+    old = coordinator_now(found.group(1)) if found else key
+    if old == key:
+        return
+    with workers_lock(min(old, key)), workers_lock(max(old, key)):   # vždy ve stejném pořadí, ať se dva zámky nezablokují
+        moved, mine = worker_lines(root, old), worker_lines(root, key)
+        if not moved or {line[0] for line in moved} & {line[0] for line in mine}:
+            return
+        results = [(line, read_result(root, old, line)) for line in moved]
+        store, prompts = worker_db(root), {}
+        if store:
+            store.move(old, key)
+        for line in moved:
+            if not store:
+                with contextlib.suppress(FileNotFoundError):
+                    prompts[line[0]] = worker_brief_path(root, old, line[0]).read_text(encoding="utf-8-sig")
+        for line, result in results:
+            if result:
+                save_result(root, key, line, dict(result, coordinator=key))
+        write_worker_lines(root, key, mine + moved, prompts)   # nejdřív nový seznam, teprve pak smazat starý: nic se neztratí
+        COORDINATOR_HEIRS.mkdir(parents=True, exist_ok=True)
+        atomic(COORDINATOR_HEIRS / (old + ".txt"), key)
+        (COORDINATOR_HEIRS / (key + ".txt")).unlink(missing_ok=True)
+        (root / ("workers-" + old + ".txt")).unlink(missing_ok=True)
+        for line in moved:
+            worker_brief_path(root, old, line[0]).unlink(missing_ok=True)
+            result_path(root, old, line).unlink(missing_ok=True)
+    wake_log(root, key, "převzal workery po " + old[:8] + ": " + ", ".join(line[0] for line in moved))
+
+
+def remove_worker(root, name):
+    """`connect.py remove-worker <jméno>`: vyřadí ze seznamu workera, který už neběží (spadl s počítačem, odebraný přes
+    `claude rm`), aby na něj wait-workers nečekal a jméno šlo použít znovu. Worktree s prací zůstává (quest:179)."""
+    coordinator = own_session_key()
+    if not coordinator:
+        sys.exit("Nenašel jsem session koordinátora (spouštěj z Claude Code).")
+    with workers_lock(coordinator):
+        lines = worker_lines(root, coordinator)
+        line = next((row for row in lines if row[0] == name), None)
+        if not line:
+            sys.exit("Worker " + name + " u tebe není.")
+        if line[6] in ("", "běží", "navazuje"):
+            agents = agents_by_id()
+            if line[1] and not agents:
+                sys.exit("Claude Code teď nevypsal své session, nejde ověřit, že " + name + " neběží. Zkus to za chvíli.")
+            running = agents.get(line[1], {}).get("state") not in (None, "done", "failed", "stopped") if line[1] else False
+            if running or (line[2] and session_entry(hashlib.sha256(line[2].encode("utf-8")).hexdigest()[:32])):
+                sys.exit("Worker " + name + " pořád běží. Nejdřív ho zastav: connect.py stop " + (line[1] or "(id chybí)"))
+        lines.remove(line)
+        write_worker_lines(root, coordinator, lines)
+        if not worker_db(root):
+            worker_brief_path(root, coordinator, name).unlink(missing_ok=True)
+        wake_log(root, coordinator, "vyřazen " + name + " (" + (line[6] or "běží") + ")")
+    after = [row[0] for row in lines if row[6] == "čeká" and name in row[5].split(",")]
+    print("Worker " + name + " je vyřazený, jeho práce zůstala v " + line[3] + "."
+          + (" Čeká na něj " + ", ".join(after) + ": pusť novou práci pod stejným jménem dřív než wait-workers, jinak se zruší." if after else ""))
 
 
 # ---- Registr zabraných kroků (oprava 10. 12. 2026) ----
@@ -6714,6 +6812,10 @@ def wait_workers_once(root, started):
         agents = agents_by_id()
         suggested, held = [], []
         lines, cancelled, launched = schedule_workers(root, coordinator, agents, suggested, held)
+        if not lines and coordinator_now(coordinator) != coordinator:
+            wake_log(root, coordinator, "workery převzala nástupnická session – končím")
+            print("Workery převzala session, která na tuhle navázala, a čeká na ně ona. Nic nedělej.")
+            return
         if not lines and not root.is_dir():
             raise OSError(errno.ENODEV, "složka mostu zmizela")   # prázdný seznam tu neznamená „všichni doběhli“
         if [name for name, _ in held] != held_names:   # jen při změně, ne každých 20 s
@@ -6781,7 +6883,8 @@ def wait_workers_once(root, started):
         if lost:
             wake_log(root, coordinator, "stav neznámý: " + ", ".join(lost))
             print("Třikrát chyběl stav: " + ", ".join(lost) + ". Výsledek není potvrzen. "
-                  "Zkontroluj workery a po obnovení spojení spusť wait-workers znovu i pro ostatní větve.")
+                  "Zkontroluj workery a po obnovení spojení spusť wait-workers znovu i pro ostatní větve. Kdo už neběží (třeba po "
+                  "restartu počítače), toho vyřaď: connect.py remove-worker JMÉNO, a případně jeho práci pusť znovu.")
             return
         time.sleep(WAKE_POLL)
     wake_log(root, coordinator, "limit 8 h – končím bez shrnutí")
@@ -6820,6 +6923,8 @@ def takeover(root, key):
     if chain:
         # Převzatá session je týž díl řetězu (celá konverzace jde s ní), jen s novým klíčem: značka ji do řetězu zapíše.
         prompt += "\n" + chain_mark(chain[0], chain[1], key)
+    with contextlib.suppress(*DB_ERRORS):
+        prompt += coordinator_handover(root, key)
     (root / ("handoff-" + key + ".txt")).unlink(missing_ok=True)
     mark_handed(root, key)
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -10708,6 +10813,8 @@ if __name__ == "__main__":
         list_workers(shared())
     elif action == ["wait-workers"]:
         wait_workers(shared())
+    elif action == ["remove-worker"] and len(sys.argv) == 3:
+        remove_worker(shared(), sys.argv[2])
     elif action in (["attach"], ["stop"]) and len(sys.argv) == 3:
         (attach_worker if action == ["attach"] else stop_worker)(sys.argv[2])
     elif action == ["perms"] and sys.argv[2:] == ["list"]:
