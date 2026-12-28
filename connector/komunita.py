@@ -193,9 +193,13 @@ def screen(connect, root, state, **args):
     return lines, info
 
 
+# Čtení textu z obrázku si plete znaky, které vypadají stejně: z „AI Lounge“ udělá „Al Lounge“ s malým L (28. 12. 2026).
+LOOKALIKE = str.maketrans("l1|0", "iiio")
+
+
 def same_name(rano, shown, wanted):
     """Dlouhé jméno chatu bývá v seznamu uříznuté („AI Lounge Eur…“)."""
-    shown, wanted = rano.plain(shown), rano.plain(wanted)
+    shown, wanted = (rano.plain(name).translate(LOOKALIKE) for name in (shown, wanted))
     short = re.sub(r"(…|\.{2,})$", "", shown).strip()
     return shown == wanted or short != shown and len(short) >= 6 and wanted.startswith(short)
 
@@ -203,7 +207,9 @@ def same_name(rano, shown, wanted):
 def read_chat(connect, rano, root, state, window, chat, steps):
     """Text otevřeného chatu odshora dolů, bez zdvojení. Klikne jen na řádek chatu v seznamu a ověří, že se opravdu otevřel."""
     lines, info = screen(connect, root, state, akce="snimek", **window)
-    rows = [(number, x, y) for number, (text, x, y) in enumerate(lines, 1) if x < info["sirka"] * 0.45 and same_name(rano, text, chat)]
+    # Nahoře v okně žádný řádek seznamu není. Je tam ale jméno právě otevřeného chatu, a to se za řádek seznamu počítat nesmí.
+    rows = [(number, x, y) for number, (text, x, y) in enumerate(lines, 1)
+            if x < info["sirka"] * 0.45 and y > info["vyska"] * 0.1 and same_name(rano, text, chat)]
     if len(rows) != 1:
         raise RuntimeError("„" + chat + "“: " + ("není vidět v seznamu chatů, připni si ho nahoru" if not rows else "v seznamu je víckrát, nevím, který otevřít") + ".")
     mark, left, top = rows[0]

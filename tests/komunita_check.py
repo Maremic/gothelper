@@ -121,6 +121,17 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
         check("víckrát" in refused(komunita.read_whatsapp, connect, rano, root, options, now), "nejasný chat = neklikat")
         screens[:] = [LIST, LIST + [("Rodina", 480, 40), ("Tajná zpráva", 600, 300)]]
         check("neotevřel" in refused(komunita.read_whatsapp, connect, rano, root, options, now), "jiný chat se nesmí číst")
+        # Skutečný snímek 28. 12. 2026: chat je už otevřený, jeho jméno je i v záhlaví vlevo od středu, a „AI“ se přečetlo jako „Al“.
+        OPEN = [("Al Lounge Europe", 440, 40), ("Al Lounge Europe", 110, 175), ("11:16", 330, 175), ("Al Tech Leaders Lounge", 120, 290)]
+        screens[:] = [OPEN, OPEN + [("Nová zpráva", 600, 300)], OPEN]
+        calls.clear()
+        check("1 nových" in komunita.read_whatsapp(connect, rano, root, dict(options, whatsapp=["AI Lounge Europe"]), now) and calls[1]["znacka"] == 2,
+              "otevřený chat a záměna I/l")
+        screens[:] = [OPEN[:1] + OPEN[3:]]
+        calls.clear()
+        check("není vidět" in refused(komunita.read_whatsapp, connect, rano, root, dict(options, whatsapp=["AI Lounge Europe"]), now) and len(calls) == 1,
+              "jméno jen v záhlaví = neklikat")
+        count = len(komunita.load(rano, now)["polozky"])
         screens[:] = ["Ovládání je vypnuté."]
         check("vypnuté" in refused(komunita.read_whatsapp, connect, rano, root, options, now) and len(komunita.load(rano, now)["polozky"]) == count, "vypnuté ovládání")
 
