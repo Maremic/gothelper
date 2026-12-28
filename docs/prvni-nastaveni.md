@@ -1,3 +1,5 @@
+[English](en/first-setup.md) · **Čeština**
+
 # První nastavení Abyssy: prostředí a konektory
 
 Abyssu máš nainstalovanou (README, oddíl Instalace) a chceš, aby ti Claude opravdu pomáhal: četl poštu, díval se do kalendáře,

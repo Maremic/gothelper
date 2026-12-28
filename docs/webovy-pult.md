@@ -1,3 +1,5 @@
+[English](en/web-panel.md) · **Čeština**
+
 # Webový pult Abyssy (mobil, domov)
 
 Pult Abyssy jako webová stránka: kdo na tebe čeká, všechny session, questy – a v režimu „ovladat“ i odpovídání.
@@ -73,7 +75,7 @@ Vytvoří se samo, změny platí hned bez restartu.
 
 ## Pult na ploše mobilu (PWA)
 
-Otevři pult v Chromu na mobilu (https://pc9.tailcb90a5.ts.net/), menu ⋮ → **Přidat na plochu** / **Instalovat aplikaci**.
+Otevři pult v Chromu na mobilu (`https://<počítač>.<tailnet>.ts.net/`), menu ⋮ → **Přidat na plochu** / **Instalovat aplikaci**.
 Pult se pak otevírá z ikony (srpek měsíce) přes celou obrazovku, bez adresního řádku.
 Když PC neodpovídá (vypnuté, bez sítě, Abyssa neběží), pult se přesto otevře a nahoře napíše „PC nedostupné“
 a z kdy jsou poslední data; každých 10 s to zkouší znovu. V mobilu se ukládá jen kostra stránky (sw.js) – nikdy stav,

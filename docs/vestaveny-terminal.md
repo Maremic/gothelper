@@ -1,3 +1,5 @@
+[English](en/built-in-terminal.md) · **Čeština**
+
 # Vestavěný terminál ve velínu
 
 Terminál přímo na stole velínu – jako v PhpStormu nebo VS Code. Session nelétají po ploše jako samostatná okna:

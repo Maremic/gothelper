@@ -62,7 +62,7 @@ Add `--global` if you installed it with `--global`. The command removes only Got
 
 ## Known limitations of the alpha
 
-- Most of the documentation, the guided setup and the instructions Claude receives are in Czech. Some less common texts in the application are too.
+- User guides are in English ([installation and use](docs/en/installation.md)), but the design notes, the guided setup and the instructions Claude receives are in Czech. Some less common texts in the application are too.
 - Part of the integration relies on unofficial behaviour of Claude Code, so an update of Claude Code can break it.
 - The built-in terminal, background workers and the web panel need WSL.
 - The package is not code-signed and does not update itself.
