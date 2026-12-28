@@ -37,6 +37,7 @@ import getpass
 import hashlib
 import html
 # http.server under its own name: the module-level helper http() below would shadow the package "http"
+import http.client as http_client
 import http.server as http_server
 import imaplib
 import json
@@ -171,7 +172,8 @@ def atomic(path, text):
             temp.unlink()
 
 
-def http(method, url, token=None, form=None, body=None, headers=None):
+def http(method, url, token=None, form=None, body=None, headers=None, sends=False):
+    """sends = požadavek něco odesílá (mail, zpráva): když nepřijde odpověď, je výsledek nejasný (UnclearError), ne chyba."""
     data, head = None, dict(headers or {})
     if token:
         head["Authorization"] = "Bearer " + token
@@ -187,13 +189,25 @@ def http(method, url, token=None, form=None, body=None, headers=None):
             return json.loads(response.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as err:
         detail = err.read().decode("utf-8", "replace")[:300]
-        raise SourceError("HTTP " + str(err.code) + " " + " ".join(detail.split())) from None
-    except (urllib.error.URLError, OSError, ValueError) as err:
+        kind = UnclearError if sends and err.code >= 500 else SourceError
+        raise kind("HTTP " + str(err.code) + " " + " ".join(detail.split())) from None
+    except urllib.error.URLError as err:   # nespojilo se nebo neodešel celý požadavek: určitě se nic nestalo
         raise SourceError(" ".join(str(err).split())[:300]) from None
+    except (OSError, ValueError, http_client.HTTPException) as err:   # požadavek odešel, odpověď nepřišla nebo je rozbitá
+        raise (UnclearError if sends else SourceError)(" ".join(str(err).split())[:300]) from None
 
 
 class SourceError(Exception):
     pass
+
+
+# Když odeslání nepotvrdí server, zpráva už možná odešla. Podle téhle věty to pozná i connect.py (mail_new). (quest:261)
+UNCLEAR = "výsledek není jasný, zpráva možná odešla; neposílej ji znovu, nejdřív to ověř"
+
+
+class UnclearError(SourceError):
+    def __init__(self, detail):
+        super().__init__(UNCLEAR + " (" + detail + ")")
 
 
 def item(source, ident, **fields):
@@ -225,7 +239,7 @@ class SlackSource:
         self.users = {}
 
     def call(self, method, **params):
-        data = http("POST", self.API + method, self.token, form=params)
+        data = http("POST", self.API + method, self.token, form=params, sends=method == "chat.postMessage")
         if not data.get("ok"):
             raise SourceError(method + ": " + str(data.get("error") or "failed"))
         return data
@@ -444,7 +458,7 @@ class GmailSource:
             payload["threadId"] = reply["thread"]
         message.set_content(text)
         payload["raw"] = base64.urlsafe_b64encode(message.as_bytes()).decode()
-        return http("POST", self.API + "messages/send", self.token, body=payload).get("id", "")
+        return http("POST", self.API + "messages/send", self.token, body=payload, sends=True).get("id", "")
 
     def send(self, reply, text):
         message = EmailMessage()
@@ -456,7 +470,7 @@ class GmailSource:
             message["References"] = (reply.get("references", "") + " " + reply["message_id"]).strip()
         message.set_content(text)
         raw = base64.urlsafe_b64encode(message.as_bytes()).decode()
-        return http("POST", self.API + "messages/send", self.token, body={"raw": raw, "threadId": reply["thread"]}).get("id", "")
+        return http("POST", self.API + "messages/send", self.token, body={"raw": raw, "threadId": reply["thread"]}, sends=True).get("id", "")
 
     @classmethod
     def login(cls, account=""):
@@ -908,6 +922,12 @@ class ImapSource:
             conn = self.smtp()
             try:
                 refused = conn.send_message(message)
+            except (smtplib.SMTPServerDisconnected, OSError) as err:
+                # Odmítnutí serverem (ostatní SMTPException) = neodešlo. Spadlé spojení nebo vypršený čas = nevíme.
+                if isinstance(err, smtplib.SMTPException) and not isinstance(err, smtplib.SMTPServerDisconnected):
+                    raise
+                raise UnclearError("SMTP: " + " ".join(str(err).split())[:150] + "; kopie v odeslaných chybí i u odeslaného, "
+                                   "ověř to u příjemce") from None
             finally:
                 conn.close()
         except (smtplib.SMTPException, OSError, UnicodeError) as err:

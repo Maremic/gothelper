@@ -116,7 +116,7 @@ with tempfile.TemporaryDirectory() as tmp:
     messages.save_secret("slack", {"token": "xoxp-test", "team": "T", "team_id": "T1", "url": "https://ws.slack.com/", "user_id": "UME"})
     calls = []
 
-    def fake_http(method, url, token=None, form=None, body=None, headers=None):
+    def fake_http(method, url, token=None, form=None, body=None, headers=None, sends=False):
         name = url.rsplit("/", 1)[1]
         calls.append((name, dict(form or {})))
         if name == "users.conversations":
@@ -160,7 +160,7 @@ with tempfile.TemporaryDirectory() as tmp:
     messages.save_secret("gmail", {"client_id": "c", "client_secret": "s", "refresh_token": "r", "access_token": "a",
                                    "expires": 9e12, "email": "ja@example.com"})
     posted = []
-    messages.http = lambda method, url, token=None, form=None, body=None, headers=None: posted.append(body) or {"id": "m2"}
+    messages.http = lambda method, url, token=None, form=None, body=None, headers=None, sends=False: posted.append(body) or {"id": "m2"}
     gmail = messages.GmailSource(values)
     gmail.send({"thread": "t1", "to": "Jana <j@example.com>", "subject": "Faktura", "message_id": "<a@x>", "references": ""}, "Díky.")
     raw = __import__("base64").urlsafe_b64decode(posted[0]["raw"]).decode()
@@ -173,7 +173,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(messages.valid_source("gmail:firma") and not messages.valid_source("slack:x") and not messages.valid_source("gmail:A b"),
           "platné zdroje gmail:<účet>")
     asked = []
-    def fake_http(method, url, token=None, form=None, body=None, headers=None):
+    def fake_http(method, url, token=None, form=None, body=None, headers=None, sends=False):
         asked.append(url)
         if "/messages?" in url:
             return {"messages": [{"id": "m1", "threadId": "t9"}]}
@@ -193,7 +193,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # 12. Nový mail (quest:182): jen v režimu send, jen s confirmed, jen ze zapnuté schránky Gmail, platné adresy,
     #     nové vlákno (bez threadId a In-Reply-To), v záznamu jen akce + zdroj + počet znaků.
     posted.clear()
-    messages.http = lambda method, url, token=None, form=None, body=None, headers=None: posted.append((url, body)) or {"id": "n1"}
+    messages.http = lambda method, url, token=None, form=None, body=None, headers=None, sends=False: posted.append((url, body)) or {"id": "n1"}
     (root.parent / "komunikace-log.tsv").unlink()
     new = {"source": "gmail:firma", "to": "Jana Nová <jana@example.com>, petr@example.com", "cc": "eva@example.com",
            "subject": "Nabídka knih", "text": "Dobrý den,\nposílám nabídku.", "confirmed": True}

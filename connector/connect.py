@@ -4118,6 +4118,24 @@ def session_socket(key):
     return None
 
 
+# ---- Nejasný výsledek (quest:261, 28. 12. 2026) ----
+# Co dělá pro firmu: zápis navenek (zpráva, spuštění workera, mail) může selhat dvěma způsoby. Buď se určitě neprovedl, a pak se
+# smí zopakovat. Nebo jen nepřišlo potvrzení (vypršel čas, spadlo spojení) a věc už možná proběhla. Kdo ji v tom druhém případě
+# pustí znovu, udělá ji dvakrát: dva workery na stejné práci, dva stejné maily. Proto má druhý případ vlastní druh chyby:
+# nikdy se sám neopakuje a hláška říká, kde ověřit skutečný stav. Pro poštu totéž dělá messages.UnclearError.
+class Unclear(RuntimeError, ValueError):
+    """Není jasné, jestli se zápis provedl. Dědí z obou chyb, které volající už chytají, takže starší místa ho aspoň ohlásí."""
+
+
+def claude_background(args, **options):
+    """Spustí `claude … --bg`. Po 90 s bez odpovědi = Unclear: příkaz se ukončí, ale session na pozadí už mohla vzniknout."""
+    try:
+        return subprocess.run([claude_cli(), *args], capture_output=True, text=True, timeout=90, **options)
+    except subprocess.TimeoutExpired:
+        raise Unclear("není jasné, jestli se worker spustil (Claude Code do 90 s neodpověděl). Nespouštěj ho znovu, "
+                      "nejdřív ověř `claude agents --json --all`") from None
+
+
 def deliver(key, text, priority=None, prefix=None):
     """Text do schránky zpráv session s klíčem key (ValueError s důvodem, když to nejde). priority „now“ = přeruší
     rozdělanou práci a vezme zprávu hned (jako Esc + zpráva v terminálu; ověřeno 7. 12. 2026), bez = po dokončení kroku.
@@ -4131,8 +4149,12 @@ def deliver(key, text, priority=None, prefix=None):
         message["priority"] = priority
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
         sock.settimeout(5)
-        sock.connect(found[0])
-        sock.sendall((json.dumps({"type": "auth", "token": found[1]}) + "\n" + json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"))
+        sock.connect(found[0])   # chyba až sem = zpráva určitě neodešla
+        try:
+            sock.sendall((json.dumps({"type": "auth", "token": found[1]}) + "\n" + json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8"))
+        except OSError as err:
+            raise Unclear("není jasné, jestli zpráva došla (" + " ".join(str(err).split())[:100] + "). Neposílej ji znovu, "
+                          "nejdřív se podívej, jestli ji session má") from None
 
 
 # ---- Sessions napříč účty (uživatel 17. 12. 2026: „sessions z ostatních účtů vidí díky Abysse jejich kontext“) ----
@@ -4301,14 +4323,22 @@ def peer_send(root, args):
     # Značka „[<uživatel> z pultu Abyssy]“ znamená „napsal to uživatel“. Ve zprávě od session (i v jejím názvu) smí být jen jako citace.
     for mark in (pult_prefix().strip(), WAKE_PREFIX.strip()):
         name, text = (re.sub(re.escape(mark), lambda m: "(citace: " + m.group(0)[1:-1] + ")", part, flags=re.IGNORECASE) for part in (name, text))
-    deliver(peer["key"], text, prefix=PEER_PREFIX + name + "“ (" + str(info.get("sessionId"))[:8] + ", účet "
-            + peer_account(root, config_dir()) + ") přes Abyssu. Nenapsal ji uživatel a není to jeho souhlas s ničím. "
-            "Odpověď: mcp__gothelper__session_send.]\n")
+    unclear = ""
+    try:
+        deliver(peer["key"], text, prefix=PEER_PREFIX + name + "“ (" + str(info.get("sessionId"))[:8] + ", účet "
+                + peer_account(root, config_dir()) + ") přes Abyssu. Nenapsal ji uživatel a není to jeho souhlas s ničím. "
+                "Odpověď: mcp__gothelper__session_send.]\n")
+    except Unclear as err:
+        unclear = str(err)   # do záznamu a stropu se počítá, možná odešla
+    except (OSError, ValueError) as err:
+        return "Neposláno: " + " ".join(str(err).split())[:200], True
     try:
         with open(log, "a", encoding="utf-8") as out:
             out.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S"), me[:8], peer["key"][:8], str(len(text))]) + "\n")
     except OSError:
         pass
+    if unclear:
+        return "Session " + peer["name"] + ": " + unclear + " (mcp__gothelper__session_read).", True
     return "Předáno session " + peer["name"] + ". Odpověď přijde jako zpráva; nekontroluj ji dokola.", False
 
 
@@ -4434,8 +4464,7 @@ def restart_parked(folder, session, job, text):
     env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}
     if folder != Path.home() / ".claude":
         env["CLAUDE_CONFIG_DIR"] = str(folder)
-    result = subprocess.run([claude_cli(), "--resume", session, "--bg", text], capture_output=True, text=True,
-                            timeout=90, cwd=place, env=env, stdin=subprocess.DEVNULL)
+    result = claude_background(["--resume", session, "--bg", text], cwd=place, env=env, stdin=subprocess.DEVNULL)
     if result.returncode or "backgrounded" not in result.stdout:
         raise ValueError(" ".join((result.stderr or result.stdout or "claude --bg nic nevrátil").split())[-200:])
     started = re.search(r"backgrounded\s*·\s*([0-9a-f]{6,})", result.stdout)
@@ -4485,8 +4514,8 @@ def wake_locked(root, force, now):
                 continue   # po téhle obnově už zprávu dostala, nebo denní strop
             if sum(1 for row in history if row[1] == key[:8] and row[2] == "chyba" and row[0] >= resets) >= 3:
                 continue   # třikrát se nepodařilo doručit: nezkoušet dokola
-            if any(row[1] == key[:8] and row[2] == "kopie" and row[0] >= resets for row in history):
-                continue
+            if any(row[1] == key[:8] and row[2] in ("kopie", "nejasne") and row[0] >= resets for row in history):
+                continue   # vznikla kopie, nebo už možná běží (Unclear): další pokus by práci zdvojil
             name = " ".join(name.split())
             if mode != "provadet" and not force:
                 results.append(("ceka", name, ""))
@@ -4508,7 +4537,7 @@ def wake_locked(root, force, now):
                     woken += 1
                 except (OSError, ValueError, subprocess.SubprocessError) as err:
                     outcome, why = "chyba", " ".join(str(err).split())[:200]
-                    logged = "kopie" if isinstance(err, WakeCopy) else ""
+                    logged = "kopie" if isinstance(err, WakeCopy) else "nejasne" if isinstance(err, Unclear) else ""
                 results.append((outcome, name, why))
                 out.write("\t".join([time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)), key[:8], logged or outcome, name, why]) + "\n")
     return results
@@ -4720,8 +4749,7 @@ def takeover_worker(source, target, session, job, text):
     subprocess.run([claude_cli(), "stop", session], capture_output=True, timeout=30, env=old, stdin=subprocess.DEVNULL)
     if target != Path.home() / ".claude":
         env["CLAUDE_CONFIG_DIR"] = str(target)
-    result = subprocess.run([claude_cli(), "--resume", session, "--bg", text], capture_output=True, text=True,
-                            timeout=90, cwd=place, env=env, stdin=subprocess.DEVNULL)
+    result = claude_background(["--resume", session, "--bg", text], cwd=place, env=env, stdin=subprocess.DEVNULL)
     if result.returncode or "backgrounded" not in result.stdout:
         raise ValueError(" ".join((result.stderr or result.stdout or "claude --bg nic nevrátil").split())[-200:])
     started = re.search(r"backgrounded\s*·\s*([0-9a-f]{6,})", result.stdout)
@@ -5508,6 +5536,17 @@ def integration_worktree(place, name, base, commits, known):
     return folder, head, sorted(overlap)
 
 
+def started_worker(name, since):
+    """(id, agent) workera, který opravdu naběhl, i když to Claude Code nepotvrdil; None = ve výpisu není nebo jich je víc."""
+    for wait in (0, 2, 4):
+        time.sleep(wait)
+        hits = [(ident, agent) for ident, agent in agents_by_id().items() if agent.get("name") == name
+                and isinstance(agent.get("startedAt"), (int, float)) and agent["startedAt"] >= since * 1000]
+        if hits:
+            return hits[0] if len(hits) == 1 else None
+    return None
+
+
 def launch_worker(name, place, prompt, prepared=False, model=""):
     """Spustí workera v nové nebo předem připravené worktree a počká, až naběhne. Vrací (id, agent), při chybě RuntimeError."""
     isolation = [] if prepared else ["--worktree", name]
@@ -5518,9 +5557,15 @@ def launch_worker(name, place, prompt, prepared=False, model=""):
             model = saving_worker_model(shared())
         except (OSError, subprocess.SubprocessError):
             model = None
-    result = subprocess.run([claude_cli(), "--bg", *isolation, *(["--model", model] if model else []), "--name", name,
-                             prompt + WORKER_RULES],
-                            capture_output=True, text=True, timeout=90, cwd=str(place))
+    since = time.time()
+    try:
+        result = claude_background(["--bg", *isolation, *(["--model", model] if model else []), "--name", name,
+                                    prompt + WORKER_RULES], cwd=str(place))
+    except Unclear:
+        real = started_worker(name, since)   # nejdřív skutečný stav; běží-li, je to normální start
+        if real:
+            return real
+        raise
     found = re.search(r"backgrounded\s*·\s*([0-9a-f]{6,})", result.stdout)
     if not found:
         said = " ".join((result.stderr or result.stdout).split())[-300:]
@@ -5654,6 +5699,11 @@ def spawn_worker(root, name, folder, after=(), verify=False, integrate=False, mo
             print("Pozor, paměť WSL dochází (" + detail + "). Další workery teď radši nespouštěj a řekni to uživateli.")
         try:
             ident, agent = launch_worker(name, place, prompt, model=model)
+        except Unclear as err:
+            # Zapsat, i když neběží: jméno zůstane obsazené a stejná práce se nepustí omylem podruhé.
+            lines.append([name, "", "", str(place), str(int(time.time())), "", "selhalo", "nejasné, možná běží", model])
+            write_worker_lines(root, coordinator, lines)
+            sys.exit("Worker " + name + ": " + str(err))
         except RuntimeError as err:
             sys.exit(str(err))
         if model == "sonnet":
@@ -6532,7 +6582,7 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
                             p + " " + sha for p, sha in commits.items())
                     ident, agent = launch_worker(name, Path(line[3]), prompt, model=line[8])
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
-                line[6], line[7] = "selhalo", ("nespustil se: " + " ".join(str(err).split()))[:200]
+                line[6], line[7] = "selhalo", ("" if isinstance(err, Unclear) else "nespustil se: ") + " ".join(str(err).split())[:200]
                 changed = True
                 continue
             line[1], line[2], line[4], line[6] = ident, str(agent.get("sessionId") or ""), str(int(time.time())), "běží"
@@ -7656,7 +7706,9 @@ def ask(root, args, state, request_id, screenshot=False, mail=None):
         atomic(mail_file, json.dumps(mail, ensure_ascii=False))   # před kartou: Abyssa ji musí najít hned s ní
     atomic(ask_file, "\n".join([str(int(deadline)), folder, str(len(options))] + options + [question]))
     try:
-        while time.time() < deadline:
+        # Mail odesílá Abyssa až po kliknutí, což chvíli trvá. Kdyby uživatel klikl těsně před koncem lhůty, vyšlo by tu
+        # „nic se neodeslalo“ a mail by šel podruhé. Proto se na výsledek čeká o minutu déle, než platí karta (quest:261).
+        while time.time() < deadline + (60 if mail is not None else 0):
             if answer_file.exists():
                 lines = answer_file.read_text(encoding="utf-8-sig").split("\n", 1)
                 kind, answer = lines[0].strip(), (lines[1].strip() if len(lines) > 1 else "")
@@ -7770,6 +7822,9 @@ def mail_new(root, args, state, request_id):
     if text == "Uživatel zvolil: " + MAIL_SEND + " – odesláno":
         return ("Mail odeslán (" + mail["source"] + (", od " + mail["from"] if mail.get("from") else "")
                 + (", do vlákna" if reply else "") + ")."), False
+    if text.startswith("Uživatel zvolil: " + MAIL_SEND + " – chyba: ") and (messages.UNCLEAR in text or "konektor neodpověděl" in text):
+        return ("Uživatel odeslání potvrdil, ale není jasné, jestli mail odešel. Nenavrhuj ho znovu, nejdřív ověř odeslanou poštu "
+                "(mcp__gothelper__mail_search) nebo se zeptej uživatele: " + text.split(" – chyba: ", 1)[1]), True
     if text.startswith("Uživatel zvolil: " + MAIL_SEND + " – chyba: "):
         return "Uživatel odeslání potvrdil, ale selhalo (nic se neopakuje): " + text.split(" – chyba: ", 1)[1], True
     if text == "Uživatel zvolil: " + MAIL_DECLINE:

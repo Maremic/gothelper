@@ -186,6 +186,12 @@ Hooky běží u každé zprávy a každého nástroje a mají na to 5 s. Po inst
 kód leží vedle v `connect_main.py` a pouští se jeho uložený překlad (`__pycache__`). Po změně kódu se překlad obnoví sám, chybějící
 nebo poškozený se vytvoří znovu. Příkazy i hooky se dál volají přes `connect.py`. Platnost překladu ukáže `connect.py doctor`.
 
+### Nejasný výsledek se neopakuje
+
+Když po odeslání zprávy, mailu nebo spuštění workera nepřijde potvrzení, věc už možná proběhla. Konektor ji proto sám nezopakuje
+a napíše, že výsledek není jasný a kde ho ověřit. U workera se nejdřív podívá, jestli opravdu neběží. Co se určitě neprovedlo
+(nespojilo se, server odmítl), hlásí jako obyčejnou chybu a jde to zkusit znovu.
+
 ### Sessions napříč účty
 
 `ListAgents` a `SendMessage` v Claude Code vidí jen sessions téhož účtu. Abyssa proto přidává:

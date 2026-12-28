@@ -23,7 +23,7 @@ def b64(text):
     return base64.urlsafe_b64encode(text.encode()).decode()
 
 
-def fake_http(method, url, token=None, form=None, body=None, headers=None):
+def fake_http(method, url, token=None, form=None, body=None, headers=None, sends=False):
     calls.append((method, url, body))
     path = url.split("/users/me/", 1)[-1].split("?")[0]
     if path == "settings/sendAs":
