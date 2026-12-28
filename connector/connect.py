@@ -2,6 +2,7 @@
 import base64
 import contextlib
 import difflib
+import errno
 import hashlib
 import itertools
 import json
@@ -109,6 +110,10 @@ def activity(event, data, previous):
     return "tool"
 
 
+# Kódy chyb, kterými se ohlásí odpojený disk. Stejný seznam má samohlidani.py (běží i bez tohohle souboru).
+DISK_GONE = (errno.EIO, errno.ENODEV, errno.ENOTCONN, errno.ESHUTDOWN)
+
+
 def atomic(path, text):
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
@@ -200,11 +205,32 @@ def user_name():
     return _user_name or "uživatel"
 
 
+STATUS_WAIT = 0.25    # nejdéle takhle dlouho (s) čekat, až se status.txt po přepsání zase objeví; naměřené mezery byly do 0,09 s
+_status_missing = 0.0
+
+
 def status(root):
-    path = root / "status.txt"
-    if not path.exists() or time.time() - path.stat().st_mtime > 12:
-        return {"online": False}
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    """Běží Abyssa a co ukazuje? Čte status.txt, který Abyssa každých pár sekund přepíše. Z WSL při tom soubor na okamžik
+    zmizí (28. 12. 2026 naměřeno 5× za 45 s, průměrně 42 ms). Dřív hook v té chvíli spadl nebo Abyssu považoval za vypnutou
+    a pult se o konci práce nedozvěděl (quest:246). Proto se krátce počká; když soubor chybí opravdu (Abyssa neběží),
+    dalších 5 s už se v tomtéž procesu nečeká."""
+    global _status_missing
+    path, give_up = root / "status.txt", time.monotonic() + STATUS_WAIT
+    while True:
+        try:
+            if time.time() - path.stat().st_mtime > 12:
+                return {"online": False}
+            lines = path.read_text(encoding="utf-8-sig").splitlines()
+            if len(lines) < 5:
+                raise FileNotFoundError(errno.ENOENT, "status.txt je zrovna rozepsaný")
+            break
+        except FileNotFoundError:
+            now = time.monotonic()
+            if now >= give_up or (_status_missing and now - _status_missing < 5):
+                _status_missing = now if now >= give_up else _status_missing
+                return {"online": False}
+            time.sleep(0.02)
+    _status_missing = 0.0
     return {"online": True, "work_windows": int(lines[0]), "pinned_windows": int(lines[1]),
             "idle_seconds": int(lines[2]), "pose": lines[3], "active_agents": int(lines[4])}
 
@@ -778,6 +804,67 @@ def restore_live_scrolls(root):
     return restored
 
 
+# Odpojený disk Windows (quest:246): 27. 12. 2026 v 22:15 WSL na šest minut přestalo vidět disk C: (/mnt/c, „Input/output error“)
+# a s ním i most. Hooky se v tu dobu k pultu nedostaly, takže session, která mezitím skončila, by v něm dál „pracovala“.
+# Hook proto na disku Linuxu nechá značku zmeskane/<klíč> a po návratu disku se svitek opraví podle toho, co o session ví Claude Code.
+_hook_key = ""
+
+
+def missed_dir():
+    return Path.home() / ".gothelper" / "zmeskane"
+
+
+def disk_gone(error):
+    """Chyba znamená odpojený disk (EIO, zařízení nebo spojení zmizelo), ne chybějící soubor či práva."""
+    return isinstance(error, OSError) and error.errno in DISK_GONE
+
+
+def note_missed(error):
+    """Hook spadl na odpojeném disku: poznamenat, které session chybí v pultu poslední událost."""
+    if _hook_key and disk_gone(error):
+        with contextlib.suppress(OSError):
+            missed_dir().mkdir(parents=True, exist_ok=True)
+            (missed_dir() / _hook_key).touch()
+
+
+def refresh_missed(root):
+    """Po návratu disku opraví svitky session, kterým výpadek spolkl událost. Svitek novější než značka už opravil další hook."""
+    if not missed_dir().is_dir():
+        return 0
+    marks = {mark.name: mark for mark in missed_dir().iterdir()}
+    if not marks or not status(root)["online"]:
+        return 0
+    fixed = 0
+    for folder in account_folders():
+        for entry in (folder / "sessions").glob("*.json"):
+            try:
+                info = json.loads(entry.read_text(encoding="utf-8"))
+                key = hashlib.sha256(str(info["sessionId"]).encode()).hexdigest()[:32]
+                path = root / ("session-" + key + ".txt")
+                if key not in marks or not entry_alive(info) or not path.exists():
+                    continue
+                with workers_lock("live-" + key):
+                    if path.stat().st_mtime > marks[key].stat().st_mtime:
+                        continue
+                    found = scroll_of_live(folder, info)
+                    if not found:
+                        continue
+                    text, changed = found
+                    atomic(path, text)
+                    os.utime(path, (changed, changed))
+                lines = text.split("\n")
+                if lines[0] == "idle" and lines[8]:
+                    write_brief(root, key, {"transcript_path": lines[8]}, plain_only=True)
+                fixed += 1
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+                if disk_gone(error):
+                    return fixed   # disk zase zmizel: značky nechat na příště
+    for mark in marks.values():
+        with contextlib.suppress(OSError):
+            mark.unlink()
+    return fixed
+
+
 # Uspaná session (quest:244 B): dlouho čeká na odpověď, tak ji Abyssa zavřela, aby nedržela paměť. Značku spi-<klíč>.txt píše Abyssa
 # těsně před /exit (SessionClose.cs); svitek i shrnutí s otázkou pak v mostu zůstanou (hook SessionEnd je nesmaže). Odpověď
 # z pultu (send) se uloží do vzbudit-<klíč>.txt a Abyssa otevře `connect.py obnovit <klíč>` → claude --resume s tou odpovědí.
@@ -841,6 +928,7 @@ def forget_closed_sessions(root):
         marker.touch()
     except OSError:
         return
+    refresh_missed(root)
     restore_live_scrolls(root)
     with optional_journal(root) as store:
         if store and status(root)["online"]:
@@ -1028,6 +1116,7 @@ def stop_taken_over(root, key, data):
 
 
 def hook(root, event):
+    global _hook_key
     if os.environ.get("GOTHELPER_QUIET"):
         # Background copy of a session writing its handoff: no scroll, no pose, no "done" card.
         return
@@ -1036,7 +1125,7 @@ def hook(root, event):
     session = data.get("session_id")
     if not isinstance(session, str) or not session:
         return
-    key = hashlib.sha256(session.encode()).hexdigest()[:32]
+    key = _hook_key = hashlib.sha256(session.encode()).hexdigest()[:32]
     if event == "PostToolUse":
         try:
             mask_tool_output(data)
@@ -10274,6 +10363,10 @@ if __name__ == "__main__":
     elif action == ["hook"] and len(sys.argv) == 3 and sys.argv[2] in EVENTS:
         with hook_watch(sys.argv[2], ValueError, OSError, KeyError, IndexError):
             hook_ran(sys.argv[2])
-            hook(shared(), sys.argv[2])
+            try:
+                hook(shared(), sys.argv[2])
+            except OSError as error:
+                note_missed(error)
+                raise   # záznam o pádu a polknutí patří hook_watch
     else:
         sys.exit(USAGE)

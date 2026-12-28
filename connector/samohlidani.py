@@ -8,7 +8,8 @@ Jak: hooky Claude Code (session něco dělá) nejvýš jednou za `kontrola_min` 
  1. přečte z Prohlížeče událostí Windows zamrznutí a pády Abyssa.exe od minulé kontroly,
  2. změří paměť WSL (linuxové části počítače, ve které běží session) a podívá se, jestli ji jádro někomu neodmítlo dát,
  3. najde předávky, na které nikdo nenavázal, a jednou zkusí novou session otevřít znovu (viz lost_handoffs),
- 4. spočítá, kolikrát hooky konektoru spadly nebo nestihly svůj časový limit (zapisuje je watched),
+ 4. spočítá, kolikrát hooky konektoru spadly nebo nestihly svůj časový limit (zapisuje je watched); pády kvůli odpojenému
+    disku Windows ohlásí zvlášť,
  5. nález zapíše do záznamu a do questu. Na každý druh nálezu je jen jeden otevřený quest, opakování v něm zvedne počet.
 Kromě toho jednoho otevření nic neopravuje, nerestartuje ani neukončuje. Když nic neběží, nekontroluje se; události Windows ale počkají a najdou se
 při příští práci.
@@ -19,6 +20,7 @@ Zdrojem jsou stejné události Windows, ze kterých tyhle služby vycházejí. P
 Nastavení: %LOCALAPPDATA%\\Gothelper\\samohlidani.txt, záznam: ~/.gothelper/samohlidani/zaznam.jsonl."""
 import base64
 import contextlib
+import errno
 import json
 import os
 import re
@@ -54,7 +56,10 @@ MODES = ("vypnuto", "navrhnout", "provadet")
 PREFIX = "Abyssa (samohlídání): "
 # Začátek questu pro každý druh nálezu; podle něj se pozná už otevřený quest, proto ho neměnit bez převodu starých.
 KINDS = {"zamrzla": PREFIX + "zamrzla", "spadla": PREFIX + "spadla", "pamet": PREFIX + "WSL dochází paměť",
-         "predavka": PREFIX + "předávka bez nástupce", "konektor": PREFIX + "konektor opakovaně selhává"}
+         "predavka": PREFIX + "předávka bez nástupce", "konektor": PREFIX + "konektor opakovaně selhává",
+         "disk": PREFIX + "WSL ztratilo disk Windows"}
+# Odpojený disk Windows (/mnt/c) shodí naráz všechny hooky. Není to vada konektoru, proto má vlastní druh nálezu (quest:246).
+DISK_GONE = (errno.EIO, errno.ENODEV, errno.ENOTCONN, errno.ESHUTDOWN)
 WRITE, SKIP = "Zapsat quest", "Nezapisovat"
 
 # Události: 1002 = zamrzla a byla ukončena, 1001 AppHangTransient = zamrzla a zase se rozběhla, 1000 = pád,
@@ -357,7 +362,8 @@ def watched(where, swallow=()):
     try:
         yield
     except Exception as error:
-        note({"kde": where, "druh": "chyba", "misto": type(error).__name__ + " " + place(traceback.extract_tb(error.__traceback__))})
+        gone = isinstance(error, OSError) and error.errno in DISK_GONE
+        note({"kde": where, "druh": "disk" if gone else "chyba", "misto": type(error).__name__ + " " + place(traceback.extract_tb(error.__traceback__))})
         if not isinstance(error, tuple(swallow)):
             raise
     finally:
@@ -366,7 +372,7 @@ def watched(where, swallow=()):
 
 def connector_findings(state, options, now=None):
     """Selhala stejná část konektoru za 24 hodin aspoň konektor_opakovani×? Hlásí se nejvýš jednou za 24 hodin, s počtem."""
-    now, path, groups = now or time.time(), folder() / "konektor.jsonl", {}
+    now, path, groups, outage = now or time.time(), folder() / "konektor.jsonl", {}, []
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except (OSError, UnicodeDecodeError):
@@ -378,11 +384,20 @@ def connector_findings(state, options, now=None):
     for line in lines:
         try:
             row = json.loads(line)
-            if now - 86400 < row["t"] < now + 60:
+            if row["druh"] == "disk":   # všechny hooky dohromady a jen to, co ještě nebylo ohlášené
+                if max(now - 86400, state.get("disk", 0)) < row["t"] < now + 60:
+                    outage.append(row["t"])
+            elif now - 86400 < row["t"] < now + 60:
                 groups.setdefault((row["kde"], row["druh"]), []).append(row)
         except (ValueError, KeyError, TypeError):
             continue
     found = []
+    if len(outage) >= options["konektor_opakovani"]:
+        state["disk"] = max(outage)   # další hlášení až z novějších pádů
+        first, last = (time.localtime(t) for t in (min(outage), max(outage)))
+        found.append({"druh": "disk", "cas": time.strftime("%Y-%m-%d %H:%M:%S", last),
+                      "popis": "od %s do %s selhalo %d hooků, pult mezitím o práci session nevěděl" % (
+                          time.strftime("%H:%M:%S", first), time.strftime("%H:%M:%S", last), len(outage))})
     for (where, kind), rows in sorted(groups.items()):
         mark = where + " " + kind
         if len(rows) < options["konektor_opakovani"] or now - state.get(mark, 0) < 86400:

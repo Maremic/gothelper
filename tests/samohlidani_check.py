@@ -179,6 +179,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check(len(found) == 1 and "hook Stop spadl 3× za 24 h" in found[0]["popis"], str(found))
     check("tajny" not in (s.folder() / "konektor.jsonl").read_text(encoding="utf-8"), "text chyby do záznamu nepatří")
     check(not errors(), "stejná potíž nejvýš jednou za den")
+    # odpojený disk Windows: všechny hooky dohromady jako jeden nález „disk“, ne jako vada konektoru; podruhé se nehlásí
+    outages = lambda: [f for f in c.self_watch(root, True) if f["druh"] in ("disk", "konektor")]
+    for event in ("Stop", "PreToolUse", "PostToolUse"):
+        with s.watched("hook " + event, (OSError,)):
+            raise OSError(5, "Input/output error")
+    found = outages()
+    check(len(found) == 1 and found[0]["druh"] == "disk" and "selhalo 3 hooků" in found[0]["popis"], str(found))
+    check(not outages(), "stejný výpadek disku se hlásí jen jednou")
     s.SLOW_SECONDS = 0
     for _ in range(3):
         with s.watched("hook Stop", ()):
