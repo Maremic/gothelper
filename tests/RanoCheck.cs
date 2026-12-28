@@ -7,7 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 // Kontrola týdenních novinek v okně Přehled dne (windows/DayOverview.cs): čtení novinky.tsv a karta s tlačítky, bez spuštění Abyssy.
-// Spouští ji tests/rano_check.py; první argument = novinky.tsv, druhý = kam uložit obrázek (nepovinné).
+// Spouští ji tests/rano_check.py; argumenty: novinky.tsv, opravy.tsv, kam uložit obrázek (nepovinné).
 partial class Abyssa {
     public static int RanoCheckMain(string[] a) {
         Action<bool,string> check=(ok,what) => { if(!ok) throw new Exception("RanoCheck: "+what); };
@@ -26,6 +26,11 @@ partial class Abyssa {
         var late=app.DayQuestCard(new[] { "86","2026-12-14","krátce","celý text" },true);
         Func<UIElement,string> head=card => ((StackPanel)((Border)card).Child).Children.OfType<TextBlock>().First().Text;
         check(buttons(late).Length==3 && head(late)=="quest:86 · termín 14. 12." && head(quest)=="quest:12 · z 8. 12.","prošlý termín: "+head(late));
+        var fixes=ParseFixes(File.ReadAllText(a[1]));
+        check(fixes.Count==2 && fixes[1][2]=="Staré logo" && ParseFixes(null).Count==0,"opravy.tsv");
+        var fix=app.FixCard(fixes[1]);
+        check(string.Join(",",buttons(fix).Select(b => (string)b.Content))=="Opravit zdroj,Zapsat pravidlo,Ne","tlačítka opravy");
+        check(((StackPanel)((Border)fix).Child).Children.OfType<TextBlock>().Any(t => t.Text.Contains("“\n") && t.Text.Contains("pořád staré logo")),"citace pod sebou");
         // Větve se sbalí, zbytek okna (i části za nimi) zůstane.
         var parts=SplitBranches("── Ráno ──\nčeká\n\n"+DayBranches+"\n\nNESLOUČENÉ · x\n\n── Co session udělaly ──\nkrok");
         check(parts[1]=="NESLOUČENÉ · x" && parts[0]=="── Ráno ──\nčeká\n\n── Co session udělaly ──\nkrok","větve: "+parts[0]+"|"+parts[1]);
@@ -39,14 +44,14 @@ partial class Abyssa {
         Func<System.Windows.Input.MouseButtonEventArgs> click=() => new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left) { RoutedEvent=UIElement.MouseLeftButtonUpEvent };
         cross.RaiseEvent(click());check(opened==0 && closed==1,"křížek");
         strip.RaiseEvent(click());check(opened==1 && closed==1,"klik na proužek");
-        if(a.Length>1) {
+        if(a.Length>2) {
             bar.Content=null;
-            var all=new StackPanel();all.Children.Add(strip);all.Children.Add(shown);all.Children.Add(late);all.Children.Add(quest);
+            var all=new StackPanel();all.Children.Add(strip);all.Children.Add(shown);all.Children.Add(fix);all.Children.Add(late);all.Children.Add(quest);
             var frame=new Border { Child=all,Background=Brushes.White,Padding=new Thickness(12),Width=700 };
             frame.Measure(new Size(700,1000));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();
             var image=new RenderTargetBitmap(700,(int)frame.ActualHeight,96,96,PixelFormats.Pbgra32);image.Render(frame);
             var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(image));
-            using(var file=File.Create(a[1])) png.Save(file);
+            using(var file=File.Create(a[2])) png.Save(file);
         }
         return 0;
     }
