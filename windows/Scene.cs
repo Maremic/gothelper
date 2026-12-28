@@ -273,6 +273,7 @@ partial class Abyssa {
             StartVisit(witch.IsVisible && host!=IntPtr.Zero?host:new WindowInteropHelper(dashboard).Handle,false);
         });
         menu.Items.Add("Nastavení a nástroje…",null,delegate { OpenHub(); });
+        menu.Items.Add("Nápověda…",null,delegate { OpenHelp(); });   // Help.cs
         AddStartPultMenu(menu);
         menu.Items.Add("Ukončit Gothelper", null, delegate { Application.Current.Shutdown(); });
         TechMenu(menu);

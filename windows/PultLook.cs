@@ -61,6 +61,7 @@ partial class Abyssa {
         buttons.Children.Add(chromeButton("▣",T("Velín: pult přes celý hlavní monitor, terminály na druhém (znovu = vrátit)"),delegate { SetVelin(!VelinOn); }));
         buttons.Children.Add(chromeButton("—",T("Složit do lištičky (Esc nebo {0}); stejná zkratka pult vrátí",pultHotkey),MinimizePult));
         buttons.Children.Add(chromeButton("✕",T("Schovat pult (rozepsané odpovědi zůstanou; otevře ho {0} nebo nabídka {1})",pultHotkey,Jmeno(2)),delegate { pult.Hide(); }));
+        buttons.Children.Insert(0,chromeButton("?",T("Nápověda: pult, svitky, štítky a jak se pracuje"),OpenHelp));
         PultCompactTop(dock,buttons);   // nápověda a přepínače pod ⚙ (PultCompact.cs)
         var bar=new DockPanel { Height=34,Background=Tone("pult-hlubina") };
         DockPanel.SetDock(buttons,Dock.Right);bar.Children.Add(buttons);

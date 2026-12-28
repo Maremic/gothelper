@@ -36,9 +36,9 @@ def build(work):
             assert code.count(SHOW) == 1
             code = code.replace(SHOW, "quiet=true;pult.ShowActivated=false;pult.ShowInTaskbar=false;pult.Left=-20000;")
         if path.name == "SettingsHub.cs":
-            assert code.count("hubWindow.Show();") == 1
-            code = code.replace("hubWindow.Show();", "hubWindow.WindowStartupLocation=WindowStartupLocation.Manual;hubWindow.Left=-20000;hubWindow.ShowActivated=false;hubWindow.ShowInTaskbar=false;hubWindow.Show();")
-            code = code.replace("hubWindow.Activate();", "")
+            assert code.count("window.Show();") == 1 and code.count("window.Activate();") == 1   # ShowPaper: nastavení i nápověda
+            code = code.replace("window.Show();", "window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-20000;window.ShowActivated=false;window.ShowInTaskbar=false;window.Show();")
+            code = code.replace("window.Activate();", "")
         path.write_text(code, encoding="utf-8")
     shutil.copyfile(root / "tools/PanelScreenshot.cs", work / "windows/PanelScreenshot.cs")
     line = next(l for l in (root / "windows/Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
@@ -60,7 +60,7 @@ def workdir():
 
 
 def shoot(exe, lang, kind, output):
-    """Spustí sestavený program s prázdnými daty a obrázek zkopíruje do output. kind = panel | nastaveni."""
+    """Spustí sestavený program s prázdnými daty a obrázek zkopíruje do output. kind = panel | nastaveni | napoveda[číslo kapitoly]."""
     work = exe.parents[1]
     data = work / "windows/data/Gothelper"
     shutil.rmtree(data, ignore_errors=True)

@@ -22,7 +22,7 @@ partial class Abyssa {
         new[]{"Zábava","YouTube nad prací","Náhodné video","Titulky vedle {2}","-","Kabinet kuriozit"},
         new[]{"Nástroje","Uklidit plochu","Vrátit poslední úklid","Úklid plochy sám","-","Questy v Notepadu","Tým v síti","-","Vestavěný terminál (zkouška)"},
         new[]{"Nastavení","První nastavení","Jak tě oslovuji","Jazyk / Language","Otevřít pult po startu","-","Svitek s questy","Claude vidí otevřené questy"},
-        new[]{"","Nastavení a nástroje","-","Ukončit"}
+        new[]{"","Nastavení a nástroje","Nápověda","-","Ukončit"}
     };
     // Nabídka, kterou jde připravit bez otevření: okno Nastavení a nástroje potřebuje totéž doplnění (zaškrtnutí, seznamy účtů,
     // rozložení…), které položky dělají těsně před ukázáním nabídky.

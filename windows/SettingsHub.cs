@@ -28,9 +28,21 @@ partial class Abyssa {
         if(hubWindow==null) BuildHub();
         hubSearch.Text=find??"";
         RefreshHubItems(true);DrawHub();
-        hubWindow.Show();
-        if(hubWindow.WindowState==WindowState.Minimized) hubWindow.WindowState=WindowState.Normal;
-        hubWindow.Activate();hubSearch.Focus();
+        ShowPaper(hubWindow);hubSearch.Focus();
+    }
+    // Okno v barvách pultu, společné pro nastavení a nápovědu (Help.cs).
+    Window PaperWindow(string title,UIElement content) {
+        var window=new Window { Title=title,Width=820,Height=640,MinWidth=560,MinHeight=360,
+            MaxWidth=SystemParameters.WorkArea.Width,MaxHeight=SystemParameters.WorkArea.Height,
+            WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=PultPaper,Content=content };
+        // Pult mimo velín drží navrchu; okno by se otevřelo pod ním.
+        if(PultOpen) window.Owner=pult;
+        return window;
+    }
+    static void ShowPaper(Window window) {
+        window.Show();
+        if(window.WindowState==WindowState.Minimized) window.WindowState=WindowState.Normal;
+        window.Activate();
     }
 
     void BuildHub() {
@@ -48,11 +60,7 @@ partial class Abyssa {
         DockPanel.SetDock(searchBox,Dock.Top);whole.Children.Add(searchBox);
         DockPanel.SetDock(hubGroups,Dock.Left);whole.Children.Add(hubGroups);
         whole.Children.Add(hubScroll);
-        hubWindow=new Window { Title=T("Abyssa · Nastavení a nástroje"),Width=820,Height=640,MinWidth=560,MinHeight=360,
-            MaxWidth=SystemParameters.WorkArea.Width,MaxHeight=SystemParameters.WorkArea.Height,
-            WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=PultPaper,Content=whole };
-        // Pult mimo velín drží navrchu; okno by se otevřelo pod ním.
-        if(PultOpen) hubWindow.Owner=pult;
+        hubWindow=PaperWindow(T("Abyssa · Nastavení a nástroje"),whole);
         hubSearch.TextChanged+=delegate {
             hint.Visibility=hubSearch.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
             DrawHub();hubScroll.ScrollToTop();

@@ -80,6 +80,7 @@ partial class Abyssa {
         GuideProdWatch(live);
         GuideDoctor(live);
         GuideSetup(live);
+        GuideHelp(live);
         GuideTips(live);
         // Rady, jejichž důvod pominul, zmizí.
         foreach(var gone in guideHints.Keys.Where(k => !live.Contains(k)).ToList()) guideHints.Remove(gone);
@@ -165,7 +166,7 @@ partial class Abyssa {
     string CollisionText(SessionInfo s) {
         foreach(var c in Collisions()) {
             if(!c.Sessions.Contains(s)) continue;
-            return "🪢 Zamotaná s "+string.Join(", ",c.Sessions.Where(o => o!=s).Select(o => "„"+ScrollLabel(o)+"“"))+
+            return "🔗 Zamotaná s "+string.Join(", ",c.Sessions.Where(o => o!=s).Select(o => "„"+ScrollLabel(o)+"“"))+
                    " – zapisují do stejného adresáře "+System.IO.Path.GetFileName(c.Top)+(c.Branch.Length>0?" (větev "+c.Branch+")":"")+
                    ". Novější by si měla založit vlastní worktree.";
         }

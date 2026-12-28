@@ -21,6 +21,7 @@ partial class Abyssa {
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
         if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
+        if(kind.StartsWith("napoveda")) { app.HelpCheck();int.TryParse(kind.Substring(8),out app.helpChapter);app.OpenHelp();Capture(app.helpWindow,output);Environment.Exit(0); }
         File.WriteAllText(pultAllPath,"1");       // všechny karty pod sebou, ne po jedné
         File.WriteAllText(workersOpenPath,"1");   // rozbalení pomocníci
 
@@ -64,6 +65,30 @@ partial class Abyssa {
         picture.Render(back);picture.Render(view);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(picture));
         using(var file=File.Create(output)) png.Save(file);
+    }
+    // Nápověda (tests/napoveda_check.py): každá kapitola má obsah, anglicky v ní nezbyla čeština a karta ji nabídne jen jednou.
+    void HelpCheck() {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        var texts=new List<string>();
+        Action<DependencyObject> collect=null;
+        collect=o => {
+            var t=o as System.Windows.Controls.TextBlock;if(t!=null) texts.Add(t.Text);
+            foreach(var child in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) collect(child);
+        };
+        for(helpChapter=0;helpChapter<helpTitles.Length;helpChapter++) {
+            OpenHelp();need(helpPage.Children.Count>5,"prázdná kapitola "+helpTitles[helpChapter]);collect(helpWindow);
+        }
+        helpChapter=0;helpWindow.Close();
+        if(Language!="cs") foreach(string t in texts)
+            need(!System.Text.RegularExpressions.Regex.IsMatch(t,"[ěščřžýáíéúůďťňĚŠČŘŽÝÁÍÉÚŮĎŤŇ]"),"nepřeložený text: "+t);
+        sessions["zkouska"]=Sample("zkouska","","shop","idle",0);
+        var live=new HashSet<string>();
+        GuideHelp(live);need(!live.Contains("help"),"nabídka před prvním zadáním");
+        sessions["zkouska"].PromptStamp=1;sessions["zkouska"].Changed=bridgeStarted.AddMinutes(1);
+        GuideHelp(live);need(guideHints.ContainsKey("help"),"nabídka nápovědy nepřišla");
+        guideHints["help"].Seen=true;live.Clear();GuideHelp(live);need(live.Contains("help"),"ukázaná nabídka zmizela sama");
+        helpOffered=null;live.Clear();GuideHelp(live);need(!live.Contains("help"),"nabídka se po restartu vrátila");   // jako po restartu
+        sessions.Clear();guideHints.Clear();
     }
     // Okno Nastavení a nástroje nad skutečnou nabídkou (tests/nastaveni_okno_check.py): výjimka = chyba.
     void HubCheck() {
