@@ -69,13 +69,14 @@ def picked(*done):
 check(picked() == [23, 20, 21], "výběr questů " + str(picked()))
 check(picked((20, "tyden", 1)) == [23, 21, 22] and picked((20, "tyden", 8)) == [23, 20, 21], "odložení o týden")
 check(picked((20, "tyden", 0)) == [23, 21] and picked((90, "hotovo", 0), (91, "zahodit", 0), (92, "hotovo", 0)) == [], "denní počet")
-check(rano.parse_settings("questu = 0\nradku = 0") == {"zdroj": [], "questu": 0}, "questu = 0 vypíná")
+nothing = {"zdroj": [], "projekt": [], "stranka": [], "whatsapp": []}
+check(rano.parse_settings("questu = 0\nradku = 0") == dict(nothing, questu=0), "questu = 0 vypíná")
 
 # Nastavení: překlep nic nezapne, háčky nevadí, smazané zdroje znamenají žádné stahování.
 check(rano.parse_settings(rano.SETTINGS)["rezim"] == "vypnuto" and len(rano.parse_settings(rano.SETTINGS)["zdroj"]) == 4, "výchozí nastavení")
 check(rano.parse_settings("rezim = zapnuto")["rezim"] == "vypnuto", "překlep v režimu")
 odd = rano.parse_settings("Režim = provádět\nden_novinek = Pátek\ncas = 25:00\nzdroj = file:///etc/passwd\nmodel = a; rm\nminut = 0\n# rezim = vypnuto")
-check(odd == {"zdroj": [], "rezim": "provadet", "den_novinek": "patek"}, "nastavení " + str(odd))
+check(odd == dict(nothing, rezim="provadet", den_novinek="patek"), "nastavení " + str(odd))
 
 # Kdy pustit novinky (26. 12. 2026 je sobota).
 now = time.mktime((2026, 12, 26, 8, 0, 0, 0, 0, -1))

@@ -20,6 +20,7 @@ using Forms=System.Windows.Forms;
 // (novinky.tsv) mají u dneška tlačítka: Zkusit = quest, Ne = důvod, který si příští výběr novinek přečte. Pod nimi pár questů
 // bez termínu (questy-dnes.tsv) s Hotovo / Za týden / Zahodit, aby nezapadly, když člověk questy sám neotevírá. Stejná tlačítka
 // mají questy s prošlým termínem (terminy-dnes.tsv), jinak by se v přehledu opakovaly každé ráno.
+// Tamtéž chodí i týdenní výběr z komunit (connector/komunita.py): název začíná jménem projektu a u přínosu je licence.
 // Opakované opravy (opravy.tsv): co člověk vytýkal ve víc session. Opravit zdroj / Zapsat pravidlo jen založí quest, Ne ho nenabídne.
 partial class Abyssa {
     static readonly string dayDir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","prehled");
@@ -280,9 +281,24 @@ partial class Abyssa {
         });
         load.ToolTip="Projde uložené přepisy session a ten den z nich poskládá znovu (commity, pushe, PR, zápisy kontextu) a přepočítá telemetrii";
         button("Složka…",delegate { try { Directory.CreateDirectory(dayDir);Process.Start("explorer.exe","\""+dayDir+"\""); } catch(System.ComponentModel.Win32Exception) {} catch(IOException) {} });
+        // Skupiny na WhatsAppu se čtou jen na klik: bere to myš a zprávy se tím označí jako přečtené (connector/komunita.py).
+        string chats=string.Join(", ",DayFile("whatsapp.txt").Replace("\r","").Split('\n').Where(l => l.Length>0));
+        if(day==DateTime.Today && chats.Length>0) {
+            Button read=null;
+            read=button(T("Přečíst WhatsApp"),delegate {
+                read.IsEnabled=false;read.Content=T("Čtu, chvilku nesahej…");
+                RunConnector("rano-whatsapp",delegate(List<string> lines,string error) {
+                    if(dayWindow!=dialog) return;
+                    read.IsEnabled=true;read.Content=error==null?T("✓ přečteno"):T("Nešlo přečíst");
+                    read.ToolTip=error??string.Join("\n",lines);
+                    if(error!=null) MessageBox.Show(dialog,error,"Abyssa");
+                });
+            });
+            read.ToolTip=T("Přečte skupiny: {0}. Na chvíli převezme myš a zprávy označí jako přečtené. Nic nepíše.",chats);
+        }
         if(day==DateTime.Today) {
             var cards=new StackPanel();
-            foreach(var rec in ParseNews(DayFile("novinky.tsv")).Take(4)) cards.Children.Add(NewsCard(rec));
+            foreach(var rec in ParseNews(DayFile("novinky.tsv")).Take(8)) cards.Children.Add(NewsCard(rec));
             var fixes=ParseFixes(DayFile("opravy.tsv")).Take(4).ToList();
             if(fixes.Count>0) cards.Children.Add(new TextBlock { Text=T("Tohle opravuješ pořád dokola"),FontWeight=FontWeights.SemiBold,FontSize=13,Margin=new Thickness(0,2,0,4) });
             foreach(var rec in fixes) cards.Children.Add(FixCard(rec));

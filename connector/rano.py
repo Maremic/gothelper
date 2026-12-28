@@ -12,6 +12,7 @@ jednou denně a mimo okno Abyssy (časovač systemd). Zobrazuje ho okno Přehled
 • Opakované opravy: každá session má paměť jen své složky, takže tutéž chybu (třeba staré logo) udělá znovu jinde. Konektor
   sebere, co člověk do session napsal, a jedno volání stejného modelu bez nástrojů v tom najde stejnou výtku ze dvou session.
   Citace konektor ověří. Nic se neopravuje samo: tlačítko jen zapíše quest. Výchozí je vypnuto (den_oprav = nikdy).
+• Komunity (fóra, seznamy repozitářů, skupiny na WhatsAppu): vlastní modul komunita.py, výchozí je taky vypnuto.
 • Nastavení: %LOCALAPPDATA%\\Gothelper\\prehled-ranni.txt, výchozí je vypnuto. Záznam: ~/.gothelper/rano/zaznam.jsonl.
 """
 import datetime
@@ -21,6 +22,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import urllib.request
 import xml.etree.ElementTree as ElementTree
@@ -68,9 +70,22 @@ den_oprav = nikdy
 dni_oprav = 21
 # model_oprav = slabší model (haiku) opakování přehlíží
 model_oprav = sonnet
+
+# Komunity: z fóra, seznamu repozitářů a skupin na WhatsAppu vybere jednou týdně nejvýš 5 věcí použitelných v tvých projektech.
+# den_komunity = pondeli … nedele, nebo nikdy (vypnuto). Stránky se bez AI čtou každé ráno, model vybírá jen v tenhle den.
+den_komunity = nikdy
+# projekt = jméno: k čemu je a co by se hodilo; na každém řádku jeden. Bez projektů se nevybírá. Popis dostane Claude.
+# stranka = adresa | začátek adresy příspěvku; na každém řádku jedna. Jen stránky viditelné bez přihlášení a bez otazníku v adrese. Příklad:
+#   stranka = https://ai.lounge.ai/s/open-source | /p/
+#   stranka = https://ai.lounge.ai/member-repos | /member-repos/
+# prohlizec = auto najde Chrome nebo Chromium v Linuxu, jinak cesta k němu
+prohlizec = auto
+# whatsapp = jméno skupiny přesně jako v seznamu chatů; na každém řádku jedna. Čte se jen po kliknutí v Přehledu dne, převezme na
+# chvíli myš a zprávy označí jako přečtené. posunu = o kolik obrazovek se vrátit nahoru
+posunu = 6
 """
 DAYS = ["pondeli", "utery", "streda", "ctvrtek", "patek", "sobota", "nedele"]
-NUMBERS = ("dni_vetvi", "dni_terminu", "radku", "questu", "pokusu_tydne", "minut", "limit_uctu", "dni_oprav")
+NUMBERS = ("dni_vetvi", "dni_terminu", "radku", "questu", "pokusu_tydne", "minut", "limit_uctu", "dni_oprav", "posunu")
 MODES = ("vypnuto", "navrhnout", "provadet")
 TRY = "Zkusit: "           # začátek questu z přijaté novinky
 SOURCE, RULE = "Opravit zdroj: ", "Zapsat pravidlo: "   # začátek questu z opakované opravy
@@ -146,7 +161,7 @@ def plain(word):
 # ── nastavení a záznam ──
 
 def parse_settings(text):
-    found = {"zdroj": []}
+    found = {"zdroj": [], "projekt": [], "stranka": [], "whatsapp": []}
     for raw in text.splitlines():
         name, equals, value = raw.partition("=")
         name, value = plain(name), value.strip()
@@ -155,13 +170,25 @@ def parse_settings(text):
         if name == "zdroj":
             if value.startswith("https://"):
                 found["zdroj"].append(value)
+        elif name == "stranka":
+            address, _, prefix = (part.strip() for part in value.partition("|"))
+            # Adresy s otazníkem (řazení, hledání) weby robotům zakazují.
+            if address.startswith("https://") and "?" not in address and re.fullmatch(r"/\S+", prefix):
+                found["stranka"].append((address, prefix))
+        elif name == "projekt":
+            project, _, about = value.partition(":")
+            if project.strip():
+                found["projekt"].append((cut(project, 40), cut(about, 400)))
+        elif name == "whatsapp":
+            if value:
+                found["whatsapp"].append(value)
         elif name in NUMBERS:
             if value.isdigit() and (int(value) > 0 or name == "questu"):
                 found[name] = int(value)
         elif name == "rezim":
             # Neznámá hodnota (překlep) nesmí nic zapnout.
             found[name] = plain(value) if plain(value) in MODES else "vypnuto"
-        elif name in ("den_novinek", "den_oprav"):
+        elif name in ("den_novinek", "den_oprav", "den_komunity"):
             if plain(value) in DAYS + ["nikdy"]:
                 found[name] = plain(value)
         elif name == "cas":
@@ -170,7 +197,7 @@ def parse_settings(text):
         elif name in ("model", "model_oprav"):
             if re.fullmatch(r"[\w.\[\]-]*", value):
                 found[name] = value
-        elif name in ("repa", "slova", "popis"):
+        elif name in ("repa", "slova", "popis", "prohlizec"):
             found[name] = value
     return found
 
@@ -591,7 +618,7 @@ def recommendations(everything=None):
     everything = rows() if everything is None else everything
     decided = {row["id"]: row for row in everything if row.get("druh") == "volba"}
     return [dict(rec, volba=decided.get(rec["id"], {}).get("volba", ""), duvod=decided.get(rec["id"], {}).get("duvod", ""))
-            for row in everything if row.get("druh") == "novinky" for rec in row["doporuceni"]]
+            for row in everything if row.get("druh") in ("novinky", "komunita") for rec in row["doporuceni"]]
 
 
 def week(stamp):
@@ -625,7 +652,7 @@ def spent(usage):
     return sum(int(usage.get(name) or 0) for name in ("input_tokens", "cache_creation_input_tokens", "output_tokens"))
 
 
-def news_prompt(items, connect, root, options, earlier):
+def news_prompt(items, connect, root, options, earlier, rules=RULES, more=()):
     words = [plain(word) for word in options["slova"].split(",") if word.strip()]
     quests = [cut(text, 300) for done, _, text, _ in connect.quests(root) if not done and any(word in plain(text) for word in words)]
     refused = [rec["nazev"] + " (ne: " + (rec["duvod"] or "bez důvodu") + ")" if rec["volba"] == "ne" else rec["nazev"] + " (už doporučeno)" for rec in earlier]
@@ -633,10 +660,10 @@ def news_prompt(items, connect, root, options, earlier):
     def block(title, lines):
         return "# " + title + "\n" + ("\n".join("- " + line for line in lines) if lines else "(nic)")
 
-    private = "\n\n".join([block("CO UŽ MÁME", [options["popis"]]), block("OTEVŘENÉ QUESTY", quests[-60:]),
+    private = "\n\n".join([block(title, lines) for title, lines in more] + [block("CO UŽ MÁME", [options["popis"]]), block("OTEVŘENÉ QUESTY", quests[-60:]),
                            block("KATALOG, UŽ POSOUZENÉ", catalog(connect.BASE)), block("DŘÍVE DOPORUČENÉ A ODMÍTNUTÉ", refused[-60:])])
     news = "\n\n".join("## " + str(number) + ". " + title + "\n" + body[:ITEM_CHARS] for number, (title, _, _, body) in enumerate(items, 1))
-    return RULES + "\n\n" + connect.mask_secrets(private) + "\n\n# NOVINKY\n" + news
+    return rules + "\n\n" + connect.mask_secrets(private) + "\n\n# NOVINKY\n" + news
 
 
 def ask(cli, prompt, folder, options, schema=SCHEMA, key="doporuceni", what="Výběr novinek"):
@@ -882,11 +909,13 @@ def settle(connect, root, ident, choice):
 def publish(connect, root, options=None):
     """Co má okno Přehled dne ukázat s tlačítky (.NET 4 bez knihovny na JSON). novinky.tsv: id, název, přínos, první krok, odkaz;
     opravy.tsv: id, „3× ve 2 session · …“, název, co se děje, náprava, citace oddělené „ ¦ “;
-    questy-dnes.tsv: číslo, den vzniku, krátký text, celý text; terminy-dnes.tsv: totéž pro prošlé termíny, místo vzniku den termínu."""
+    questy-dnes.tsv: číslo, den vzniku, krátký text, celý text; terminy-dnes.tsv: totéž pro prošlé termíny, místo vzniku den termínu.
+    whatsapp.txt: skupiny pro tlačítko Přečíst WhatsApp; bez nich se tlačítko neukáže."""
     options = options or settings(root)
     lines = ["\t".join(squeeze(rec[name]) for name in ("id", "nazev", "prinos", "prvni_krok", "odkaz")) for rec in recommendations() if not rec["volba"]]
     folder = root.parent / "prehled"
     folder.mkdir(parents=True, exist_ok=True)
+    connect.atomic(folder / "whatsapp.txt", "".join(squeeze(chat) + "\n" for chat in options["whatsapp"]))
     connect.atomic(folder / "novinky.tsv", "".join(line + "\n" for line in lines))
     fixes = [[rec["id"], correction_head(rec), rec["nazev"], rec["co"], rec["naprava"], " ¦ ".join(rec["citace"])] for rec in corrections() if not rec["volba"]]
     connect.atomic(folder / "opravy.tsv", "".join("\t".join(squeeze(part) for part in fix) + "\n" for fix in fixes))
@@ -899,7 +928,7 @@ def publish(connect, root, options=None):
 
 # ── příkazy ──
 
-def morning(connect, root, scheduled=False, only_print=False, with_news=False, with_corrections=False):
+def morning(connect, root, scheduled=False, only_print=False, with_news=False, with_corrections=False, with_community=False):
     """`connect.py rano`. Časovač ho pouští s --casovac a ten respektuje rezim; ručně se přehled udělá vždy."""
     options = settings(root)
     if scheduled and options["rezim"] == "vypnuto":
@@ -920,6 +949,12 @@ def morning(connect, root, scheduled=False, only_print=False, with_news=False, w
         except RuntimeError as error:
             fixes = "OPAKOVANÉ OPRAVY: " + str(error)
         note = (note + "\n" if note else "") + fixes
+    import komunita
+    try:
+        found = komunita.morning_note(connect, sys.modules[__name__], root, options, scheduled, with_community, start)
+    except OSError as error:
+        found = "KOMUNITY: " + str(error)   # přehled má vyjít, i když se posbírané texty nepodaří uložit
+    note = "\n".join(part for part in (note, found) if part)
     text = overview(connect, root, options, note=note)
     if not only_print:
         folder = root.parent / "prehled"
@@ -936,6 +971,7 @@ def summary():
     runs = [r for r in everything if r.get("druh") == "novinky"]
     count = {name: sum(rec["volba"] == name for rec in recs) for name in ("zkusit", "ne", "")}
     fixes, fix_runs = corrections(everything), [r for r in everything if r.get("druh") == "opravy"]
+    groups = [r for r in everything if r.get("druh") == "komunita"]
     settled = [r["volba"] for r in everything if r.get("druh") == "quest"]
     return "\n".join(["Přehledů: %d · běhů novinek: %d · nepovedených: %d" % (sum(r.get("druh") == "prehled" for r in everything), len(runs),
                                                                            sum(r.get("druh") == "chyba" for r in everything)),
@@ -944,7 +980,10 @@ def summary():
                       "Vyřazeno bez důkazu: %d · tokenů celkem: %d" % (sum(r["vyrazeno"] for r in runs), sum(r["tokeny"] for r in runs)),
                       "Opakované opravy: běhů %d · nepovedených %d · nabídnuto %d · opravit zdroj %d · pravidlo %d · ne %d · tokenů %d" % (
                           len(fix_runs), sum(r.get("druh") == "chyba_oprav" for r in everything), len(fixes),
-                          *(sum(rec["volba"] == name for rec in fixes) for name in ("zdroj", "pravidlo", "ne")), sum(r["tokeny"] for r in fix_runs))])
+                          *(sum(rec["volba"] == name for rec in fixes) for name in ("zdroj", "pravidlo", "ne")), sum(r["tokeny"] for r in fix_runs)),
+                      "Komunity: běhů %d · nepovedených %d · nabídnuto %d · vyřazeno bez důkazu %d · tokenů %d" % (
+                          len(groups), sum(r.get("druh") == "chyba_komunity" for r in everything), sum(len(r["doporuceni"]) for r in groups),
+                          sum(r["vyrazeno"] for r in groups), sum(r["tokeny"] for r in groups))])
 
 
 def units(options, python, script):

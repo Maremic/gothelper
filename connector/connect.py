@@ -2683,11 +2683,11 @@ def rano_module():
 
 
 def rano_run(root, args):
-    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-casovac`, `rano-prehled`."""
+    """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-whatsapp`, `rano-casovac`, `rano-prehled`."""
     module, connect = rano_module(), sys.modules[__name__]
     try:
-        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky", "--opravy"}:
-            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args, "--opravy" in args))
+        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky", "--opravy", "--komunita"}:
+            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args, "--opravy" in args, "--komunita" in args))
         elif args[0] == "rano-volba" and len(args) in (3, 4):
             # Důvod jde z okna v base64, ať v něm můžou být uvozovky a háčky.
             module.choose(connect, root, args[1], args[2], base64.b64decode(args[3]).decode("utf-8") if len(args) == 4 else "")
@@ -2695,10 +2695,13 @@ def rano_run(root, args):
             module.settle(connect, root, args[1], args[2])
         elif args[0] == "rano-casovac" and len(args) == 2:
             print(module.timer(connect, root, args[1], ENTRY))
+        elif args == ["rano-whatsapp"]:
+            import komunita   # rano_module() už přidal složku konektoru do cesty
+            print(komunita.read_whatsapp(connect, module, root, module.settings(root)))
         elif args == ["rano-prehled"]:
             print(module.summary())
         else:
-            sys.exit("Použití: rano [--vypis] [--novinky] [--opravy] | rano-volba ID zkusit|zdroj|pravidlo|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
+            sys.exit("Použití: rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-volba ID zkusit|zdroj|pravidlo|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         sys.exit(" ".join(str(error).split()))
 
@@ -5930,7 +5933,7 @@ def claim_row(root, step, key, branch, title, take=False):
 
 
 USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
-         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
   connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
@@ -9273,6 +9276,7 @@ def install(root, everywhere=False, force=False, skills=True):
         atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
         atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
         atomic(target.parent / "rano.py", (BASE / "rano.py").read_text(encoding="utf-8"))  # ranní přehled
+        atomic(target.parent / "komunita.py", (BASE / "komunita.py").read_text(encoding="utf-8"))  # výběr z fór a skupin
         if (BASE.parent / "docs" / "technology-atlas-catalog.json").exists():   # co už bylo posouzené, ať to novinky nenabízejí znovu
             atomic(target.parent / "technology-atlas-catalog.json", (BASE.parent / "docs" / "technology-atlas-catalog.json").read_text(encoding="utf-8"))
         atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
@@ -10156,7 +10160,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","samohlidani.py","claims_check.py","memory_check.py")),
+                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","komunita.py","samohlidani.py","claims_check.py","memory_check.py")),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -10541,7 +10545,7 @@ if __name__ == "__main__":
         skeptik_module().mark(*sys.argv[2:])
     elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
         print(skeptik_module().summary())
-    elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-casovac", "rano-prehled"):
+    elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-whatsapp", "rano-casovac", "rano-prehled"):
         rano_run(shared(), sys.argv[1:])
     elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
         for row in self_watch(shared(), "--ted" in sys.argv[2:]):
