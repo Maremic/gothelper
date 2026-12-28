@@ -5248,7 +5248,9 @@ def worker_lines(root, coordinator):
             return [(row + [""] * WORKER_COLUMNS)[:WORKER_COLUMNS] for row in state_module().rows(db, coordinator)]
     try:
         text = (root / ("workers-" + coordinator + ".txt")).read_text(encoding="utf-8-sig")
-    except OSError:
+    except OSError as error:
+        if disk_gone(error):
+            raise   # disk Windows je odpojený: prázdný seznam by znamenal „nikdo neběží“ a další zápis by workery smazal (quest:257)
         return []
     return [(line.split("\t") + [""] * WORKER_COLUMNS)[:WORKER_COLUMNS] for line in text.splitlines() if line.count("\t") >= 4]
 
@@ -6546,6 +6548,18 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
         store = worker_db(root)
         changed = False
 
+        def save():
+            """Zápis seznamu hned po každém spuštění. Když zrovna vypadne disk Windows, počká na něj: nezapsaný worker by se
+            po návratu disku spustil podruhé (quest:257)."""
+            while True:
+                try:
+                    write_worker_lines(root, coordinator, lines)
+                    return
+                except OSError as error:
+                    if not disk_gone(error):
+                        raise
+                    time.sleep(WAKE_POLL)
+
         def cancel(line, reason):
             nonlocal changed
             line[6], line[7], changed = "zrušeno", " ".join(reason.split())[:200], True
@@ -6567,6 +6581,7 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
                         started.append(escalate_worker(root, coordinator, lines, line, trouble))
                         known[started[-1]] = lines[-1]   # následníci teď čekají na nového workera
                         changed = True
+                        save()
                         continue
                     except (RuntimeError, OSError, subprocess.SubprocessError) as err:
                         line[7], changed = (line[7] + " · " if line[7] else "") + "Opus nešel", True
@@ -6641,24 +6656,43 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
                             p + " " + sha for p, sha in commits.items())
                     ident, agent = launch_worker(name, Path(line[3]), prompt, model=line[8])
             except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as err:
+                if disk_gone(err):
+                    raise   # zadání nejde přečíst jen teď; worker zůstane ve frontě a zkusí se znovu
                 line[6], line[7] = "selhalo", ("" if isinstance(err, Unclear) else "nespustil se: ") + " ".join(str(err).split())[:200]
                 changed = True
                 continue
             line[1], line[2], line[4], line[6] = ident, str(agent.get("sessionId") or ""), str(int(time.time())), "běží"
             line[7] = ("překryv: " + json.dumps(overlap, ensure_ascii=False)[:160]) if integrate and overlap else ""
             line[3] = str(agent.get("cwd") or line[3])
+            started.append(name)
+            changed = True
+            save()
             if line[8] == "sonnet":
                 atomic(worker_brief_path(root, coordinator, name), prompt)   # pro přepnutí na Opus (escalate_worker)
             elif not store:
                 worker_brief_path(root, coordinator, name).unlink(missing_ok=True)
-            started.append(name)
-            changed = True
         if changed:
-            write_worker_lines(root, coordinator, lines)
+            save()
     return lines, cancelled, started
 
 
 def wait_workers(root):
+    """Čekání na workery, které přežije výpadek disku Windows (quest:257): 27. 12. 2026 disk na šest minut zmizel, čekání spadlo
+    a koordinátoři se už neozvali. Workeři běží v Linuxu dál, takže stačí počkat, až se disk vrátí, a navázat."""
+    started, told = time.time(), False
+    while True:
+        try:
+            return wait_workers_once(root, started)
+        except OSError as error:
+            if not disk_gone(error) or time.time() - started >= WAKE_LIMIT:
+                raise
+            if not told:
+                told = True
+                print("Disk Windows je odpojený (" + str(error.strerror) + "). Workeři běží dál, čekám, až se vrátí.")
+            time.sleep(WAKE_POLL)
+
+
+def wait_workers_once(root, started):
     """`connect.py wait-workers`: koordinátor ho pouští na pozadí hned po spuštění workerů. Spouští čekající workery
     (--po), jakmile jejich předchůdci doběhnou, a skončí (= probudí koordinátora), až nic neběží a nic nečeká, nebo když
     zrušilo následníky selhaného workera."""
@@ -6674,13 +6708,14 @@ def wait_workers(root):
         return
     # Bez čekání by se workeři ve frontě (--po, málo paměti) nikdy nespustili, proto čekající přebíjí vypínač probouzení.
     wake_log(root, coordinator, "čekám na " + ", ".join(line[0] for line in lines if line[6] not in WORKER_DONE))
-    started = time.time()
     missing = {}
     held_names, stuck_since = [], None
     while time.time() - started < WAKE_LIMIT:
         agents = agents_by_id()
         suggested, held = [], []
         lines, cancelled, launched = schedule_workers(root, coordinator, agents, suggested, held)
+        if not lines and not root.is_dir():
+            raise OSError(errno.ENODEV, "složka mostu zmizela")   # prázdný seznam tu neznamená „všichni doběhli“
         if [name for name, _ in held] != held_names:   # jen při změně, ne každých 20 s
             held_names = [name for name, _ in held]
             if held:
