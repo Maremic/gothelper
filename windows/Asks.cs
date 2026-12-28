@@ -53,7 +53,9 @@ partial class Abyssa {
         foreach(string gone in mailProposals.Keys.Where(k => !File.Exists(Path.Combine(bridgeDir,"ask-"+k+".txt"))).ToList()) mailProposals.Remove(gone);
         openAsks=open;
         // Otevřený pult ukazuje otázky i povolení sám (s odpovědí přímo tam): velká karta by byla podruhé totéž.
-        if(PultOpen) open=new List<AskInfo>();
+        // Výjimka: nabídka převzetí po limitu účtu (connect.py takeover_card) nepatří žádné session, v pultu je to jen další řádek
+        // ve frontě a při otevřeném terminálu session se přehlédne (28. 12. 2026) – tu ukázat velkou i nad pultem.
+        if(PultOpen) open=open.Where(a => a.Folder=="limit účtu").ToList();
         var first=open.OrderBy(a => a.Created).FirstOrDefault();
         if(first==null) {
             if(askCard!=null && askCard.IsVisible) askCard.Hide();

@@ -51,11 +51,11 @@ partial class Abyssa {
                 PultSay(T("Navazuji na „{0}“.",SessionName(s)));
             });
         if(!free || s.State!="idle") off(cont,busy?T("Právě běží předávka."):s.State!="idle"?T("Jde, až session doběhne."):T("Session nemá uloženou složku nebo už je předaná."));
-        if(s.State=="idle" && free && OnOtherAccount(s))
+        if(s.State=="idle" && free && TakeOverTarget(s)!=null)
             button(T("Převzít"),TakeOverTip(s),false,delegate {
                 SessionInfo info;
                 if(sessions.TryGetValue(key,out info)) TakeOver(info);
-                PultSay(T("Přebírám „{0}“ na zvoleném účtu.",SessionName(s)));
+                PultSay(T("Přebírám „{0}“ na jiném účtu.",SessionName(s)));
             });
         var hand=button(T("Předat"),s.State=="idle"?T("Session sama napíše předávku (neběží-li, napíše ji kopie na pozadí), pak se otevře nová session."):
             T("Až dokončí tohle kolo, napíše předávku a otevře se nová session."),false,delegate {

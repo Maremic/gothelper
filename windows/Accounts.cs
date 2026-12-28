@@ -78,6 +78,21 @@ partial class Abyssa {
         var now=ChosenAccount(ReadAccounts());
         return s.Account.Length>0 && now!=null && now.Folder!=s.Account;
     }
+    // Kam převzít session, která stojí na limitu svého účtu (28. 12. 2026: Převzít se ukázalo, až když uživatel účet přepnul ručně).
+    // Zvolený účet, když je jiný a má rezervu, jinak nejvolnější (FreeAccount). Projekt s pravidlem účtu smí jen na svůj účet.
+    // null = není kam, session počká na obnovu. Čistá funkce: kontroluje ji tests/ProjectAccountCheck.cs.
+    static ClaudeAccount RescueAccount(List<ClaudeAccount> all,ClaudeAccount chosen,string own,string rule,double reserve) {
+        var allowed=all.Where(a => a.Folder!=own && (rule.Length==0 || a==RuleAccount(all,rule))).ToList();
+        if(chosen!=null) { var first=FreeAccount(allowed.Where(a => a==chosen).ToList(),null,reserve);if(first!=null) return first; }
+        return FreeAccount(allowed,null,reserve);
+    }
+    ClaudeAccount LimitRescue(SessionInfo s) {
+        if(s.FailKind!="rate_limit" || s.Account.Length==0) return null;
+        var all=ReadAccounts();
+        return RescueAccount(all,ChosenAccount(all),s.Account,ProjectAccountRule(s.Cwd),AccountReserve());
+    }
+    // Účet, na který session převezme tlačítko Převzít; null = tlačítko se neukáže.
+    ClaudeAccount TakeOverTarget(SessionInfo s) { return LimitRescue(s) ?? (OnOtherAccount(s)?ChosenAccount(ReadAccounts()):null); }
     string AccountNameOf(string folder) {
         var a=ReadAccounts().FirstOrDefault(x => x.Folder==folder);
         return a!=null?AccountName(a):Path.GetFileName(folder);

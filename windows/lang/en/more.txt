@@ -91,7 +91,7 @@ patří k: {0}	belongs to: {0}
 ⏳ Pracují a ostatní	⏳ Working and others
 Ukončí session (rozhovor zůstane v /resume). Když ještě pracuje, nejdřív ji přeruší. Druhé klepnutí do 4 s potvrdí.	Ends the session (the conversation stays in /resume). If it is still working, it is interrupted first. A second click within 4 s confirms.
 Převzít	Take over
-Přebírám „{0}“ na zvoleném účtu.	Taking over “{0}” on the chosen account.
+Přebírám „{0}“ na jiném účtu.	Taking over “{0}” on another account.
 Vepíše do session prosbu zapsat kontext ({0}; nezapsáno po: {1})	Asks the session to write down its context ({0}; not written since: {1})
 Zapiš prosím krátce kontext k tomu, co jsi udělal ({0}) – ať na to další session naváže.	Please write down briefly the context of what you did ({0}) so the next session can continue.
 Od posledního zápisu kontextu ({0}): {1}	Since the context was last written down ({0}): {1}

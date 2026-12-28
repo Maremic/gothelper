@@ -23,6 +23,12 @@ partial class Abyssa {
         same(named(FreeAccount(new List<ClaudeAccount> { full,mid,unknown,low },full,90)),"volny","nejméně vyčerpaný účet");
         same(named(FreeAccount(new List<ClaudeAccount> { full,acc("tyden",3,95),unknown },full,90)),"nevim","účet bez čísel až nakonec, týdenní limit platí");
         same(named(FreeAccount(new List<ClaudeAccount> { full,acc("skoro",91,10) },full,90)),"nic","účet nad rezervou se nenabízí");
+        // Session na limitu: Převzít se nabídne i bez ručního přepnutí účtu.
+        Func<ClaudeAccount,string,string> rescue=(chosen,rule) => named(RescueAccount(new List<ClaudeAccount> { full,mid,low },chosen,"/h/plny",rule,90));
+        same(rescue(full,""),"volny","zvolený je ten vyčerpaný → nejvolnější účet");
+        same(rescue(mid,""),"stredni","ručně zvolený účet s rezervou má přednost");
+        same(rescue(full,"stredni"),"stredni","pravidlo projektu určuje účet");
+        same(rescue(mid,"plny"),"nic","projekt vázaný na vyčerpaný účet nepřechází jinam");
         low.Current="";
         same(named(FreeAccount(new List<ClaudeAccount> { full,low },full,90)),"nic","odhlášený účet se nenabízí");
         // Jména na odznacích účtů (AccountBadge.cs).
