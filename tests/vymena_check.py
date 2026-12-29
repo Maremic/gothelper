@@ -134,6 +134,27 @@ try:
     tool("vymenit", win(akt / "plan.txt"), code=1)
     assert tree(app) == before and running() == 1
 
+    # 4b. konektor ve Windows (napodobený): po zkoušce se vymění, při chybě i na přání se vrací s číslem verze
+    if shutil.which("py.exe") or shutil.which("python.exe"):
+        said = base / "konektor.txt"
+        fake = "import sys\nopen(%r,'a').write(sys.argv[1]+' '+' '.join(sys.argv[2:])+'|')\nsys.exit(%d)\n"
+        home = base / "doma.py"
+        home.write_text(fake % (win(said), 0))
+        for code in (0, 1):
+            said.unlink(missing_ok=True)
+            app, akt, before = scene("dobra", "konektor_windows=%s\n" % win(home))
+            (akt / "nova" / "connector").mkdir()
+            (akt / "nova" / "connector" / "connect.py").write_text(fake % (win(said), code))
+            tool("vymenit", win(akt / "plan.txt"), code=code)
+            if not code:
+                assert said.read_text() == "konektor-aktualizovat |", said.read_text()
+                plan(app, akt, "vratit", "konektor_windows=%s\n" % win(home))
+                tool("vymenit", win(akt / "plan.txt"), code=1)
+            assert said.read_text() == "konektor-aktualizovat |konektor-vratit v2|", said.read_text()
+            assert tree(app) == before and running() == 1
+    else:
+        print("vymena_check: konektor ve Windows přeskočen, není tu Python pro Windows")
+
     # 5. zamčený soubor (drží ho jiný program) → výměna se vzdá a vrátí, co stihla
     app, akt, before = scene("dobra")
     lock = subprocess.Popen([PS, "-NoProfile", "-Command", "$f=[IO.File]::Open('%s','Open','Read','Read');'ready';Start-Sleep 15" % win(app / "windows" / "en.txt")],

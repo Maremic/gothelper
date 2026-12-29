@@ -54,7 +54,7 @@ static class Vymena {
     }
     internal static bool Prerusena(string folder) {
         string faze=Hodnota(Cti(Path.Combine(folder,"denik.txt")),"faze","");
-        return (faze=="kopie" || faze=="zkouska" || faze=="navrat") && !Bezi(folder);
+        return (faze=="kopie" || faze=="zkouska" || faze=="konektor" || faze=="navrat") && !Bezi(folder);
     }
 
     // Vrací 0 = hotovo, 1 = vrátila se předchozí verze, 2 = ani návrat se nepovedl celý (dokončí ho příští start).
@@ -112,6 +112,7 @@ static class Vymena {
             }
         } finally { File.Delete(ceka);File.Delete(bezi); }
         // Aplikace a konektor musí být ze stejné verze: když se nepovede konektor, vrací se obojí.
+        Denik("konektor",rows);
         Konektor("konektor-aktualizovat",nova);
         Denik("hotovo",rows);
     }
@@ -123,7 +124,9 @@ static class Vymena {
         bool cele=true;
         if(rows.Count>0) {
             string faze=Hodnota(Cti(denik),"faze","");
-            Denik("navrat",rows);
+            // Řádek K = vrátit i konektor. Zůstane v deníku, i kdyby počítač vypadl uprostřed návratu.
+            bool konektor=faze=="konektor" || faze=="hotovo" || File.ReadAllLines(denik,Encoding.UTF8).Contains("K\t");
+            Denik("navrat",konektor?rows.Concat(new[]{"K\t"}):rows);
             Ukonci();
             foreach(string row in rows) {
                 string rel=row.Substring(2),cil=Path.Combine(app,rel);
@@ -132,8 +135,10 @@ static class Vymena {
                 try { if(row[0]=='N') { if(File.Exists(cil)) File.Delete(cil); } else if(!File.Exists(cil) || !Stejne(puvodni,cil)) Kopiruj(puvodni,cil); }
                 catch(Exception ex) { cele=false;Zapis(root,"nešlo vrátit "+rel+": "+ex.Message); }
             }
-            // Konektor se mění až po úspěšné zkoušce; při nepovedené změně se vrací sám. Tady jen návrat hotové aktualizace.
-            if(naPrani && faze=="hotovo") try { Konektor("konektor-vratit",null); } catch(Exception ex) { cele=false;Zapis(root,"konektor: "+ex.Message); }
+            // Nepovedená změna konektoru se vrací sama. Tady návrat hotové aktualizace, výměny přerušené u konektoru, nebo když se
+            // povedl jen jeden ze dvou (Linux a Windows). S číslem verze: konektor podle něj pozná, že záloha patří k téhle výměně.
+            if(konektor) try { Konektor("konektor-vratit "+verze,null); }
+                catch(Exception ex) { if(naPrani || konektorZmenen) cele=false;Zapis(root,"konektor: "+ex.Message); }
             if(cele) Denik("vraceno",new string[0]);
         }
         // Stejnou verzi už sama nenabízet; ručně (Zkontrolovat teď) to jde znovu.
@@ -195,27 +200,32 @@ static class Vymena {
 
     // Konektor žije ve WSL (~/.gothelper) a/nebo ve Windows (%USERPROFILE%\.gothelper), podle toho, kde běží Claude Code.
     // nova = složka s novou verzí (spustí se její connect.py), null = pustit ten nainstalovaný.
+    static bool konektorZmenen;   // aspoň jeden konektor už je (nebo může být) z nové verze
     static void Konektor(string prikaz,string nova) {
-        string distro=Hodnota(plan,"wsl","");
-        if(distro.Length>0) {
+        if(!Regex.IsMatch(verze,"^[A-Za-z0-9._-]+$")) throw new Selhani("neplatné číslo verze");
+        Exception chyba=null;
+        string distro=Hodnota(plan,"wsl",""),doma=Hodnota(plan,"konektor_windows","");
+        if(distro.Length>0) try {
             if(!Regex.IsMatch(distro,"^[A-Za-z0-9._-]+$")) throw new Selhani("neplatné jméno Linuxu");
             string skript=nova==null?"":Beh("wsl.exe","-d "+distro+" --exec wslpath -a \""+Path.Combine(nova,"connector","connect.py").Replace('\\','/')+"\"").Trim();
             Beh("wsl.exe",nova==null?"-d "+distro+" --exec sh -c \"python3 ~/.gothelper/connect.py "+prikaz+"\""
                 :"-d "+distro+" --exec python3 \""+skript+"\" "+prikaz);
-        }
-        string doma=Hodnota(plan,"konektor_windows","");
-        if(doma.Length>0) {
+            konektorZmenen=true;
+        } catch(Exception ex) { if(nova!=null) throw;chyba=ex; }   // návrat zkusit i u druhého, dopředu skončit hned
+        if(doma.Length>0) try {
             string skript=nova==null?doma:Path.Combine(nova,"connector","connect.py");
             string arg="-X utf8 \""+skript+"\" "+prikaz;
             try { Beh("py.exe","-3 "+arg); } catch(System.ComponentModel.Win32Exception) { Beh("python.exe",arg); }
-        }
+            konektorZmenen=true;
+        } catch(Exception ex) { if(nova!=null) throw;chyba=ex; }
+        if(chyba!=null) throw new Selhani(chyba.Message);
     }
     static string Beh(string file,string args) {
         var info=new ProcessStartInfo(file,args) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,
             StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8 };
         using(var p=Process.Start(info)) {
             var ven=p.StandardOutput.ReadToEndAsync();var chyba=p.StandardError.ReadToEndAsync();
-            if(!p.WaitForExit(120000)) { try { p.Kill(); } catch(InvalidOperationException) {} throw new Selhani("konektor neodpověděl do 2 minut"); }
+            if(!p.WaitForExit(120000)) { try { p.Kill(); } catch(InvalidOperationException) {} konektorZmenen=true;throw new Selhani("konektor neodpověděl do 2 minut"); }
             if(p.ExitCode!=0) throw new Selhani("konektor: "+(chyba.Result.Trim().Length>0?chyba.Result.Trim():"kód "+p.ExitCode));
             return ven.Result;
         }
