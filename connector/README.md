@@ -94,6 +94,12 @@ název někde zůstal, `connect.py doctor` ho nahlásí. Běžící session dost
 - Samo předání `predat_samo` (výchozí `provadet`, platí jen s `nova_session = provadet`): session nad prahem, která skončí otázkou
   na tebe, napíše předávku sama a otázku ti položí nová session. Radu Předat pak pult ukáže až o `kontext_ptat_navic` bodů
   výš (výchozí 20) a hotovým session vůbec. Záznam: `navazovani.log`, řádky `predat-samo`.
+- **Živé názvy** (quest:286): Claude Code session pojmenuje jednou na začátku. Se zapnutým shrnutím od Haiku Abyssa v tomtéž volání
+  zjistí, jestli název ještě sedí na hlavní úkol, a když ne, změní ho: na svitku hned, v terminálu s tvou další zprávou.
+  Název, který dáš sám přes `/rename`, a jména workerů nechá být. Nastavení `nazvy.txt` (Nastavení a nástroje → Session → Živé názvy
+  sessions; `rezim = provadet | navrhnout | vypnuto`, `odstup` v minutách), záznam změn `nazvy.log`.
+- **Trvalé id** `session:f8be9fee` (začátek id od Claude Code) se s názvem nemění. Claude ho píše do předávek a kontextu, konektor
+  do questů a `dily.tsv`; v rozbaleném svitku ho klik zkopíruje. `mcp__gothelper__session_read` podle něj najde i skončenou session.
 - **Řetěz session** (rozhodnutí 9. 12. 2026: časté navazování jen bez ztráty kontextu): session a její nástupci sdílejí složku
   `~/.gothelper/retezy/<id>/` ve WSL – `kontext.md` (živý kontext, každá session ho doplňuje), `predavka-<n>.md` (předávka
   n. dílu), `dily.tsv` (kdo byl kolikátý díl) a pracovní soubory. Řetěz vznikne při prvním navázání (mcp__gothelper__continue, Předat,

@@ -19,9 +19,12 @@ partial class Abyssa {
         string plain=Regex.Replace(title??"",@"[\s,·–-]*\(?\b(\d+\.\s*díl|díl\s*\d+)\)?\s*$","",RegexOptions.IgnoreCase).Trim();
         return plain.Length>0?plain:(title??"").Trim();
     }
+    // Jak se session jmenuje pro uživatele: živý název podle toho, na čem teď pracuje (connect.py „Živý název session“), jinak
+    // název z terminálu. Title je vždy ten z terminálu – hledá se podle něj záložka (WrongTab), proto se tu nezaměňují.
+    static string PlainName(SessionInfo s) { return s.LiveName.Length>0?s.LiveName:s.Title.Length>0?s.Title:s.Folder; }
     // Název session bez dílu: u řetězu společný pro všechny díly, jinak ten, který jí dal Claude.
     static string ChainTitle(SessionInfo s) {
-        if(s.ChainPart<=0) return s.Title.Length>0?s.Title:s.Folder;
+        if(s.ChainPart<=0) return PlainName(s);
         string name=s.ChainName.Length>0?s.ChainName:WithoutPart(s.Title);
         return name.Length>0?name:s.Folder;
     }

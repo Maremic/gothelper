@@ -304,3 +304,5 @@ Odklopit	Unfold
 Tahle postava je zatím zamčená	This character is locked for now
 Další možnosti: {0}	More options: {0}
 pořád čeká	still waiting
+Živé názvy sessions (samo / návrh / vypnuto)…	Live session names (auto / suggest / off)…
+Trvalé id session do zápisů. Klik ho zkopíruje i s názvem.	Permanent session id for your notes. Click copies it with the name.
