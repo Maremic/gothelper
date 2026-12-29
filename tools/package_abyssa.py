@@ -22,7 +22,7 @@ import premium_art
 
 FIXED = {
     "README.md", "ASSETS.md", "START-HERE.md", "START-HERE.cs.md", "windows/ART-CREDITS.txt", "LICENSE", "NOTICE", "LICENSE-ART.md",
-    "docs/instalace.md", "docs/prvni-nastaveni.md",
+    "docs/instalace.md", "docs/prvni-nastaveni.md", "docs/aktualizace.md", "docs/en/updates.md",
     # Anglické návody, na které odkazuje README a START-HERE v balíčku.
     "docs/en/installation.md", "docs/en/first-setup.md", "docs/en/connector.md", "docs/en/messages.md",
     "docs/en/web-panel.md", "docs/en/built-in-terminal.md", "docs/en/desktop-benchmark.md",

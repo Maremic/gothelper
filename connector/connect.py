@@ -10203,8 +10203,17 @@ def version_stamp(folder):
         return None
 
 
+def zip_stamp(folder):
+    """Otisk konektoru z rozbaleného ZIPu (BUILD.txt vedle složky connector: verze, commit, varianta); None = není ze ZIPu."""
+    try:
+        label, commit = (Path(folder).parent / "BUILD.txt").read_text(encoding="utf-8").split()[:2]
+    except (OSError, ValueError):
+        return None
+    return {"commit": commit, "branch": label, "date": time.strftime("%Y-%m-%d %H:%M")}
+
+
 def write_stamp(path, folder):
-    stamp = version_stamp(folder)
+    stamp = version_stamp(folder) or zip_stamp(folder)
     if stamp:
         atomic(path, json.dumps(stamp, ensure_ascii=False, indent=1) + "\n")
 
@@ -10325,8 +10334,19 @@ def ago(seconds):
 
 def doctor_versions(line, root):
     """1. Odkud je nainstalovaná aplikace a konektor a jak se mají k origin/main."""
+    def released(path):   # otisk vydání ze ZIPu nemá repozitář; s main se neporovnává, aktualizuje se z GitHubu
+        try:
+            stamp = json.loads(path.read_text(encoding="utf-8"))
+            return stamp if not stamp.get("repo") and not stamp.get("source") and str(stamp.get("branch")).startswith("v") else None
+        except (OSError, ValueError, AttributeError):
+            return None
+    release = released(Path.home() / ".gothelper" / "verze.json")
+    if release:
+        line(True, "konektor: vydání " + str(release["branch"]) + " (" + str(release.get("commit"))[:7] + ", " + str(release.get("date")) + ")")
+        if not (root.parent / "app" / "verze.json").exists():
+            return   # aplikace je rozbalená ze ZIPu jinde, její verzi drží BUILD.txt vedle ní
     for name, stamp_path, exe in [("aplikace", root.parent / "app" / "verze.json", root.parent / "app" / "windows" / "Abyssa.exe"),
-                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)]:
+                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)][:1 if release else 2]:
         try:
             stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):

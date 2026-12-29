@@ -3,18 +3,20 @@
 
 Místo Abyssy běží malé programy AbyssaZk.exe: dobrý se ohlásí, vadný hned skončí, němý mlčí. Vlastní jméno procesu i signálu,
 takže se skutečné Abyssy nedotkne. Hlídá hlavně: po chybě je všechno jako předtím a placená grafika výměnu vždy přežije."""
-import base64
 import hashlib
 import json
 import pathlib
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "tools"))
+import podepsat_vydani  # noqa: E402
 CSC = pathlib.Path("/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
 PS = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 if not CSC.exists() or not pathlib.Path(PS).exists():
@@ -214,10 +216,9 @@ try:
     def ssl(*args):
         return subprocess.run(["openssl", *map(str, args)], check=True, capture_output=True).stdout
 
-    def key(name):
+    def key(name):   # veřejná polovina přes tools/podepsat_vydani.py: tak se dostane i do programu
         ssl("genrsa", "-out", base / name, "3072")
-        modulus = bytes.fromhex(ssl("rsa", "-in", base / name, "-noout", "-modulus").decode().strip().split("=")[1])
-        (base / (name + ".xml")).write_text("<RSAKeyValue><Modulus>%s</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>" % base64.b64encode(modulus).decode())
+        (base / (name + ".xml")).write_text(podepsat_vydani.public_xml(base / name)[1])
     key("nas.pem"), key("cizi.pem")
     sums, sig = base / "zip.sha256", base / "zip.sig"
     sums.write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + "  " + archive.name + "\n")

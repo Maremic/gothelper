@@ -285,6 +285,16 @@ with tempfile.TemporaryDirectory() as tmp:
     check(done.returncode and tree() == before, "chybějící soubor: " + done.stderr[-300:])
     shutil.copy(here / "connector" / "mirror.py", nova / "connector")
 
+    # Ruční instalace z rozbaleného ZIPu: otisk je z BUILD.txt a doctor neradí instalaci z gitu.
+    (nova / "BUILD.txt").write_text("v0.6.0-alpha\n" + "b" * 40 + "\npublic\n")
+    check(run(new, "install", "--global", "--bez-skills", "--prepsat").returncode == 0, "instalace ze ZIPu")
+    stamp = json.loads((home / ".gothelper" / "verze.json").read_text())
+    check(stamp["branch"] == "v0.6.0-alpha" and stamp["commit"] == "b" * 40 and "repo" not in stamp, stamp)
+    lines = []
+    with patch.object(Path, "home", return_value=home):
+        connect.doctor_versions(lambda ok, text: lines.append((ok, text)), bridge)
+    check(len(lines) == 1 and lines[0][0] is True and "v0.6.0-alpha" in lines[0][1], lines)
+
     # Nečitelné nastavení Claude Code: skončit dřív, než se cokoli změní.
     settings.write_text("{rozbité", encoding="utf-8")
     broken_state = tree()
