@@ -93,6 +93,8 @@ partial class Abyssa {
     void UpdateTick() {
         // První tik = 10 s po startu: okna běží, ohlásit to výměně, která na to čeká (Vymena.cs, zkouška nové verze).
         if(updateBorn<0) { updateBorn=Now;UpdateAlive();UpdateAfterStart(); }
+        // Dívat se pokaždé: výměna zapíše výsledek až po tom ohlášení a po výměně konektoru, při prvním tiku tu ještě není.
+        UpdateResult();
         if(updateBusy || updateStarted) return;
         ReadUpdateSettings();
         if(updateMode=="vypnuto") { if(!updateAccepted) { updateFound="";return; } }
@@ -118,6 +120,11 @@ partial class Abyssa {
                 Vymena.Zapis(updateDir,"nalezena přerušená výměna");
                 UpdateSwap("vratit",Vymena.Hodnota(Vymena.Cti(Path.Combine(updateDir,"denik.txt")),"verze","?"));return;
             }
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    // Jak výměna dopadla: říct to jednou a výsledek smazat.
+    void UpdateResult() {
+        try {
             string path=Path.Combine(updateDir,"vysledek.txt");
             if(!File.Exists(path)) return;
             var result=Vymena.Cti(path);File.Delete(path);
