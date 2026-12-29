@@ -47,9 +47,17 @@ partial class Abyssa {
         Func<System.Windows.Input.MouseButtonEventArgs> click=() => new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,0,System.Windows.Input.MouseButton.Left) { RoutedEvent=UIElement.MouseLeftButtonUpEvent };
         cross.RaiseEvent(click());check(opened==0 && closed==1,"křížek");
         strip.RaiseEvent(click());check(opened==1 && closed==1,"klik na proužek");
+        // Proužek s tlačítky (aktualizace): klik vedle nic neudělá, tlačítko udělá svoje.
+        int pressed=0;
+        var update=app.NoticeBar("Je nová verze cda6539","Hláška po výměně přijde hned","",null,() => closed++,new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string,Action>> {
+            new System.Collections.Generic.KeyValuePair<string,Action>("Aktualizovat",() => pressed++),new System.Collections.Generic.KeyValuePair<string,Action>("Tuhle vynechat",() => { }) });
+        var offer=(Border)update.Content;offer.RaiseEvent(click());check(pressed==0 && closed==1,"klik vedle tlačítek");
+        var choices=((DockPanel)offer.Child).Children.OfType<StackPanel>().Single().Children.OfType<WrapPanel>().Single().Children.OfType<Button>().ToArray();
+        choices[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));check(choices.Length==2 && pressed==1,"tlačítko v proužku");
         if(a.Length>2) {
+            update.Content=null;
             bar.Content=null;
-            var all=new StackPanel();all.Children.Add(strip);all.Children.Add(shown);all.Children.Add(fix);all.Children.Add(late);all.Children.Add(quest);
+            var all=new StackPanel();all.Children.Add(strip);all.Children.Add(offer);all.Children.Add(shown);all.Children.Add(fix);all.Children.Add(late);all.Children.Add(quest);
             var frame=new Border { Child=all,Background=Brushes.White,Padding=new Thickness(12),Width=700 };
             frame.Measure(new Size(700,1000));frame.Arrange(new Rect(frame.DesiredSize));frame.UpdateLayout();
             var image=new RenderTargetBitmap(700,(int)frame.ActualHeight,96,96,PixelFormats.Pbgra32);image.Render(frame);

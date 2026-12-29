@@ -10,7 +10,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
-// Samoaktualizace (quest:291): Abyssa sama pozná novou verzi, nabídne ji (nebo rovnou provede) a při chybě se vrátí zpátky.
+// Samoaktualizace (quest:291): Abyssa sama pozná novou verzi, nabídne ji proužkem nahoře (nebo rovnou provede) a při chybě se vrátí zpátky.
 // Odkud: kopie z gitu (verze.json s repozitářem) bere origin/main, až když tam prošly testy – to dělá konektor
 // (connect.py aktualizace). Kopie ze ZIPu (BUILD.txt) bere podepsané vydání z GitHubu. Kopii z aplikace itch.io
 // aktualizuje itch sám a spuštěná přímo z pracovní složky se neaktualizuje vůbec.
@@ -28,7 +28,7 @@ partial class Abyssa {
     static string updateSettings { get { return Path.Combine(ToolboxHome,"aktualizace.txt"); } }
     const string UpdateDefault=
 "# Abyssa – aktualizace. Změny platí do pár minut.\r\n"+
-"# rezim = vypnuto | navrhnout (ukáže kartu, vymění až po kliknutí) | provadet (vymění sama, až bude klid)\r\n"+
+"# rezim = vypnuto | navrhnout (ukáže proužek, vymění až po kliknutí) | provadet (vymění sama, až bude klid)\r\n"+
 "rezim = navrhnout\r\n"+
 "# po kolika hodinách se podívat po nové verzi (kopie ze ZIPu tím pošle jeden dotaz na GitHub)\r\n"+
 "kontrola_h = 24\r\n"+
@@ -45,6 +45,9 @@ partial class Abyssa {
     bool updateReady,updateAccepted,updateNow,updateAsked,updateBusy,updateStarted;   // updateNow = uživatel nechce čekat na klid, updateAsked = zeptal se sám
     double updateBorn;
     DispatcherTimer updateTimer;
+    Forms.ToolStripMenuItem updateItem;       // „Zkontrolovat teď“, výsledek kontroly se píše přímo k němu
+    Window updateBar;                         // proužek nahoře
+    string updateNews="",updateBarShown="",updateBarHidden="";   // zpráva, jak to dopadlo; co je v proužku; co dnes člověk zavřel
 
     static string AppRoot { get { return Path.GetDirectoryName(AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\')); } }
     // git / zip / itch / "" (neznámá kopie, třeba sestavená v pracovní složce)
@@ -60,7 +63,9 @@ partial class Abyssa {
 
     void AddUpdateMenu(Forms.ContextMenuStrip menu) {
         var item=new Forms.ToolStripMenuItem("Aktualizace Gothelperu");
-        item.DropDownItems.Add("Zkontrolovat teď",null,delegate { UpdateCheck(true); });
+        updateItem=new Forms.ToolStripMenuItem("Zkontrolovat teď");
+        updateItem.Click+=delegate { UpdateCheck(true); };
+        item.DropDownItems.Add(updateItem);
         item.DropDownItems.Add("Vrátit předchozí verzi",null,delegate { UpdateBack(); });
         item.DropDownItems.Add(new Forms.ToolStripSeparator());
         item.DropDownItems.Add("Nastavení (sama / navrhnout / vypnuto)…",null,delegate { ReadUpdateSettings();OpenBridgeSetting("aktualizace.txt"); });
@@ -72,7 +77,7 @@ partial class Abyssa {
         menu.Items.Add(item);
         updateBorn=-1;
         updateTimer=new DispatcherTimer { Interval=TimeSpan.FromSeconds(10) };
-        updateTimer.Tick+=delegate { UpdateTick(); };
+        updateTimer.Tick+=delegate { UpdateStep(); };
         updateTimer.Start();
     }
 
@@ -90,6 +95,7 @@ partial class Abyssa {
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
 
+    void UpdateStep() { UpdateTick();UpdateBar(); }
     void UpdateTick() {
         // První tik = 10 s po startu: okna běží, ohlásit to výměně, která na to čeká (Vymena.cs, zkouška nové verze).
         if(updateBorn<0) { updateBorn=Now;UpdateAlive();UpdateAfterStart(); }
@@ -130,9 +136,9 @@ partial class Abyssa {
             var result=Vymena.Cti(path);File.Delete(path);
             string version=Vymena.Hodnota(result,"verze","?"),why=Vymena.Hodnota(result,"proc","");
             switch(Vymena.Hodnota(result,"jak","")) {
-                case "hotovo": Say(T("Jsem aktualizovaná na {0}.",version));break;
-                case "vraceno": SayLong(T("Aktualizace {0} se nepoužila, běží předchozí verze: {1}",version,why));break;
-                case "nedokonceno": SayLong(T("Návrat z verze {0} se nepovedl celý. Podrobnosti jsou v záznamu aktualizací.",version));break;
+                case "hotovo": UpdateNews(T("Jsem aktualizovaná na {0}.",version));break;
+                case "vraceno": UpdateNews(T("Aktualizace {0} se nepoužila, běží předchozí verze: {1}",version,why));break;
+                case "nedokonceno": UpdateNews(T("Návrat z verze {0} se nepovedl celý. Podrobnosti jsou v záznamu aktualizací.",version));break;
             }
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
@@ -150,27 +156,27 @@ partial class Abyssa {
     }
     void UpdateCheck(bool asked) {
         string source=UpdateSource(AppRoot);
-        if(source=="itch") { if(asked) Say(T("Tuhle kopii aktualizuje aplikace itch.io."));return; }
-        if(source=="") { if(asked) Say(T("Tahle kopie není z instalace ani ze ZIPu, sama se neaktualizuje."));return; }
+        if(source=="itch") { if(asked) UpdateSaid(T("Tuhle kopii aktualizuje aplikace itch.io."),false);return; }
+        if(source=="") { if(asked) UpdateSaid(T("Tahle kopie není z instalace ani ze ZIPu, sama se neaktualizuje."),false);return; }
         // Na ruční „Zkontrolovat teď“ vždycky něco říct, i když už se pracuje: bez odpovědi není poznat, že klik něco udělal.
-        if(updateBusy || updateStarted) { if(asked) SayLong(updateFound.Length>0?T("Připravuji verzi {0}…",updateFound):T("Už se po nové verzi dívám, chvilku počkej."));return; }
+        if(updateBusy || updateStarted) { if(asked) UpdateSaid(updateFound.Length>0?T("Připravuji verzi {0}…",updateFound):T("Už se po nové verzi dívám, chvilku počkej."),false);return; }
         ReadUpdateSettings();updateBusy=true;
-        if(asked) SayLong(T("Dívám se po nové verzi…"));
+        if(asked) UpdateSaid(T("Dívám se po nové verzi…"),false);
         try { Directory.CreateDirectory(updateDir);File.WriteAllText(Path.Combine(updateDir,"kontrola.txt"),""); }
         catch(IOException) {} catch(UnauthorizedAccessException) {}
         Action<string,string,string> done=delegate(string version,string text,string error) {
             updateBusy=false;
-            if(error!=null) { Vymena.Zapis(updateDir,"kontrola: "+error);if(asked) SayLong(T("Novou verzi teď nejde zjistit: {0}",error));return; }
-            if(version.Length==0) { if(asked) SayLong(text.Length>0?text:T("Mám nejnovější verzi."));return; }
+            if(error!=null) { Vymena.Zapis(updateDir,"kontrola: "+error);if(asked) UpdateSaid(T("Novou verzi teď nejde zjistit: {0}",error),false);return; }
+            if(version.Length==0) { if(asked) UpdateSaid(text.Length>0?text:T("Mám nejnovější verzi."),text.Length==0);return; }
             if(!asked && UpdateSkipped(version)) return;
             if(updateFound!=version) { Vymena.Zapis(updateDir,"nalezena nová verze "+version+" (režim "+updateMode+")");updateReady=false;updateAccepted=false;updateNow=false; }
-            updateFound=version;updateText=text;updateAsked=asked;   // i při vypnutých aktualizacích nechat kartu, o kterou si řekl
-            if(!asked) return;
-            // Schovanou kartu zase ukázat a říct, co bude dál.
-            foreach(string key in new[]{"aktualizace-"+version,"aktualizace-ceka-"+version}) { guideDismissed.Remove(key);guideSnoozed.Remove(key); }
-            SayLong(updateAccepted?T("Verze {0} je připravená. Vyměním se, až nikdo nebude pracovat a nebude čekat karta.",version)
-                :updateMode=="provadet"?T("Je nová verze {0}. Připravím ji a vyměním se sama, až bude klid.",version)
-                :T("Je nová verze {0}. Za chvilku ti k ní ukážu kartu.",version));
+            updateFound=version;updateText=text;updateAsked=asked;   // i při vypnutých aktualizacích nechat proužek, o kterou si řekl
+            if(asked) {
+                updateBarHidden="";   // zavřený proužek zase ukázat
+                UpdateSaid(updateMode=="provadet" && !updateAccepted?T("Je nová verze {0}. Připravím ji a vyměním se sama, až bude klid.",version)
+                    :T("Je nová verze {0}, víc v proužku nahoře.",version),true);
+            }
+            UpdateBar();
         };
         if(source=="git") {
             RunConnector("aktualizace zkontrolovat",delegate(List<string> lines,string error) {
@@ -215,10 +221,10 @@ partial class Abyssa {
         string version=updateFound,nova=Path.Combine(updateDir,"nova"),app=AppRoot;
         Action<string> done=delegate(string error) {
             updateBusy=false;
-            if(error==null) { updateReady=true;Vymena.Zapis(updateDir,"připraveno: "+version);UpdateTick();return; }
+            if(error==null) { updateReady=true;Vymena.Zapis(updateDir,"připraveno: "+version);UpdateStep();return; }
             Vymena.Zapis(updateDir,"příprava "+version+" se nepovedla: "+error);
-            SayLong(T("Aktualizaci {0} se nepovedlo připravit: {1}",version,error));
             updateFound="";updateAccepted=false;   // další pokus až při příští kontrole
+            UpdateNews(T("Aktualizaci {0} se nepovedlo připravit: {1}",version,error));
         };
         if(UpdateSource(app)=="git") {
             RunConnector("aktualizace pripravit "+version,delegate(List<string> lines,string error) {
@@ -267,29 +273,58 @@ partial class Abyssa {
         } catch(Exception ex) {
             if(!(ex is IOException || ex is UnauthorizedAccessException || ex is System.ComponentModel.Win32Exception)) throw;
             Vymena.Zapis(updateDir,"výměnu nejde spustit: "+ex.Message);
-            Say(T("Výměnu nejde spustit: {0}",ex.Message));updateFound="";updateAccepted=false;
+            updateFound="";updateAccepted=false;UpdateNews(T("Výměnu nejde spustit: {0}",ex.Message));
         }
     }
 
-    // Karta „Je nová verze“ (režim navrhnout).
-    void GuideUpdate(HashSet<string> live) {
-        if(updateFound.Length==0 || updateStarted || updateMode=="provadet" && !updateAccepted) return;
+    // Odpověď na „Zkontrolovat teď“ patří přímo k tlačítku (uživatel 29. 12. 2026: bublina není vidět, když už tam nějaká je).
+    // Popisek i fajfku kreslí okno Nastavení a nástroje z položky nabídky (SettingsHub.cs). done = zjištěno, true dá fajfku.
+    void UpdateSaid(string text,bool done) {
+        if(updateItem==null) return;
+        updateItem.ToolTipText=text+(done?" ("+DateTime.Now.ToString("H:mm")+")":"");
+        updateItem.Checked=done;
+        if(hubWindow!=null) DrawHub();
+    }
+
+    // Proužek nahoře na obrazovce, stejný jako u ranního přehledu (NoticeBar, DayOverview.cs): nabídka nové verze, příprava,
+    // výměna a jak to dopadlo. Zůstane, dokud ho člověk nezavře; zavřený se ozve až s dalším krokem, zítra nebo po „Zkontrolovat teď“.
+    void UpdateNews(string text) { updateNews=text;updateBarHidden="";UpdateBar(); }
+    // Co má proužek říkat: klíč kroku ("" = nic), nadpis, podrobnosti a tlačítka.
+    string UpdateNotice(out string title,out string detail,List<KeyValuePair<string,Action>> actions) {
+        title=detail="";
+        if(updateStarted) return "";
         string version=updateFound;
+        if(version.Length==0 || updateMode=="provadet" && !updateAccepted) { title=updateNews;return updateNews.Length>0?"zprava":""; }
+        if(updateAccepted && !updateReady) { title=T("Připravuji verzi {0}…",version);return "pripravuji-"+version; }
         if(updateAccepted) {
-            if(!updateReady) { Hint(live,"aktualizace-pripravuji-"+version,40,T("Připravuji verzi {0}…",version));return; }
             // Kdo má pořád rozdělaných několik session, klidu se nemusí dočkat. Session běží ve vlastních oknech a restart Abyssy je neukončí.
-            var ready=Hint(live,"aktualizace-ceka-"+version,40,T("Verze {0} je připravená. Vyměním se, až nikdo nebude pracovat a nebude čekat karta.",version)+"\n"+
-                T("Hned to jde taky: session poběží dál, jen se na chvíli zavřu. Rozepsané odpovědi v pultu nejdřív odešli."));
-            if(ready!=null) ready.Actions.Add(new KeyValuePair<string,Action>(T("Vyměnit hned"),delegate { updateNow=true;UpdateTick(); }));
-            return;
+            title=T("Verze {0} je připravená",version);
+            detail=T("Vyměním se, až nikdo nebude pracovat a nebude čekat karta.")+"\n"+
+                T("Hned to jde taky: session poběží dál, jen se na chvíli zavřu. Rozepsané odpovědi v pultu nejdřív odešli.");
+            actions.Add(new KeyValuePair<string,Action>(T("Vyměnit hned"),delegate { updateNow=true;UpdateStep(); }));
+            return "ceka-"+version;
         }
-        var hint=Hint(live,"aktualizace-"+version,40,T("Je nová verze {0}.",version)+(updateText.Length>0?"\n"+updateText:"")+
-            (UpdateInstalled(2)=="official"?"\n"+T("Tvoje placená grafika zůstane. Nové obrázky postav jsou v novém ZIPu na itch.io."):""));
-        if(hint==null) return;
-        hint.Actions.Add(new KeyValuePair<string,Action>(T("Aktualizovat"),delegate { updateAccepted=true;UpdateTick(); }));
-        hint.Actions.Add(new KeyValuePair<string,Action>(T("Tuhle vynechat"),delegate {
+        title=T("Je nová verze {0}",version);
+        detail=updateText+(UpdateInstalled(2)=="official"?(updateText.Length>0?"\n":"")+T("Tvoje placená grafika zůstane. Nové obrázky postav jsou v novém ZIPu na itch.io."):"");
+        actions.Add(new KeyValuePair<string,Action>(T("Aktualizovat"),delegate { updateNews="";updateAccepted=true;UpdateStep(); }));
+        actions.Add(new KeyValuePair<string,Action>(T("Tuhle vynechat"),delegate {
             try { File.AppendAllText(Path.Combine(updateDir,"vynechane.txt"),version+"\r\n"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
-            Vymena.Zapis(updateDir,"vynecháno: "+version);updateFound="";
+            Vymena.Zapis(updateDir,"vynecháno: "+version);updateFound="";UpdateBar();
         }));
+        return "nabidka-"+version;
+    }
+    void UpdateBar() {
+        string title,detail;var actions=new List<KeyValuePair<string,Action>>();
+        string step=UpdateNotice(out title,out detail,actions);
+        string hide=step+"|"+DateTime.Today.ToString("yyyy-MM-dd"),shown=step.Length==0 || updateBarHidden==hide?"":step+"|"+title+"|"+detail;
+        if(shown!=updateBarShown) {
+            updateBarShown=shown;
+            if(updateBar!=null) { updateBar.Close();updateBar=null; }
+            if(shown.Length>0) {
+                updateBar=NoticeBar(title,detail,"",null,delegate { if(step=="zprava") updateNews="";updateBarHidden=hide;UpdateBar(); },actions);
+                ShowNotice(updateBar);
+            }
+        }
+        PlaceNotices();
     }
 }

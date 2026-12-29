@@ -324,6 +324,11 @@ partial class Abyssa {
             need(!PultAtStart,"klik nevypnul volbu");
             hubSearch.Text="tenky";need(found()>=2,"hledání v podnabídce bez diakritiky: "+found());
         }
+        // Výsledek „Zkontrolovat teď“ je vidět přímo na jeho řádku: fajfka a popisek.
+        UpdateSaid("vysledek-kontroly",true);hubSearch.Text="vysledek-kontroly";
+        var answer=hubPage.Children.OfType<System.Windows.Controls.Button>().LastOrDefault();
+        need(answer!=null && ((System.Windows.Controls.Grid)answer.Content).Children.OfType<System.Windows.Controls.TextBlock>().First().Text=="✓","u tlačítka chybí fajfka");
+        updateItem.ToolTipText=null;updateItem.Checked=false;
         hubSearch.Text="qqqq";need(found()==0,"hledání nesmyslu");
         hubWindow.Close();
         hubGroup=null;

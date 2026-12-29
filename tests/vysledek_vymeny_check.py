@@ -24,10 +24,10 @@ def win(path):
     return subprocess.check_output(["wslpath", "-w", str(path)], text=True).strip()
 
 
-# updateBorn=1: první tik už byl. updateBusy: skončit hned po přečtení výsledku. „jak=test“ = žádná bublina, ta by chtěla okna.
+# updateBorn=1: první tik už byl. updateBusy: skončit hned po přečtení výsledku. „jak=test“ = žádný proužek, ten by otevřel okno.
 SCRIPT = r"""
 $ErrorActionPreference='Stop'
-Add-Type -AssemblyName PresentationCore,PresentationFramework,WindowsBase
+Add-Type -AssemblyName System.Windows.Forms,PresentationCore,PresentationFramework,WindowsBase
 $t=[Reflection.Assembly]::LoadFile('%s').GetType('Abyssa')
 $s=[Reflection.BindingFlags]'Static,NonPublic'; $i=[Reflection.BindingFlags]'Instance,NonPublic'
 $t.GetField('ToolboxHome',$s).SetValue($null,'%s')
@@ -38,16 +38,30 @@ $t.GetField('updateBorn',$i).SetValue($a,[double]1)
 $t.GetField('updateBusy',$i).SetValue($a,$true)
 [void]$t.GetMethod('UpdateTick',$i).Invoke($a,$null)
 'tik hotov'
-# Ruční kontrola, když už jedna běží. Bublina je schovaná, ať na ploše nic neproblikne. APPBASE = zkušební
+# Ruční kontrola, když už jedna běží: odpověď patří k tlačítku. APPBASE = zkušební
 # složka s BUILD.txt, jinak by program hledal svou verzi u powershell.exe.
-$bubble=New-Object Windows.Controls.ToolTip; $bubble.Visibility='Collapsed'
-$t.GetField('bubble',$i).SetValue($a,$bubble.PSObject.BaseObject)
+$item=New-Object Windows.Forms.ToolStripMenuItem
+$t.GetField('updateItem',$i).SetValue($a,$item.PSObject.BaseObject)
 $t.GetField('clock',$i).SetValue($a,[Diagnostics.Stopwatch]::StartNew())
 $t.GetField('updateFound',$i).SetValue($a,'')   # objekt vznikl bez konstruktoru
 [AppDomain]::CurrentDomain.SetData('APPBASE','%s\')
 [void]$t.GetMethod('UpdateCheck',$i).Invoke($a,@($true))
-$bubble.IsOpen=$false
-'bublina ' + ([string]$bubble.Content).Length
+'popisek ' + ([string]$item.ToolTipText).Length
+# Fajfka až u zjištěného výsledku, ne během hledání.
+$said=$t.GetMethod('UpdateSaid',$i)
+[void]$said.Invoke($a,@('hledam',$false)); 'fajfka1 ' + $item.Checked
+[void]$said.Invoke($a,@('mam',$true)); 'fajfka2 ' + $item.Checked
+# Proužek nahoře: krok, nadpis a počet tlačítek v každé fázi (okno se neotevírá).
+$t.GetField('updateBusy',$i).SetValue($a,$false)
+foreach($f in 'updateNews','updateText') { $t.GetField($f,$i).SetValue($a,'') }
+$t.GetField('updateMode',$i).SetValue($a,'navrhnout')
+$notice=$t.GetMethod('UpdateNotice',$i); $list=$notice.GetParameters()[2].ParameterType
+function Krok($name) { $acts=[Activator]::CreateInstance($list); $p=New-Object object[] 3; $p[2]=$acts.PSObject.BaseObject; $k=$notice.Invoke($a,$p); "krok $name=$k/" + $acts.Count }
+Krok 'nic'
+$t.GetField('updateFound',$i).SetValue($a,'v9'); Krok 'nabidka'
+$t.GetField('updateAccepted',$i).SetValue($a,$true); Krok 'priprava'
+$t.GetField('updateReady',$i).SetValue($a,$true); Krok 'pripraveno'
+$t.GetField('updateFound',$i).SetValue($a,''); $t.GetField('updateNews',$i).SetValue($a,'hotovo'); Krok 'zprava'
 """
 temp = subprocess.run([PS, "-NoProfile", "-Command", "[IO.Path]::GetTempPath()"], capture_output=True, text=True).stdout.strip()
 base = pathlib.Path(tempfile.mkdtemp(prefix="vysledek-", dir=subprocess.check_output(["wslpath", temp], text=True).strip()))
@@ -71,8 +85,12 @@ try:
                           capture_output=True, text=True, errors="replace", timeout=60)
     assert "tik hotov" in done.stdout, done.stdout[-400:] + done.stderr[-800:]
     assert not result.exists(), "pozdější tik výsledek výměny nepřečetl, hláška by přišla až po příštím startu"
-    said = re.search(r"bublina (\d+)", done.stdout)
+    said = re.search(r"popisek (\d+)", done.stdout)
     assert said and int(said.group(1)), "ruční kontrola při běžící kontrole mlčí: " + done.stdout[-300:] + done.stderr[-600:]
+    assert "fajfka1 False" in done.stdout and "fajfka2 True" in done.stdout, "fajfka u tlačítka: " + done.stdout[-400:]
+    steps = dict(re.findall(r"krok (\w+)=(\S*)", done.stdout))
+    assert steps == {"nic": "/0", "nabidka": "nabidka-v9/2", "priprava": "pripravuji-v9/0", "pripraveno": "ceka-v9/1", "zprava": "zprava/0"}, \
+        "kroky proužku: %s %s" % (steps, done.stderr[-600:])
     print("vysledek_vymeny_check: OK")
 finally:
     shutil.rmtree(base, ignore_errors=True)
