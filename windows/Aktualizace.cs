@@ -42,7 +42,7 @@ partial class Abyssa {
     string updateMode="navrhnout",updatePre="auto";
     double updateHours=24;int updateCalm=5;
     string updateFound="",updateText="";      // nalezená novější verze a co přináší
-    bool updateReady,updateAccepted,updateNow,updateBusy,updateStarted;   // updateNow = uživatel nechce čekat na klid
+    bool updateReady,updateAccepted,updateNow,updateAsked,updateBusy,updateStarted;   // updateNow = uživatel nechce čekat na klid, updateAsked = zeptal se sám
     double updateBorn;
     DispatcherTimer updateTimer;
 
@@ -97,7 +97,7 @@ partial class Abyssa {
         UpdateResult();
         if(updateBusy || updateStarted) return;
         ReadUpdateSettings();
-        if(updateMode=="vypnuto") { if(!updateAccepted) { updateFound="";return; } }
+        if(updateMode=="vypnuto") { if(!updateAccepted && !updateAsked) { updateFound="";return; } }
         if(updateFound.Length==0) {
             if(Now-updateBorn<120 || UpdateSource(AppRoot)=="" || UpdateSource(AppRoot)=="itch") return;
             string last=Path.Combine(updateDir,"kontrola.txt");
@@ -152,18 +152,25 @@ partial class Abyssa {
         string source=UpdateSource(AppRoot);
         if(source=="itch") { if(asked) Say(T("Tuhle kopii aktualizuje aplikace itch.io."));return; }
         if(source=="") { if(asked) Say(T("Tahle kopie není z instalace ani ze ZIPu, sama se neaktualizuje."));return; }
-        if(updateBusy || updateStarted) return;
+        // Na ruční „Zkontrolovat teď“ vždycky něco říct, i když už se pracuje: bez odpovědi není poznat, že klik něco udělal.
+        if(updateBusy || updateStarted) { if(asked) SayLong(updateFound.Length>0?T("Připravuji verzi {0}…",updateFound):T("Už se po nové verzi dívám, chvilku počkej."));return; }
         ReadUpdateSettings();updateBusy=true;
+        if(asked) SayLong(T("Dívám se po nové verzi…"));
         try { Directory.CreateDirectory(updateDir);File.WriteAllText(Path.Combine(updateDir,"kontrola.txt"),""); }
         catch(IOException) {} catch(UnauthorizedAccessException) {}
         Action<string,string,string> done=delegate(string version,string text,string error) {
             updateBusy=false;
             if(error!=null) { Vymena.Zapis(updateDir,"kontrola: "+error);if(asked) SayLong(T("Novou verzi teď nejde zjistit: {0}",error));return; }
-            if(version.Length==0) { if(asked) Say(text.Length>0?text:T("Mám nejnovější verzi."));return; }
+            if(version.Length==0) { if(asked) SayLong(text.Length>0?text:T("Mám nejnovější verzi."));return; }
             if(!asked && UpdateSkipped(version)) return;
             if(updateFound!=version) { Vymena.Zapis(updateDir,"nalezena nová verze "+version+" (režim "+updateMode+")");updateReady=false;updateAccepted=false;updateNow=false; }
-            updateFound=version;updateText=text;
-            if(asked) { guideDismissed.Remove("aktualizace-"+version);guideSnoozed.Remove("aktualizace-"+version); }
+            updateFound=version;updateText=text;updateAsked=asked;   // i při vypnutých aktualizacích nechat kartu, o kterou si řekl
+            if(!asked) return;
+            // Schovanou kartu zase ukázat a říct, co bude dál.
+            foreach(string key in new[]{"aktualizace-"+version,"aktualizace-ceka-"+version}) { guideDismissed.Remove(key);guideSnoozed.Remove(key); }
+            SayLong(updateAccepted?T("Verze {0} je připravená. Vyměním se, až nikdo nebude pracovat a nebude čekat karta.",version)
+                :updateMode=="provadet"?T("Je nová verze {0}. Připravím ji a vyměním se sama, až bude klid.",version)
+                :T("Je nová verze {0}. Za chvilku ti k ní ukážu kartu.",version));
         };
         if(source=="git") {
             RunConnector("aktualizace zkontrolovat",delegate(List<string> lines,string error) {
