@@ -42,7 +42,7 @@ partial class Abyssa {
     string updateMode="navrhnout",updatePre="auto";
     double updateHours=24;int updateCalm=5;
     string updateFound="",updateText="";      // nalezená novější verze a co přináší
-    bool updateReady,updateAccepted,updateBusy,updateStarted;
+    bool updateReady,updateAccepted,updateNow,updateBusy,updateStarted;   // updateNow = uživatel nechce čekat na klid
     double updateBorn;
     DispatcherTimer updateTimer;
 
@@ -104,7 +104,7 @@ partial class Abyssa {
         }
         if(!updateAccepted && updateMode!="provadet") return;
         if(!updateReady) { UpdatePrepare();return; }
-        if(UpdateCalmNow(updateAccepted)) UpdateSwap("vymenit",updateFound);
+        if(updateNow || UpdateCalmNow(updateAccepted)) UpdateSwap("vymenit",updateFound);
     }
     static void UpdateAlive() {
         try {
@@ -154,7 +154,7 @@ partial class Abyssa {
             if(error!=null) { Vymena.Zapis(updateDir,"kontrola: "+error);if(asked) SayLong(T("Novou verzi teď nejde zjistit: {0}",error));return; }
             if(version.Length==0) { if(asked) Say(text.Length>0?text:T("Mám nejnovější verzi."));return; }
             if(!asked && UpdateSkipped(version)) return;
-            if(updateFound!=version) { Vymena.Zapis(updateDir,"nalezena nová verze "+version+" (režim "+updateMode+")");updateReady=false;updateAccepted=false; }
+            if(updateFound!=version) { Vymena.Zapis(updateDir,"nalezena nová verze "+version+" (režim "+updateMode+")");updateReady=false;updateAccepted=false;updateNow=false; }
             updateFound=version;updateText=text;
             if(asked) { guideDismissed.Remove("aktualizace-"+version);guideSnoozed.Remove("aktualizace-"+version); }
         };
@@ -231,13 +231,13 @@ partial class Abyssa {
     void UpdateBack() {
         var log=Vymena.Cti(Path.Combine(updateDir,"denik.txt"));
         if(Vymena.Hodnota(log,"faze","")!="hotovo") { Say(T("Není kam se vrátit, záloha předchozí verze tu není."));return; }
-        if(!UpdateCalmNow(true)) { Say(T("Teď někdo pracuje nebo čeká karta. Zkus to, až bude klid."));return; }
         string version=Vymena.Hodnota(log,"verze","?");
-        if(MessageBox.Show(T("Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou.",version),"Gothelper",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+        if(MessageBox.Show(T("Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.",version),"Gothelper",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
             UpdateSwap("vratit",version);
     }
     // Předat práci samostatnému procesu Vymena.exe (kopie tohohle programu). Ten tuhle Abyssu ukončí a pustí novou.
     void UpdateSwap(string action,string version) {
+        updateNow=false;   // nepovedený pokus se nesmí sám opakovat bez klidu
         try {
             string helper=Path.Combine(updateDir,"Vymena.exe"),plan=Path.Combine(updateDir,"plan.txt");
             string windowsConnector=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".gothelper","connect.py");
@@ -262,8 +262,11 @@ partial class Abyssa {
         if(updateFound.Length==0 || updateStarted || updateMode=="provadet" && !updateAccepted) return;
         string version=updateFound;
         if(updateAccepted) {
-            Hint(live,"aktualizace-ceka-"+version,40,updateReady?T("Verze {0} je připravená. Vyměním se, až nikdo nebude pracovat a nebude čekat karta.",version)
-                :T("Připravuji verzi {0}…",version));
+            if(!updateReady) { Hint(live,"aktualizace-pripravuji-"+version,40,T("Připravuji verzi {0}…",version));return; }
+            // Kdo má pořád rozdělaných několik session, klidu se nemusí dočkat. Session běží ve vlastních oknech a restart Abyssy je neukončí.
+            var ready=Hint(live,"aktualizace-ceka-"+version,40,T("Verze {0} je připravená. Vyměním se, až nikdo nebude pracovat a nebude čekat karta.",version)+"\n"+
+                T("Hned to jde taky: session poběží dál, jen se na chvíli zavřu. Rozepsané odpovědi v pultu nejdřív odešli."));
+            if(ready!=null) ready.Actions.Add(new KeyValuePair<string,Action>(T("Vyměnit hned"),delegate { updateNow=true;UpdateTick(); }));
             return;
         }
         var hint=Hint(live,"aktualizace-"+version,40,T("Je nová verze {0}.",version)+(updateText.Length>0?"\n"+updateText:"")+

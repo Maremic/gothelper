@@ -21,6 +21,7 @@ Podepsaná vydání zatím nejsou, novou verzi stáhni ručně.	There are no sig
 Tuhle kopii aktualizuje aplikace itch.io.	The itch.io app updates this copy.
 Tahle kopie není z instalace ani ze ZIPu, sama se neaktualizuje.	This copy comes neither from an installation nor from a ZIP, so it does not update itself.
 Není kam se vrátit, záloha předchozí verze tu není.	There is nothing to go back to: no backup of a previous version.
-Teď někdo pracuje nebo čeká karta. Zkus to, až bude klid.	A session is working or a card is waiting. Try again when it is quiet.
-Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou.	Go back to the version before update {0}? Settings and quests stay.
+Hned to jde taky: session poběží dál, jen se na chvíli zavřu. Rozepsané odpovědi v pultu nejdřív odešli.	I can also switch right away: sessions keep running, I only close for a moment. Send any unfinished replies on the desk first.
+Vyměnit hned	Switch now
+Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.	Go back to the version before update {0}? Settings and quests stay, sessions keep running. Send any unfinished replies on the desk first.
 Výměnu nejde spustit: {0}	The update cannot start: {0}
