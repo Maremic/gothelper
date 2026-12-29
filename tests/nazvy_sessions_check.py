@@ -110,6 +110,8 @@ with tempfile.TemporaryDirectory() as tmp:
     two = new()
     asked = answer(two, "„Import knih z Discogs“")
     check("Dosavadní název: Původní název" in asked and "- Oprav hledání autorů v katalogu" in asked, "Haiku nemá podklady: " + asked)
+    # „pusť testy“ není nový úkol: bez téhle věty nechal Haiku nepoužitelný název stát ve více než půlce pokusů (29. 12. 2026)
+    check("pojmenuj úkol, ke kterému patří" in asked, "Haiku neví, co s dílčím krokem: " + asked)
     check(connect.shown_name(root, key_of(two)) == "Import knih z Discogs", "svitek: " + connect.shown_name(root, key_of(two)))
     check(terminal(two) == "Původní název", "název v terminálu se změnil dřív, než ho má záložka")
     out = hook("UserPromptSubmit", two, prompt="Pokračuj")

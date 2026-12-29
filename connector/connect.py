@@ -3603,7 +3603,8 @@ HUMANIZE_SAME = ("\nKdyž je uvedena předchozí otázka, přidej na konec řád
 
 HUMANIZE_NAME = ("\nÚplně na konec přidej řádek NÁZEV: <-, nebo nový název session>. Napiš jen „-“, když se dosavadní název týká téhož "
                  "hlavního úkolu, i když by šel zpřesnit, a také při odbočce, dotazu nebo dílčím kroku. Nový název (3–6 slov, podle hlavního úkolu, na "
-                 "kterém se teď pracuje) napiš, jen když je hlavní úkol jiný, nebo když dosavadní název žádný úkol nepopisuje.")
+                 "kterém se teď pracuje) napiš, jen když je hlavní úkol jiný, nebo když dosavadní název žádný úkol nepopisuje. Je-li poslední zadání "
+                 "jen krok (testy, push, sloučení), pojmenuj úkol, ke kterému patří.")
 
 
 def humanize(root, key):
