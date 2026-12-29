@@ -155,13 +155,13 @@ partial class Abyssa {
         // Tenká linka limitu Clauda (místo lucerny): plná = vyčerpáno; barva od akcentu přes jantar k červené.
         techLimit=new Rectangle { Height=2,HorizontalAlignment=HorizontalAlignment.Left,Width=0,Fill=line };
         techLimitTrack=new Border { Height=2,Margin=new Thickness(0,5,0,0),Background=Tone("tech-linka-slaba"),Child=techLimit,
-            ToolTip="Limit Clauda (okno 5 h / týden)" };
+            ToolTip=T("Limit Clauda (okno 5 h / týden)") };
         var body=new StackPanel();body.Children.Add(row);body.Children.Add(techLimitTrack);
         // Vnitřní vlasová linka = druhý „rám“: dává panelu hloubku i bez záře (tichý efekt).
         var inner=new Border { Child=body,BorderBrush=Tone("tech-linka-slaba"),BorderThickness=new Thickness(1),Padding=new Thickness(8,6,10,6) };
         techDock=new Border { Child=inner,Background=Tone("tech-podklad"),BorderBrush=line,BorderThickness=new Thickness(1),Padding=new Thickness(2),
             Width=TechDockWidth,Height=TechDockHeight,Cursor=System.Windows.Input.Cursors.Hand,Effect=TechGlow(ColorOf(line),10,.55),
-            ToolTip="Klik = pult · pravý klik = nabídka · tažením posunout" };
+            ToolTip=T("Klik = pult · pravý klik = nabídka · tažením posunout") };
         techDock.MouseEnter+=delegate { techDock.BorderBrush=Tone("tech-zare"); };
         techDock.MouseLeave+=delegate { techDock.BorderBrush=Tone("tech-linka"); };
         peekHat=Layer(techDock);peekHat.Width=TechDockWidth;peekHat.Height=TechDockHeight;
@@ -176,13 +176,13 @@ partial class Abyssa {
         nextTechDock=Now+.5;
         var all=sessions.Values.ToList();
         int waiting=all.Count(s => s.State=="waiting"),working=all.Count(s => s.State=="working" || s.State=="background");
-        string state=all.Count==0?"hlubina mlčí":
-            waiting>0?waiting+" čeká na tebe · "+all.Count:
-            working>0?working+(working==1?" pracuje":working<5?" pracují":" pracuje")+" · "+all.Count:
-            "vše dokonáno · "+all.Count;
+        string state=all.Count==0?T("hlubina mlčí"):
+            waiting>0?T("{0} čeká na tebe · {1}",waiting,all.Count):
+            working>0?T(working>1 && working<5?"{0} pracují · {1}":"{0} pracuje · {1}",working,all.Count):
+            T("vše dokonáno · {0}",all.Count);
         string focusHint=TechFocusHint();
-        string say=techSay!=null && Now<techSayUntil?techSay:focusHint!=null?focusHint:all.Count==0?"nic se nepohnulo":
-            waiting>0?"něco volá z hlubin":working>0?"šepot v terminálech":"ticho po bouři";
+        string say=techSay!=null && Now<techSayUntil?techSay:focusHint!=null?focusHint:T(all.Count==0?"nic se nepohnulo":
+            waiting>0?"něco volá z hlubin":working>0?"šepot v terminálech":"ticho po bouři");
         ReadLimits();
         double worst=Math.Max(fiveUsed,weekUsed);
         string shown=state+"|"+say+"|"+Math.Round(worst)+"|"+waiting;
@@ -195,7 +195,7 @@ partial class Abyssa {
         if(worst>=0) {
             techLimit.Width=Math.Max(0,Math.Min(1,worst/100))*(TechDockWidth-26);
             techLimit.Fill=worst>=LanternLow?Brushes.OrangeRed:worst>=LanternHalf?Tone("stav-ceka"):Tone("tech-linka");
-            techLimitTrack.ToolTip="Limit Clauda: okno 5 h "+Math.Round(Math.Max(0,fiveUsed))+" % · týden "+Math.Round(Math.Max(0,weekUsed))+" %";
+            techLimitTrack.ToolTip=T("Limit Clauda: okno 5 h {0} % · týden {1} %",Math.Round(Math.Max(0,fiveUsed)),Math.Round(Math.Max(0,weekUsed)));
         }
         // Čeká-li někdo na tebe, linka doku chytne barvu čekání (bez blikání – stálý stav).
         if(!techDock.IsMouseOver) techDock.BorderBrush=waiting>0?Tone("stav-ceka"):Tone("tech-linka");
