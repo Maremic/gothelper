@@ -2,27 +2,27 @@
 
 # Aktualizace Gothelperu
 
-Gothelper si novou verzi najde sám, nabídne ji kartou a po kliknutí se vymění. Když se nová verze nerozběhne, vrátí se předchozí.
+Gothelper si novou verzi najde sám, nabídne ji proužkem nahoře na obrazovce a po kliknutí se vymění. Když se nová verze nerozběhne, vrátí se předchozí.
 
 ## Co uvidíš
 
-1. Karta **„Je nová verze …“** s tlačítky **Aktualizovat** a **Tuhle vynechat**.
+1. Proužek **„Je nová verze …“** s tlačítky **Aktualizovat** a **Tuhle vynechat**.
 2. Po kliknutí na Aktualizovat se nová verze připraví na pozadí. Vymění se, až žádná session nepracuje a nečeká žádná karta.
    Nechceš-li čekat, klikni na **Vyměnit hned**: session poběží dál, jen rozepsané odpovědi v pultu nejdřív odešli.
 3. Gothelper se na chvíli zavře a spustí znovu. Do minuty musí nová verze potvrdit, že běží, a konektor musí odpovědět na zkušební
-   dotaz. Jinak se obojí vrátí a řekne ti proč. Vrácenou verzi už sám nenabízí.
+   dotaz. Jinak se obojí vrátí a řekne ti proč. Vrácenou verzi už sám nenabízí. Jak to dopadlo, napíše zase proužek nahoře.
 
 Nastavení, questy ani obrázky, které nová verze neobsahuje, se nemažou. Běžící session Claude Code dál používají konektor, se kterým
 začaly; nový dostanou po otevření nové session.
 
 ## Nastavení
 
-Nabídka u ikony vedle hodin: *Nastavení a nástroje → Nastavení → Aktualizace Gothelperu*. Je tam i **Zkontrolovat teď**, **Vrátit
-předchozí verzi** a **Záznam aktualizací**. Soubor s nastavením je `%LOCALAPPDATA%\Gothelper\aktualizace.txt`:
+Nabídka u ikony vedle hodin: *Nastavení a nástroje → Nastavení → Aktualizace Gothelperu*. Je tam i **Zkontrolovat teď** (výsledek
+se ukáže přímo pod ním, s fajfkou), **Vrátit předchozí verzi** a **Záznam aktualizací**. Soubor s nastavením je `%LOCALAPPDATA%\Gothelper\aktualizace.txt`:
 
 | Řádek | Co dělá | Výchozí |
 |---|---|---|
-| `rezim` | `navrhnout` = karta, `provadet` = vymění se sama, až bude klid, `vypnuto` = ani se neptá na novou verzi | `navrhnout` |
+| `rezim` | `navrhnout` = proužek s nabídkou, `provadet` = vymění se sama, až bude klid, `vypnuto` = ani se neptá na novou verzi | `navrhnout` |
 | `kontrola_h` | po kolika hodinách se podívat po nové verzi | `24` |
 | `klid_min` | u `provadet`: kolik minut se nikdo nesmí dotknout myši ani klávesnice | `5` |
 | `predbezne` | alfy a bety: `auto` = jen když už takovou máš, `ano`, `ne` | `auto` |

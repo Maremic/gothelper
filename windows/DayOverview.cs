@@ -74,31 +74,55 @@ partial class Abyssa {
         int dot=first.IndexOf(" · ");
         morningBarDay=today;
         morningBar=MorningBar(dot<0?"":first.Substring(dot+3),delegate { MorningSeen();ShowDay(DateTime.Today); },MorningSeen);
-        var handle=new System.Windows.Interop.WindowInteropHelper(morningBar).EnsureHandle();
+        ShowNotice(morningBar);
+    }
+
+    // Proužky nahoře uprostřed (ranní přehled, aktualizace – Aktualizace.cs): neberou klávesnici a řadí se pod sebe.
+    void ShowNotice(Window bar) {
+        var handle=new System.Windows.Interop.WindowInteropHelper(bar).EnsureHandle();
         WriteStyle(handle,-20,ReadStyle(handle,-20)|0x08000000|0x80);   // GWL_EXSTYLE: WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+        PlaceNotices();   // už před ukázáním, ať neproblikne jinde
+        bar.Show();PlaceNotices();
+    }
+    void PlaceNotices() {
         // Pod místem, kde se ukazují krátké zprávy (SentToast), ať se nepřekrývají.
-        var area=SystemParameters.WorkArea;
-        morningBar.Left=area.Left+(area.Width-morningBar.Width)/2;morningBar.Top=area.Top+120;
-        morningBar.Show();
+        var area=SystemParameters.WorkArea;double top=area.Top+120;
+        foreach(var bar in new[]{morningBar,updateBar}) {
+            if(bar==null) continue;
+            bar.Left=area.Left+(area.Width-bar.Width)/2;bar.Top=top;top+=bar.ActualHeight+8;
+        }
     }
 
     void MorningSeen() {
-        if(morningBar!=null) { morningBar.Close();morningBar=null; }
+        if(morningBar!=null) { morningBar.Close();morningBar=null;PlaceNotices(); }
         try { File.WriteAllText(morningSeenPath,morningBarDay); } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
 
     Window MorningBar(string counts,Action open,Action close) {
+        return NoticeBar(T("Ranní přehled je připravený"),counts,T("Klepnutím otevřeš, × zavře do zítřka."),open,close,null);
+    }
+    // open = co udělá klik na proužek (null = nic), actions = tlačítka dole. Prázdný text se vynechá.
+    Window NoticeBar(string title,string detail,string foot,Action open,Action close,List<KeyValuePair<string,Action>> actions) {
         var words=new StackPanel();
-        words.Children.Add(new TextBlock { Text=T("Ranní přehled je připravený"),FontSize=17,FontWeight=FontWeights.Bold,Foreground=Tone("stav-hotovo") });
-        if(counts.Length>0) words.Children.Add(new TextBlock { Text=counts,FontSize=13,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0) });
-        words.Children.Add(new TextBlock { Text=T("Klepnutím otevřeš, × zavře do zítřka."),FontSize=12,Foreground=PultDim,Margin=new Thickness(0,3,0,0) });
+        words.Children.Add(new TextBlock { Text=title,FontSize=17,TextWrapping=TextWrapping.Wrap,FontWeight=FontWeights.Bold,Foreground=Tone("stav-hotovo") });
+        if(detail.Length>0) words.Children.Add(new TextBlock { Text=detail,FontSize=13,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,3,0,0) });
+        if(foot.Length>0) words.Children.Add(new TextBlock { Text=foot,FontSize=12,Foreground=PultDim,Margin=new Thickness(0,3,0,0) });
+        if(actions!=null && actions.Count>0) {
+            var buttons=new WrapPanel { Margin=new Thickness(0,8,0,0) };
+            foreach(var action in actions) {
+                var run=action.Value;var b=HubButton(action.Key,buttons.Children.Count==0);
+                b.Background=Tone(buttons.Children.Count==0?"pult-tlacitko-silne":"pult-tlacitko");b.Margin=new Thickness(0,0,8,0);
+                b.Click+=delegate { run(); };buttons.Children.Add(b);
+            }
+            words.Children.Add(buttons);
+        }
         var x=new TextBlock { Text="×",FontSize=20,Foreground=PultDim,Padding=new Thickness(10,0,2,6),VerticalAlignment=VerticalAlignment.Top,ToolTip=T("Zavřít") };
         x.MouseLeftButtonUp+=(o,e) => { e.Handled=true;close(); };
         var row=new DockPanel();DockPanel.SetDock(x,Dock.Right);row.Children.Add(x);row.Children.Add(words);
         var frame=new Border { Child=row,Background=PultPaper,BorderBrush=Tone("stav-hotovo"),BorderThickness=new Thickness(2),CornerRadius=new CornerRadius(8),Padding=new Thickness(14,10,8,10) };
         var bar=new Window { Title="Abyssa",WindowStyle=WindowStyle.None,AllowsTransparency=true,Background=Brushes.Transparent,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,
-            Topmost=true,ShowActivated=false,Width=460,SizeToContent=SizeToContent.Height,Content=frame,Cursor=System.Windows.Input.Cursors.Hand };
-        frame.MouseLeftButtonUp+=delegate { open(); };
+            Topmost=true,ShowActivated=false,Width=460,SizeToContent=SizeToContent.Height,Content=frame };
+        if(open!=null) { bar.Cursor=System.Windows.Input.Cursors.Hand;frame.MouseLeftButtonUp+=delegate { open(); }; }
         return bar;
     }
 
