@@ -40,6 +40,9 @@ def build(work):
             here = "var a=Forms.Screen.PrimaryScreen.WorkingArea;"
             assert code.count(here) == 1
             code = code.replace(here, "var a=new System.Drawing.Rectangle(-20000,0,(int)(1600/scale.M11),(int)(900/scale.M22));")
+        if path.name == "Team.cs":   # AskLine: otázka na jméno (tests/prvni_jmeno_check.py) taky mimo obrazovku
+            assert code.count("dialog.Show();dialog.Activate();") == 1
+            code = code.replace("dialog.Show();dialog.Activate();", "dialog.Left=-20000;dialog.ShowActivated=false;dialog.Show();")
         if path.name == "SettingsHub.cs":
             assert code.count("window.Show();") == 1 and code.count("window.Activate();") == 1   # ShowPaper: nastavení i nápověda
             code = code.replace("window.Show();", "window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-20000;window.ShowActivated=false;window.ShowInTaskbar=false;window.Show();")
@@ -71,9 +74,11 @@ def shoot(exe, lang, kind, output):
     shutil.rmtree(data, ignore_errors=True)
     data.mkdir(parents=True)
     (data / "jazyk.txt").write_text(lang, encoding="utf-8")
-    (data / "jmeno.txt").write_text("Alex", encoding="utf-8")   # bez jména by se ptala oknem na obrazovce
+    if kind != "jmeno":   # „jmeno“ zkouší první spuštění, jinak by se Abyssa ptala na jméno
+        (data / "jmeno.txt").write_text("Alex", encoding="utf-8")
     subprocess.run([str(exe), "panel.png", lang, kind], cwd=work / "windows", check=True, timeout=60)
-    shutil.copyfile(work / "windows/panel.png", output)
+    if output:
+        shutil.copyfile(work / "windows/panel.png", output)
 
 
 def main():

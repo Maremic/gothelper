@@ -159,11 +159,13 @@ function pomocnici(skupiny) {
   });
   seznam($("pomocnici"), polozky, it => it.typ === "g" ? "g|" + it.coordinator : it.key, pomocnik);
 }
+// Stav pomocníka (WebPultAkce.cs) → stejná barva jako u session (app.css „barva-…“); zelená je jen hotovo.
+const barvaPomocnika = { otazka: "stav-otazka", riziko: "riziko-nebezpeci", hotovo: "stav-hotovo", pracuje: "stav-pracuje" };
 function pomocnik(w) {
   if (w.typ === "g") return el("p", "pomocnici-koord", "pro koordinátora „" + w.coordinator + "“ · " + w.label + (w.progress ? " · " + w.progress : ""));
-  const k = el("article", "karta pomocnik");
+  const k = el("article", "karta pomocnik barva-" + (barvaPomocnika[w.tone] || "pult-tlumene"));
   const hlava = el("div", "hlava");
-  hlava.append(el("strong", null, w.name + (w.model ? " · " + w.model : "")), el("span", "stitek ton-" + (w.tone || "nic"), w.label));
+  hlava.append(el("strong", null, w.name + (w.model ? " · " + w.model : "")), el("span", "stitek", w.label));
   k.append(hlava);
   k.append(el("div", "kde tlumene", "spuštěn " + w.started));
   if (w.result) k.append(el("p", "kontext tlumene", w.result));

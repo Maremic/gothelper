@@ -38,7 +38,9 @@ partial class Abyssa {
         if(string.IsNullOrEmpty(now)) now=ReadSetting(teamNickPath)??"";
         AskLine("Abyssa · oslovení","Jak ti mám říkat?\nTohle jméno uvidí Claude ve zprávách z pultu a na kartách s otázkami.",now,
             delegate(string value) { userName=value.Trim();WriteSetting(userNamePath,userName);
-                if(first && !bridgeEnabled && !File.Exists(SetupFile("pruvodce"))) OpenSetup(); });
+                if(first && !bridgeEnabled && !File.Exists(SetupFile("pruvodce"))) OpenSetup(); },
+            // Zavřením otázky (i přes Esc) začíná práce: teprve teď pult, a průvodce nastavením se otevře až nad ním.
+            closed:delegate { if(first && PultAtStart && !PultOpen) ShowPult(true); });
     }
 }
 

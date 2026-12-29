@@ -106,10 +106,5 @@ a.tlacitko-odkaz { display: inline-flex; align-items: center; min-height: 36px; 
 .stitek.vysoka { color: var(--povoleni); }
 .pomocnici-koord { margin: 10px 0 4px; font-size: .95rem; }
 .karta.pomocnik { border-style: dashed; }
-.ton-otazka { color: var(--otazka); }
-.ton-riziko { color: var(--povoleni); }
-.ton-hotovo { color: var(--hotovo); }
-.ton-pracuje { color: var(--pracuje); }
-.ton-nic { color: var(--tlumene); }
 #questy li.pripominka { background: #3a2f1a; border-radius: 6px; padding: 7px 6px; }
 #questy-hotove li { padding: 5px 0; border-bottom: 1px solid var(--okraj); display: flex; flex-wrap: wrap; gap: 2px 10px; opacity: .8; }

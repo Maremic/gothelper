@@ -39,13 +39,13 @@ It is a set of hooks, a local MCP server and plain files next to your existing C
 
 ## What it does
 
-This describes v0.4.0-alpha. The `main` branch may already be ahead of the latest [release](https://github.com/Maremic/gothelper/releases).
+This describes v0.5.0-alpha. The `main` branch may already be ahead of the latest [release](https://github.com/Maremic/gothelper/releases).
 
-- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/en/built-in-terminal.md](docs/en/built-in-terminal.md)). A strip at the top shows the one thing that needs you most, and working sessions glow.
-- **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts.
+- **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/en/built-in-terminal.md](docs/en/built-in-terminal.md)). A strip at the top shows the one thing that needs you most, and working sessions glow. One colour means one state everywhere: yellow waits for you, green is done, orange is trouble. The desk opens when Gothelper starts (you can turn that off).
+- **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts. An hourglass shows that a handover is under way and how long it has taken; agents and workers that stand still for 20 minutes report themselves.
 - **Review:** a queue of finished results and a read-only view of what a session changed in the repository since it started. Experimental: a second, read-only Claude session can check finished work and must quote the code for each finding (uses your plan limit).
 - **Claims check:** `connect.py tvrzeni` compares what a session said ("tests passed", "I edited X") with what actually ran. Fixed rules, no AI, no tokens.
-- **Morning overview:** what is waiting, what is stuck, due dates and unmerged branches. The scheduled run is off by default.
+- **Morning overview:** what is waiting, what is stuck, due dates and unmerged branches. The scheduled run is off by default. Once a week it can also show corrections you keep repeating to different sessions, and a short pick from forums and repositories; both are off by default and use tokens.
 - **Tidying up:** suggests closing sessions that have nothing left to do; optionally it closes them itself, and a question left unanswered stays on the desk.
 - **Self-check:** notices when Abyssa freezes or crashes, or when WSL runs low on memory, and writes it down as a quest. `connect.py doctor` also looks for lost notes and dead links in Claude's memory.
 - **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.

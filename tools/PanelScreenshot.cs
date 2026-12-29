@@ -20,6 +20,7 @@ partial class Abyssa {
         var app=new Abyssa(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png"));
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
+        if(kind=="jmeno") { app.FirstNameCheck();Environment.Exit(0); }
         if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
         if(kind=="barvy") { app.ColorCheck(output);Environment.Exit(0); }
         if(kind=="ruka") { app.BoneCheck(output);Environment.Exit(0); }
@@ -270,6 +271,20 @@ partial class Abyssa {
         sessions.Clear();guideHints.Clear();
     }
     // Okno Nastavení a nástroje nad skutečnou nabídkou (tests/nastaveni_okno_check.py): výjimka = chyba.
+    // Nový člověk (bez jmeno.txt): nejdřív jen otázka na jméno, pult až po ní. Pult se dřív otevřel přes ni a okénko zakryl.
+    void FirstNameCheck() {
+        Action settle=delegate {
+            var frame=new System.Windows.Threading.DispatcherFrame();
+            Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.SystemIdle,new Action(delegate { frame.Continue=false; }));
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+        };
+        settle();
+        var ask=Application.Current.Windows.Cast<Window>().FirstOrDefault(w => w.Title==T("Abyssa · oslovení"));
+        if(ask==null || !ask.IsVisible) throw new Exception("jméno: nový člověk nedostal otázku na jméno");
+        if(PultOpen) throw new Exception("jméno: pult se otevřel dřív, než je jméno zadané");
+        ask.Close();settle();
+        if(!PultOpen) throw new Exception("jméno: po zavření otázky se pult neotevřel");
+    }
     void HubCheck() {
         Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
         var top=mainMenu.Items.OfType<System.Windows.Forms.ToolStripMenuItem>().ToList();
