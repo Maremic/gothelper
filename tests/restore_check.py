@@ -50,6 +50,7 @@ with tempfile.TemporaryDirectory() as tmp:
         (root / ("session-" + key + ".txt")).write_text("\n".join([state, "edit", "projekt", "zadání", "0", str(work / "podslozka"), sid,
                                                                      "Ubuntu", str(transcript), "Název " + key[:4], "", str(home / ".claude-firma"), pane]) + "\n", encoding="utf-8")
 
+    session("e" * 32, "working", "77777777-7777-7777-7777-777777777777", transcript=cut)   # spadla uprostřed pushe
     keys = {name: name[0] * 32 for name in ("aprace", "bceka", "chotovo", "dretez")}
     session(keys["aprace"], "working", "11111111-1111-1111-1111-111111111111", "%3")
     session(keys["bceka"], "idle", "22222222-2222-2222-2222-222222222222")
@@ -72,7 +73,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Konektor pozná spadlou session podle /proc/uptime (svitek starší než start WSL). Skutečná doba běhu počítače by výsledek
     # testu měnila (17. 12. 2026 padal, jakmile WSL běželo déle než 2 hodiny), proto ji test konektoru podstrčí pevnou.
-    uptime = ("import builtins, io, runpy, sys; real = builtins.open; "
+    # Falešný claude hned skončí, hlídač náběhu (quest:284) by ho proto právem vrátil do nabídky: tady je vypnutý, zkouší se níž.
+    uptime = ("import builtins, io, runpy, subprocess, sys; real = builtins.open; popen = subprocess.Popen; "
+              "subprocess.Popen = type('P', (popen,), {'__init__': lambda s, a, *r, **k: popen.__init__(s, ['true'] if 'obnova-hlidac' in a else a, *r, **k)}); "
               "builtins.open = lambda p, *a, **k: io.StringIO('3600.00 0.00') if p == '/proc/uptime' else real(p, *a, **k); "
               "sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name='__main__')")
 
@@ -85,7 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check((tmp / "Gothelper" / "obnova.txt").exists(), "obnova.txt s výchozím nastavením chybí")
     data = json.loads((tmp / "Gothelper" / "obnova.json").read_text(encoding="utf-8"))
     groups = {e["key"]: e for e in data["sessions"]}
-    check(len(groups) == 5, "čekal jsem 5 zachycených session, je " + str(len(groups)))
+    check(len(groups) == 6, "čekal jsem 6 zachycených session, je " + str(len(groups)))
     check(groups[keys["aprace"]]["group"] == "rozdelane", "pracující session = rozdělaná")
     check(groups[keys["bceka"]]["group"] == "ceka" and "pushnout" in groups[keys["bceka"]]["detail"], "otázka = čeká na tebe")
     check(groups[keys["chotovo"]]["group"] == "hotovo", "hotová session = hotovo")
@@ -98,10 +101,14 @@ with tempfile.TemporaryDirectory() as tmp:
     check(out.splitlines()[0] == str(work), "claude --resume musí běžet ve složce projektu")
     check("ARG:--resume" in out and "ARG:11111111-1111-1111-1111-111111111111" in out, "koordinátor se obnoví přes --resume")
     check("w-testy" in out and worker in out, "koordinátor dostane seznam workerů")
+    check("Poslední příkaz" not in out, "koordinátor má vlastní zprávu")
+
     def warned(text):
         return "git push origin zkouska" in text and "ověř" in text and "hotovy-krok" not in text and "jen-cteni" not in text
 
     check(warned(out), "koordinátor se nedozvěděl o přerušeném kroku workera (nebo dostal i hotové a čtecí): " + out)
+    out = run("obnovit", "e" * 32)
+    check(warned(out) and "Poslední příkaz mohl" in out and "--resume" in out, "obnovená session se nedozvěděla o přerušeném pushi: " + out)
     out = run("obnovit", keys["bceka"])
     check(out.count("ARG:") == 2, "čekající session se obnoví bez zprávy navíc")
     out = run("obnovit", keys["dretez"])
@@ -135,7 +142,59 @@ with tempfile.TemporaryDirectory() as tmp:
     check({e["key"] for e in offered} > {keys["aprace"]} and any(e["group"] == "worker" for e in offered), "session se do nabídky nevrátila: " + str(offered))
     check("nepovedlo se" in (tmp / "Gothelper" / "obnova.log").read_text(encoding="utf-8"), "neúspěch chybí v obnova.log")
     fake.write_text(good, encoding="utf-8")
-    (tmp / "Gothelper" / "obnova.json").unlink()
+
+    # Naběhla opravdu? (quest:284) Claude, který hned skončí, se vrátí do nabídky; ten, který se ohlásí a vydrží, ne.
+    offer, log = tmp / "Gothelper" / "obnova.json", tmp / "Gothelper" / "obnova.log"
+
+    def attempt(key, setup=""):
+        """Abyssa kartu odškrtla (obnova-vyrizeno.json) a otevřela session i s hlídačem."""
+        if offer.exists():
+            os.replace(offer, tmp / "Gothelper" / "obnova-vyrizeno.json")
+        script = ("import importlib.util as u, sys; from pathlib import Path; s = u.spec_from_file_location('connect', sys.argv[1]); "
+                  "c = u.module_from_spec(s); s.loader.exec_module(c); " + setup + "c.restore_open(Path(sys.argv[2]), sys.argv[3])")
+        return subprocess.run([sys.executable, "-c", script, str(connect), str(root), key], env=env, cwd=work, capture_output=True, text=True, timeout=60)
+
+    def until(ready, what, limit=30):
+        deadline = time.time() + limit
+        while not ready():
+            check(time.time() < deadline, what)
+            time.sleep(0.2)
+
+    def returned(key):
+        rows = json.loads(offer.read_text(encoding="utf-8"))["sessions"] if offer.exists() else []
+        return next((e for e in rows if e["key"] == key), None)
+
+    for count in (1, 2):
+        attempt(keys["aprace"])
+        until(lambda: (returned(keys["aprace"]) or {}).get("failed") == count, "session, která hned skončila, se nevrátila do nabídky")
+    row = returned(keys["aprace"])
+    check(row["detail"].count("nepovedla") == 1 and "2×" in row["detail"], "důvod v nabídce: " + row["detail"])
+    check(any(e["group"] == "worker" for e in json.loads(offer.read_text(encoding="utf-8"))["sessions"]), "s koordinátorem se vrátí i workeři")
+    # Řetěz: první neúspěšný start si nesmí nechat zabrané místo nástupce, jinak by se druhý odmítl.
+    offer.write_text(json.dumps(data), encoding="utf-8")   # původní nabídka se všemi zachycenými session
+    attempt(keys["dretez"])
+    until(lambda: returned(keys["dretez"]), "řetěz se nevrátil do nabídky")
+    check("díl 2" in attempt(keys["dretez"]).stdout, "druhý pokus o řetěz se odmítl")
+    until(lambda: (returned(keys["dretez"]) or {}).get("failed") == 2, "řetěz se podruhé nevrátil")
+    # Cizí vlastník dočasné složky: Claude se vůbec nespustí a hláška řekne proč.
+    offer.write_text(json.dumps(data), encoding="utf-8")
+    done = attempt(keys["aprace"], "c.task_outputs = lambda: Path('/'); ")
+    check(done.returncode and "patří jinému uživateli" in done.stderr and "ARG:" not in done.stdout, "cizí vlastník složky: " + done.stdout + done.stderr)
+    check(returned(keys["aprace"])["failed"] == 1, "cizí vlastník: session se nevrátila do nabídky")
+    # Živá session: ohlásí se v sessions/<pid>.json a vydrží → do nabídky se nevrací.
+    os.replace(offer, tmp / "Gothelper" / "obnova-vyrizeno.json")
+    (home / ".claude" / "sessions").mkdir(parents=True, exist_ok=True)
+    living = subprocess.Popen(["sleep", "60"])
+    watch = ("import importlib.util as u, sys; from pathlib import Path; s = u.spec_from_file_location('connect', sys.argv[1]); "
+             "c = u.module_from_spec(s); s.loader.exec_module(c); c.RESTORE_SETTLED = 2; pid = int(sys.argv[4]); "
+             "c.watch_restore(Path(sys.argv[2]), sys.argv[3], pid, str(c.process_identity(pid)[1]))")
+    try:
+        (home / ".claude" / "sessions" / (str(living.pid) + ".json")).write_text(json.dumps({"pid": living.pid, "sessionId": "x"}), encoding="utf-8")
+        subprocess.run([sys.executable, "-c", watch, str(connect), str(root), keys["aprace"], str(living.pid)], env=env, check=True, timeout=30)
+    finally:
+        living.kill()
+        living.wait()
+    check(not offer.exists() and "naběhla" in log.read_text(encoding="utf-8"), "živá session se vrátila do nabídky")
 
     # Vypnuto: nic se nezachytí, svitky se jen smažou jako dřív.
     (tmp / "Gothelper" / "obnova.txt").write_text("rezim = vypnuto\n", encoding="utf-8")
