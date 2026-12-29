@@ -79,6 +79,7 @@ partial class Abyssa {
         GuideHealth(live);
         GuideProdWatch(live);
         GuideDoctor(live);
+        GuideUpdate(live);
         GuideSetup(live);
         GuideHelp(live);
         GuideTips(live);
