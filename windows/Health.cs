@@ -30,7 +30,11 @@ partial class Abyssa {
 "chyb = 6\r\n"+
 "okno = 20\r\n"+
 "# agenti = po kolika minutách bez pohybu Abyssa pobídne session, která čeká na agenty nebo úlohy na pozadí (0 = nepobízet)\r\n"+
-"agenti = 20\r\n";
+"agenti = 20\r\n"+
+"# nejiste = 1: když příkaz, který něco mění (push, zápis, odeslání), skončí nejasně, Claude hned dostane „ověř stav“ (0 = ne)\r\n"+
+"nejiste = 1\r\n"+
+"# meni = regulární výraz: další příkazy, které něco mění (bez # na začátku platí), např.:\r\n"+
+"# meni = muj-skript\\.sh\r\n";
     sealed class HealthIssue { public string Kind,Short,Text; }   // Kind: stall / loop
     readonly Dictionary<string,HealthIssue> healthIssues=new Dictionary<string,HealthIssue>();
     readonly Dictionary<string,DateTime> transcriptSeen=new Dictionary<string,DateTime>(),transcriptChecked=new Dictionary<string,DateTime>();

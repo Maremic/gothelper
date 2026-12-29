@@ -29,7 +29,7 @@ using Forms=System.Windows.Forms;
 // Automatika podle zásad: %LOCALAPPDATA%\Gothelper\obnova.txt – rezim vypnuto / nabidnout (výchozí) / obnovit (rozdělané,
 // čekající a řetězy otevře sama), záznam obnova.log vedle (píše konektor i Abyssa).
 partial class Abyssa {
-    sealed class RestoreItem { public string Key,Id,Distro,Cwd,Title,Group,Detail,Coordinator; public DateTime Changed; public bool Tmux; }
+    sealed class RestoreItem { public string Key,Id,Distro,Cwd,Title,Group,Detail,Coordinator; public DateTime Changed; public bool Tmux; public int Failed; }
     List<RestoreItem> restoreItems=new List<RestoreItem>();
     DateTime restoreFileStamp=DateTime.MinValue;
     double nextRestoreCheck;
@@ -93,11 +93,13 @@ partial class Abyssa {
         restoreOffered=signature;
         string mode=RestoreSetting("rezim","nabidnout");
         if(mode=="vypnuto") return;
-        if(mode=="obnovit") {
+        // Session, která už jednou nenaběhla (connect.py watch_restore), se sama znovu nespouští – rozhodneš v kartě.
+        if(mode=="obnovit" && offers.All(i => i.Failed==0)) {
             var picked=offers.Where(i => i.Group!="hotovo").ToArray();
-            if(picked.Length>0) { RestoreLogDecision("samo",offers,picked);RestoreSessions(picked,"samo");return; }
+            if(picked.Length>0) { RestoreLogDecision("samo",offers,picked);RestoreSessions(picked,"samo");RestoreResolve();return; }
         }
-        SayLong(offers.Length==1?"Po restartu zůstala jedna session – mám ji obnovit? Karta je v pultu.":
+        if(offers.Any(i => i.Failed>0)) SayLong("Některá session po obnově hned skončila. Vrátila jsem ji do karty i s důvodem.");
+        else SayLong(offers.Length==1?"Po restartu zůstala jedna session – mám ji obnovit? Karta je v pultu.":
             "Po restartu zůstalo "+offers.Length+" session – vyber v kartě, které mám obnovit.");
         ShowRestoreCard();
     }
@@ -116,6 +118,7 @@ partial class Abyssa {
                 double.TryParse(f("changed"),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out changed);
                 var item=new RestoreItem { Key=f("key"),Id=f("id"),Distro=f("distro"),Cwd=f("cwd"),Title=f("title"),Group=f("group"),Detail=f("detail"),
                     Coordinator=f("coordinator"),Tmux=f("tmux")=="True",Changed=new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(changed).ToLocalTime() };
+                int.TryParse(f("failed"),out item.Failed);
                 if(SafeArg(item.Key,"^[0-9a-f]{32}$")) list.Add(item);
             }
         } catch(IOException) {} catch(UnauthorizedAccessException) {} catch(ArgumentException) {} catch(InvalidOperationException) {}
@@ -240,7 +243,8 @@ partial class Abyssa {
             if(File.Exists(done)) File.Delete(done);
             if(File.Exists(RestorePath)) File.Move(RestorePath,done);
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
-        restoreItems=new List<RestoreItem>();restoreFileStamp=DateTime.MinValue;nextRestoreCheck=0;
+        // restoreOffered: vrátí-li se tatáž session (nenaběhla), karta se má otevřít znovu.
+        restoreItems=new List<RestoreItem>();restoreFileStamp=DateTime.MinValue;nextRestoreCheck=0;restoreOffered="";
         RestoreButtonRefresh(new RestoreItem[0]);reelSignature="";
     }
 
@@ -251,8 +255,7 @@ partial class Abyssa {
         next=delegate {
             if(index>=picked.Length) {
                 restoreBusy=false;
-                SayLong((who=="samo"?"Sama jsem obnovila ":"Obnovila jsem ")+picked.Length+"× session po restartu. Záznam v Nastavení a nástroje → Session → Obnova session po restartu.");
-                if(who=="samo") RestoreResolve();
+                SayLong((who=="samo"?"Sama jsem obnovila ":"Obnovila jsem ")+picked.Length+"× session po restartu. Která nenaběhne, vrátí se do karty. Záznam v Nastavení a nástroje → Session → Obnova session po restartu.");
                 return;
             }
             var i=picked[index++];
