@@ -49,7 +49,8 @@ Překlad je obyčejný textový soubor `windows/lang/<kód>.txt` (řádek „če
 Nový jazyk = zkopírovat `en.txt`, přepsat první řádek (`# Deutsch`) a překlady. Co chybí, zůstane česky.
 
 ### Aktualizace
-Stáhni nový ZIP, ukonči Abyssu (menu → *Ukončit*), přepiš složku a znovu spusť `connect.py install`.
+Novou verzi Gothelper najde a nabídne sám, viz [Aktualizace](aktualizace.md). Ručně: stáhni nový ZIP, ukonči Abyssu (menu → *Ukončit*),
+rozbal ho přes její složku a znovu spusť `connect.py install`.
 Konektor a `Abyssa.exe` musí být ze stejné verze. Nastavení a questy zůstanou v `%LOCALAPPDATA%\Gothelper`.
 
 ### Odinstalace
@@ -70,6 +71,7 @@ Konektor a `Abyssa.exe` musí být ze stejné verze. Nastavení a questy zůstan
 - **[Ranní přehled](ranni-prehled.md)** je vypnutý, dokud ho nezapneš. Čte svitky session, questy, místní git a seznam tvých PR
   na GitHubu. Jednou týdně stáhne veřejné zdroje novinek z nastavení a pošle je Claudovi s otevřenými questy, ve kterých je
   některé ze slov z nastavení. Stojí to tvoje kredity.
+- **Aktualizace**: jednou denně dotaz na GitHub, jestli vyšla nová verze. Neobsahuje nic o tobě. Vypíná se v menu, viz [Aktualizace](aktualizace.md).
 - **Tým v síti** je vypnutý, dokud ho nezapneš. Pak posílá kolegům v místní síti jen čísla (počet session, % limitů),
   nic z kódu ani ze zadání.
 - **Hlídač předávky**: po commitu, pushi nebo PR bez zápisu kontextu (paměť, předávka) Claude jednou dostane připomínku, ať ho
@@ -106,5 +108,6 @@ nic neopravuje a nestojí tokeny. Termíny jsou odhad z textu, některé může 
 - `skins/<skin>/` obsahuje pózy postavy. Popis slotů najdeš v `windows/ANIMACE.md`, původ a licence obrázků v [ASSETS.md](../ASSETS.md).
 - `tests/` obsahuje smoke test překryvné vrstvy. Běží v GitHub Actions na čistém Windows; na stroji s běžícími session může
   padat kvůli živému stavu.
-- Release: `git tag v0.1 && git push origin v0.1` spustí workflow `release.yml`, které sestaví exe a přiloží ZIP k Release.
+- Release: `git tag v0.1 && git push origin v0.1` spustí workflow `release.yml`, které sestaví exe a připraví koncept vydání se ZIPem.
+  Zveřejní ho až podpis: `python3 tools/podepsat_vydani.py podepsat v0.1 <klíč>`.
 

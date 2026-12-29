@@ -2860,6 +2860,16 @@ def skeptik_module():
     return skeptik
 
 
+def update_module():
+    """Samoaktualizace (aktualizace.py). Pomocné funkce odtud dostane jako c, ať se nepíšou dvakrát."""
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import types
+    import aktualizace
+    aktualizace.c = types.SimpleNamespace(**globals())
+    return aktualizace
+
+
 def rano_module():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
@@ -6259,7 +6269,7 @@ def claim_row(root, step, key, branch, title, take=False):
 
 
 USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
-         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | aktualizace zkontrolovat | aktualizace pripravit VERZE | konektor-aktualizovat | konektor-vratit [VERZE] | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
   connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
@@ -9781,52 +9791,35 @@ def add_secret_rules(data):
     ask.extend(rule for rule in SECRET_ASK if rule not in ask)
 
 
-def install(root, everywhere=False, force=False, skills=True):
-    """Hooks, status line and the MCP server for Abyssa. Default: only for the current folder (.claude/settings.local.json).
-    everywhere (install --global): your own ~/.claude/settings.json and the MCP server for every folder, so a session
-    started anywhere (a subfolder like src, another project) is seen; the folder-only copy here is removed so nothing fires twice."""
-    cli = shutil.which("claude")
-    if not cli:
-        raise SystemExit("Spusť instalaci v prostředí, kde používáš příkaz claude.")
-    target = Path.home() / ".gothelper" / "connect.py"
-    fresh = target.parent.resolve() != BASE   # False = instalaci pouští už nainstalovaný konektor, není co kopírovat
-    settings = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
-    original = settings.read_text(encoding="utf-8-sig") if settings.exists() else "{}"
-    data = json.loads(original)
-    if fresh:
-        guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if fresh:
-        atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
-        atomic(target.parent / "rano.py", (BASE / "rano.py").read_text(encoding="utf-8"))  # ranní přehled
-        atomic(target.parent / "komunita.py", (BASE / "komunita.py").read_text(encoding="utf-8"))  # výběr z fór a skupin
-        if (BASE.parent / "docs" / "technology-atlas-catalog.json").exists():   # co už bylo posouzené, ať to novinky nenabízejí znovu
-            atomic(target.parent / "technology-atlas-catalog.json", (BASE.parent / "docs" / "technology-atlas-catalog.json").read_text(encoding="utf-8"))
-        atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
-        atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "claims_check.py", (BASE / "claims_check.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "memory_check.py", (BASE / "memory_check.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "messages.py", (BASE / "messages.py").read_text(encoding="utf-8"))  # okno Komunikace
-        # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
-        atomic(target.parent / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
-        import py_compile
-        with contextlib.suppress(OSError, py_compile.PyCompileError):   # přeložit hned, ať na to nečeká první hook
-            # CHECKED_HASH: platnost se pozná podle obsahu kódu, ne podle času souboru (záloha nebo kopie čas zachová)
-            py_compile.compile(str(target.parent / "connect_main.py"), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
-        atomic(target, LAUNCHER)
-    atomic(target.parent / "bridge-path.txt", str(root))
-    if fresh and (BASE / "konektory-katalog.md").exists():
-        atomic(target.parent / "konektory-katalog.md", (BASE / "konektory-katalog.md").read_text(encoding="utf-8"))
+# Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
+MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "samohlidani.py", "academy.py", "claims_check.py",
+           "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py")
+
+
+def connector_sources():
+    """Co se z téhle kopie instaluje do ~/.gothelper: [(jméno v cíli, zdrojový soubor)]. Bez kódu samotného connect.py."""
+    found = [(name, BASE / name) for name in MODULES]
+    # Katalog technologií: co už bylo posouzené, ať to novinky nenabízejí znovu.
+    found += [(path.name, path) for path in (BASE.parent / "docs" / "technology-atlas-catalog.json", BASE / "konektory-katalog.md") if path.exists()]
     # Překlady karet (t()) leží vedle konektoru: connector/lang → ~/.gothelper/lang.
-    if (BASE / "lang").is_dir() and fresh:
-        shutil.copytree(BASE / "lang", target.parent / "lang", dirs_exist_ok=True)
-    if fresh:
-        write_stamp(target.parent / "verze.json", BASE)  # otisk verze pro doctora (S2)
-    runner = [sys.executable, str(target)]
-    command = " ".join(shlex.quote(Path(word).as_posix()) for word in runner)
+    return found + [(path.relative_to(BASE).as_posix(), path) for path in sorted((BASE / "lang").rglob("*")) if path.is_file()]
+
+
+def copy_connector(folder):
+    """Zkopíruje konektor do folder (~/.gothelper). Společné pro instalaci a samoaktualizaci (aktualizace.py)."""
+    for name, source in connector_sources():
+        atomic(folder / name, source.read_text(encoding="utf-8"))
+    # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
+    atomic(folder / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
+    import py_compile
+    with contextlib.suppress(OSError, py_compile.PyCompileError):   # přeložit hned, ať na to nečeká první hook
+        # CHECKED_HASH: platnost se pozná podle obsahu kódu, ne podle času souboru (záloha nebo kopie čas zachová)
+        py_compile.compile(str(folder / "connect_main.py"), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+    atomic(folder / "connect.py", LAUNCHER)
+
+
+def set_hooks(data, command):
+    """Doplní do nastavení Claude Code (data ze settings.json) hooky Gothelperu; command = čím se konektor pouští."""
     for event in EVENTS:
         entry = {"hooks": [{"type": "command", "command": command + " hook " + event, "timeout": 5}]}
         if event == "Notification":
@@ -9850,6 +9843,30 @@ def install(root, everywhere=False, force=False, skills=True):
     starts = data["hooks"].setdefault("SessionStart", [])
     starts[:] = [e for e in starts if not any(str(h.get("command", "")) == command + " hook SessionStart" for h in e.get("hooks", []))]
     starts.append(start_entry)
+
+
+def install(root, everywhere=False, force=False, skills=True):
+    """Hooks, status line and the MCP server for Abyssa. Default: only for the current folder (.claude/settings.local.json).
+    everywhere (install --global): your own ~/.claude/settings.json and the MCP server for every folder, so a session
+    started anywhere (a subfolder like src, another project) is seen; the folder-only copy here is removed so nothing fires twice."""
+    cli = shutil.which("claude")
+    if not cli:
+        raise SystemExit("Spusť instalaci v prostředí, kde používáš příkaz claude.")
+    target = Path.home() / ".gothelper" / "connect.py"
+    fresh = target.parent.resolve() != BASE   # False = instalaci pouští už nainstalovaný konektor, není co kopírovat
+    settings = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
+    original = settings.read_text(encoding="utf-8-sig") if settings.exists() else "{}"
+    data = json.loads(original)
+    if fresh:
+        guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if fresh:
+        copy_connector(target.parent)
+        write_stamp(target.parent / "verze.json", BASE)  # otisk verze pro doctora (S2)
+    atomic(target.parent / "bridge-path.txt", str(root))
+    runner = [sys.executable, str(target)]
+    command = " ".join(shlex.quote(Path(word).as_posix()) for word in runner)
+    set_hooks(data, command)
     # Status line feeds Abyssa's lantern (limits.txt). An existing status line of your own is left alone.
     line = {"type": "command", "command": command + " statusline"}
     if "statusLine" not in data:
@@ -10186,8 +10203,17 @@ def version_stamp(folder):
         return None
 
 
+def zip_stamp(folder):
+    """Otisk konektoru z rozbaleného ZIPu (BUILD.txt vedle složky connector: verze, commit, varianta); None = není ze ZIPu."""
+    try:
+        label, commit = (Path(folder).parent / "BUILD.txt").read_text(encoding="utf-8").split()[:2]
+    except (OSError, ValueError):
+        return None
+    return {"commit": commit, "branch": label, "date": time.strftime("%Y-%m-%d %H:%M")}
+
+
 def write_stamp(path, folder):
-    stamp = version_stamp(folder)
+    stamp = version_stamp(folder) or zip_stamp(folder)
     if stamp:
         atomic(path, json.dumps(stamp, ensure_ascii=False, indent=1) + "\n")
 
@@ -10244,8 +10270,8 @@ def guard_overwrite(stamp_path, folder, force):
 
 def install_app(root, target=None, force=False):
     """connect.py install-app: zdrojáky Abyssy z tohoto repozitáře do %LOCALAPPDATA%\\Gothelper\\app + otisk verze.
-    Staré Abyssa.exe zazálohuje (windows\\Abyssa-pred-<commit>.exe). Sestavení (Spustit.cmd) zůstává ruční krok – exe
-    může právě běžet (zamčený soubor); samočinná výměna je S3."""
+    Staré Abyssa.exe zazálohuje (windows\\Abyssa-pred-<commit>.exe). Sestavení (Spustit.cmd) je tady ruční krok – exe
+    může právě běžet (zamčený soubor). Bez ručního kroku to umí samoaktualizace (aktualizace.py, docs/aktualizace.md)."""
     repo = BASE.parent
     app = Path(target) if target else root.parent / "app"
     if not (repo / "windows" / "Spustit.cmd").exists():
@@ -10308,8 +10334,19 @@ def ago(seconds):
 
 def doctor_versions(line, root):
     """1. Odkud je nainstalovaná aplikace a konektor a jak se mají k origin/main."""
+    def released(path):   # otisk vydání ze ZIPu nemá repozitář; s main se neporovnává, aktualizuje se z GitHubu
+        try:
+            stamp = json.loads(path.read_text(encoding="utf-8"))
+            return stamp if not stamp.get("repo") and not stamp.get("source") and str(stamp.get("branch")).startswith("v") else None
+        except (OSError, ValueError, AttributeError):
+            return None
+    release = released(Path.home() / ".gothelper" / "verze.json")
+    if release:
+        line(True, "konektor: vydání " + str(release["branch"]) + " (" + str(release.get("commit"))[:7] + ", " + str(release.get("date")) + ")")
+        if not (root.parent / "app" / "verze.json").exists():
+            return   # aplikace je rozbalená ze ZIPu jinde, její verzi drží BUILD.txt vedle ní
     for name, stamp_path, exe in [("aplikace", root.parent / "app" / "verze.json", root.parent / "app" / "windows" / "Abyssa.exe"),
-                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)]:
+                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)][:1 if release else 2]:
         try:
             stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -10684,7 +10721,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","komunita.py","samohlidani.py","claims_check.py","memory_check.py")),
+                                       ("connect.py", "connect_main.py") + MODULES),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -11171,6 +11208,13 @@ if __name__ == "__main__":
     elif action == ["install-app"]:
         rest = [a for a in sys.argv[2:] if a != "--prepsat"]
         install_app(shared(), rest[0] if rest else None, "--prepsat" in sys.argv[2:])
+    elif action == ["aktualizace"] and (sys.argv[2:] == ["zkontrolovat"] or len(sys.argv) == 4 and sys.argv[2] == "pripravit"):
+        module = update_module()
+        print(module.check(shared()) if sys.argv[2] == "zkontrolovat" else module.prepare(shared(), sys.argv[3]))
+    elif action == ["konektor-aktualizovat"] and len(sys.argv) == 2:
+        update_module().connector_update()
+    elif action == ["konektor-vratit"] and len(sys.argv) <= 3:
+        update_module().connector_back(*sys.argv[2:])
     elif action == ["doctor-auto"]:
         doctor_auto(shared())
     elif action == ["account-setup"] and len(sys.argv) == 3:

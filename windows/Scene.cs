@@ -263,6 +263,7 @@ partial class Abyssa {
         AddCloseMenu(menu);
         AddWakeMenu(menu);
         AddRestoreMenu(menu);
+        AddUpdateMenu(menu);
         menu.Items.Add("Složka na nové obrázky (stačí vložit PNG)…",null,delegate { OpenArtFolder(); });
         WatchArt();
         AddFocusMenu(menu);
@@ -689,19 +690,21 @@ partial class Abyssa {
         } else eye.Rest();
         if(Now>bubbleUntil) bubble.IsOpen=false;
     }
-    [STAThread] static void Main() {
+    [STAThread] static int Main(string[] args) {
+        // Kopie programu puštěná jako Vymena.exe: jen vymění soubory za novou verzi a skončí (Vymena.cs).
+        if(args.Length==2 && args[0]=="--vymenit") return Vymena.Spust(args[1]);
         SetProcessDPIAware();
         ChooseFirstLanguage();
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
         string path=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png");
         // Bez abyssa.png (veřejné sestavení, Abyssa je jen v oficiálním) vybere LoadSkin první dodaný skin.
         LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
-        if(!File.Exists(path) && !SkinActive) { MessageBox.Show(T("Chybí grafika postavy: vedle programu není abyssa.png ani složka skins s žádným skinem.")); return; }
+        if(!File.Exists(path) && !SkinActive) { MessageBox.Show(T("Chybí grafika postavy: vedle programu není abyssa.png ani složka skins s žádným skinem.")); return 1; }
         AppDomain.CurrentDomain.UnhandledException+=delegate(object sender,UnhandledExceptionEventArgs e) {
             RecordError("unhandled",e.ExceptionObject as Exception);
         };
         TakeOver(app);
-        new Abyssa(path); app.Run();
+        new Abyssa(path); return app.Run();
     }
     // Only one Abyssa at a time: a freshly started one (new version, restart for new pictures) asks the running one to quit,
     // so it puts pinned windows back as on a normal exit; one that does not quit within 6 s (older versions without the
