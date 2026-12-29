@@ -1,6 +1,9 @@
 name: Release
 on:
+  # Hlavní větev: kopie z gitu se sama aktualizuje jen na commit, na kterém kontrola „check“ prošla (docs/aktualizace.md).
+  # Schválně bez paths: chybějící kontrola se nepočítá jako zelená.
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
   pull_request:
@@ -27,8 +30,10 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p "test_*.py"
       - run: python tests/base_check.py
+      - run: python tests/aktualizace_check.py
   zip:
     needs: check
+    if: github.event_name != 'push' || github.ref_type == 'tag'   # push do main ZIP nestaví, sestavil se už v PR
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -112,4 +117,5 @@ jobs:
           sha256sum --check "Gothelper-$GITHUB_REF_NAME.zip.sha256"
           # v0.1.0-alpha a podobné (pomlčka ve verzi) = předběžné vydání, GitHub ho nenabízí jako „Latest“.
           case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
-          gh release create "$GITHUB_REF_NAME" $pre "Gothelper-$GITHUB_REF_NAME.zip" "Gothelper-$GITHUB_REF_NAME.zip.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Gothelper $GITHUB_REF_NAME" --generate-notes
+          # Jen koncept: zveřejní ho až podpis (tools/podepsat_vydani.py). Podpisový klíč na GitHubu schválně není.
+          gh release create "$GITHUB_REF_NAME" --draft $pre "Gothelper-$GITHUB_REF_NAME.zip" "Gothelper-$GITHUB_REF_NAME.zip.sha256" --repo "$GITHUB_REPOSITORY" --verify-tag --title "Gothelper $GITHUB_REF_NAME" --generate-notes

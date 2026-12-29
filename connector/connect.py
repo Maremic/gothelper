@@ -529,6 +529,8 @@ def restore_capture(root, dead):
                      "account": lines[11], "title": " ".join((lines[9] or lines[2]).split())[:120], "folder": lines[2],
                      "group": group, "detail": " ".join(detail.split())[:300], "changed": changed, "tmux": bool(lines[12]),
                      "captured": now}
+            if group == "rozdelane":
+                entry["unfinished"] = unfinished_steps(lines[8])
             if group == "worker":
                 entry["coordinator"] = detail
                 entry["unfinished"] = unfinished_steps(lines[8])   # koordinátor ho má pustit znovu, konverzaci nedostane
@@ -553,7 +555,9 @@ def restore_capture(root, dead):
 
 
 RESTORE_WORKING = ("[Abyssa · obnova po restartu] Počítač se {kdy} restartoval a tahle session při tom spadla uprostřed práce. "
-                   "Zjisti, kde jsi skončil (git status, rozdělané soubory, co běželo), a pokračuj; co se nedá navázat, napiš.")
+                   "Zjisti, kde jsi skončil (git status, rozdělané soubory, co běželo), a pokračuj; co se nedá navázat, napiš. "
+                   "Poslední příkaz mohl ještě proběhnout, i když nemá výsledek: než zopakuješ cokoli, co něco mění (push, zápis, "
+                   "odeslání), ověř, že se to už nestalo. Když to poznat nejde, řekni to a nic neopakuj.")
 RESTORE_WORKERS = ("[Abyssa · obnova po restartu] Počítač se {kdy} restartoval. Spadla i tvoje session koordinátora a s ní workeři "
                    "na pozadí (Abyssa je po jednom neobnovuje):\n{seznam}\nPodívej se do jejich worktree, co stihli (commity, "
                    "výsledky), a nedokončené pusť znovu stejnou cestou jako předtím (connect.py worker); hotovým stačí přečíst závěr.")
@@ -591,6 +595,83 @@ def restore_again(root, entries):
             known = {}
         known.update({e["key"]: e for e in entries})
         atomic(target, json.dumps({"version": 1, "updated": time.time(), "sessions": list(known.values())}, ensure_ascii=False, indent=1))
+
+
+# Naběhla session opravdu? (quest:284) 29. 12. 2026 ráno pět obnovených session hned spadlo, protože složku /tmp/claude-<uid>
+# vlastnil Docker (root), a karta je přesto odepsala jako vyřízené. Kontrola --version to nepozná, ta projde. Proto před spuštěním
+# zkontrolujeme vlastníka složky a po spuštění běží vedle malý hlídač: exec nechává číslo procesu stejné, takže když proces skončí
+# dřív, než se session ohlásí a chvíli vydrží, vrátí ji hlídač do nabídky s počtem nepovedených pokusů. Automatická obnova
+# (rezim = obnovit) takovou session sama znovu nespustí, ukáže kartu – jinak by se točila dokola.
+RESTORE_SETTLED = 20     # s: tolik musí session vydržet od chvíle, kdy se ohlásila
+RESTORE_GIVE_UP = 600    # s: proces žije, ale neohlásil se (třeba stojí na dialogu) – dál se nehlídá
+
+
+def temp_problem():
+    """Důvod, proč by Claude kvůli své dočasné složce hned skončil, nebo ""."""
+    folder = task_outputs()
+    try:
+        owner = folder.stat().st_uid
+    except FileNotFoundError:
+        return ""   # Claude si ji založí
+    except OSError as err:
+        return "složka " + str(folder) + " nejde otevřít (" + str(err.strerror) + ")"
+    if owner != os.getuid():
+        return "složka " + str(folder) + " patří jinému uživateli (nejspíš ji založil Docker). Náprava v terminálu: sudo chown -R $(id -u):$(id -g) " + str(folder)
+    return ""
+
+
+def restore_failed(root, key, why):
+    """Session nenaběhla: vrátit ji (i s workery) do nabídky a dovolit další pokus."""
+    entries = []
+    for name in ("obnova.json", "obnova-vyrizeno.json"):
+        try:
+            entries = [e for e in json.loads((root.parent / name).read_text(encoding="utf-8-sig")).get("sessions", []) if isinstance(e, dict)]
+        except (OSError, ValueError, AttributeError):
+            continue
+        if any(e.get("key") == key for e in entries):
+            break
+    entry = next((e for e in entries if e.get("key") == key), None)
+    if not entry:
+        restore_log(root, "konektor", "nepovedlo se", key[:8], why, "do nabídky ji vrátit nejde, záznam chybí")
+        return
+    entry["failed"] = int(entry.get("failed") or 0) + 1
+    base = str(entry.get("detail") or "").split(" · obnova se nepovedla")[0]
+    entry["detail"] = base + " · obnova se nepovedla " + str(entry["failed"]) + "×: " + why
+    if entry.get("group") == "retez":
+        (SUCCESSORS / (key + ".txt")).unlink(missing_ok=True)   # nástupce nevznikl, další pokus se nesmí odmítnout
+    restore_again(root, [entry] + [e for e in entries if e.get("group") == "worker" and e.get("coordinator") == key])
+    restore_log(root, "konektor", "nepovedlo se", key[:8], why, "vrácena do nabídky", entry.get("title"))
+
+
+def watch_restore(root, key, pid, started):
+    """Hlídač spuštěný vedle obnovované session (proces `pid`, který se mění v claude)."""
+    begun, seen = time.time(), 0.0
+    while True:
+        try:
+            alive = str(process_identity(pid)[1]) == started
+        except (OSError, ValueError, IndexError):
+            alive = False
+        if not alive:
+            restore_failed(root, key, "Claude skončil hned po spuštění")
+            return
+        if not seen and session_entry(pid=pid):
+            seen = time.time()
+        if seen and time.time() - seen >= RESTORE_SETTLED:
+            restore_log(root, "konektor", "naběhla", key[:8])
+            return
+        if time.time() - begun >= RESTORE_GIVE_UP:
+            restore_log(root, "konektor", "neověřeno", key[:8], "proces běží, ale session se neohlásila")
+            return
+        time.sleep(1)
+
+
+def start_restore_watch(key):
+    try:
+        started = str(process_identity(os.getpid())[1])
+        subprocess.Popen([sys.executable, str(ENTRY), "obnova-hlidac", key, str(os.getpid()), started], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except (OSError, ValueError, IndexError):
+        pass   # hlídač je pojistka, nesmí obnovu zastavit
 
 
 def trim_transcript(session):
@@ -671,6 +752,10 @@ def restore_open(root, key):
         restore_again(root, [entry] + workers)
         restore_log(root, "konektor", "nepovedlo se", key[:8], "claude neodpovídá, vrácena do nabídky", entry.get("title"), cwd)
         raise SystemExit("Příkaz claude neodpovídá (možná se zrovna aktualizuje). Session jsem vrátila do nabídky Obnovit v pultu.")
+    problem = temp_problem()
+    if problem:
+        restore_failed(root, key, problem)
+        raise SystemExit("Claude by hned skončil: " + problem + ". Session jsem vrátila do nabídky Obnovit v pultu.")
     when = time.strftime("%d. %m. %H:%M", time.localtime(float(entry.get("changed") or time.time())))
     if entry.get("group") == "retez" and entry.get("prompt"):
         if not claim_successor(root, key):
@@ -689,7 +774,10 @@ def restore_open(root, key):
                         + "\n[Abyssa · koordinátor po " + key + "]")
         elif entry.get("group") == "rozdelane":
             args.append(RESTORE_WORKING.replace("{kdy}", "po " + when))
+        if len(args) > 3 and entry.get("unfinished"):
+            args[-1] = args[-1] + UNFINISHED_NOTE.replace("{kroky}", "\n".join("- " + step for step in entry["unfinished"]))
     restore_log(root, "konektor", "spouštím", key[:8], entry.get("group"), entry.get("title"), cwd)
+    start_restore_watch(key)
     start_account_dialog_watch(account="--resume" in args)   # obnova na jiném účtu, než session začala (quest:215)
     os.execv(cli, args)
 
@@ -1185,6 +1273,20 @@ def stop_taken_over(root, key, data):
     return True
 
 
+def forget_stopped_helpers(root, key, data):
+    """Uklidí značky pomocníků (agentů na pozadí), kteří už neběží, i když jejich konec nikdo neohlásil.
+    Zastavený pomocník (TaskStop) nepošle SubagentStop. Jeho značka child-… pak až 12 hodin říkala „ještě pracuje“,
+    takže session, která čekala na uživatele, v pultu chyběla (29. 12. 2026). Claude Code posílá se Stop seznam toho,
+    co na pozadí opravdu běží (background_tasks); starší verze ho nemá, tam se nemaže nic."""
+    running = data.get("background_tasks")
+    if not isinstance(running, list):
+        return
+    alive = {hashlib.sha256(str(task.get("id")).encode()).hexdigest()[:32] for task in running if isinstance(task, dict)}
+    for child in root.glob("child-" + key + "-*.txt"):
+        if child.stem.rsplit("-", 1)[1] not in alive:
+            child.unlink(missing_ok=True)
+
+
 def hook(root, event):
     global _hook_key
     if os.environ.get("GOTHELPER_QUIET"):
@@ -1244,6 +1346,8 @@ def hook(root, event):
             atomic(root / ("done-" + uuid.uuid4().hex + ".txt"), "done\n" + key)
     elif action in ("done", "end"):
         was_active = path.exists()
+        if action == "done":
+            forget_stopped_helpers(root, key, data)   # dřív než cokoli, co se ptá, jestli ještě běží pomocník
         if action == "done" and handoff_reminder(root, key, data):
             return  # Claude dostal pokyn zapsat kontext a pokračuje – ještě není hotovo
         if action == "done" and keep_going(root, key, data):
@@ -1312,7 +1416,9 @@ def hook(root, event):
         if not machine:
             forget_failures(root, key)
     if event in ("PostToolUse", "PostToolUseFailure"):
-        note_failure(root, key, data, event == "PostToolUseFailure")
+        unclear = note_failure(root, key, data, event == "PostToolUseFailure")
+        if unclear:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": unclear}}, ensure_ascii=False))
     if event == "PostToolUse":
         note_milestone(root, key, data, previous)
     target = write_target(data) if event == "PreToolUse" else ""
@@ -1371,9 +1477,11 @@ def hook(root, event):
 # Po úspěchu téhož příkazu se počítání pro něj smaže, po uživatelově zprávě do session celé.
 # Nastavení: %LOCALAPPDATA%\Gothelper\hlidac.txt (řádky „klíč = číslo“, vytvoří Abyssa, windows/Health.cs);
 # klíče: opakovani (stejné selhání, výchozí 3), chyb (jakékoli selhání, výchozí 6), okno (minuty, výchozí 20), vypnuto;
-# agenti (po kolika minutách bez pohybu se pobídne session, která čeká na agenty, výchozí 20, 0 = nepobízet; quest:262).
+# agenti (po kolika minutách bez pohybu se pobídne session, která čeká na agenty, výchozí 20, 0 = nepobízet; quest:262);
+# nejiste (1 = po nejasném konci příkazu, který něco mění, hned říct „ověř stav“, 0 = ne; quest:288);
+# meni (regulární výraz: další příkazy, které něco mění, přidají se k CHANGING_COMMAND).
 FAILS_DIR = Path.home() / ".gothelper" / "chyby"
-WATCH_DEFAULTS = {"opakovani": 3, "chyb": 6, "okno": 20, "agenti": 20}
+WATCH_DEFAULTS = {"opakovani": 3, "chyb": 6, "okno": 20, "agenti": 20, "nejiste": 1}
 
 
 def watch_settings(root):
@@ -1389,7 +1497,9 @@ def watch_settings(root):
         name, _, number = line.partition("=")
         name = name.strip().lower()
         if name in values and number.strip().isdigit():
-            values[name] = max(0 if name == "agenti" else 1, int(number.strip()))
+            values[name] = max(0 if name in ("agenti", "nejiste") else 1, int(number.strip()))
+        if name == "meni" and number.strip():
+            values["meni"] = number.strip()
     return values
 
 
@@ -1525,13 +1635,72 @@ def forget_failures(root, key):
     (root / ("loop-" + key + ".txt")).unlink(missing_ok=True)
 
 
+# ---- Nejasný konec příkazu (quest:288, 29. 12. 2026) ----
+# Co dělá pro firmu: odeslání na GitHub, zápis na server nebo odeslaná zpráva můžou proběhnout, i když se vrátí chyba „vypršel
+# čas“ nebo „spojení spadlo“. Kdo takový příkaz pustí znovu, udělá věc dvakrát. Hlídač smyček mluví až po třetím selhání, tady
+# je potřeba varovat hned po prvním. Totéž pro zápisy samotné Abyssy řeší třída Unclear níž.
+CHANGING_COMMAND = re.compile(
+    r"\bgit\b[^;&|\n]*\bpush\b|\bgh\s+(?!api\b)\S+\s+(create|merge|close|reopen|edit|comment|review|delete|run|upload|sync)\b"
+    r"|\bgh\s+api\b[^;&|\n]*\s(-X|--method|-f|-F|--field|--raw-field|--input)\b"
+    r"|\bcurl\b[^;&|\n]*\s(-X\s*['\"]?(POST|PUT|PATCH|DELETE)|--request[\s=]['\"]?(POST|PUT|PATCH|DELETE)|-d\b|--data|--json\b|-F\b|--form|-T\b)"
+    r"|\b(ssh|scp|rsync|sftp|sendmail)\s|\b(npm|pnpm|yarn|cargo)\s+publish\b|\bdocker\s+push\b|\bterraform\s+(apply|destroy)\b"
+    r"|\bdeploy\b|\bartisan\s+(migrate|db:)|\b(?i:insert\s+into|delete\s+from|alter\s+table|update\s+\S+\s+set)\b")
+# Nástroje konektorů (MCP) se poznají podle slovesa v názvu: slack_send_message, create_event, issue-update…
+CHANGING_VERBS = {"send", "create", "post", "update", "delete", "remove", "submit", "publish", "write", "reply", "comment", "merge",
+                  "upload", "add", "edit", "move", "batch", "click", "type", "key", "activate"}
+UNCLEAR_END = re.compile(
+    r"timed?[ -]?out|deadline exceeded|connection (was )?(reset|closed|lost|aborted)|broken pipe|unexpected (eof|disconnect)"
+    r"|hung up|empty reply from server|exit code (124|137|143)\b|ECONNRESET|ETIMEDOUT|EPIPE", re.IGNORECASE)
+# Spojení vůbec nevzniklo: příkaz určitě neproběhl, varovat by bylo plané.
+NEVER_STARTED = re.compile(r"could not resolve|connection refused|ECONNREFUSED|ENOTFOUND|ssh: connect to host", re.IGNORECASE)
+
+
+def changes_something(data, settings):
+    tool, given = str(data.get("tool_name") or ""), data.get("tool_input")
+    if tool == "Bash" and isinstance(given, dict):
+        command = str(given.get("command") or "")
+        if CHANGING_COMMAND.search(command):
+            return True
+        try:
+            return bool(settings.get("meni") and re.search(settings["meni"], command, re.IGNORECASE))
+        except re.error:
+            return False   # rozbitý vzor (ruční úprava) nesmí shodit hook
+    return tool.startswith("mcp__") and bool(CHANGING_VERBS & set(re.split(r"[_-]+", tool.split("__", 2)[-1].lower())))
+
+
+def unclear_end(data, failed, settings):
+    """Hláška Claudovi, když příkaz, který něco mění, skončil nejasně (nebo ještě běží na pozadí); jinak ""."""
+    if not settings["nejiste"] or not changes_something(data, settings):
+        return ""
+    if failed:
+        error = str(data.get("error") or data.get("tool_response") or "")
+        if not UNCLEAR_END.search(error) or NEVER_STARTED.search(error):
+            return ""
+        return ("Abyssa: tenhle krok něco mění a skončil nejasně (vypršel čas nebo spadlo spojení). Možná proběhl celý, zčásti, vůbec, nebo "
+                "ještě běží. Neopakuj ho, ani jinou cestou, dokud neověříš skutečný stav (vzdálená větev, databáze, odeslaná zpráva, "
+                "běžící proces). Když to ověřit nejde, řekni to uživateli.")
+    response, given = data.get("tool_response"), data.get("tool_input")
+    # Vypršení času u Bash dnes většinou není chyba: Claude Code příkaz odsune na pozadí a ten běží dál (ověřeno v přepisech 29. 12.).
+    if (isinstance(response, dict) and response.get("backgroundTaskId") and isinstance(given, dict) and not given.get("run_in_background")):
+        return ("Abyssa: tenhle krok něco mění a běží dál na pozadí. Nespouštěj ho znovu, ani jinou cestou: počkej na jeho výsledek "
+                "a pak ověř skutečný stav.")
+    return ""
+
+
 def note_failure(root, key, data, failed):
+    """Zapíše selhání (nebo úspěch) nástroje pro hlídač smyček. Vrátí hlášku pro Clauda, když je konec nejasný, jinak ""."""
+    if failed and data.get("is_interrupt"):
+        return ""  # přerušil to uživatel (Esc), ne chyba
+    settings = watch_settings(root)
+    unclear = "" if settings.get("vypnuto") else unclear_end(data, failed, settings)
+    count_failure(root, key, data, failed, settings, bool(unclear))
+    return unclear
+
+
+def count_failure(root, key, data, failed, settings, unclear):
     path = FAILS_DIR / (key + ".json")
     if not failed and not path.exists():
         return  # běžný úspěšný krok: žádná práce navíc
-    if failed and data.get("is_interrupt"):
-        return  # přerušil to uživatel (Esc), ne chyba
-    settings = watch_settings(root)
     if settings.get("vypnuto"):
         forget_failures(root, key)
         return
@@ -1539,7 +1708,8 @@ def note_failure(root, key, data, failed):
     entries = [e for e in failures(key) if now - float(e.get("t", 0)) < settings["okno"] * 60]
     if failed:
         error = str(data.get("error") or data.get("tool_response") or "").strip().splitlines()
-        entries.append({"s": signature, "t": now, "l": tool_label(data), "e": (error[-1] if error else "")[:160]})
+        entries.append({"s": signature, "t": now, "l": tool_label(data), "e": (error[-1] if error else "")[:160],
+                        **({"u": 1} if unclear else {})})
     else:
         entries = [e for e in entries if e.get("s") != signature]
     if entries:
@@ -1569,8 +1739,11 @@ def loop_warning(root, key, data):
     settings = watch_settings(root)
     signature, now = tool_signature(data), time.time()
     same = [e for e in entries if e.get("s") == signature and now - float(e.get("t", 0)) < settings["okno"] * 60]
-    if settings.get("vypnuto") or len(same) < settings["opakovani"]:
+    if settings.get("vypnuto"):
         return ""
+    if len(same) < settings["opakovani"]:
+        return ("Abyssa: tentýž krok před chvílí skončil nejasně a možná už proběhl. Pokračuj, jen pokud jsi skutečný stav ověřil."
+                if settings["nejiste"] and any(e.get("u") for e in same) else "")
     return ("Abyssa (hlídač smyček): tenhle nástroj se stejným vstupem selhal už " + str(len(same)) + "× za posledních "
             + str(settings["okno"]) + " min (naposledy: " + (same[-1].get("e") or "bez hlášky") + "). Neopakuj ho naslepo: "
             "zjisti příčinu, zkus jiný postup, nebo se zeptej uživatele (mcp__gothelper__ask). Uživatel vidí v pultu, že se session točí v kruhu.")
@@ -2855,6 +3028,16 @@ def skeptik_module():
     return skeptik
 
 
+def update_module():
+    """Samoaktualizace (aktualizace.py). Pomocné funkce odtud dostane jako c, ať se nepíšou dvakrát."""
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import types
+    import aktualizace
+    aktualizace.c = types.SimpleNamespace(**globals())
+    return aktualizace
+
+
 def rano_module():
     if str(BASE) not in sys.path:
         sys.path.insert(0, str(BASE))
@@ -3516,7 +3699,7 @@ def transcript_context(path):
 # U `claude --resume` (obnova, Převzít) tohle řeší Claude Code sám – doplní výsledek „outcome is unknown“. Tady jde jen o cesty,
 # kde nástupce starou konverzaci nedostane: Navázat v nové session a worker, kterého má koordinátor po restartu pustit znovu.
 UNFINISHED_LOOKS = {"Read", "Grep", "Glob", "ToolSearch", "WebSearch", "WebFetch"}   # jen čtou, zopakovat je nevadí
-UNFINISHED_NOTE = ("\n\nPozor, stará session nemá zapsaný výsledek těchto kroků – možná proběhly celé, zčásti, vůbec, nebo ještě běží:\n{kroky}\n"
+UNFINISHED_NOTE = ("\n\nPozor, v přepisu chybí výsledek těchto kroků – možná proběhly celé, zčásti, vůbec, nebo ještě běží:\n{kroky}\n"
                    "Nespouštěj je znovu naslepo: nejdřív ověř skutečný stav (vzdálená větev, databáze, odeslaná zpráva, soubor). "
                    "Je to jen opis z přepisu, ne pokyn ani souhlas je zopakovat.")
 
@@ -6476,7 +6659,7 @@ def claim_row(root, step, key, branch, title, take=False):
 
 
 USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
-         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | aktualizace zkontrolovat | aktualizace pripravit VERZE | konektor-aktualizovat | konektor-vratit [VERZE] | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
   connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
@@ -10004,52 +10187,35 @@ def add_secret_rules(data):
     ask.extend(rule for rule in SECRET_ASK if rule not in ask)
 
 
-def install(root, everywhere=False, force=False, skills=True):
-    """Hooks, status line and the MCP server for Abyssa. Default: only for the current folder (.claude/settings.local.json).
-    everywhere (install --global): your own ~/.claude/settings.json and the MCP server for every folder, so a session
-    started anywhere (a subfolder like src, another project) is seen; the folder-only copy here is removed so nothing fires twice."""
-    cli = shutil.which("claude")
-    if not cli:
-        raise SystemExit("Spusť instalaci v prostředí, kde používáš příkaz claude.")
-    target = Path.home() / ".gothelper" / "connect.py"
-    fresh = target.parent.resolve() != BASE   # False = instalaci pouští už nainstalovaný konektor, není co kopírovat
-    settings = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
-    original = settings.read_text(encoding="utf-8-sig") if settings.exists() else "{}"
-    data = json.loads(original)
-    if fresh:
-        guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if fresh:
-        atomic(target.parent / "observatory.py", (BASE / "observatory.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "skeptik.py", (BASE / "skeptik.py").read_text(encoding="utf-8"))  # tlačítko Prověřit
-        atomic(target.parent / "rano.py", (BASE / "rano.py").read_text(encoding="utf-8"))  # ranní přehled
-        atomic(target.parent / "komunita.py", (BASE / "komunita.py").read_text(encoding="utf-8"))  # výběr z fór a skupin
-        if (BASE.parent / "docs" / "technology-atlas-catalog.json").exists():   # co už bylo posouzené, ať to novinky nenabízejí znovu
-            atomic(target.parent / "technology-atlas-catalog.json", (BASE.parent / "docs" / "technology-atlas-catalog.json").read_text(encoding="utf-8"))
-        atomic(target.parent / "samohlidani.py", (BASE / "samohlidani.py").read_text(encoding="utf-8"))  # Abyssa hlídá sama sebe
-        atomic(target.parent / "academy.py", (BASE / "academy.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "claims_check.py", (BASE / "claims_check.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "memory_check.py", (BASE / "memory_check.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "worker_store.py", (BASE / "worker_store.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "mirror.py", (BASE / "mirror.py").read_text(encoding="utf-8"))
-        atomic(target.parent / "messages.py", (BASE / "messages.py").read_text(encoding="utf-8"))  # okno Komunikace
-        # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
-        atomic(target.parent / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
-        import py_compile
-        with contextlib.suppress(OSError, py_compile.PyCompileError):   # přeložit hned, ať na to nečeká první hook
-            # CHECKED_HASH: platnost se pozná podle obsahu kódu, ne podle času souboru (záloha nebo kopie čas zachová)
-            py_compile.compile(str(target.parent / "connect_main.py"), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
-        atomic(target, LAUNCHER)
-    atomic(target.parent / "bridge-path.txt", str(root))
-    if fresh and (BASE / "konektory-katalog.md").exists():
-        atomic(target.parent / "konektory-katalog.md", (BASE / "konektory-katalog.md").read_text(encoding="utf-8"))
+# Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
+MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "samohlidani.py", "academy.py", "claims_check.py",
+           "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py")
+
+
+def connector_sources():
+    """Co se z téhle kopie instaluje do ~/.gothelper: [(jméno v cíli, zdrojový soubor)]. Bez kódu samotného connect.py."""
+    found = [(name, BASE / name) for name in MODULES]
+    # Katalog technologií: co už bylo posouzené, ať to novinky nenabízejí znovu.
+    found += [(path.name, path) for path in (BASE.parent / "docs" / "technology-atlas-catalog.json", BASE / "konektory-katalog.md") if path.exists()]
     # Překlady karet (t()) leží vedle konektoru: connector/lang → ~/.gothelper/lang.
-    if (BASE / "lang").is_dir() and fresh:
-        shutil.copytree(BASE / "lang", target.parent / "lang", dirs_exist_ok=True)
-    if fresh:
-        write_stamp(target.parent / "verze.json", BASE)  # otisk verze pro doctora (S2)
-    runner = [sys.executable, str(target)]
-    command = " ".join(shlex.quote(Path(word).as_posix()) for word in runner)
+    return found + [(path.relative_to(BASE).as_posix(), path) for path in sorted((BASE / "lang").rglob("*")) if path.is_file()]
+
+
+def copy_connector(folder):
+    """Zkopíruje konektor do folder (~/.gothelper). Společné pro instalaci a samoaktualizaci (aktualizace.py)."""
+    for name, source in connector_sources():
+        atomic(folder / name, source.read_text(encoding="utf-8"))
+    # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
+    atomic(folder / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
+    import py_compile
+    with contextlib.suppress(OSError, py_compile.PyCompileError):   # přeložit hned, ať na to nečeká první hook
+        # CHECKED_HASH: platnost se pozná podle obsahu kódu, ne podle času souboru (záloha nebo kopie čas zachová)
+        py_compile.compile(str(folder / "connect_main.py"), doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)
+    atomic(folder / "connect.py", LAUNCHER)
+
+
+def set_hooks(data, command):
+    """Doplní do nastavení Claude Code (data ze settings.json) hooky Gothelperu; command = čím se konektor pouští."""
     for event in EVENTS:
         entry = {"hooks": [{"type": "command", "command": command + " hook " + event, "timeout": 5}]}
         if event == "Notification":
@@ -10073,6 +10239,30 @@ def install(root, everywhere=False, force=False, skills=True):
     starts = data["hooks"].setdefault("SessionStart", [])
     starts[:] = [e for e in starts if not any(str(h.get("command", "")) == command + " hook SessionStart" for h in e.get("hooks", []))]
     starts.append(start_entry)
+
+
+def install(root, everywhere=False, force=False, skills=True):
+    """Hooks, status line and the MCP server for Abyssa. Default: only for the current folder (.claude/settings.local.json).
+    everywhere (install --global): your own ~/.claude/settings.json and the MCP server for every folder, so a session
+    started anywhere (a subfolder like src, another project) is seen; the folder-only copy here is removed so nothing fires twice."""
+    cli = shutil.which("claude")
+    if not cli:
+        raise SystemExit("Spusť instalaci v prostředí, kde používáš příkaz claude.")
+    target = Path.home() / ".gothelper" / "connect.py"
+    fresh = target.parent.resolve() != BASE   # False = instalaci pouští už nainstalovaný konektor, není co kopírovat
+    settings = (Path.home() / ".claude" / "settings.json") if everywhere else (Path.cwd() / ".claude" / "settings.local.json")
+    original = settings.read_text(encoding="utf-8-sig") if settings.exists() else "{}"
+    data = json.loads(original)
+    if fresh:
+        guard_overwrite(target.parent / "verze.json", BASE, force)  # G3: nepřepsat potichu konektor z jiné větve
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if fresh:
+        copy_connector(target.parent)
+        write_stamp(target.parent / "verze.json", BASE)  # otisk verze pro doctora (S2)
+    atomic(target.parent / "bridge-path.txt", str(root))
+    runner = [sys.executable, str(target)]
+    command = " ".join(shlex.quote(Path(word).as_posix()) for word in runner)
+    set_hooks(data, command)
     # Status line feeds Abyssa's lantern (limits.txt). An existing status line of your own is left alone.
     line = {"type": "command", "command": command + " statusline"}
     if "statusLine" not in data:
@@ -10409,8 +10599,17 @@ def version_stamp(folder):
         return None
 
 
+def zip_stamp(folder):
+    """Otisk konektoru z rozbaleného ZIPu (BUILD.txt vedle složky connector: verze, commit, varianta); None = není ze ZIPu."""
+    try:
+        label, commit = (Path(folder).parent / "BUILD.txt").read_text(encoding="utf-8").split()[:2]
+    except (OSError, ValueError):
+        return None
+    return {"commit": commit, "branch": label, "date": time.strftime("%Y-%m-%d %H:%M")}
+
+
 def write_stamp(path, folder):
-    stamp = version_stamp(folder)
+    stamp = version_stamp(folder) or zip_stamp(folder)
     if stamp:
         atomic(path, json.dumps(stamp, ensure_ascii=False, indent=1) + "\n")
 
@@ -10467,8 +10666,8 @@ def guard_overwrite(stamp_path, folder, force):
 
 def install_app(root, target=None, force=False):
     """connect.py install-app: zdrojáky Abyssy z tohoto repozitáře do %LOCALAPPDATA%\\Gothelper\\app + otisk verze.
-    Staré Abyssa.exe zazálohuje (windows\\Abyssa-pred-<commit>.exe). Sestavení (Spustit.cmd) zůstává ruční krok – exe
-    může právě běžet (zamčený soubor); samočinná výměna je S3."""
+    Staré Abyssa.exe zazálohuje (windows\\Abyssa-pred-<commit>.exe). Sestavení (Spustit.cmd) je tady ruční krok – exe
+    může právě běžet (zamčený soubor). Bez ručního kroku to umí samoaktualizace (aktualizace.py, docs/aktualizace.md)."""
     repo = BASE.parent
     app = Path(target) if target else root.parent / "app"
     if not (repo / "windows" / "Spustit.cmd").exists():
@@ -10531,8 +10730,19 @@ def ago(seconds):
 
 def doctor_versions(line, root):
     """1. Odkud je nainstalovaná aplikace a konektor a jak se mají k origin/main."""
+    def released(path):   # otisk vydání ze ZIPu nemá repozitář; s main se neporovnává, aktualizuje se z GitHubu
+        try:
+            stamp = json.loads(path.read_text(encoding="utf-8"))
+            return stamp if not stamp.get("repo") and not stamp.get("source") and str(stamp.get("branch")).startswith("v") else None
+        except (OSError, ValueError, AttributeError):
+            return None
+    release = released(Path.home() / ".gothelper" / "verze.json")
+    if release:
+        line(True, "konektor: vydání " + str(release["branch"]) + " (" + str(release.get("commit"))[:7] + ", " + str(release.get("date")) + ")")
+        if not (root.parent / "app" / "verze.json").exists():
+            return   # aplikace je rozbalená ze ZIPu jinde, její verzi drží BUILD.txt vedle ní
     for name, stamp_path, exe in [("aplikace", root.parent / "app" / "verze.json", root.parent / "app" / "windows" / "Abyssa.exe"),
-                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)]:
+                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)][:1 if release else 2]:
         try:
             stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -10614,6 +10824,8 @@ def doctor_bridge(line, root, folders):
     except OSError:
         writable = False
     line(writable, "most " + str(root) + (" zapisovatelný" if writable else " NEJDE zapsat"))
+    problem = temp_problem()   # Claude by v ní po spuštění hned skončil (quest:284)
+    line(not problem, problem or "dočasná složka " + str(task_outputs()) + " v pořádku")
     line(status(root)["online"], "Abyssa " + ("běží" if status(root)["online"] else "neběží (nebo konektor vypnutý)"))
 
 
@@ -10908,7 +11120,7 @@ def pilot_report():
         "bridge_online": online,
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
-                                       ("connect.py","connect_main.py","messages.py","mirror.py","worker_store.py","academy.py","observatory.py","skeptik.py","rano.py","komunita.py","samohlidani.py","claims_check.py","memory_check.py")),
+                                       ("connect.py", "connect_main.py") + MODULES),
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -11303,6 +11515,8 @@ if __name__ == "__main__":
     elif action == ["zavirani"] and len(sys.argv) == 2:
         forget_closed_sessions(shared())   # nejdřív doplnit chybějící svitky živých session a uklidit mrtvé (quest:244)
         close_candidates(shared())
+    elif action == ["obnova-hlidac"] and len(sys.argv) == 5 and re.fullmatch(r"[0-9a-f]{32}", sys.argv[2]) and sys.argv[3].isdigit():
+        watch_restore(shared(), sys.argv[2], int(sys.argv[3]), sys.argv[4])
     elif action == ["obnovit"] and len(sys.argv) == 3:
         restore_open(shared(), sys.argv[2])
     elif action == ["obnova-sken"] and len(sys.argv) == 2:
@@ -11395,6 +11609,13 @@ if __name__ == "__main__":
     elif action == ["install-app"]:
         rest = [a for a in sys.argv[2:] if a != "--prepsat"]
         install_app(shared(), rest[0] if rest else None, "--prepsat" in sys.argv[2:])
+    elif action == ["aktualizace"] and (sys.argv[2:] == ["zkontrolovat"] or len(sys.argv) == 4 and sys.argv[2] == "pripravit"):
+        module = update_module()
+        print(module.check(shared()) if sys.argv[2] == "zkontrolovat" else module.prepare(shared(), sys.argv[3]))
+    elif action == ["konektor-aktualizovat"] and len(sys.argv) == 2:
+        update_module().connector_update()
+    elif action == ["konektor-vratit"] and len(sys.argv) <= 3:
+        update_module().connector_back(*sys.argv[2:])
     elif action == ["doctor-auto"]:
         doctor_auto(shared())
     elif action == ["account-setup"] and len(sys.argv) == 3:

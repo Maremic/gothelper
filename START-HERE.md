@@ -46,7 +46,9 @@ Good to know:
 
 ## 3. Update
 
-Quit Gothelper from its menu, replace the folder with the new version and run `connect.py install` again. The application and the connector must be the same version. Settings and quests stay in `%LOCALAPPDATA%\Gothelper`.
+Gothelper offers a new version on a card, switches after you click and goes back if something fails ([details and settings](docs/en/updates.md)). For this it asks GitHub once a day whether there is a new release; you can turn that off.
+
+By hand: quit Gothelper from its menu, unpack the new ZIP over its folder and run `connect.py install` again. The application and the connector must be the same version. Settings and quests stay in `%LOCALAPPDATA%\Gothelper`.
 
 ## 4. Uninstall
 
@@ -66,7 +68,7 @@ Add `--global` if you installed it with `--global`. The command removes only Got
 - User guides are in English ([installation and use](docs/en/installation.md)), but the design notes, the guided setup and the instructions Claude receives are in Czech. Some less common texts in the application are too.
 - Part of the integration relies on unofficial behaviour of Claude Code, so an update of Claude Code can break it.
 - The built-in terminal, background workers and the web panel need WSL.
-- The package is not code-signed and does not update itself.
+- The program is not code-signed for Windows, so SmartScreen may warn you.
 
 ## Feedback
 

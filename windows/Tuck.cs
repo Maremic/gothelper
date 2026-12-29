@@ -58,7 +58,8 @@ partial class Abyssa {
         SetForegroundWindow(mainMenu.Handle);
     }
     void UpdateHatTip() {
-        if(peekHatImage!=null) peekHatImage.ToolTip=tuckMode?Jmeno(1)+" je "+Rod("schovaná","schovaný")+" – klik = zavolat a otevřít pult, pravý klik = nabídka":Jmeno(1)+" čeká – klik = zavolat a otevřít pult, pravý klik = nabídka";
+        if(peekHatImage!=null) peekHatImage.ToolTip=tuckMode?T(Rod("{0} je schovaná – klik = zavolat a otevřít pult, pravý klik = nabídka","{0} je schovaný – klik = zavolat a otevřít pult, pravý klik = nabídka"),Jmeno(1)):
+            T("{0} čeká – klik = zavolat a otevřít pult, pravý klik = nabídka",Jmeno(1));
     }
 
     // Kam se věší svitky: vedle Abyssy, nebo vedle klobouku v rohu, když je schovaná.

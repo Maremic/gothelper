@@ -38,8 +38,8 @@ with tempfile.TemporaryDirectory() as tmp:
         online()
         data = {"session_id": session, "cwd": str(work), "transcript_path": str(tmp / "chybi.jsonl"), "hook_event_name": event}
         data.update(extra)
-        subprocess.run([sys.executable, "-I", str(connect), "hook", event], input=json.dumps(data), text=True,
-                       env=env, cwd=str(tmp), check=True, capture_output=True)
+        return subprocess.run([sys.executable, "-I", str(connect), "hook", event], input=json.dumps(data), text=True,
+                       env=env, cwd=str(tmp), check=True, capture_output=True).stdout
 
     def state():
         files = list(root.glob("session-*.txt"))
@@ -78,6 +78,31 @@ with tempfile.TemporaryDirectory() as tmp:
     hook("PreToolUse", tool_name="Bash", tool_input={"command": "false"})
     hook("PostToolUseFailure", tool_name="Bash", tool_input={"command": "false"}, error="exit 1")
     check(doing() == "think", "po PostToolUseFailure má být think, je " + repr(doing()))
+    # Nejasný konec (quest:288): příkaz, který něco mění, po vypršení času → hned „ověř stav“, ne až po třetím selhání.
+    def told(event, command, **extra):
+        out = hook(event, tool_name="Bash", tool_input=dict({"command": command}, **extra.pop("vstup", {})), **extra)
+        return json.loads(out)["hookSpecificOutput"]["additionalContext"] if out.strip() else ""
+
+    dropped = "fatal: the remote end hung up unexpectedly"
+    check("Neopakuj" in told("PostToolUseFailure", "git push origin vetev", error=dropped), "po spadlém pushi chybí „ověř stav“")
+    check("možná už proběhl" in told("PreToolUse", "git push origin vetev"), "před opakováním nejasného kroku chybí připomínka")
+    told("PostToolUseFailure", "gh issue create -t x", error="timed out")
+    told("PostToolUse", "gh issue create -t x", tool_response={})
+    check(not told("PreToolUse", "gh issue create -t x"), "po úspěchu se připomínka nemá opakovat")
+    check(not told("PostToolUseFailure", "git push origin vetev", error="! [rejected] main -> main (fetch first)"), "jasné odmítnutí není nejasný konec")
+    check(not told("PostToolUseFailure", "git push origin vetev", error="Could not resolve host: github.com"), "spojení nevzniklo, nic neproběhlo")
+    check(not told("PostToolUseFailure", "pytest tests", error="Exit code 124 timed out"), "čtecí příkaz nemá varovat")
+    check("běží dál" in told("PostToolUse", "ssh server ./nasadit", tool_response={"backgroundTaskId": "b1"}), "příkaz odsunutý na pozadí po vypršení času")
+    check(not told("PostToolUse", "ssh server ./nasadit", vstup={"run_in_background": True}, tool_response={"backgroundTaskId": "b1"}), "záměrně na pozadí nevaruje")
+    sent = hook("PostToolUseFailure", tool_name="mcp__slack__slack_send_message", tool_input={"text": "x"}, error="Request timed out")
+    check("Neopakuj" in sent, "nástroj konektoru, který odesílá: " + repr(sent))
+    check(not hook("PostToolUseFailure", tool_name="mcp__slack__slack_read_channel", tool_input={}, error="Request timed out").strip(), "čtení nevaruje")
+    limits = root.parent / "hlidac.txt"
+    limits.write_text("meni = muj-skript\\.sh\n", encoding="utf-8")
+    check("Neopakuj" in told("PostToolUseFailure", "./muj-skript.sh", error="timed out"), "vlastní vzor meni neplatí")
+    limits.write_text("nejiste = 0\n", encoding="utf-8")
+    check(not told("PostToolUseFailure", "git push", error=dropped), "nejiste = 0 má hlášku vypnout")
+    limits.unlink()
     hook("SubagentStart", agent_id="pomocnik-1")
     check(state() == "working", "začátek pomocníka nesmí měnit stav: " + repr(state()))
     hook("SubagentStop", agent_id="pomocnik-1")
@@ -91,6 +116,27 @@ with tempfile.TemporaryDirectory() as tmp:
     check(state() == "idle", "pomocník po doběhnutí z hotové session udělal " + repr(state()))
     hook("Notification", notification_type="idle_prompt", message="Claude is waiting for your input")
     check(state() == "idle", "idle_prompt z hotové session udělal " + repr(state()))
+    # Zastavený pomocník (TaskStop, 29. 12. 2026) neohlásí SubagentStop: jeho značka zůstala a session, která čekala
+    # na uživatele, se tvářila až 12 h jako pracující. Platí seznam background_tasks, který Claude Code posílá se Stop.
+    def helpers():
+        return len(list(root.glob("child-*.txt")))
+
+    def cards():
+        return len(list(root.glob("done-*.txt")))
+
+    before = cards()
+    hook("UserPromptSubmit", prompt="Pusť dva pomocníky")
+    hook("SubagentStart", agent_id="zastaveny")
+    hook("SubagentStart", agent_id="bezici")
+    hook("Stop", background_tasks=[{"id": "bezici", "type": "subagent", "status": "running"}])
+    check(helpers() == 1 and cards() == before, "běžící pomocník má zůstat a karta počkat: " + repr((helpers(), cards() - before)))
+    hook("Stop")
+    check(helpers() == 1, "starší Claude Code seznam neposílá: značka se nesmí smazat naslepo")
+    hook("Stop", background_tasks=[])
+    check(helpers() == 0 and cards() == before + 1, "zastavený pomocník drží session jako pracující: " + repr((helpers(), cards() - before)))
+    for card in root.glob("done-*.txt"):
+        card.unlink()
+    (root / "done-prvni.txt").write_text("done\n", encoding="utf-8")   # dál se počítá od jedné karty jako dřív
     # Skutečná volba (povolení) během práce: čeká na tebe.
     hook("UserPromptSubmit", prompt="Pokračuj")
     hook("Notification", notification_type="permission_prompt", message="Claude needs your permission")

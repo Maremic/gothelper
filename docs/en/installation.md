@@ -39,7 +39,7 @@ Details about the connector, quests and two accounts are in [the connector guide
 The first start follows Windows (Czech, otherwise English). Change it in the menu → *Settings and tools → Settings → Jazyk / Language*. A translation is a plain text file, `windows/lang/<code>.txt` (each line is "Czech text<TAB>translation"; described in `windows/Lang.cs`). For a new language, copy `en.txt`, change the first line (`# Deutsch`) and the translations. Anything missing stays in Czech.
 
 ### Update
-Download the new ZIP, quit Gothelper from its menu, replace the folder and run `connect.py install` again. The connector and `Abyssa.exe` must be the same version. Settings and quests stay in `%LOCALAPPDATA%\Gothelper`.
+Gothelper finds and offers a new version by itself, see [Updating](updates.md). By hand: download the new ZIP, quit Gothelper from its menu, unpack it over its folder and run `connect.py install` again. The connector and `Abyssa.exe` must be the same version. Settings and quests stay in `%LOCALAPPDATA%\Gothelper`.
 
 ### Uninstall
 1. In the project folder, run `python3 ~/.gothelper/connect.py uninstall` (add `--global` if you installed with `--global`). It removes only Gothelper's hooks, status line and MCP entry, and leaves your other settings alone.
@@ -52,6 +52,7 @@ Download the new ZIP, quit Gothelper from its menu, replace the folder and run `
 - **Claude Code hooks** (an official interface) report what the sessions are doing. The connector writes their state to `%LOCALAPPDATA%\Gothelper\bridge`.
 - **New task on the desk** (splitting text into tasks) and the optional **reply summaries** (turned on by a file named `pult-haiku`) call `claude` with a small model. This uses your credits.
 - The **[morning overview](../ranni-prehled.md)** (Czech) is off until you turn it on. It reads session scrolls, quests, local Git and the list of your GitHub pull requests. Once a week it downloads the public news sources from its settings and sends them to Claude together with open quests that contain one of the words from the settings. This uses your credits.
+- **Updates**: once a day it asks GitHub whether there is a new version. The request contains nothing about you. Turn it off in the menu, see [Updating](updates.md).
 - **Team on the network** is off until you turn it on. It then sends colleagues on the local network numbers only (session count, % of limits), nothing from your code or tasks.
 - **Handoff guard**: after a commit, push or pull request without any written context (memory, handoff), Claude gets one reminder to write it down. To turn it off, put the line `režim = vypnuto` in `%LOCALAPPDATA%\Gothelper\predavka.txt` (or `ukázat` to only show 📝 on the desk).
 - A screenshot for Claude (`screenshot`) is taken only with your consent on a card.
@@ -76,4 +77,4 @@ The connector checks this by itself after every Claude Code update: the first ne
 - `connector/connect.py` is the connector for Claude Code: MCP server and hooks, using only the Python standard library.
 - `skins/<skin>/` holds the character's poses. The slots are described in `windows/ANIMACE.md` (Czech), the origin and licences of the images in [ASSETS.md](../../ASSETS.md).
 - `tests/` includes a smoke test of the overlay. It runs in GitHub Actions on a clean Windows; on a machine with running sessions it can fail because of the live state.
-- Release: `git tag v0.1 && git push origin v0.1` starts the `release.yml` workflow, which builds the exe and attaches the ZIP to the Release.
+- Release: `git tag v0.1 && git push origin v0.1` starts the `release.yml` workflow, which builds the exe and prepares a draft release with the ZIP. Signing publishes it: `python3 tools/podepsat_vydani.py podepsat v0.1 <key>`.

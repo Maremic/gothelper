@@ -1,0 +1,32 @@
+# Samoaktualizace (windows/Aktualizace.cs)
+Aktualizace Gothelperu	Gothelper updates
+Zkontrolovat teď	Check now
+Vrátit předchozí verzi	Go back to the previous version
+Nastavení (sama / navrhnout / vypnuto)…	Settings (automatic / ask first / off)…
+Záznam aktualizací…	Update log…
+Zatím žádná aktualizace neproběhla.	No update has run yet.
+Je nová verze {0}	Version {0} is available
+Aktualizovat	Update
+Tuhle vynechat	Skip this one
+Tvoje placená grafika zůstane. Nové obrázky postav jsou v novém ZIPu na itch.io.	Your paid artwork stays. New character art comes with the new ZIP on itch.io.
+Připravuji verzi {0}…	Preparing version {0}…
+Verze {0} je připravená	Version {0} is ready
+Vyměním se, až nikdo nebude pracovat a nebude čekat karta.	I will switch when no session is working and no card is waiting.
+Jsem aktualizovaná na {0}.	Updated to {0}.
+Dívám se po nové verzi…	Checking for a new version…
+Už se po nové verzi dívám, chvilku počkej.	I am already checking for a new version, one moment.
+Je nová verze {0}, víc v proužku nahoře.	Version {0} is available, see the bar at the top.
+Je nová verze {0}. Připravím ji a vyměním se sama, až bude klid.	Version {0} is available. I will prepare it and switch by myself once things are quiet.
+Mám nejnovější verzi.	I have the latest version.
+Aktualizace {0} se nepoužila, běží předchozí verze: {1}	Update {0} was not applied; the previous version is running: {1}
+Návrat z verze {0} se nepovedl celý. Podrobnosti jsou v záznamu aktualizací.	Going back from version {0} did not finish completely. See the update log for details.
+Aktualizaci {0} se nepovedlo připravit: {1}	Update {0} could not be prepared: {1}
+Novou verzi teď nejde zjistit: {0}	Cannot check for a new version right now: {0}
+Podepsaná vydání zatím nejsou, novou verzi stáhni ručně.	There are no signed releases yet; download the new version by hand.
+Tuhle kopii aktualizuje aplikace itch.io.	The itch.io app updates this copy.
+Tahle kopie není z instalace ani ze ZIPu, sama se neaktualizuje.	This copy comes neither from an installation nor from a ZIP, so it does not update itself.
+Není kam se vrátit, záloha předchozí verze tu není.	There is nothing to go back to: no backup of a previous version.
+Hned to jde taky: session poběží dál, jen se na chvíli zavřu. Rozepsané odpovědi v pultu nejdřív odešli.	I can also switch right away: sessions keep running, I only close for a moment. Send any unfinished replies on the desk first.
+Vyměnit hned	Switch now
+Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.	Go back to the version before update {0}? Settings and quests stay, sessions keep running. Send any unfinished replies on the desk first.
+Výměnu nejde spustit: {0}	The update cannot start: {0}

@@ -40,12 +40,22 @@ partial class Abyssa {
         peekHatImage=image;UpdateHatTip();
         ArtScaling(image,art);
         peekRise=new TranslateTransform(0,24);image.RenderTransform=peekRise;
-        var stage=new Canvas { Width=160,Height=90,ClipToBounds=true };stage.Children.Add(image);
+        var stage=HatStage(image);
         stage.Children.Add(HatWait());   // přesýpací hodiny, když se session ukončuje nebo převádí (Transit.cs)
         peekHat=Layer(stage);peekHat.Width=160;peekHat.Height=90;
-        image.MouseEnter+=delegate { Rise(0); };
-        image.MouseLeave+=delegate { Rise(24); };
-        BindHatDrag(image);
+        stage.MouseEnter+=delegate { Rise(0); };
+        stage.MouseLeave+=delegate { Rise(24); };
+        BindHatDrag(stage);
+    }
+    // Klikací plocha klobouku. Úplně průhledná místa okna Windows propouštějí do okna pod ním a klobouk se po najetí zvedne, takže
+    // mu dolní část pod myší ujela a klik fungoval jen úplně nahoře. Proto má pod obrázkem pevnou, skoro neviditelnou plochu
+    // (krytí 1 z 255): platí v obou polohách a rohy okna nechává volné. Test: tests/klobouk_check.py.
+    static Canvas HatStage(Image image) {
+        var stage=new Canvas { Width=160,Height=90,ClipToBounds=true,Cursor=System.Windows.Input.Cursors.Hand };
+        var hit=new Border { Width=136,Height=62,Background=new SolidColorBrush(Color.FromArgb(1,0,0,0)) };
+        Canvas.SetLeft(hit,12);Canvas.SetTop(hit,28);
+        stage.Children.Add(hit);stage.Children.Add(image);
+        return stage;
     }
     void LoadHatPlace() {
         try {

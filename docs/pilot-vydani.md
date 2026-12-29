@@ -15,6 +15,25 @@
 - Vyzkoušet sestavení, čistou instalaci, aktualizaci i návrat na předchozí verzi na Windows. Ověřit vypnuté síťové sdílení a desktop, přechod do čtení nouzovou zkratkou, čitelnost menu a dostupnost návodů. Rozhodnout o podepisování EXE.
 - Doplnit anglický návod a ověřené screenshoty bez osobních údajů. Zveřejnit seznam testovaných verzí a známých omezení. Tag v* spouští veřejný postup vydání na GitHubu podle viditelnosti repozitáře.
 
+## Vydání nové verze
+
+Nainstalované kopie se samy aktualizují jen na vydání podepsané klíčem, který mají v sobě ([aktualizace.md](aktualizace.md)).
+
+Jednou na začátku:
+
+1. `python3 tools/podepsat_vydani.py novy-klic ~/klice/gothelper-vydani.pem` vytvoří soukromý klíč a zeptá se na heslo. Kopii klíče i
+   heslo ulož mimo tenhle počítač. Do repa ani na GitHub nepatří.
+2. `python3 tools/podepsat_vydani.py verejny ~/klice/gothelper-vydani.pem` vypíše řádek do `updateKeys` ve `windows/Aktualizace.cs`.
+
+U každého vydání:
+
+1. Tag na commitu v hlavní větvi: `git tag v0.6.0-alpha && git push origin v0.6.0-alpha`. Workflow sestaví ZIP a založí **koncept** vydání.
+2. `python3 tools/podepsat_vydani.py podepsat v0.6.0-alpha ~/klice/gothelper-vydani.pem` ověří otisk, commit a variantu, podepíše ZIP a
+   po potvrzení vydání zveřejní.
+
+Ztracený klíč: kopie u lidí nové vydání nepřijmou a musí si ho jednou stáhnout ručně. Plánovaná výměna klíče: nejdřív vydat verzi, která
+má v `updateKeys` oba klíče, podepsanou starým; novým podepisovat až další vydání.
+
 ## Zkouška každodenní práce
 
 - [ ] Ve dvou projektech a dvou účtech ověřit oddělení souhrnů. Bez OTel zkontrolovat hodnotu null. Nevkládat skutečné zákaznické údaje.

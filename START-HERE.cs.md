@@ -46,7 +46,9 @@ Dobré vědět:
 
 ## 3. Aktualizace
 
-Ukonči Gothelper z nabídky, složku nahraď novou verzí a znovu spusť `connect.py install`. Aplikace a konektor musí mít stejnou verzi. Nastavení a questy zůstanou v `%LOCALAPPDATA%\Gothelper`.
+Novou verzi ti Gothelper nabídne kartou, vymění se po kliknutí a při potížích vrátí předchozí ([podrobnosti a nastavení](docs/aktualizace.md)). Kvůli tomu se jednou denně zeptá GitHubu, jestli něco vyšlo; jde to vypnout.
+
+Ručně: ukonči Gothelper z nabídky, rozbal nový ZIP přes jeho složku a znovu spusť `connect.py install`. Aplikace a konektor musí mít stejnou verzi. Nastavení a questy zůstanou v `%LOCALAPPDATA%\Gothelper`.
 
 ## 4. Odinstalace
 
@@ -66,7 +68,7 @@ Pokud jsi instaloval s `--global`, přidej `--global`. Příkaz odebere jen hook
 - Většina dokumentace, průvodce nastavením a pokyny pro Clauda jsou česky.
 - Část propojení stojí na neoficiálním chování Claude Code, takže ho jeho aktualizace může rozbít.
 - Vestavěný terminál, pomocníci na pozadí a webový pult potřebují WSL.
-- Balíček není podepsaný a sám se neaktualizuje.
+- Program nemá podpis pro Windows (code signing), takže SmartScreen může varovat.
 
 ## Zpětná vazba
 
