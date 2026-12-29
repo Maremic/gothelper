@@ -43,7 +43,7 @@ se ukáže přímo pod ním, s fajfkou), **Vrátit předchozí verzi** a **Zázn
 
 - Co se dělo, je v `%LOCALAPPDATA%\Gothelper\aktualizace\aktualizace.log`.
 - **Vypnul se počítač uprostřed výměny:** při dalším spuštění to Gothelper pozná a předchozí verzi vrátí.
-- **Nová verze se nelíbí:** *Vrátit předchozí verzi*. Záloha zůstává do příští aktualizace.
+- **Nová verze se nelíbí:** *Vrátit předchozí verzi* a pak v proužku nahoře **Vrátit**. Záloha zůstává do příští aktualizace.
 - **Gothelper vůbec nenaběhne:** rozbal ZIP přes jeho složku ručně a spusť `connect.py install`. Data jsou jinde a nepřijdeš o ně.
 
 ## Jak to dělají ostatní
