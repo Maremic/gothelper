@@ -91,6 +91,27 @@ with tempfile.TemporaryDirectory() as tmp:
     check(state() == "idle", "pomocník po doběhnutí z hotové session udělal " + repr(state()))
     hook("Notification", notification_type="idle_prompt", message="Claude is waiting for your input")
     check(state() == "idle", "idle_prompt z hotové session udělal " + repr(state()))
+    # Zastavený pomocník (TaskStop, 29. 12. 2026) neohlásí SubagentStop: jeho značka zůstala a session, která čekala
+    # na uživatele, se tvářila až 12 h jako pracující. Platí seznam background_tasks, který Claude Code posílá se Stop.
+    def helpers():
+        return len(list(root.glob("child-*.txt")))
+
+    def cards():
+        return len(list(root.glob("done-*.txt")))
+
+    before = cards()
+    hook("UserPromptSubmit", prompt="Pusť dva pomocníky")
+    hook("SubagentStart", agent_id="zastaveny")
+    hook("SubagentStart", agent_id="bezici")
+    hook("Stop", background_tasks=[{"id": "bezici", "type": "subagent", "status": "running"}])
+    check(helpers() == 1 and cards() == before, "běžící pomocník má zůstat a karta počkat: " + repr((helpers(), cards() - before)))
+    hook("Stop")
+    check(helpers() == 1, "starší Claude Code seznam neposílá: značka se nesmí smazat naslepo")
+    hook("Stop", background_tasks=[])
+    check(helpers() == 0 and cards() == before + 1, "zastavený pomocník drží session jako pracující: " + repr((helpers(), cards() - before)))
+    for card in root.glob("done-*.txt"):
+        card.unlink()
+    (root / "done-prvni.txt").write_text("done\n", encoding="utf-8")   # dál se počítá od jedné karty jako dřív
     # Skutečná volba (povolení) během práce: čeká na tebe.
     hook("UserPromptSubmit", prompt="Pokračuj")
     hook("Notification", notification_type="permission_prompt", message="Claude needs your permission")

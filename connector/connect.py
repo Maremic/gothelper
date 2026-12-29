@@ -1185,6 +1185,20 @@ def stop_taken_over(root, key, data):
     return True
 
 
+def forget_stopped_helpers(root, key, data):
+    """Uklidí značky pomocníků (agentů na pozadí), kteří už neběží, i když jejich konec nikdo neohlásil.
+    Zastavený pomocník (TaskStop) nepošle SubagentStop. Jeho značka child-… pak až 12 hodin říkala „ještě pracuje“,
+    takže session, která čekala na uživatele, v pultu chyběla (29. 12. 2026). Claude Code posílá se Stop seznam toho,
+    co na pozadí opravdu běží (background_tasks); starší verze ho nemá, tam se nemaže nic."""
+    running = data.get("background_tasks")
+    if not isinstance(running, list):
+        return
+    alive = {hashlib.sha256(str(task.get("id")).encode()).hexdigest()[:32] for task in running if isinstance(task, dict)}
+    for child in root.glob("child-" + key + "-*.txt"):
+        if child.stem.rsplit("-", 1)[1] not in alive:
+            child.unlink(missing_ok=True)
+
+
 def hook(root, event):
     global _hook_key
     if os.environ.get("GOTHELPER_QUIET"):
@@ -1244,6 +1258,8 @@ def hook(root, event):
             atomic(root / ("done-" + uuid.uuid4().hex + ".txt"), "done\n" + key)
     elif action in ("done", "end"):
         was_active = path.exists()
+        if action == "done":
+            forget_stopped_helpers(root, key, data)   # dřív než cokoli, co se ptá, jestli ještě běží pomocník
         if action == "done" and handoff_reminder(root, key, data):
             return  # Claude dostal pokyn zapsat kontext a pokračuje – ještě není hotovo
         if action == "done" and keep_going(root, key, data):
