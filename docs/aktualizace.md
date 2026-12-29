@@ -8,6 +8,7 @@ Gothelper si novou verzi najde sám, nabídne ji kartou a po kliknutí se vyměn
 
 1. Karta **„Je nová verze …“** s tlačítky **Aktualizovat** a **Tuhle vynechat**.
 2. Po kliknutí na Aktualizovat se nová verze připraví na pozadí. Vymění se, až žádná session nepracuje a nečeká žádná karta.
+   Nechceš-li čekat, klikni na **Vyměnit hned**: session poběží dál, jen rozepsané odpovědi v pultu nejdřív odešli.
 3. Gothelper se na chvíli zavře a spustí znovu. Do minuty musí nová verze potvrdit, že běží, a konektor musí odpovědět na zkušební
    dotaz. Jinak se obojí vrátí a řekne ti proč. Vrácenou verzi už sám nenabízí.
 

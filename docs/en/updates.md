@@ -7,7 +7,7 @@ Gothelper finds a new version by itself, offers it on a card and switches after 
 ## What you will see
 
 1. A card, **"Version … is available."**, with the buttons **Update** and **Skip this one**.
-2. After you click Update, the new version is prepared in the background. Gothelper switches when no session is working and no card is waiting.
+2. After you click Update, the new version is prepared in the background. Gothelper switches when no session is working and no card is waiting. If you do not want to wait, click **Switch now**: sessions keep running, just send any unfinished replies on the desk first.
 3. Gothelper closes for a moment and starts again. Within a minute the new version must confirm that it is running, and the connector must answer a test question. Otherwise both go back and you are told why. A version that went back is not offered again on its own.
 
 Your settings, your quests and any artwork the new version does not contain are never deleted. Claude Code sessions that are already running keep the connector they started with; a new session gets the new one.
