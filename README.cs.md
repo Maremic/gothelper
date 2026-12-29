@@ -16,6 +16,10 @@ Koordinátor souběžných session Claude Code ve Windows v podobě gotické spo
 
 Gothelper dá na plochu Windows animovanou pomocnici a jedno místo, odkud sleduješ a řídíš své session Claude Code. **Gothelper** je název produktu, **Abyssa** jeho výchozí postava (skin) v oficiálním sestavení. Další postavy s vlastními jmény a technický režim bez postavy jsou skiny (viz [Volné a oficiální sestavení](#volné-a-oficiální-sestavení)). Některé soubory nesou jméno výchozí postavy (`Abyssa.exe`); nástroje MCP patří serveru `gothelper` (`mcp__gothelper__ask`, `mcp__gothelper__quest_add`, …). Samotná společnice na ploše žádný AI model nepotřebuje; volitelný konektor z ní udělá pracovní prostředí pro vývojáře.
 
+<img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/control-room.cs.png" alt="Velín s ukázkovými daty: vlevo svitky session a kdo čeká, uprostřed terminál, vpravo nový úkol a pomocníci na pozadí" width="100%">
+
+Velín: pult přes celý monitor, s ukázkovými daty. Vlevo svitky všech session a kdo na tebe čeká, uprostřed terminál té vybrané, vpravo nový úkol a pomocníci na pozadí.
+
 ## Koordinace session
 
 Pustit pět session Claude Code je snadné. Potíže přijdou potom: dvě opravují tutéž chybu, jedna hodinu čeká na „ano“, další dojde kontext a restart shodí všechny. Gothelper se stará o to, co se děje *mezi* nimi.
@@ -56,7 +60,7 @@ Popis odpovídá verzi v0.4.0-alpha. Větev `main` může být o něco napřed p
 
 <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/panel.cs.png" alt="Pult s ukázkovými session: jedna chce povolení, jedna se ptá, jedna je hotová, k tomu tři pomocníci na pozadí" width="560">
 
-Pult s ukázkovými daty: kdo na tebe čeká, na co se ptá, a hned pod tím pole na odpověď.
+Pult jako úzké okno, s ukázkovými daty: kdo na tebe čeká, na co se ptá, a hned pod tím pole na odpověď. Přes celý monitor ho ukazuje [snímek nahoře](#co-to-je). Co znamenají svitky a štítky, vysvětlí *Nápověda* v nabídce nebo „?“ v liště pultu.
 
 ## Postavy
 
@@ -66,7 +70,7 @@ Obrázek je tapeta projektu; samotná aplikace je na [snímku výš](#jak-to-vyp
 |:---:|
 | ![Hřbetník](wallpapers/kostlivec/single.jpg) |
 
-Oficiální sestavení přidává **Abyssu** (výchozí postavu), **Rubricu** (nekromantku), **Palimpsestu** (čarodějnici), **Grimoára** (čaroděje) a **Žaltáře** (rytíře), každou s vlastními tapetami.
+Oficiální sestavení přidává **Abyssu** (výchozí postavu), **Rubricu** (nekromantku), **Palimpsestu** (čarodějnici), **Grimoára** (čaroděje) a **Žaltáře** (rytíře), každou s vlastními tapetami. Vybrat jde zatím Abyssa a Hřbetník; ostatní jsou v nabídce se zámkem.
 
 ## Volné a oficiální sestavení
 
@@ -93,7 +97,7 @@ Pro správce: prémiová grafika leží mimo repo ve složce z proměnné `GOTHE
 ## Instalace
 
 1. Aplikace: stáhni ZIP z [Releases](https://github.com/Maremic/gothelper/releases) a rozbal ho do `C:\Programs`, nebo naklonuj repozitář ve Windows (`git clone https://github.com/Maremic/gothelper.git`) a spusť `windows\Spustit.cmd` (přeloží `windows\Abyssa.exe` a spustí ho). Sestavení není podepsané.
-2. Zadej jméno; pak se otevře průvodce (i v nabídce u hodin: *Nástroje → První nastavení a připojení…*). Zapni v něm místní konektor pro Claude Code.
+2. Zadej jméno; pak se otevře průvodce (i v nabídce u hodin: *Nastavení a nástroje → Nastavení → První nastavení a připojení…*). Zapni v něm místní konektor pro Claude Code.
 
    <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/first-setup.png" alt="Průvodce s instalačním příkazem a zkušební zprávou (anglická verze)" width="420">
 3. V terminálu **svého projektu** vlož příkaz z průvodce. Vypadá takhle:

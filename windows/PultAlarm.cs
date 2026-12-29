@@ -156,7 +156,7 @@ partial class Abyssa {
             string signature=SessionName(s)+"|"+glows+"|"+window+"|"+oneByOne+"|"+violetVisit+"|"+s.Account+"|"+TransitMark(s.Key);
             WorkCard card;
             if(!workCards.TryGetValue(s.Key,out card) || card.Signature!=signature) workCards[s.Key]=card=BuildWorkCard(s,signature,window,oneByOne);
-            if(transits.ContainsKey(s.Key)) { card.Chip.Text=T(InTransit(s.Key)?"převádí se":"převod se nepovedl");card.Doing.Text="";continue; }
+            if(transits.ContainsKey(s.Key)) { card.Chip.Text=T(transits[s.Key].Ending?(InTransit(s.Key)?"ukončuje se":"ukončit se nepovedlo"):InTransit(s.Key)?"převádí se":"převod se nepovedl");card.Doing.Text="";continue; }
             // Text se mění co pár vteřin; karta se kvůli němu nepřestavuje, ať tlačítko nezmizí pod myší.
             string lasted=s.PromptStamp>0?Lasted(new DateTime(1970,1,1,0,0,0,DateTimeKind.Utc).AddSeconds(s.PromptStamp)):"";
             card.Chip.Text=(glows?T("pracuje"):SessionStateText(s))+(lasted.Length>0?" · "+lasted:"");

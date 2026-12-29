@@ -54,16 +54,7 @@ partial class Abyssa {
         };
         var panel=new StackPanel { Margin=new Thickness(18) };
         panel.Children.Add(statusText); panel.Children.Add(windowCount);
-        var settings=new Button { Content="Pracovní okna a nastavení…",Padding=new Thickness(8,5,8,5) };
-        settings.Click+=delegate { Pick(); };
-        panel.Children.Add(settings);
-        var player=new Button { Content="YouTube nad prací…",Padding=new Thickness(8,5,8,5) };
-        player.Click+=delegate { OpenMedia(); };panel.Children.Add(player);
-        // Barva: stejné volby jako menu Barva postavy (SkinTint.cs) – Černozelená, Černofialová, předvolby, Vlastní….
-        var tintChoices=TintChoices();
-        var palette=new ComboBox { Margin=new Thickness(0,3,0,4), ItemsSource=tintChoices.Select(c => c.Key).Concat(new[]{"Vlastní…"}).ToArray(),IsEnabled=!TechMode };
-        panel.Children.Add(new TextBlock { Text=SkinForeign?"Barva postavy (i kletba a mlha)":"Barva Abyssy (i kletba a mlha)",Margin=new Thickness(0,8,0,0) });
-        panel.Children.Add(palette);
+        // Barva, pracovní okna, YouTube a první nastavení jsou jen v nabídce (Menu.cs), ať není totéž na dvou místech.
         string bodyFile=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(memory),"body-opacity.txt");
         int bodyPercent=100, savedBody;
         try {
@@ -104,33 +95,10 @@ partial class Abyssa {
             ((Border)smoke.Children[0]).Background=Tone("stin-kour");
             ((Border)smoke.Children[1]).Background=Tone("stin-zare");
         };
-        string current=TintCurrent();
-        int chosen=tintChoices.FindIndex(c => c.Value.Equals(current,StringComparison.OrdinalIgnoreCase));
-        palette.SelectedIndex=chosen>=0?chosen:tintChoices.Count;   // vlastní barva mimo předvolby = „Vlastní…“
         applyPalette(violet);
-        palette.SelectionChanged+=delegate {
-            if(palette.SelectedIndex<0) return;
-            string value=palette.SelectedIndex<tintChoices.Count?tintChoices[palette.SelectedIndex].Value:null;
-            bool tinted=current.StartsWith("#");
-            // Abyssa mezi zelenou a fialovou bez zvolené barvy: hned, bez restartu (jako dřív).
-            if(!SkinForeign && !tinted && (value=="" || value=="violet")) {
-                bool useViolet=value=="violet";current=value;
-                applyPalette(useViolet);
-                try {
-                    System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(preference));
-                    System.IO.File.WriteAllText(preference,useViolet?"violet":"green");
-                } catch(System.IO.IOException) {} catch(UnauthorizedAccessException) {}
-                return;
-            }
-            if(value==null) PickCustomTint();       // restartuje, když se vybere barva
-            else ApplyTintChoice(value);             // uloží a restartuje (barvy se zapékají do obrázků)
-        };
         var mist=SavedSwitch("Kouřové efekty","smoke-enabled.txt",true,delegate(bool value) {fogEnabled=value;if(!value) RestFog();});
         panel.Children.Add(mist);
         EnableBridge(ReadSetting(SetupFile("claude-bridge"))=="on");
-        var connectButton=new Button { Content=T("První nastavení a připojení…"),Margin=new Thickness(0,4,0,2) };
-        connectButton.Click+=delegate { OpenSetup(); };
-        panel.Children.Add(connectButton);
         panel.Children.Add(SavedSwitch("Vapík a výdech přes monitory","vape-enabled.txt",true,delegate(bool value) {vapeEnabled=value;if(!value) RestFog();}));
         panel.Children.Add(SavedSwitch("Tančit podle hlasitosti výstupu Windows (i Brave)","output-dance.txt",false,delegate(bool value) {
             systemDance=value;nextDevice=0;if(!value) ReleaseMeter();

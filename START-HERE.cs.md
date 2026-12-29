@@ -16,13 +16,13 @@ Potřebuješ Windows 10 nebo 11. Pro část s Claude Code také Claude Code CLI 
    ```
 
 3. ZIP rozbal do `C:\Programs`, aby vzniklo `C:\Programs\Abyssa\windows\Abyssa.exe`, a tenhle soubor spusť. Když ho rozbalíš jinam, uprav cesty níž.
-4. Zadej, jak ti má Gothelper říkat. Jazyk se nastaví podle Windows (čeština nebo angličtina); změníš ho u ikony vedle hodin: *Vzhled → Jazyk / Language*. Ve stejné nabídce je i technický vzhled bez postavy.
+4. Zadej, jak ti má Gothelper říkat. Jazyk se nastaví podle Windows (čeština nebo angličtina); změníš ho u ikony vedle hodin: *Nastavení a nástroje → Nastavení → Jazyk / Language*. Ve stejné nabídce je i technický vzhled bez postavy.
 
 Pokud Claude Code nepoužíváš, tady můžeš skončit.
 
 ## 2. Připoj Claude Code
 
-1. Po zadání jména se otevře průvodce. Kdykoli ho najdeš v nabídce *Nástroje → První nastavení a připojení…*. Klikni na **Najít Clauda v počítači** nebo vyber, kde Claude Code spouštíš, a zaškrtni místní konektor. Ovládání plochy a sdílení s týmem nech vypnuté.
+1. Po zadání jména se otevře průvodce. Kdykoli ho najdeš v nabídce *Nastavení a nástroje → Nastavení → První nastavení a připojení…*. Klikni na **Najít Clauda v počítači** nebo vyber, kde Claude Code spouštíš, a zaškrtni místní konektor. Ovládání plochy a sdílení s týmem nech vypnuté.
 2. Otevři terminál v **prázdné testovací složce** a vlož do něj instalační příkaz z průvodce. Vypadá takhle:
 
    ```bash
@@ -39,6 +39,7 @@ Pokud Claude Code nepoužíváš, tady můžeš skončit.
 
 Dobré vědět:
 
+- Co znamenají svitky, štítky a jak se s Abyssou pracuje, vysvětlí *Nápověda* v nabídce nebo „?“ v liště pultu.
 - Claude dostává kontext projektu včetně questů a poznámek, které povolíš, a čerpá tvůj tarif nebo kredity.
 - Pult drží stav v obyčejných souborech. Úložiště SQLite je volitelné a experimentální, pro první zkoušku ho nech vypnuté.
 - Koordinátora a průvodce nastavením přidáš později opakovanou instalací bez `--bez-skills`. Stejnojmenné skilly se zazálohují do `~/.gothelper/skill-backups`.

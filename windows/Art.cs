@@ -33,7 +33,7 @@ partial class Abyssa {
         var image=new BitmapImage();
         image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.UriSource=new Uri(path);image.EndInit();
         var clean=CleanArt(image);
-        return InSkinFolder(path)?TintArt(clean):clean;   // obrázek postavy v barvě postavy (SkinTint.cs)
+        return InSkinFolder(path)?TintArt(clean,path):clean;   // obrázek postavy v barvě postavy (SkinTint.cs)
     }
     // Prázdný průhledný obrázek (náhrada za chybějící soubor).
     static BitmapSource BlankArt(int w,int h) {

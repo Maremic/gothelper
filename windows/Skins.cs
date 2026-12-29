@@ -24,14 +24,20 @@ using Forms=System.Windows.Forms;
 //      meritko = 3                           pixel art: zvětšit všechny pózy stejně (3×), jinak každá vyplní rám
 //      barva.ramecek-terminalu = #3A4A6B     barvy jako v barvy.txt (Tones.cs); barvy.txt má i tak přednost
 //      hlaska.napij-se = Doplň čutoru.|…     hlášky oddělené |
-//      odstin = 345 (+ odstin-rozsah, odstin-sytost)   odstín kostýmu pro Vzhled → Barva postavy (SkinTint.cs)
+//      odstin-oblasti = 17 14 0.28 0.6; …    které odstíny obarví Vzhled → Barva postavy a oken (SkinTint.cs)
 //      jmeno = Rubrica | Rubriky | … (7 pádů), jmeno-privl, rod = z/m   jméno postavy v hláškách (Names.cs)
 //  • Vybraný skin je v %LOCALAPPDATA%\Gothelper\vybrany-skin.txt (id složky; prázdné = Abyssa). Přepíná se v nabídce
 //    Vzhled → Postava; Abyssa se pak restartuje, aby načetla nové obrázky. Abyssa sama je prémiová grafika jen
 //    v oficiálním sestavení: bez abyssa.png vedle programu se vezme první dodaný skin (FirstSkin, LICENSE-ART.md).
+//  • Nabízí se jen Abyssa, kostlivec a technická verze (uživatel 28. 12. 2026: „nejlepší skin je Abyssa, další bych zamkl,
+//    nechme kostlivce“). Ostatní dodané postavy jsou v nabídce vidět se zámkem a nejdou zvolit. Kdo některou už má, tomu
+//    zůstane. Vlastní skiny z obrazky\skins\ se nezamykají nikdy. Jiný výběr: %LOCALAPPDATA%\Gothelper\skiny.txt,
+//    řádek „nabizet = kostlivec, technicka, rytir“ (id složek), „nabizet = vse“ odemkne všechny.
 //  • Cizí postava nemá Abyssino oko, chapadla ani vape: kód, který je kreslí přes obrázek, se u ní vypne (SkinForeign).
 partial class Abyssa {
     static readonly string skinChoicePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","vybrany-skin.txt");
+    static readonly string skinOfferPath=Path.Combine(Path.GetDirectoryName(skinChoicePath),"skiny.txt");
+    const string SkinOffer="kostlivec, technicka";   // výchozí nabídka, první z nich naběhne tam, kde Abyssa není
     static string skinId="";
     static List<string> skinDirs=new List<string>();
     static Dictionary<string,string> skinInfo=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -85,13 +91,22 @@ partial class Abyssa {
         }
     }
     // Abyssa (výchozí postava) je prémiová grafika jen v oficiálním sestavení (LICENSE-ART.md, ASSETS.md). Ve veřejném
-    // sestavení ze zdrojáků abyssa.png vedle programu chybí – pak se místo ní vezme první dodaný skin podle abecedy
-    // (kostlivec, pak technicka…) a v nabídce Vzhled → Postava se Abyssa nenabízí.
+    // sestavení ze zdrojáků abyssa.png vedle programu chybí – pak se místo ní vezme první nabízený skin
+    // (kostlivec) a v nabídce Vzhled → Postava se Abyssa nenabízí.
     static bool AbyssaShipped(string appFolder) { return File.Exists(Path.Combine(appFolder,"abyssa.png")); }
     static bool SkinExists(string appFolder,string id) {
         return id.Length>0 && SkinRoots(appFolder).Any(root => Directory.Exists(Path.Combine(root,id)));
     }
-    // První skin s názvem (řádek „nazev“ ve skin.txt; balíčky easter eggů bez názvu se přeskočí), nebo null.
+    static List<string> OfferedSkins() {
+        return SettingTextIn(skinOfferPath,"nabizet",SkinOffer).Split(',').Select(s => s.Trim()).Where(s => s.Length>0).ToList();
+    }
+    // Zamčená = dodaná s programem, ale mimo nabídku.
+    static bool SkinLocked(string id) {
+        var offered=OfferedSkins();
+        return !offered.Contains(id,StringComparer.OrdinalIgnoreCase) && !offered.Contains("vse",StringComparer.OrdinalIgnoreCase) &&
+            !Directory.Exists(Path.Combine(ArtDir,"skins",id));
+    }
+    // První skin s názvem (řádek „nazev“ ve skin.txt; balíčky easter eggů bez názvu se přeskočí), nabízené mají přednost; nebo null.
     static string FirstSkin(string appFolder) {
         var ids=new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(string root in SkinRoots(appFolder)) {
@@ -104,7 +119,7 @@ partial class Abyssa {
                 } catch(IOException) {} catch(UnauthorizedAccessException) {}
             }
         }
-        return ids.Count>0?ids.Min:null;
+        return OfferedSkins().FirstOrDefault(ids.Contains) ?? ids.FirstOrDefault(id => !SkinLocked(id)) ?? ids.FirstOrDefault();
     }
     // Kořeny se skiny: vlastní obrázky první, pak dodané s programem.
     static IEnumerable<string> SkinRoots(string appFolder) {
@@ -235,7 +250,10 @@ partial class Abyssa {
             menu.DropDownItems.Add(item);
         };
         if(AbyssaShipped(appFolder)) add("","Abyssa");
-        foreach(var pair in ids) add(pair.Key,pair.Value);
+        foreach(var pair in ids) if(pair.Key.Equals(skinId,StringComparison.OrdinalIgnoreCase) || !SkinLocked(pair.Key)) add(pair.Key,pair.Value);
+        // Zamčené dole a zašedlé. Balíčky bez názvu (jen obrázky k easter eggům) tu nemají co dělat.
+        foreach(var pair in ids) if(!pair.Key.Equals(skinId,StringComparison.OrdinalIgnoreCase) && SkinLocked(pair.Key) && pair.Key!=pair.Value)
+            menu.DropDownItems.Add(new Forms.ToolStripMenuItem("🔒 "+pair.Value) { Enabled=false,ToolTipText="Tahle postava je zatím zamčená" });
         menu.DropDownItems.Add(new Forms.ToolStripSeparator());
         menu.DropDownItems.Add("Složka se skiny…",null,delegate {
             try { string dir=Path.Combine(ArtDir,"skins");Directory.CreateDirectory(dir);System.Diagnostics.Process.Start("explorer.exe","\""+dir+"\""); }

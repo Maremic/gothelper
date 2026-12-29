@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 
 // peek-hat.png: when Abyssa has no window to sit on (no work window, Claude not running), only her hat and eyes
 // peek from behind the bottom edge of the main screen, so you know she is still there. It rises when you point at it;
-// a click opens "Pracovní okna a nastavení". Turned off by the file vykukovani-vypnout in %LOCALAPPDATA%\Gothelper.
+// a click calls her out and opens the pult. Turned off by the file vykukovani-vypnout in %LOCALAPPDATA%\Gothelper.
 // In the „schovaná“ mode (Tuck.cs) the hat is where she waits even with work windows: a click calls her out,
 // right click opens the menu; vykukovani-vypnout does not hide it there, otherwise nothing would be left to click.
 // The hat can be dragged along the bottom edge (also onto another monitor); the place is kept in klobouk-pozice.txt
@@ -41,6 +41,7 @@ partial class Abyssa {
         ArtScaling(image,art);
         peekRise=new TranslateTransform(0,24);image.RenderTransform=peekRise;
         var stage=new Canvas { Width=160,Height=90,ClipToBounds=true };stage.Children.Add(image);
+        stage.Children.Add(HatWait());   // přesýpací hodiny, když se session ukončuje nebo převádí (Transit.cs)
         peekHat=Layer(stage);peekHat.Width=160;peekHat.Height=90;
         image.MouseEnter+=delegate { Rise(0); };
         image.MouseLeave+=delegate { Rise(24); };

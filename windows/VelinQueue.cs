@@ -48,7 +48,7 @@ partial class Abyssa {
         var line=new DockPanel { Margin=new Thickness(22,0,22,0),LastChildFill=true };
         var seal=DecorArt("pult-pecet.png");
         if(seal!=null) line.Children.Add(new Image { Source=seal,Width=22,Height=22,Margin=new Thickness(0,0,7,0),IsHitTestVisible=false });
-        velinQueueCount=new TextBlock { Foreground=PultDim,FontSize=12,VerticalAlignment=VerticalAlignment.Center };
+        velinQueueCount=new TextBlock { Foreground=PultDim,FontSize=12,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center };
         DockPanel.SetDock(velinQueueCount,Dock.Right);line.Children.Add(velinQueueCount);
         line.Children.Add(new TextBlock { Text=T("Kdo na tebe čeká"),FontFamily=new FontFamily("Palatino Linotype, Constantia, Georgia"),FontSize=15,
             Foreground=Tone("pult-titulek"),VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis });

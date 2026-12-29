@@ -16,13 +16,13 @@ You need Windows 10 or 11. For the Claude Code part you also need the Claude Cod
    ```
 
 3. Unpack the ZIP into `C:\Programs`, so that you get `C:\Programs\Abyssa\windows\Abyssa.exe`, and run that file. If you unpack elsewhere, adjust the paths below.
-4. Enter the name Gothelper should call you. The language follows Windows (Czech or English); change it from the icon next to the clock: *Appearance → Jazyk / Language*. The same menu has a technical look without a character.
+4. Enter the name Gothelper should call you. The language follows Windows (Czech or English); change it from the icon next to the clock: *Settings and tools → Settings → Jazyk / Language*. The same menu has a technical look without a character.
 
 You can stop here if you do not use Claude Code.
 
 ## 2. Connect Claude Code
 
-1. After you enter your name, the setup guide opens. You can reopen it any time from the menu: *Tools → First setup and connections…*. Click **Find Claude on this computer** or choose where you run Claude Code, and tick the local connector. Leave desktop control and team sharing off.
+1. After you enter your name, the setup guide opens. You can reopen it any time from the menu: *Settings and tools → Settings → First setup and connections…*. Click **Find Claude on this computer** or choose where you run Claude Code, and tick the local connector. Leave desktop control and team sharing off.
 2. Open a terminal in an **empty test folder** and paste the installation command from the guide. It looks like this:
 
    ```bash
@@ -39,6 +39,7 @@ You can stop here if you do not use Claude Code.
 
 Good to know:
 
+- *Help* in the menu, or “?” in the desk's title bar, explains the scrolls, the labels and how to work with Abyssa.
 - Claude receives your project context, including quests and notes you allow, and uses your plan or credits.
 - The desk keeps its state in plain files. SQLite storage is optional and experimental; leave it off for a first try.
 - Add the coordinator and the guided setup later by repeating the installation without `--bez-skills`. Existing skills with the same name are backed up to `~/.gothelper/skill-backups`.

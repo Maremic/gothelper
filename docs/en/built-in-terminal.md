@@ -8,7 +8,9 @@ The session runs in **tmux** in WSL (a program that keeps terminal sessions aliv
 
 ## Turning it on
 
-Menu → **Windows → Session terminals**:
+New users start with the control room and the terminal in the desk already on (if the monitor is wide enough) and with the character hidden in the corner. Existing settings are kept.
+
+Menu → **Settings and tools → Windows → Session terminals**:
 
 | Option | What it does |
 |---|---|
@@ -21,7 +23,7 @@ The option applies to sessions opened from then on and leaves running ones where
 
 ### By hand in velin.txt
 
-In `%LOCALAPPDATA%\Gothelper\velin.txt` (the control room file, created when you turn on Windows → Control room):
+In `%LOCALAPPDATA%\Gothelper\velin.txt` (the control room file, created when you first turn on Settings and tools → Windows → Control room; turning it off keeps the settings):
 
 ```
 stul-terminal = vestaveny
@@ -46,7 +48,7 @@ To go back, choose "windows around", or set `nove-session = okno` by hand. `stul
 | Also open the session in a window (second monitor) | the detach button (**Odklopit**) in the Terminal header or under an expanded scroll opens the same session in Windows Terminal; both places are live at once, and closing the window does not end the session |
 | Copy | select with the mouse and press Ctrl+C (with a selection it copies, without one it interrupts as usual) or Ctrl+Shift+C |
 | Scroll through history | mouse wheel |
-| Trial terminal without the desk | the character's menu → Built-in terminal (trial)… |
+| Trial terminal without the desk | menu → Settings and tools → Tools → Built-in terminal (trial)… |
 
 ## How it works (for developers)
 

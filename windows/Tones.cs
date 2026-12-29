@@ -12,7 +12,7 @@ using System.Windows.Media.Imaging;
 // přímo v kódu a obrázek Abyssy na kartách se nepřebarvoval – při černofialové Abysse proto karta zůstala zelená.
 //
 // Jak to funguje:
-//  • Každá barva má jméno (klíč) a dvě podoby: pro černozelenou a černofialovou Abyssu (Vzhled → Barva Abyssy, palette.txt).
+//  • Každá barva má jméno (klíč) a dvě podoby: pro černozelenou a černofialovou Abyssu (Vzhled → Barva postavy a oken, palette.txt).
 //    Barvy s významem (riziko, stav session) mají jen jednu podobu – nebezpečí je oranžové v obou paletách.
 //  • Přepsat jde kteroukoli barvu bez programátora: soubor %LOCALAPPDATA%\Gothelper\barvy.txt, řádek
 //    „klíč = #RRGGBB“ (obě palety) nebo „klíč = #RRGGBB / #RRGGBB“ (zelená / fialová); #AARRGGBB = s průhledností.
@@ -71,6 +71,11 @@ partial class Abyssa {
         { "chapadla-obrys",         new[] { "#EB0C1114" } },
         { "chapadla-tus",           new[] { "#EB0A1612","#EB1A0E20" } },
         { "chapadla-tus-okraj",     new[] { "#960E221C","#96281430" } },
+        // Kostěná ruka z okraje (BoneArm.cs): kost zůstává kostěná, řemínek se řídí Barvou postavy.
+        { "ruka-kost",              new[] { "#E0D0AC" } },
+        { "ruka-kost-stin",         new[] { "#A98F6A" } },
+        { "ruka-kost-obrys",        new[] { "#2A1C14" } },
+        { "ruka-reminek",           new[] { "#7A3E24" } },
         // Mlha kolem připnutých oken (Media.cs), Abyssino oko a stín (Status.cs) – dřív natvrdo, hodnoty stejné.
         { "mlha-svetla",            new[] { "#AEC5BB","#C2B0D0" } },
         { "mlha-tmava",             new[] { "#9DB8B1","#B09BBE" } },
@@ -99,7 +104,7 @@ partial class Abyssa {
         { "svitek-zare",            new[] { "#F0E6A8" } },
         { "svitek-predni",          new[] { "#B07CF0" } },
         // Technická verze bez postavy (Tech.cs, skins\technicka\skin.txt): linky a podklad doku, karet a panelů.
-        // Linky určuje zvolená barva (Vzhled → Barva technické verze); tady jen záloha mimo technickou verzi.
+        // Linky určuje zvolená barva (Vzhled → Barva postavy a oken); tady jen záloha mimo technickou verzi.
         { "tech-linka",             new[] { "#E0203A" } },
         { "tech-zare",              new[] { "#FF4D5E" } },
         { "tech-linka-slaba",       new[] { "#5A1420" } },

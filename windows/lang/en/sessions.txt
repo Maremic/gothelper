@@ -4,7 +4,7 @@ teď	just now
 před {0} min	{0} min ago
 před {0} h	{0} h ago
 (bez větve)	(no branch)
-🪢 zamotaná	🪢 tangled
+🔗 zamotaná	🔗 tangled
 📝 nezapsáno	📝 not saved
 Od posledního zápisu kontextu (paměť, předávka): {0}	Since the last context save (memory, handover): {0}
 čeká na tebe	waiting for you

@@ -19,6 +19,9 @@ partial class Abyssa {
         if(TransitStep("pise",false,600)!="" || TransitStep("pise",false,901)!="chyba") return 3;
         if(TransitStep("chyba",false,599)!="" || TransitStep("chyba",false,601)!="zapomenout") return 4;
         if(TransitSlow("otevira",30) || !TransitSlow("otevira",46) || TransitSlow("pise",60) || !TransitSlow("pise",181)) return 5;
+        // Ukončování: minuta od posledního pokusu; výpadek WSL se opakuje jen u jedné session a jen do limitu.
+        if(TransitStep("konci",false,59)!="" || TransitStep("konci",false,61)!="chyba" || TransitSlow("konci",14) || !TransitSlow("konci",16)) return 12;
+        if(!EndTryAgain(-1,false,true) || EndTryAgain(-1,true,true) || EndTryAgain(-1,false,false) || EndTryAgain(4,false,true) || EndTryAgain(6,false,true)) return 13;
         var old=Moved("aaaa1111","","%1");var before=new HashSet<string> { "aaaa1111","bbbb2222" };
         var running=Moved("bbbb2222","aaaa1111","%2");var stranger=Moved("cccc3333","","%3");
         if(Successor(old,new[]{old,running,stranger},before,"%9",false)!=null) return 6;        // běžela už předtím nebo je cizí

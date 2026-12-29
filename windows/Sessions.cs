@@ -381,7 +381,7 @@ partial class Abyssa {
         if(part!=null) head.Children.Add(part);   // „díl N“ před názvem: dlouhý název se ořízne, štítek nikdy (Chains.cs)
         head.Children.Add(title);
         string tangled=CollisionText(s);
-        if(tangled!=null) head.Children.Add(new TextBlock { Text="  "+T("🪢 zamotaná"),FontSize=12,FontWeight=FontWeights.Bold,ToolTip=tangled,
+        if(tangled!=null) head.Children.Add(new TextBlock { Text="  "+T("🔗 zamotaná"),FontSize=12,FontWeight=FontWeights.Bold,ToolTip=tangled,
             Foreground=Tone("srazka-text"),VerticalAlignment=VerticalAlignment.Center });
         // Hlídač zaseknutí a smyček (Health.cs): ⏳ stojí / 🔁 točí se v kruhu, podrobnosti v bublině a v pultu.
         if(s.Unsaved.Count>0) head.Children.Add(new TextBlock { Text="  "+T("📝 nezapsáno"),FontSize=12,ToolTip=T("Od posledního zápisu kontextu ({0}): {1}",ContextPlaces(),string.Join("; ",s.Unsaved)),

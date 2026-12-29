@@ -251,7 +251,7 @@ partial class Abyssa {
         next=delegate {
             if(index>=picked.Length) {
                 restoreBusy=false;
-                SayLong((who=="samo"?"Sama jsem obnovila ":"Obnovila jsem ")+picked.Length+"× session po restartu. Záznam v menu → Obnova session po restartu.");
+                SayLong((who=="samo"?"Sama jsem obnovila ":"Obnovila jsem ")+picked.Length+"× session po restartu. Záznam v Nastavení a nástroje → Session → Obnova session po restartu.");
                 if(who=="samo") RestoreResolve();
                 return;
             }

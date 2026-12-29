@@ -146,7 +146,7 @@ partial class Abyssa {
             menu.DropDownItems.Add(cwd,null,delegate { LaunchFromMenu(distro,cwd); });
         }
         if(menu.DropDownItems.Count>0) menu.DropDownItems.Add(new Forms.ToolStripSeparator());
-        menu.DropDownItems.Add("První nastavení a připojení…",null,delegate { OpenSetup(); });
+        if(!bridgeEnabled) menu.DropDownItems.Add("První nastavení a připojení…",null,delegate { OpenSetup(); });   // jinak je v Nastavení
         menu.DropDownItems.Add("Vybrat nebo založit složku…",null,delegate { ChooseClaudeFolder(lines); });
         FillAccountMenu(menu);
     }

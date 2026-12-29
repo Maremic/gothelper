@@ -240,8 +240,8 @@ Installers = .exe .msi
         tidyNextNudge=DateTime.Now.AddHours(4);
         if(mode==2) {
             int skipped,moved=RunTidy(plan,out skipped);
-            SayLong(Rod("Uklidila","Uklidil")+" jsem "+moved+" souborů z plochy. Vrátit: pravý klik → Nástroje → Vrátit poslední úklid.");
-        } else SayLong("Na ploše a ve Stažených je "+plan.Count+" souborů k úklidu. Pravý klik → Nástroje → Uklidit plochu.");
+            SayLong(Rod("Uklidila","Uklidil")+" jsem "+moved+" souborů z plochy. Vrátit: pravý klik → Nastavení a nástroje → Nástroje → Vrátit poslední úklid.");
+        } else SayLong("Na ploše a ve Stažených je "+plan.Count+" souborů k úklidu. Pravý klik → Nastavení a nástroje → Nástroje → Uklidit plochu.");
     }
     void SayLong(string text) { text=T(text);bubble.Content=text;bubble.IsOpen=true;bubbleUntil=Now+9; }
 

@@ -13,7 +13,7 @@ using Forms=System.Windows.Forms;
 // hlavní – Uživatel: „monitory podle systému“) a přestane být „vždy navrchu“ (je to plocha, ne vyskakovací okno).
 // Ostatní monitory jsou volná plocha: nová okna terminálů se rozprostírají jen tam (WindowSpread.cs) a „Ukázat“ přesune
 // terminál ležící pod pultem na pevné místo na druhém monitoru. S jedním monitorem jde terminál přes pravou polovinu pultu.
-// Zapnutí: nabídka Abyssy → Okna → Velín, nebo ▣ v liště pultu. Vypnutí vrátí pult na jeho místo a velikost z minula.
+// Zapnutí: nabídka Abyssy → Nastavení a nástroje → Okna → Velín, nebo ▣ v liště pultu. Vypnutí vrátí pult na jeho místo a velikost z minula.
 // Na dost širokém monitoru má pult tři sloupce: svitky a questy vlevo, pult uprostřed, trasa a pomocníci vpravo (dole v souboru).
 // Nastavení bez programátora: %LOCALAPPDATA%\Gothelper\velin.txt (existuje = zapnuto), řádek „terminal = vlevo | vpravo | cely“
 // = kam na druhém monitoru „Ukázat“ dá terminál (výchozí vlevo). Řádek „komunikace = pult | vpravo | vlevo“ = kde ve velínu
@@ -22,13 +22,13 @@ using Forms=System.Windows.Forms;
 // Řádky „stitek“, „stitek-vyska“, „stitek-pruhlednost“ = plaketa nad oknem na stole a průhlednost štítku pod myší (VelinPlaque.cs).
 partial class Abyssa {
     static readonly string velinPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","velin.txt");
-    const string VelinDefault="# Velín: pult přes hlavní monitor (Abyssa → Okna → Velín). Smazání souboru = vypnuto.\r\n"+
+    const string VelinDefault="# Velín: pult přes hlavní monitor (Abyssa → Nastavení a nástroje → Okna → Velín). Vypnutý velín = vedle leží velin-vypnuto, tohle nastavení zůstává.\r\n"+
         "# Kam „Ukázat“ dá terminál na druhém monitoru: vlevo | vpravo | cely\r\nterminal = vlevo\r\n"+
         "# Sloupce: vlevo svitky session a questy, uprostřed pult, vpravo trasa a pomocníci (ano | ne)\r\nsloupce = ano\r\n"+
         "# Šířka levého a pravého sloupce v bodech (užší monitor než svitky + panely + 460 = sloupce se nevytvoří)\r\nsvitky = 340\r\npanely = 380\r\n"+
         "# Uprostřed u aktuální session: zivy = živý obraz okna terminálu | prepis = výtažek z rozhovoru\r\nnahled = zivy\r\n"+
         "# Stůl (přepínač Okno v hlavičce Terminál): výška v procentech prostředního sloupce\r\nstul = 55\r\n"+
-        "# Co leží na stole: okno = okno Windows Terminalu | vestaveny = terminál v pultu (jen session ve vestavěném terminálu, tmux Abyssy)\r\nstul-terminal = okno\r\n"+
+        "# Co leží na stole: okno = okno Windows Terminalu | vestaveny = terminál v pultu (jen session ve vestavěném terminálu, tmux Abyssy)\r\nstul-terminal = vestaveny\r\n"+
         "# Kde se spustí nová session (Nový Claude, Navázat, úkol z pultu): tmux = na stůl do vestavěného terminálu (jen se stul-terminal = vestaveny, Navázat pak nečistí staré okno) | okno = nové okno Windows Terminalu\r\nnove-session = tmux\r\n"+
         "# Karty těch, kdo na tebe čekají: svitky = vlevo mezi svitky session | pod = pod stolem\r\nfronta = svitky\r\n"+
         "# Výška stolu v procentech, když jsou karty mezi svitky\r\nstul-svitky = 80\r\n"+
@@ -38,12 +38,43 @@ partial class Abyssa {
         "# Nad oknem na stole: plaketa = plaketa nad rámem | puvodni = dřívější štítek přes záložky; výška plakety v bodech\r\nstitek = plaketa\r\nstitek-vyska = 30\r\n"+
         "# Štítek/plaketa pod myší: neprůhlednost v procentech (0 = zmizí, 100 = nezprůhlední)\r\nstitek-pruhlednost = 25\r\n";
 
-    bool VelinOn { get { return File.Exists(velinPath); } }
+    // Vypnutý velín pozná značka vedle nastavení. Do 28. 12. 2026 se vypínal smazáním velin.txt a zapnutí ho založilo z výchozího:
+    // člověk tak o svoje nastavení přišel a terminály session zmizely z pultu (zbyl jen přepis).
+    static string VelinOffMark(string path) { return Path.Combine(Path.GetDirectoryName(path),"velin-vypnuto"); }
+    bool VelinOn { get { return File.Exists(velinPath) && !File.Exists(VelinOffMark(velinPath)); } }
+    // Samostatně kvůli testu (tests/velin_check.py).
+    internal static void SwitchVelin(string path,bool on) {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        if(!on) { File.WriteAllText(VelinOffMark(path),"vypnuto");return; }
+        if(!File.Exists(path)) File.WriteAllText(path,VelinDefault);
+        File.Delete(VelinOffMark(path));
+    }
+
+    // Start Abyssy, dřív než se cokoli z nastavení přečte. Nový člověk (nic z toho ještě nemá) začíná s velínem a schovanou
+    // Abyssou (uživatel 28. 12. 2026); kdo už Abyssu používá, tomu se nic nezapíná. Na úzkém monitoru by velín neměl stůl
+    // s terminálem, tam zůstane obyčejný pult.
+    void FirstDefaults() {
+        try {
+            if(!File.Exists(userNamePath) && !File.Exists(velinPath) && !File.Exists(tuckPath)) {
+                Directory.CreateDirectory(Path.GetDirectoryName(tuckPath));
+                File.WriteAllText(tuckPath,"schovana");
+                if(ColumnsFit("ano",SystemParameters.WorkArea.Width,340,380)) SwitchVelin(velinPath,true);
+            } else RepairVelin(velinPath);
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    // Soubor, který zbyl po starém vypnutí a zapnutí (samé výchozí hodnoty se stolem „okno“), dostane dnešní výchozí terminál v pultu.
+    // Jakákoli vlastní změna v souboru = nechat být.
+    internal static bool RepairVelin(string path) {
+        if(!File.Exists(path)) return false;
+        Func<string,string> values=text => string.Join("\n",text.Replace("\r","").Split('\n').Select(l => l.Trim()).Where(l => l.Length>0 && !l.StartsWith("#")));
+        if(values(File.ReadAllText(path))!=values(VelinDefault).Replace("stul-terminal = vestaveny","stul-terminal = okno")) return false;
+        SetSettingIn(path,"stul-terminal","vestaveny");
+        return true;
+    }
 
     void SetVelin(bool on) {
         try {
-            if(on && !File.Exists(velinPath)) File.WriteAllText(velinPath,VelinDefault);
-            else if(!on) File.Delete(velinPath);
+            SwitchVelin(velinPath,on);
         } catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
         if(on) { if(!PultOpen) ShowPult();else ApplyVelin(); }
         else if(pult!=null) {
@@ -160,7 +191,7 @@ partial class Abyssa {
             item.Click+=delegate {
                 SetSettingIn(velinPath,"komunikace",value);
                 if(VelinOn) ApplyVelin();
-                Say(VelinOn?T("Komunikace je ve velínu: {0}.",choice[1].ToLowerInvariant()):T("Uloženo – projeví se po zapnutí velínu (Okna → Velín)."));
+                Say(VelinOn?T("Komunikace je ve velínu: {0}.",choice[1].ToLowerInvariant()):T("Uloženo – projeví se po zapnutí velínu (Nastavení a nástroje → Okna → Velín)."));
             };
             menu.Items.Add(item);
         }

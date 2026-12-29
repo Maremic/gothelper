@@ -17,16 +17,19 @@ partial class Abyssa {
     [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr h,int cmd);
     readonly uint ownPid=(uint)Process.GetCurrentProcess().Id;
     readonly Dictionary<IntPtr,uint> work=new Dictionary<IntPtr,uint>();
-    bool editing;
+    Window pickWindow;
+    // Výběr pracovních oken je otevřený a kletba zapnutá: Abyssa zatím nehlídá, ať neproklíná okna, která zrovna vybíráš.
+    bool editing { get { return pickWindow!=null && focusMode; } }
     int limit=120;   // načte a uloží Focus.cs (soustredeni.txt)
     double away, homeTime, previous;
     IntPtr lastWork;
     static uint Owner(IntPtr h) { uint p; GetWindowThreadProcessId(h,out p); return p; }
     void Pick() {
-        if(editing) return;
-        editing=true; Hide();
-        try {
-            var dialog=new Window { Title="Abyssa · Pracovní okna", Width=560, Height=500, MinWidth=360, MinHeight=300, WindowStartupLocation=WindowStartupLocation.CenterScreen };
+        // Obyčejné okno, ne modální: ShowDialog do zavření zablokoval všechna okna Abyssy, a když zapadl za pult, vypadala zamrzlá.
+        if(pickWindow!=null) { pickWindow.WindowState=WindowState.Normal;pickWindow.Activate();return; }
+        {
+            var dialog=pickWindow=new Window { Title="Abyssa · Pracovní okna", Width=560, Height=500, MinWidth=360, MinHeight=300, WindowStartupLocation=WindowStartupLocation.CenterScreen };
+            dialog.Closed+=delegate { pickWindow=null;previous=Now; };
             var panel=new DockPanel { Margin=new Thickness(16) };
             dialog.Content=panel;
             var find=new TextBox { Margin=new Thickness(0,4,0,8) };
@@ -80,9 +83,10 @@ partial class Abyssa {
                 if(focus!=focusMode) SetFocusMode(focus); else SaveFocus();
                 if(!work.ContainsKey(lastWork)) lastWork=IntPtr.Zero;
                 SaveWork();
-                dialog.DialogResult=true;
+                dialog.Close();
             };
-            fill(); dialog.ShowDialog();
-        } finally { editing=false; previous=Now; }
+            cancel.Click+=delegate { dialog.Close(); };   // i Esc (IsCancel)
+            fill(); dialog.Show();dialog.Activate();
+        }
     }
 }

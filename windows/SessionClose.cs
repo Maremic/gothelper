@@ -157,12 +157,14 @@ partial class Abyssa {
     bool CloseGivenUp(SessionInfo s) { return CloseTriesSpent(closeTries,s.Key,s.Changed); }
     static string CloseWhy(int code) {
         return code==0?"mezitím ožila nebo nešla zapsat značka":code==5?"je v ní rozepsaný text nebo jiná obrazovka":code==6?"běží v ní práce na pozadí (třeba karta s otázkou), Claude se před koncem ptá, co s ní":
-            code==7?"máš ji otevřenou v terminálu":code==3?"v terminálu už Claude neběží":"Claude po /exit neskončil";
+            code==7?"máš ji otevřenou v terminálu":code==-1?"WSL neodpovídá":code==3?"v terminálu už Claude neběží":"Claude po /exit neskončil";
     }
     void CloseFailed(SessionInfo s,CloseItem c,string who,int code) {   // code = endCode, 0 = k /exit vůbec nedošlo
         string why=CloseWhy(code);
         // Otevřenou v terminálu nepočítat: není to závada, jen se na ni díváš. Zapsat to stačí jednou.
         if(code==7) { if(closeWatchedLogged.Add(s.Key)) CloseLog(who,"nezavřeno – "+why+"; zkusím to, až ji zavřeš",c);return; }
+        // Výpadek WSL není vada session: pokusy nepočítat, jinak by ji Abyssa po třech vzdala natrvalo.
+        if(code==-1) { CloseLog(who,"nezavřeno – "+why,c);return; }
         bool last=CloseTryFailed(closeTries,s.Key,s.Changed);
         CloseLog(who,"nezavřeno – "+why+(last?"; "+CloseTriesMax+". pokus, dál to nezkouším, dokud se v ní něco nezmění":""),c);
         if(last) SayLong(T("Session „{0}“ se mi nedaří zavřít: {1}. Už to nezkouším, zavři ji prosím sám.",SessionName(s),why));
@@ -240,7 +242,7 @@ partial class Abyssa {
             if(!MarkSleep(key,true)) return null;   // bez značky by otázka z pultu zmizela: nezavírat
             slept.Add(key);return true;
         });
-        SayLong((who=="samo"?Rod("Zavřela","Zavřel")+" jsem ":"Zavírám ")+picked.Length+"× nepotřebnou session. Konverzace zůstanou v claude --resume, záznam v menu → Zavírání nepotřebných session.");
+        SayLong((who=="samo"?Rod("Zavřela","Zavřel")+" jsem ":"Zavírám ")+picked.Length+"× nepotřebnou session. Konverzace zůstanou v claude --resume, záznam v Nastavení a nástroje → Session → Zavírání nepotřebných session.");
     }
 
     // V ručně spuštěném terminálu po /exit zůstane shell. „exit“ se napíše, jen když je jisté, že vpředu je pořád ta záložka:

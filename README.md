@@ -19,6 +19,10 @@ A coordinator for parallel Claude Code sessions on Windows, wearing the face of 
 
 Gothelper puts an animated familiar on your Windows desktop and gives you one place to watch and steer your Claude Code sessions. **Gothelper** is the product; **Abyssa** is its default character (skin) in the official build. Other characters with their own names, and a character-free technical mode, are available as skins (see [Free vs. official build](#free-vs-official-build)). Some file names still carry the default character's name (`Abyssa.exe`); the MCP tools live under the `gothelper` server (`mcp__gothelper__ask`, `mcp__gothelper__quest_add`, …). The desktop companion itself does not need an AI model; the optional Claude Code connector turns it into a developer workspace.
 
+<img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/control-room.png" alt="The control room with sample data: session scrolls and who is waiting on the left, the terminal in the middle, a new task and background helpers on the right" width="100%">
+
+The control room: the desk across the whole monitor, with sample data. On the left the scrolls of all sessions and who is waiting for you, in the middle the terminal of the selected one, on the right a new task and the background helpers.
+
 ## Coordinating sessions
 
 Starting five Claude Code sessions is easy. The trouble comes after: two of them fix the same bug, one waits an hour for a yes, another runs out of context, and a restart takes them all down. Gothelper looks after what happens *between* sessions.
@@ -59,7 +63,7 @@ This describes v0.4.0-alpha. The `main` branch may already be ahead of the lates
 
 <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/panel.png" alt="The desk with sample sessions: one wants permission, one asks a question, one is done, and three background helpers" width="560">
 
-The desk with sample data: who is waiting for you, what they ask, and the answer field right there.
+The desk as a narrow window, with sample data: who is waiting for you, what they ask, and the answer field right there. The [picture at the top](#what-it-is) shows it across the whole monitor. *Help* in the menu, or “?” in the desk's title bar, explains what the scrolls and labels mean.
 
 ## Companions
 
@@ -69,7 +73,7 @@ The picture below is a project wallpaper; the application itself is in the [scre
 |:---:|
 | ![Hřbetník](wallpapers/kostlivec/single.jpg) |
 
-The official build adds **Abyssa** (the default character), **Rubrica** (necromancer), **Palimpsesta** (witch), **Grimoár** (wizard) and **Žaltář** (knight), each with matching wallpapers.
+The official build adds **Abyssa** (the default character), **Rubrica** (necromancer), **Palimpsesta** (witch), **Grimoár** (wizard) and **Žaltář** (knight), each with matching wallpapers. For now you can choose Abyssa and Hřbetník; the others are listed in the menu with a lock.
 
 ## Free vs. official build
 
@@ -96,7 +100,7 @@ For maintainers: the premium artwork lives outside the repository in a folder na
 ## Installation
 
 1. Get the application: download a ZIP from [Releases](https://github.com/Maremic/gothelper/releases) and unpack it into `C:\Programs`, or build from source by cloning the repository on Windows (`git clone https://github.com/Maremic/gothelper.git`) and running `windows\Spustit.cmd` (it compiles `windows\Abyssa.exe` and starts it). Builds are not code-signed.
-2. Enter your name; the setup guide then opens (also in the tray menu: *Tools → First setup and connections…*). Turn on the local connector for Claude Code there.
+2. Enter your name; the setup guide then opens (also in the tray menu: *Settings and tools → Settings → First setup and connections…*). Turn on the local connector for Claude Code there.
 
    <img src="https://raw.githubusercontent.com/Maremic/gothelper/main/docs/img/first-setup.png" alt="The setup guide with the installation command and a test message" width="420">
 3. In a terminal inside **your project**, paste the command from the guide. It looks like this:

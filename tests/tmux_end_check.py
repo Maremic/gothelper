@@ -18,8 +18,8 @@ if not CSC.exists() or not shutil.which("tmux") or not distro:
     raise SystemExit("přeskočeno: bez WSL, tmuxu nebo překladače Windows")
 SERVER = "abyssa-zk%d" % os.getpid()
 FAKE = r'''import os,sys,tty
-tty.setraw(0);line="";cc=0
-DIALOG="  Background work is running\r\n  The following will stop when you exit:\r\n  1. Exit and stop tasks\r\n  enter to confirm"
+tty.setraw(0);line="";cc=0;asked=False
+DIALOG="  Background work is running\r\n  The following will stop when you exit:\r\n  ❯ 1. Exit and stop tasks\r\n  enter to confirm"
 sys.stdout.write("\x1b[2J\x1b[H"+(sys.argv[2].encode().decode("unicode_escape").encode("latin-1").decode() if len(sys.argv)>2 else ""));sys.stdout.flush()
 log=open(sys.argv[1],"a",buffering=1);log.write("ready\n")
 while True:
@@ -31,9 +31,10 @@ while True:
         if cc==2: log.write("ctrl-c\n");break
     elif c=="\r":
         log.write("enter:"+line+"\n")
+        if asked: break   # potvrzená volba „Exit and stop tasks“
         if line=="/exit":
             if len(sys.argv)<=3: break
-            sys.stdout.write("\x1b[2J\x1b[H"+DIALOG);sys.stdout.flush()   # Claude Code 2.1: běží práce na pozadí
+            sys.stdout.write("\x1b[2J\x1b[H"+DIALOG);sys.stdout.flush();asked=True   # Claude Code 2.1: běží práce na pozadí
         line=""
     else: line+=c
 '''
@@ -91,10 +92,15 @@ try:
     old = r"\x1b[38;5;240m\xe2\x9d\xaf \x1b[39mstarsi zadani\r\n"   # odeslané zprávy mají za ❯ obyčejnou mezeru
     case("s-prazdna", "sama", 0, ["enter:/exit"], screen=old + prompt + r"\x1b[39m")
     case("s-nabidka", "sama", 0, ["enter:/exit"], screen=old + prompt + r"\x1b[2mzkus tohle\x1b[0m")
+    # Od konce prosince 2026 kreslí Claude nabídku šedou 240 místo ztlumeně; Abyssa ji brala jako rozepsaný text a session nezavřela.
+    case("s-nabidka-240", "sama", 0, ["enter:/exit"], screen=r"\x1b[39m\xe2\x9d\xaf\xc2\xa0\x1b[38;5;240mzvedni prioritu\x1b[39m")
     case("s-rozepsana", "sama", 5, [], screen=old + prompt + r"\x1b[39mrozepsany text")
     case("s-jina-obrazovka", "sama", 5, [], screen=old)
     # Práce na pozadí (quest:244): dialog po /exit se zavře klávesou Esc; stejně tak dialog, který tam visí z dřívějška.
     case("s-pozadi", "sama", 6, ["enter:/exit", "esc"], screen=old + prompt, busy=True)
+    # Kliknutí: poprvé práci na pozadí nechá a řekne to, podruhé ji potvrdí.
+    case("r-pozadi", "idle", 6, ["enter:/exit", "esc"], screen=prompt, busy=True)
+    case("r-podruhe", "podruhe", 0, ["enter:/exit", "enter:"], screen=prompt, busy=True)
     case("s-visi-dialog", "sama", 6, ["esc"], screen=old + r"  Background work is running\r\n  1. Exit and stop tasks")
     case("s-jen-text", "sama", 0, ["enter:/exit"], screen=old + r"  Background work is running\r\n" + prompt)   # slova v rozhovoru
     case("s-povoleni", "sama", 5, [], screen=old + r"  Do you want to proceed?\r\n  esc to cancel")   # cizí dialog: ani Esc

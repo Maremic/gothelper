@@ -1,0 +1,92 @@
+# Okno Nápověda (windows/Help.cs)
+Nápověda	Help
+Nápověda…	Help…
+Abyssa · Nápověda	Abyssa · Help
+Pult	Desk
+Svitky	Scrolls
+Štítky a značky	Labels and marks
+Jak se pracuje	How to work with it
+Co se děje samo	What happens by itself
+Pult je hlavní okno. Ukazuje, které session na tebe čekají a co potřebují, a hned v něm odpovíš.	The desk is the main window. It shows which sessions are waiting for you and what they need, and you can answer right there.
+Otevřít a složit	Open and fold
+Klik na klobouk na spodním okraji obrazovky nebo {0}. Esc pult složí do lištičky.	Click the hat at the bottom edge of the screen or press {0}. Esc folds the desk into a small bar.
+Odpovědět	Answer
+Piš do pole pod otázkou. Enter text odešle do session, Shift+Enter udělá nový řádek.	Type into the box under the question. Enter sends the text to the session, Shift+Enter starts a new line.
+Povolit	Allow
+Žádost o povolení vyřídíš tlačítkem. Když místo toho něco napíšeš, akce se neprovede a Claude dostane tvůj text jako pokyn.	Settle a permission request with a button. If you type something instead, the action is not run and Claude gets your text as an instruction.
+Nechat na jindy	Leave it for later
+„Odložit“ kartu schová, dokud se v session něco nezmění. „Na později“ z ní udělá quest, tedy připomínku.	“Snooze” hides the card until something changes in the session. “For later” turns it into a quest, which is a reminder.
+▣ Velín	▣ Control room
+Pult přes celý hlavní monitor. Na dost širokém monitoru má vlevo svitky a uprostřed terminál session.	The desk across the whole main monitor. On a wide enough monitor it has scrolls on the left and the session's terminal in the middle.
+⚙ Volby pultu	⚙ Desk options
+Ukazovat věci po jedné, nebo všechny pod sebou. Shrnutí odpovědí od malého modelu Haiku.	Show things one at a time or all in a list. Summaries of answers by the small Haiku model.
+Otevřít pult	Open the desk
+Nastavit okna a velín	Set up windows and the control room
+Svitek je jedna otevřená session Claude Code. Visí u postavy nebo u klobouku, ve velínu leží v levém sloupci.	A scroll is one open Claude Code session. It hangs beside the character or the hat; in the control room it sits in the left column.
+Oprava košíku	Cart fix
+Platba kartou	Card payments
+Návod k API	API guide
+Claude pracuje, nic nepotřebuje.	Claude is working and needs nothing.
+Session stojí a čeká na tebe.	The session has stopped and is waiting for you.
+Doběhla. Je to druhý díl delší práce a rozhovor už je dost plný.	Finished. It is the second part of a longer job and the conversation is already rather full.
+Klik	Click
+Ukáže terminál té session.	Shows that session's terminal.
+Myš chvíli v klidu	Rest the mouse on it
+Svitek se rozvine: co session dělá, tvoje poslední zadání a tlačítka.	The scroll unrolls: what the session is doing, your last prompt and the buttons.
+Kontext	Context
+Jak plná je paměť rozhovoru. Od {0} % je dobré předat práci nové session: dlouhý rozhovor stojí víc a Claude v něm ztrácí detaily.	How full the conversation's memory is. From {0} % it is better to hand the work over to a new session: a long conversation costs more and Claude loses details in it.
+Nastavit svitky	Set up scrolls
+Štítek na kartě v pultu říká, co session potřebuje:	The label on a desk card says what the session needs:
+čeká v terminálu	waiting in the terminal
+Na konci odpovědi má otázku. Odpověz do pole.	Its answer ends with a question. Reply in the box.
+Stojí, dokud nepovolíš nebo nezamítneš. Oranžový štítek = rizikový příkaz.	Stopped until you allow or deny. An orange label means a risky command.
+Volba, kterou jde udělat jen v okně session.	A choice you can only make in the session's window.
+Doběhla a čeká na další úkol.	Finished and waiting for the next task.
+Značky, které stojí za pozornost:	Marks worth your attention:
+Dvě session zapisují do stejné složky a mohly by si přepsat práci.	Two sessions are writing to the same folder and could overwrite each other's work.
+Claude dokončil větší krok a ještě si nezapsal, co udělal. Pomůže tlačítko „Ať zapíše kontext“.	Claude finished a bigger step and has not yet noted down what it did. The “Save context” button helps.
+⏳ stojí	⏳ stalled
+🔁 točí se v kruhu	🔁 going in circles
+Dlouho se nic nestalo. Podívej se do jejího okna.	Nothing has happened for a long time. Look in its window.
+Pořád dokola selhává stejný krok. Přeruš ji a poraď jí.	The same step keeps failing. Interrupt it and give it a hint.
+Komu session patří:	Who the session belongs to:
+Obchod	Shop
+O	S
+firma	work
+Kulatá pečeť je projekt: jeho písmeno a barva.	The round seal is the project: its letter and colour.
+Hranatý štítek je účet Claude. Ukazuje se, jen když máš účtů víc.	The square badge is the Claude account. It appears only when you have more than one.
+Kolikátá session v řadě pracuje na stejném úkolu.	Which session in a row is working on the same task.
+Jeden úkol = jedna session. Obvyklý postup:	One task = one session. The usual way:
+1. Začni	1. Start
+V nabídce Nový Claude vyber složku projektu. Napiš, co chceš a jak se pozná, že je hotovo.	In the New Claude menu, pick the project folder. Write what you want and how to tell that it is done.
+2. Dělej něco jiného	2. Do something else
+Session pracuje sama. Až bude něco potřebovat, objeví se v pultu.	The session works by itself. When it needs something, it appears on the desk.
+3. Odpověz	3. Answer
+Přímo v pultu, bez hledání okna. Text pro pracující session počká, až dokončí, co dělá.	Right on the desk, without hunting for the window. Text for a working session waits until it finishes what it is doing.
+4. Pokračuj s čistou hlavou	4. Continue with a clear head
+„Předat“: session napíše předávku a otevře se nová. „Navázat“: pokračuje se hned, podle paměti a poslední předávky.	“Hand over”: the session writes a handover and a new one opens. “Continue”: work goes on right away, from memory and the last handover.
+5. Ukonči	5. End it
+Tlačítko Ukončit na kartě, druhé klepnutí potvrdí. Příkazem /resume se k rozhovoru vrátíš.	The End button on the card; a second click confirms. Type /resume to return to the conversation.
+Nápad mimo úkol	An idea outside the task
+Zapiš si ho jako quest ({0}). Questy najdeš v nabídce i na svitku.	Note it down as a quest ({0}). You will find quests in the menu and on their scroll.
+Připojit Claude Code	Connect Claude Code
+Session o sobě vědí díky konektoru, který zapneš v prvním nastavení. Domlouvají se přes soubory na tvém počítači.	Sessions know about each other thanks to the connector you turn on in the first setup. They coordinate through files on your computer.
+Společný kontext	Shared context
+Když úkol přejde do nové session, vznikne řetěz se společnou složkou. Je v ní cíl, rozhodnutí a co zbývá, a další díl si ji přečte.	When a task moves to a new session, a chain with a shared folder is created. It holds the goal, decisions and what remains, and the next part reads it.
+Předávky	Handovers
+Když se rozhovor zaplní, nabídne se předání nové session. V nastavení jde povolit, ať proběhne samo.	When the conversation fills up, you are offered a handover to a new session. You can allow it to happen by itself in settings.
+Questy	Quests
+Claude na začátku session vidí tvoje otevřené questy, takže je umí připomenout a odškrtnout.	Claude sees your open quests at the start of a session, so it can remind you of them and tick them off.
+Zabírání úkolů	Claiming tasks
+Session, která založí větev nebo commit s číslem úkolu, si úkol zabere. Další session se dozví, že na něm už někdo dělá.	A session that creates a branch or commit with a task number claims the task. The next session learns that someone is already on it.
+Hlídač srážek	Collision watch
+Když dvě session mění stejnou složku, Claude dostane upozornění a ty uvidíš značku 🔗.	When two sessions change the same folder, Claude gets a warning and you see the 🔗 mark.
+Hlídač zaseknutí	Stall watch
+Ukáže session, která stojí nebo se točí v kruhu. Sám nic nepřeruší.	Points out a session that has stalled or is going in circles. It never interrupts anything by itself.
+Povolení	Permissions
+Co smí Claude dělat bez ptaní, vidíš a zrušíš v okně Povolení Clauda a hlídač.	See and revoke what Claude may do without asking in the Claude's permissions and watchdog window.
+Nastavit navazování	Set up continuing
+Povolení a pravidla	Permissions and rules
+Nevíš, co znamenají svitky a štítky? V nápovědě je to na pár řádcích. Najdeš ji i pod „?“ v liště pultu.	Not sure what the scrolls and labels mean? Help explains it in a few lines. It is also under “?” in the desk's title bar.
+Otevřít nápovědu	Open help
+Nápověda: pult, svitky, štítky a jak se pracuje	Help: desk, scrolls, labels and how to work

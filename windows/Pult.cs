@@ -153,7 +153,24 @@ partial class Abyssa {
     SolidColorBrush PultCard { get { return Tone("pult-karta"); } }
     SolidColorBrush PultRim { get { return Tone("pult-okraj"); } }
     SolidColorBrush PultDim { get { return Tone("pult-tlumene"); } }
-    void ShowPult() {
+    // Pult se po startu Abyssy otevře sám (uživatel 28. 12. 2026). Vypíná se v Nastavení a nástroje → Nastavení; soubor
+    // pult-po-startu.txt s „ne“ = vypnuto. Klávesnici si při tom nevezme: Abyssa se spouští i sama po přihlášení a po aktualizaci
+    // a rozepsaná věta by skončila v pultu.
+    static readonly string pultStartPath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","pult-po-startu.txt");
+    static bool PultAtStart { get { return ReadSetting(pultStartPath)!="ne"; } }
+    void AddStartPultMenu(Forms.ContextMenuStrip menu) {
+        var item=new Forms.ToolStripMenuItem("Otevřít pult po startu") { Checked=PultAtStart,CheckOnClick=true,
+            ToolTipText="Po spuštění se pult ukáže sám. Vypnuto: otevřeš ho klikem na klobouk nebo zkratkou" };
+        item.Click+=delegate { WriteSetting(pultStartPath,item.Checked?"ano":"ne"); };
+        menu.Items.Add(item);
+    }
+    // Loaded má přednost před ApplicationIdle, takže dotaz na jméno nového člověka (Profile.cs) přijde až po pultu a je nad ním.
+    void OpenPultAtStart() {
+        if(!PultAtStart) return;
+        Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(delegate { if(!PultOpen) ShowPult(true); }));
+    }
+    // quiet = ukázat, ale nebrat klávesnici oknu, ve kterém se zrovna píše.
+    void ShowPult(bool quiet=false) {
         if(pult==null) {
             pultList=new StackPanel { Margin=new Thickness(10,6,10,6) };
             pultEmpty=new TextBlock { Text=T("Nikdo na tebe nečeká. Až se Claude zeptá, bude chtít povolení nebo doběhne, objeví se tady."),
@@ -218,7 +235,8 @@ partial class Abyssa {
             DressPult(dock);   // vzhled, šířka a místo z minula (PultLook.cs)
         }
         pultStatus.Text="";
-        pult.Show();pult.Activate();
+        pult.ShowActivated=!quiet;
+        pult.Show();if(!quiet) pult.Activate();
         // Nad připnutá okna (ta jsou také „vždy navrchu“ a klik do nich by je vytáhl nad pult); KeepPinsOnTop ho tam pak drží.
         // Ve velínu (Velin.cs) je pult plocha přes hlavní monitor, ne okno navrchu.
         if(PultKeepsOnTop) SetWindowPos(new WindowInteropHelper(pult).Handle,new IntPtr(-1),0,0,0,0,0x13);
@@ -663,13 +681,14 @@ partial class Abyssa {
         if(s.Asleep) { ForgetSession(key);PultSay(T("Otázka je pryč z pultu. Rozhovor zůstal v /resume."));return; }
         if(EndableInTmux(s)) { EndInTmux(s);return; }   // vestavěný terminál: žádné okno není, klávesy jdou do tmuxu (TmuxEnd.cs)
         if(!sessionHosts.TryGetValue(key,out host) || !IsWindow(host)) { PultSay(T("Nevím, ve kterém okně session běží – nic jsem neukončila."));return; }
+        TransitStart(s,"konci");   // přesýpací hodiny, dokud session nezmizí (Transit.cs)
         FocusSession(key);
         string name=s.Title.Length>0?s.Title:s.Folder;
         if(s.State!="idle") { ForceEndSession(s,host,name);return; }
         int tries=0;Action wait=null;
         wait=delegate {
             if(WrongTab(s,host)==null) { SendToSession(key,"/exit",row,T("Ukončeno: „{0}“. Okno otevřené {1} se zavře samo, ručně spuštěný terminál zůstane.",name,Jmeno(7)));return; }
-            if(++tries>30 || GetForegroundWindow()!=host) { PultSay(T("Záložku session jsem nenašla – nic jsem neukončila."));return; }
+            if(++tries>30 || GetForegroundWindow()!=host) { TransitFail(key,T("Záložku session jsem nenašla – nic jsem neukončila."));PultSay(T("Záložku session jsem nenašla – nic jsem neukončila."));return; }
             After(400,wait);
         };
         After(300,wait);
@@ -683,7 +702,7 @@ partial class Abyssa {
         int tries=0;Action wait=null;
         wait=delegate {
             if(!ready()) {
-                if(++tries>30) { PultSay("Záložku session jsem nenašla – nic jsem neukončila.");return; }
+                if(++tries>30) { TransitFail(s.Key,T("Záložku session jsem nenašla – nic jsem neukončila."));PultSay("Záložku session jsem nenašla – nic jsem neukončila.");return; }
                 After(400,wait);return;
             }
             Send(KeyEvent(0x1B,0,0),KeyEvent(0x1B,0,2));

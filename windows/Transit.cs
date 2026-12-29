@@ -13,12 +13,17 @@ using System.Windows.Threading;
 // pultu nebylo nic. Teď na jejím místě zůstane svitek s přesýpacími hodinami: co se děje, na který účet a jak dlouho už to trvá.
 // Čas běží, protože u čekání nad 10 s samotné točení nestačí (nngroup.com/articles/progress-indicators); procenta neukazujeme,
 // konec předem neznáme. Když se nová session neozve, svitek to řekne, místo aby se točil donekonečna.
+// Stejně je vidět ukončování (fáze „konci“, 28. 12. 2026: „měl bych vidět aspoň hodinky, jestli to čeká na ukončení, když je
+// Abyssa schovaná“): na svitku, na kartě v pultu a na klobouku, dokud session opravdu nezmizí.
 // WaitBadge (hodiny + text + čas) je samostatný prvek, ať ho jde použít i jinde, kde se čeká.
 partial class Abyssa {
     sealed class Transit {
         public SessionInfo Old;            // jak session vypadala při kliknutí (svitek ji drží, i když už skončila)
-        public string Stage="otevira";     // pise = píše se předávka, otevira = startuje nová session, chyba = neozvala se
+        public string Stage="otevira";     // pise = píše se předávka, otevira = startuje nová session, konci = ukončuje se, chyba = neozvala se
         public string Account="",Problem="",Pane="";   // Account = jméno cílového účtu, když se mění; Pane = panel tmuxu nové session
+        public bool Ending;                // jde o ukončení, ne o převod (platí i ve fázi chyba)
+        public bool Tasks;                 // nešla ukončit kvůli práci na pozadí: další „Ukončit“ ji ukončí i s ní (TmuxEnd.cs)
+        public string Note="";             // proč se čeká (WSL neodpovídá)
         public bool Loose;                 // nová session v okně: panel neznáme, pozná se podle složky
         public DateTime Started,StageAt;
         public HashSet<string> Before;     // session, které už běžely (nástupce mezi nimi není)
@@ -37,42 +42,50 @@ partial class Abyssa {
     void TransitStart(SessionInfo s,string stage,string accountFolder=null) {
         Transit t;DateTime now=DateTime.UtcNow;
         if(!transits.TryGetValue(s.Key,out t) || t.Stage=="chyba") transits[s.Key]=t=new Transit { Started=now };
-        t.Old=s;t.Stage=stage;t.StageAt=now;t.Problem="";t.Pane="";t.Loose=false;
+        t.Old=s;t.Stage=stage;t.StageAt=now;t.Problem="";t.Note="";t.Pane="";t.Loose=false;t.Ending=stage=="konci";
         t.Before=new HashSet<string>(sessions.Keys);
         var account=string.IsNullOrEmpty(accountFolder)?null:ReadAccounts().FirstOrDefault(a => a.Folder==accountFolder);
         t.Account=account!=null && account.Folder!=s.Account?AccountName(account):"";
         reelSignature="";nextReelCheck=0;   // ukázat hned, i pod myší
         reelForce=true;
     }
-    void TransitFail(string key,string problem) {
+    // Čeká se na WSL: řekne to na svitku a odpočet minuty začne znovu.
+    void TransitNote(string key,string note) { Transit t;if(transits.TryGetValue(key,out t) && t.Stage=="konci") { t.Note=note;t.StageAt=DateTime.UtcNow; } }
+    bool EndStopsTasks(string key) { Transit t;return transits.TryGetValue(key,out t) && t.Stage=="chyba" && t.Tasks; }
+    void TransitFail(string key,string problem,bool tasks=false) {
         Transit t;
         if(key==null || !transits.TryGetValue(key,out t)) return;
-        t.Stage="chyba";t.StageAt=DateTime.UtcNow;t.Problem=problem;
+        t.Stage="chyba";t.StageAt=DateTime.UtcNow;t.Problem=problem;t.Tasks=tasks;
     }
     void TransitPane(string key,string pane) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) t.Pane=pane; }
     void TransitLoose(string key) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) t.Loose=true; }
 
     // Každou vteřinu z EndSessions: ozvala se nová session, nebo už je to moc dlouho?
     void TransitTick() {
+        WarmEndShells();
         DateTime now=DateTime.UtcNow;
         foreach(string gone in arrivals.Where(a => (now-a.Value).TotalSeconds>ArrivalSeconds).Select(a => a.Key).ToList()) arrivals.Remove(gone);
         foreach(string key in transits.Keys.ToList()) {
             var t=transits[key];
-            var next=t.Stage=="pise"?null:Successor(t.Old,sessions.Values,t.Before,t.Pane,t.Loose);
+            // Ukončovaná session zmizela ze seznamu = hotovo; nástupce nemá.
+            if(t.Ending && !sessions.ContainsKey(key)) { transits.Remove(key);reelSignature="";reelForce=true;continue; }
+            var next=t.Ending || t.Stage=="pise"?null:Successor(t.Old,sessions.Values,t.Before,t.Pane,t.Loose);
             string step=TransitStep(t.Stage,next!=null,(now-t.StageAt).TotalSeconds);
             if(step=="hotovo") { transits.Remove(key);arrivals[next.Key]=now; }
+            else if(step=="chyba" && t.Ending) TransitFail(key,T("Session se do minuty neukončila. Podívej se do jejího terminálu."));
             else if(step=="chyba") TransitFail(key,T("Nová session se neozvala. Podívej se do svitků a terminálů, jestli neběží; když ne, zkus to znovu."));
             else if(step=="zapomenout") transits.Remove(key);
         }
+        HatWaitFrame();
     }
     // Co s převodem. Samostatně kvůli testu (tests/prevod_check.py).
     internal static string TransitStep(string stage,bool arrived,double seconds) {
         if(arrived) return "hotovo";
         if(stage=="chyba") return seconds>600?"zapomenout":"";
-        return seconds>(stage=="pise"?900:180)?"chyba":"";
+        return seconds>(stage=="pise"?900:stage=="konci"?60:180)?"chyba":"";
     }
     // Od kdy říct, že to trvá déle než obvykle.
-    internal static bool TransitSlow(string stage,double seconds) { return seconds>(stage=="pise"?180:45); }
+    internal static bool TransitSlow(string stage,double seconds) { return seconds>(stage=="pise"?180:stage=="konci"?15:45); }
     // Nová session: podle panelu, ve kterém ji Abyssa spustila, podle řetězu (po kom navázala), a u okna podle složky.
     static SessionInfo Successor(SessionInfo old,IEnumerable<SessionInfo> all,HashSet<string> before,string pane,bool loose) {
         var fresh=all.Where(o => o.Key!=old.Key && !before.Contains(o.Key)).ToList();
@@ -88,8 +101,9 @@ partial class Abyssa {
 
     string TransitText(Transit t) {
         if(t.Stage=="chyba") return t.Problem;
+        if(t.Ending && t.Note.Length>0) return T("Ukončuje se")+" – "+t.Note;
         bool slow=TransitSlow(t.Stage,(DateTime.UtcNow-t.StageAt).TotalSeconds);
-        string text=t.Stage=="pise"?T("Píše se předávka"):t.Account.Length>0?T("Převádí se na účet {0}",t.Account):T("Otevírá se nová session");
+        string text=t.Ending?T("Ukončuje se"):t.Stage=="pise"?T("Píše se předávka"):t.Account.Length>0?T("Převádí se na účet {0}",t.Account):T("Otevírá se nová session");
         return text+(slow?" – "+T("trvá to déle než obvykle"):"");
     }
     UIElement TransitView(string key,Brush ink) {
@@ -97,6 +111,23 @@ partial class Abyssa {
         if(transits.TryGetValue(key,out t)) return WaitBadge(() => TransitText(t),t.Started,ink,t.Stage=="chyba");
         if(Arrived(key)) return new TextBlock { Text=T("✓ Převod hotový, pokračuje tady"),FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=ink,Margin=new Thickness(15,3,0,0) };
         return null;
+    }
+
+    // Hodiny na klobouku schované Abyssy: svitky tam být nemusí a pult je zavřený, jinak by nebylo poznat, že se něco děje.
+    Border hatWait;
+    UIElement HatWait() {
+        var ink=Tone("svitek-inkoust");
+        hatWait=new Border { Child=Hourglass(ink),Background=Tone("svitek-papir"),BorderBrush=Tone("svitek-okraj"),BorderThickness=new Thickness(1),
+            CornerRadius=new CornerRadius(6),Padding=new Thickness(4,3,4,3),Visibility=Visibility.Collapsed };
+        Canvas.SetLeft(hatWait,2);Canvas.SetTop(hatWait,54);
+        return hatWait;
+    }
+    // Z TransitTick každou vteřinu; bublina po najetí řekne, co přesně běží a jak dlouho.
+    void HatWaitFrame() {
+        if(hatWait==null) return;
+        var running=transits.Values.Where(t => t.Stage!="chyba").ToList();
+        hatWait.Visibility=running.Count>0?Visibility.Visible:Visibility.Collapsed;
+        if(running.Count>0) hatWait.ToolTip=string.Join("\n",running.Select(t => SessionName(t.Old)+": "+TransitText(t)+" · "+WaitTime((DateTime.UtcNow-t.Started).TotalSeconds)));
     }
 
     // ---- čekání: přesýpací hodiny, text a běžící čas ----

@@ -5,7 +5,7 @@ using System.Windows;
 // Režim „schovaná“ (rozhodnutí 3. 12. 2026: u menších oken Abyssa občas překáží, ale interakci chce mít po ruce).
 // Abyssa se chová, jako by neměla žádné okno: sedí jen klobouk s očima v rohu hlavní obrazovky (peek-hat.png)
 // a svitky session a questy visí vedle něj na stálém místě, takže na ně jde kliknout jako dřív.
-// Klik na klobouk ji zavolá k oknu; když na ni (ani na svitky) 45 s nesáhneš, sama se zase schová.
+// Klik na klobouk ji zavolá k oknu a otevře pult; když na ni (ani na svitky) 45 s nesáhneš, sama se zase schová.
 // Pravý klik na klobouk = obvyklá nabídka. Volba se pamatuje v %LOCALAPPDATA%\Gothelper\rezim.txt
 // („volna“ / „schovana“); připraveno i na další režim „u okna“ z nápadů.
 partial class Abyssa {
@@ -45,11 +45,12 @@ partial class Abyssa {
         return true;
     }
     void HatClicked() {
-        if(editing) return;
         // Technická verze: klik na dok otevře/zavře pult (postava, kterou by šlo zavolat, není).
         if(TechMode) { if(PultOpen) pult.Hide();else ShowPult();return; }
-        if(tuckMode) { summoned=true;lastNear=Now;UpdateHatTip();return; }
-        Pick();
+        // Dřív se u neschované Abyssy otevřel výběr pracovních oken, který do zavření zablokoval pult i svitky, a ona se neukázala
+        // (uživatel 28. 12. 2026: „často zamrzlej na okně s nastavením“). Teď klik vždy otevře pult a ona hned vyskočí.
+        summoned=true;lastNear=Now;UpdateHatTip();
+        ShowPult();
     }
     void HatMenu() {
         if(mainMenu==null) return;
@@ -57,7 +58,7 @@ partial class Abyssa {
         SetForegroundWindow(mainMenu.Handle);
     }
     void UpdateHatTip() {
-        if(peekHatImage!=null) peekHatImage.ToolTip=tuckMode?Jmeno(1)+" je "+Rod("schovaná","schovaný")+" – klik = zavolat, pravý klik = nabídka":Jmeno(1)+" čeká – klik = pracovní okna";
+        if(peekHatImage!=null) peekHatImage.ToolTip=tuckMode?Jmeno(1)+" je "+Rod("schovaná","schovaný")+" – klik = zavolat a otevřít pult, pravý klik = nabídka":Jmeno(1)+" čeká – klik = zavolat a otevřít pult, pravý klik = nabídka";
     }
 
     // Kam se věší svitky: vedle Abyssy, nebo vedle klobouku v rohu, když je schovaná.

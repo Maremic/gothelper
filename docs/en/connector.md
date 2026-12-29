@@ -2,7 +2,7 @@
 
 # Gothelper and Claude Code
 
-In the menu, open **Tools → First setup and connections…** and turn on the **Local connector for Claude Code**. You need Python 3.8+ and the Claude Code CLI. Gothelper runs on Windows. Claude Code can run directly on Windows, or in WSL with Windows interop enabled and drive C: mounted.
+In the menu, open **Settings and tools → Settings → First setup and connections…** and turn on the **Local connector for Claude Code**. You need Python 3.8+ and the Claude Code CLI. Gothelper runs on Windows. Claude Code can run directly on Windows, or in WSL with Windows interop enabled and drive C: mounted.
 
 In a terminal inside **your working project**, run the installation with the path to the unpacked ZIP:
 
@@ -24,7 +24,7 @@ Many file names, settings and commands are Czech words. They are given here exac
 * While Claude works, the character shows what it is doing (reading, writing code, running a command, pushing, searching the web, waiting for you) and in which project folder. Poses are loaded from `windows/claude-<activity>.png` if they exist (listed in `windows/ANIMACE.md`, Czech); otherwise a laptop with a label is shown. After updating the connector you also need the new `Abyssa.exe` of the same version.
 * After three minutes without keyboard or mouse input, the visible character falls asleep. A completion card stays until you confirm it. Records of abandoned runs expire after 12 hours without an event.
 
-To turn the connector off, use **Tools → First setup and connections…**. To remove it from a project, run `python3 ~/.gothelper/connect.py uninstall` in its folder. By hand: `claude mcp remove --scope local gothelper`, and in `.claude/settings.local.json` delete only the hook entries whose command contains `.gothelper/connect.py`.
+To turn the connector off, use **Settings and tools → Settings → First setup and connections…**. To remove it from a project, run `python3 ~/.gothelper/connect.py uninstall` in its folder. By hand: `claude mcp remove --scope local gothelper`, and in `.claude/settings.local.json` delete only the hook entries whose command contains `.gothelper/connect.py`.
 
 ## Quests
 
@@ -41,7 +41,7 @@ Quests are quick notes instead of Notepad: what is going on, what not to forget.
 
 ## Desktop control
 
-**Off by default.** Turn it on in the menu, *Desktop control by Claude* (the file `%LOCALAPPDATA%/Gothelper/ovladani.txt`). It needs `Abyssa.exe` of the same version. There are several levels:
+**Off by default.** Turn it on in the menu, *Settings and tools → Claude → Desktop control by Claude* (the file `%LOCALAPPDATA%/Gothelper/ovladani.txt`). It needs `Abyssa.exe` of the same version. There are several levels:
 
 1. **Only read the list of windows** (`rezim = cteni`): `mcp__gothelper__windows` returns the open windows (title, program, pid, position, monitor, which is in front). It clicks and types nothing. Every read shows a short message and writes a line to `ovladani-zaznam.tsv` (time, session folder, number of windows, no titles).
 2. **Read the list of windows and their controls** (`rezim = prvky`): `mcp__gothelper__window_inspect(id, pid, program)` reads the structure of a single window. It does not activate windows or enter anything. It also works in `plne` mode.
@@ -98,12 +98,12 @@ MCP tools no longer carry the character's prefix: `mcp__gothelper__ask`, `mcp__g
 
 ## Rules for Claude and continuing sessions
 
-- `%LOCALAPPDATA%\Gothelper\pravidla-claude.md` (menu → Rules for Claude…): every session gets the whole file at the start, after compaction and after `/clear`; the part `## Ke každému zadání` (for every task) also comes with every message. If deleted, the file is restored with the defaults.
+- `%LOCALAPPDATA%\Gothelper\pravidla-claude.md` (menu → Settings and tools → Claude → Rules for Claude…): every session gets the whole file at the start, after compaction and after `/clear`; the part `## Ke každému zadání` (for every task) also comes with every message. If deleted, the file is restored with the defaults.
 - `%LOCALAPPDATA%\Gothelper\profil\` (your personal profile: `prostredi.md`, `konektory.md`) is filled in by the `/gothelper-nastaveni` guide, and the `mcp__gothelper__profile` tool reads and writes it (backups in `profil\zalohy`; passwords are refused). Every session gets the summary for Claude and the state of the connectors; a file named `profil-claude-off` turns this off. For what exists and how to connect it, see [konektory-katalog.md](../../connector/konektory-katalog.md) (Czech) and [First setup](first-setup.md).
 - Your own workflow: `predavka.txt` (what counts as writing context down, `kontext = …`; where the context goes, `kde = …`; where tasks belong, `úkoly do = …`), `vzdy-se-ptat.txt` (commands Claude must always ask about) and `toolbox.md` (examples in the Toolbox). The defaults are general (memory, CLAUDE.md, handoff). The files are in `%LOCALAPPDATA%\Gothelper\` and `mcp__gothelper__profile` can read and change them (`file: predavka | vzdy-se-ptat | toolbox`).
 - The end of a reply is a status line, always in Czech because the desk reads it: `Stav: hotovo` (done) / `Stav: čekám na tebe – …` (waiting for you) / `Stav: navazuji – …` (continuing) / `Stav: navazuji v nové session – …` (continuing in a new session) / `Stav: čekám na agenty – …` (waiting for agents). Without the line, the desk guesses from the question mark. `hotovo` cancels an earlier unanswered request. `čekám na agenty` means the turn ends only because of background agents: no nudging, no completion card, and the scroll says it is waiting for agents (they wake Claude themselves when they finish).
 - `Stav: navazuji` = Claude continues by itself (the Stop hook, at most `pokracovat_max` turns until your next message).
-- `mcp__gothelper__continue`: Claude writes a handoff, and when the turn ends Gothelper opens a new session (like Continue) or just offers the Continue button. Settings: `navazovani.txt` (menu → *Continuing sessions*), log: `navazovani.log`.
+- `mcp__gothelper__continue`: Claude writes a handoff, and when the turn ends Gothelper opens a new session (like Continue) or just offers the Continue button. Settings: `navazovani.txt` (menu → *Settings and tools → Session → Continuing sessions*), log: `navazovani.log`.
 - Context threshold `kontext_prah` (default 20%): from there Claude is reminded to continue in a new session, and the desk offers Hand over.
 - Handing over by itself, `predat_samo` (default `provadet` = do it; works only with `nova_session = provadet`): a session over the threshold that ends with a question for you writes the handoff itself, and the new session asks you the question. The desk then shows the Hand over advice only `kontext_ptat_navic` points higher (default 20), and not at all for finished sessions. Log: `navazovani.log`, lines `predat-samo`.
 - **Session chain** (continuing often, without losing context): a session and its successors share a folder `~/.gothelper/retezy/<id>/` in WSL with `kontext.md` (living context that every session extends), `predavka-<n>.md` (the handoff of part n), `dily.tsv` (who was which part) and working files. A chain starts with the first continuation (`mcp__gothelper__continue`, Hand over, Continue) or when a session crosses the context threshold. The successor's first prompt says that it continues a chain (template `pokyny/navazat-retez.txt`) and carries the mark `[Abyssa · řetěz <id> · díl <n>]`; from it, the new session's UserPromptSubmit hook writes `retez-<key>.txt` to the bridge (the desk shows the chain and part number in the details, and a click opens the folder). Writing to the chain folder counts as writing context down for the handoff guard. Cleanup: once a day, SessionStart deletes folders not modified for longer than `retez_uklid_dni` (default 14, 0 = never; the chain of a live session stays), logged as `uklid-retezu` in `navazovani.log`.
@@ -164,7 +164,7 @@ When no confirmation arrives after sending a message or an e-mail or starting a 
 - `mcp__gothelper__session_read`: where a session stands, with its last tasks and replies, the chain's context and the path to the transcript;
 - `mcp__gothelper__session_send`: a message to another session. The recipient sees who it is from and that the user did not write it.
 
-Settings in `%LOCALAPPDATA%/Gothelper/ucty-sessions.txt` (menu → *Sessions across accounts*): `mezi_ucty = organizace` (default) connects only accounts of the same organisation, `vse` (all) also a work one with a private one, and `vypnuto` (off) leaves only your own account. This is a rule for these tools, not a lock: the transcripts of all accounts are in the shared folder `~/.claude/projects`. The message log, without text, is `sessions-zpravy.log`.
+Settings in `%LOCALAPPDATA%/Gothelper/ucty-sessions.txt` (menu → *Settings and tools → Session → Sessions across accounts*): `mezi_ucty = organizace` (default) connects only accounts of the same organisation, `vse` (all) also a work one with a private one, and `vypnuto` (off) leaves only your own account. This is a rule for these tools, not a lock: the transcripts of all accounts are in the shared folder `~/.claude/projects`. The message log, without text, is `sessions-zpravy.log`.
 
 ## Mirror: comparing a local website
 
