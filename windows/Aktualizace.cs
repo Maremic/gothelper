@@ -21,8 +21,10 @@ partial class Abyssa {
     // Dokud je seznam prázdný, vydání z GitHubu se neinstalují: nebylo by jak ověřit, že jsou od autora.
     static readonly string[] updateKeys={
     };
-    static readonly string updateDir=Path.Combine(ToolboxHome,"aktualizace");
-    static readonly string updateSettings=Path.Combine(ToolboxHome,"aktualizace.txt");
+    // Vlastnosti, ne pole: ToolboxHome je pole v jiném souboru a při jiném pořadí překladu by tu ještě bylo prázdné
+    // (tests/poradi_souboru_check.py).
+    static string updateDir { get { return Path.Combine(ToolboxHome,"aktualizace"); } }
+    static string updateSettings { get { return Path.Combine(ToolboxHome,"aktualizace.txt"); } }
     const string UpdateDefault=
 "# Abyssa – aktualizace. Změny platí do pár minut.\r\n"+
 "# rezim = vypnuto | navrhnout (ukáže kartu, vymění až po kliknutí) | provadet (vymění sama, až bude klid)\r\n"+
