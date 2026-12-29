@@ -115,12 +115,12 @@ with tempfile.TemporaryDirectory() as tmp:
         check(abs(kept[0].stat().st_mtime - (now - DAY)) < 2, "úklid změnil čas svitku živé session")
 
         # 1b) quest:246: disk Windows zmizel (most nejde číst), Stop se do pultu nedostal. Po návratu se svitek opraví podle
-        # Claude Code; svitek, který mezitím zapsal novější hook, zůstane.
+        # Claude Code; svitek, který mezitím zapsal novější hook, zůstane.  Náskok 2 min: pod zátěží trvají hooky déle než 5 s.
         ended, newer = ident("7"), ident("8")
         process(first, ended)
         process(first, newer)
         stale = scroll(ended, first, transcript(ended, "smím ceník nasadit?"), age=300, state="working")
-        fresh = scroll(newer, first, transcript(newer, "smím?"), age=-5, state="working")
+        fresh = scroll(newer, first, transcript(newer, "smím?"), age=-120, state="working")
         broken = ("import builtins, errno, io, pathlib, runpy, sys\n"
                   "real = pathlib.Path.stat\n"
                   "def stat(self, **k):\n"
