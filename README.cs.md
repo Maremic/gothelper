@@ -70,7 +70,7 @@ Obrázek je tapeta projektu; samotná aplikace je na [snímku výš](#jak-to-vyp
 |:---:|
 | ![Hřbetník](wallpapers/kostlivec/single.jpg) |
 
-Oficiální sestavení přidává **Abyssu** (výchozí postavu), **Rubricu** (nekromantku), **Palimpsestu** (čarodějnici), **Grimoára** (čaroděje) a **Žaltáře** (rytíře), každou s vlastními tapetami. Vybrat jde zatím Abyssa a Hřbetník; ostatní jsou v nabídce se zámkem.
+Oficiální sestavení přidává **Abyssu** (výchozí postavu) s vlastními tapetami. Mezi Abyssou a Hřbetníkem jde kdykoli přepnout.
 
 ## Volné a oficiální sestavení
 
@@ -79,8 +79,8 @@ Zdrojový kód je zdarma (Apache-2.0) a kdokoli si z něj sestaví plně funkčn
 | | Volné sestavení (ze zdrojáků nebo veřejný ZIP) | Oficiální sestavení (placené, připravujeme na itch.io) |
 |---|---|---|
 | Kód a všechny funkce | ✔ | ✔ |
-| Skiny | Hřbetník (kostlivec), technický režim bez postavy | volné skiny + Abyssa, Rubrica, Palimpsesta, Grimoár, Žaltář |
-| Tapety | kostlivec | všechny postavy |
+| Skiny | Hřbetník (kostlivec), technický režim bez postavy | volné skiny + Abyssa |
+| Tapety | kostlivec | kostlivec a Abyssa |
 | Ikona aplikace | neutrální lucerna | Abyssa |
 | Licence grafiky | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | volná část CC BY 4.0, prémiová [Gothelper Premium Art License](LICENSE-ART.md) |
 

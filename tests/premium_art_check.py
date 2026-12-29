@@ -6,6 +6,7 @@ a aplikace má bez Abyssy z čeho naběhnout (volný skin a neutrální ikona).
 Spuštění: python3 tests/premium_art_check.py → PREMIUM-OK
 """
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -31,6 +32,15 @@ def main():
                  "skins/kostlivec/idle.png", "skins/technicka/skin.txt", "wallpapers/kostlivec/single.jpg",
                  "windows/terminal/xterm.js", "art", "skins/README.md"):
         assert not p.is_premium(name), name
+    # Zamčené postavy: prémiové, ale do oficiálního ZIPu nejdou. Seznam musí sedět s nabídkou v aplikaci (Skins.cs SkinOffer):
+    # postava, kterou nejde zvolit, v ZIPu být nemá, a naopak odemčená tam chybět nesmí.
+    offer = re.search(r'const string SkinOffer="([^"]*)"', (ROOT / "windows" / "Skins.cs").read_text(encoding="utf-8")).group(1)
+    offered = {part.strip() for part in offer.split(",")}
+    assert p.LOCKED_SKINS == p.PREMIUM_SKINS - {"sweet-daymares"} - offered, "LOCKED_SKINS nesedí s nabídkou v Skins.cs"
+    for name in ("skins/rytir/idle.png", "wallpapers/carodej/dual.jpg"):
+        assert p.is_locked(name), name
+    for name in ("windows/abyssa.png", "wallpapers/abyssa/single.jpg", "skins/sweet-daymares/skin.txt", "skins/kostlivec/idle.png"):
+        assert not p.is_locked(name), name
     # .gitignore: prémiové cesty ignoruje (i nové soubory), volné ne.
     probe = ["windows/abyssa.png", "windows/novapoza.png", "windows/abyssa.ico", "art/x.png", "skins/rytir/idle.png",
              "skins/sweet-daymares/a.png", "wallpapers/abyssa/single.jpg", "wallpapers/carodej/dual.jpg"]

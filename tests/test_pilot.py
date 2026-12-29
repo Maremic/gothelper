@@ -170,15 +170,16 @@ class Pilot(unittest.TestCase):
         # Oficiální sestavení: navíc Abyssa a prémiové skiny ze složky mimo repo (stejné cesty jako v repu).
         premium = self.home/"premium"
         for name in ("windows/abyssa.png","windows/abyssa.ico","skins/rytir/skin.txt","skins/rytir/idle.png",
-                     "wallpapers/abyssa/single.jpg","art/abyssa-illustration.png","notes.txt"):
+                     "skins/sweet-daymares/skin.txt","wallpapers/rytir/single.jpg","wallpapers/abyssa/single.jpg","art/abyssa-illustration.png","notes.txt"):
             (premium/name).parent.mkdir(parents=True,exist_ok=True)
             (premium/name).write_bytes(b"premium")
         official = pkg.build(repo, "pilot-123", premium)
         self.assertEqual(official.name, "Gothelper-pilot-123-official.zip")
         with zipfile.ZipFile(official) as z:
+            # Zamčené postavy (rytíř) do ZIPu nejdou, ani s tapetou (premium_art.LOCKED_SKINS).
             # art/ (velké zdroje) a cizí soubory do ZIPu nejdou, jen to, co aplikace načítá.
             self.assertEqual(set(z.namelist()), {"Abyssa/"+n for n in pkg.FIXED | public |
-                {"windows/abyssa.png","windows/abyssa.ico","skins/rytir/skin.txt","skins/rytir/idle.png","wallpapers/abyssa/single.jpg"}})
+                {"windows/abyssa.png","windows/abyssa.ico","skins/sweet-daymares/skin.txt","wallpapers/abyssa/single.jpg"}})
             self.assertIn(b"official", z.read("Abyssa/BUILD.txt"))
         (premium/"windows"/"abyssa.png").unlink()
         with self.assertRaisesRegex(ValueError,"abyssa.png"):

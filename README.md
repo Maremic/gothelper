@@ -73,7 +73,7 @@ The picture below is a project wallpaper; the application itself is in the [scre
 |:---:|
 | ![Hřbetník](wallpapers/kostlivec/single.jpg) |
 
-The official build adds **Abyssa** (the default character), **Rubrica** (necromancer), **Palimpsesta** (witch), **Grimoár** (wizard) and **Žaltář** (knight), each with matching wallpapers. For now you can choose Abyssa and Hřbetník; the others are listed in the menu with a lock.
+The official build adds **Abyssa** (the default character) with her own wallpapers. You can switch between Abyssa and Hřbetník at any time.
 
 ## Free vs. official build
 
@@ -82,8 +82,8 @@ The source code is free (Apache-2.0) and anyone can build a fully working Gothel
 | | Free build (from source, or the public ZIP) | Official build (paid, coming soon to itch.io) |
 |---|---|---|
 | Code and every feature | ✔ | ✔ |
-| Skins | Hřbetník (skeleton), technical mode without a character | the free skins + Abyssa, Rubrica, Palimpsesta, Grimoár, Žaltář |
-| Wallpapers | skeleton | all characters |
+| Skins | Hřbetník (skeleton), technical mode without a character | the free skins + Abyssa |
+| Wallpapers | skeleton | skeleton and Abyssa |
 | App icon | neutral lantern | Abyssa |
 | Artwork licence | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | free part CC BY 4.0, premium part [Gothelper Premium Art License](LICENSE-ART.md) |
 
