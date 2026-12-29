@@ -28,5 +28,10 @@ Tahle kopie není z instalace ani ze ZIPu, sama se neaktualizuje.	This copy come
 Není kam se vrátit, záloha předchozí verze tu není.	There is nothing to go back to: no backup of a previous version.
 Hned to jde taky: session poběží dál, jen se na chvíli zavřu. Rozepsané odpovědi v pultu nejdřív odešli.	I can also switch right away: sessions keep running, I only close for a moment. Send any unfinished replies on the desk first.
 Vyměnit hned	Switch now
-Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.	Go back to the version before update {0}? Settings and quests stay, sessions keep running. Send any unfinished replies on the desk first.
+Vrátit verzi před aktualizací {0}?	Go back to the version before update {0}?
+Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.	Settings and quests stay, sessions keep running. Send any unfinished replies on the desk first.
+Vrátit	Go back
+Nechat být	Keep this version
+Potvrď to v proužku nahoře.	Confirm it in the bar at the top.
+Výměna už běží, chvilku počkej.	The switch is already running, one moment.
 Výměnu nejde spustit: {0}	The update cannot start: {0}

@@ -53,7 +53,7 @@ $said=$t.GetMethod('UpdateSaid',$i)
 [void]$said.Invoke($a,@('mam',$true)); 'fajfka2 ' + $item.Checked
 # Proužek nahoře: krok, nadpis a počet tlačítek v každé fázi (okno se neotevírá).
 $t.GetField('updateBusy',$i).SetValue($a,$false)
-foreach($f in 'updateNews','updateText') { $t.GetField($f,$i).SetValue($a,'') }
+foreach($f in 'updateNews','updateText','updateBackAsk') { $t.GetField($f,$i).SetValue($a,'') }
 $t.GetField('updateMode',$i).SetValue($a,'navrhnout')
 $notice=$t.GetMethod('UpdateNotice',$i); $list=$notice.GetParameters()[2].ParameterType
 function Krok($name) { $acts=[Activator]::CreateInstance($list); $p=New-Object object[] 3; $p[2]=$acts.PSObject.BaseObject; $k=$notice.Invoke($a,$p); "krok $name=$k/" + $acts.Count }
@@ -62,6 +62,14 @@ $t.GetField('updateFound',$i).SetValue($a,'v9'); Krok 'nabidka'
 $t.GetField('updateAccepted',$i).SetValue($a,$true); Krok 'priprava'
 $t.GetField('updateReady',$i).SetValue($a,$true); Krok 'pripraveno'
 $t.GetField('updateFound',$i).SetValue($a,''); $t.GetField('updateNews',$i).SetValue($a,'hotovo'); Krok 'zprava'
+$t.GetField('updateNews',$i).SetValue($a,'')   # jinak by odmítnutí otevřelo okno se zprávou
+# Návrat: klik se musí zeptat v proužku a nechat stopu v záznamu, bez vyskakovacího okna (to by test zaseklo).
+$t.GetField('updateBackAsk',$i).SetValue($a,''); $t.GetField('updateBarHidden',$i).SetValue($a,''); $t.GetField('updateBarShown',$i).SetValue($a,'')
+$back=New-Object Windows.Forms.ToolStripMenuItem
+$t.GetField('updateBackItem',$i).SetValue($a,$back.PSObject.BaseObject)
+[void]$t.GetMethod('UpdateBack',$i).Invoke($a,$null); Krok 'bez_zalohy'; 'navrat0 ' + ([string]$back.ToolTipText).Length
+$t.GetField('updateBackAsk',$i).SetValue($a,'v8'); Krok 'navrat'
+[void]$t.GetMethod('UpdateBackAnswer',$i).Invoke($a,@($false)); Krok 'po_odmitnuti'
 """
 temp = subprocess.run([PS, "-NoProfile", "-Command", "[IO.Path]::GetTempPath()"], capture_output=True, text=True).stdout.strip()
 base = pathlib.Path(tempfile.mkdtemp(prefix="vysledek-", dir=subprocess.check_output(["wslpath", temp], text=True).strip()))
@@ -89,8 +97,12 @@ try:
     assert said and int(said.group(1)), "ruční kontrola při běžící kontrole mlčí: " + done.stdout[-300:] + done.stderr[-600:]
     assert "fajfka1 False" in done.stdout and "fajfka2 True" in done.stdout, "fajfka u tlačítka: " + done.stdout[-400:]
     steps = dict(re.findall(r"krok (\w+)=(\S*)", done.stdout))
-    assert steps == {"nic": "/0", "nabidka": "nabidka-v9/2", "priprava": "pripravuji-v9/0", "pripraveno": "ceka-v9/1", "zprava": "zprava/0"}, \
+    assert steps == {"nic": "/0", "nabidka": "nabidka-v9/2", "priprava": "pripravuji-v9/0", "pripraveno": "ceka-v9/1", "zprava": "zprava/0",
+                     "bez_zalohy": "/0", "navrat": "zpet-v8/2", "po_odmitnuti": "/0"}, \
         "kroky proužku: %s %s" % (steps, done.stderr[-600:])
+    told = re.search(r"navrat0 (\d+)", done.stdout)
+    assert told and int(told.group(1)), "návrat bez zálohy mlčí"
+    assert "návrat z v8: zrušeno" in (folder / "aktualizace.log").read_text(encoding="utf-8"), "odmítnutý návrat není v záznamu"
     print("vysledek_vymeny_check: OK")
 finally:
     shutil.rmtree(base, ignore_errors=True)

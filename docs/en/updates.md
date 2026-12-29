@@ -35,5 +35,5 @@ In the menu of the icon next to the clock: *Settings and tools → Settings → 
 
 - The log is in `%LOCALAPPDATA%\Gothelper\aktualizace\aktualizace.log` (in Czech).
 - **The computer went off in the middle of an update:** Gothelper notices on the next start and brings the previous version back.
-- **You do not like the new version:** use *Go back to the previous version*. The backup stays until the next update.
+- **You do not like the new version:** use *Go back to the previous version*, then **Go back** in the bar at the top. The backup stays until the next update.
 - **Gothelper does not start at all:** unpack the ZIP over its folder by hand and run `connect.py install`. Your data is stored elsewhere and is not lost.

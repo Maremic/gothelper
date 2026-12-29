@@ -46,6 +46,8 @@ partial class Abyssa {
     double updateBorn;
     DispatcherTimer updateTimer;
     Forms.ToolStripMenuItem updateItem;       // „Zkontrolovat teď“, výsledek kontroly se píše přímo k němu
+    Forms.ToolStripMenuItem updateBackItem;   // „Vrátit předchozí verzi“, i tady se odpověď píše k němu
+    string updateBackAsk="";                  // na návrat z téhle verze se proužek právě ptá
     Window updateBar;                         // proužek nahoře
     string updateNews="",updateBarShown="",updateBarHidden="";   // zpráva, jak to dopadlo; co je v proužku; co dnes člověk zavřel
 
@@ -66,7 +68,9 @@ partial class Abyssa {
         updateItem=new Forms.ToolStripMenuItem("Zkontrolovat teď");
         updateItem.Click+=delegate { UpdateCheck(true); };
         item.DropDownItems.Add(updateItem);
-        item.DropDownItems.Add("Vrátit předchozí verzi",null,delegate { UpdateBack(); });
+        updateBackItem=new Forms.ToolStripMenuItem("Vrátit předchozí verzi");
+        updateBackItem.Click+=delegate { UpdateBack(); };
+        item.DropDownItems.Add(updateBackItem);
         item.DropDownItems.Add(new Forms.ToolStripSeparator());
         item.DropDownItems.Add("Nastavení (sama / navrhnout / vypnuto)…",null,delegate { ReadUpdateSettings();OpenBridgeSetting("aktualizace.txt"); });
         item.DropDownItems.Add("Záznam aktualizací…",null,delegate {
@@ -248,12 +252,23 @@ partial class Abyssa {
         },delegate(string problem,string error) { done(error??problem); });
     }
 
+    // Návrat se ptá v proužku nahoře, ne ve vyskakovacím okně (uživatel 29. 12. 2026: po kliknutí se nic nestalo a nebylo poznat proč).
+    // Klik i odpověď jsou v záznamu, ať jde poznat, kde to skončilo.
     void UpdateBack() {
+        if(updateStarted) { UpdateTell(updateBackItem,T("Výměna už běží, chvilku počkej."),false);return; }
         var log=Vymena.Cti(Path.Combine(updateDir,"denik.txt"));
-        if(Vymena.Hodnota(log,"faze","")!="hotovo") { Say(T("Není kam se vrátit, záloha předchozí verze tu není."));return; }
-        string version=Vymena.Hodnota(log,"verze","?");
-        if(MessageBox.Show(T("Vrátit verzi před aktualizací {0}? Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.",version),"Gothelper",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
-            UpdateSwap("vratit",version);
+        if(Vymena.Hodnota(log,"faze","")!="hotovo") { UpdateTell(updateBackItem,T("Není kam se vrátit, záloha předchozí verze tu není."),false);return; }
+        updateBackAsk=Vymena.Hodnota(log,"verze","?");updateBarHidden="";
+        Vymena.Zapis(updateDir,"návrat z "+updateBackAsk+": čeká na potvrzení");
+        UpdateTell(updateBackItem,T("Potvrď to v proužku nahoře."),false);
+        UpdateBar();
+    }
+    void UpdateBackAnswer(bool yes) {
+        string version=updateBackAsk;updateBackAsk="";
+        if(!yes) Vymena.Zapis(updateDir,"návrat z "+version+": zrušeno");
+        UpdateTell(updateBackItem,"",false);
+        if(yes) UpdateSwap("vratit",version);
+        UpdateBar();
     }
     // Předat práci samostatnému procesu Vymena.exe (kopie tohohle programu). Ten tuhle Abyssu ukončí a pustí novou.
     void UpdateSwap(string action,string version) {
@@ -279,10 +294,11 @@ partial class Abyssa {
 
     // Odpověď na „Zkontrolovat teď“ patří přímo k tlačítku (uživatel 29. 12. 2026: bublina není vidět, když už tam nějaká je).
     // Popisek i fajfku kreslí okno Nastavení a nástroje z položky nabídky (SettingsHub.cs). done = zjištěno, true dá fajfku.
-    void UpdateSaid(string text,bool done) {
-        if(updateItem==null) return;
-        updateItem.ToolTipText=text+(done?" ("+DateTime.Now.ToString("H:mm")+")":"");
-        updateItem.Checked=done;
+    void UpdateSaid(string text,bool done) { UpdateTell(updateItem,text,done); }
+    void UpdateTell(Forms.ToolStripMenuItem item,string text,bool done) {
+        if(item==null) return;
+        item.ToolTipText=text+(done?" ("+DateTime.Now.ToString("H:mm")+")":"");
+        item.Checked=done;
         if(hubWindow!=null) DrawHub();
     }
 
@@ -293,6 +309,13 @@ partial class Abyssa {
     string UpdateNotice(out string title,out string detail,List<KeyValuePair<string,Action>> actions) {
         title=detail="";
         if(updateStarted) return "";
+        if(updateBackAsk.Length>0) {
+            title=T("Vrátit verzi před aktualizací {0}?",updateBackAsk);
+            detail=T("Nastavení a questy zůstanou, session poběží dál. Rozepsané odpovědi v pultu nejdřív odešli.");
+            actions.Add(new KeyValuePair<string,Action>(T("Vrátit"),delegate { UpdateBackAnswer(true); }));
+            actions.Add(new KeyValuePair<string,Action>(T("Nechat být"),delegate { UpdateBackAnswer(false); }));
+            return "zpet-"+updateBackAsk;
+        }
         string version=updateFound;
         if(version.Length==0 || updateMode=="provadet" && !updateAccepted) { title=updateNews;return updateNews.Length>0?"zprava":""; }
         if(updateAccepted && !updateReady) { title=T("Připravuji verzi {0}…",version);return "pripravuji-"+version; }
@@ -321,7 +344,10 @@ partial class Abyssa {
             updateBarShown=shown;
             if(updateBar!=null) { updateBar.Close();updateBar=null; }
             if(shown.Length>0) {
-                updateBar=NoticeBar(title,detail,"",null,delegate { if(step=="zprava") updateNews="";updateBarHidden=hide;UpdateBar(); },actions);
+                updateBar=NoticeBar(title,detail,"",null,delegate {
+                    if(updateBackAsk.Length>0) { UpdateBackAnswer(false);return; }
+                    if(step=="zprava") updateNews="";updateBarHidden=hide;UpdateBar();
+                },actions);
                 ShowNotice(updateBar);
             }
         }
