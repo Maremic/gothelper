@@ -20,6 +20,7 @@ partial class Abyssa {
     // Veřejné klíče k podpisu vydání (tools/podepsat_vydani.py verejny). Víc řádků = přechod na nový klíč.
     // Dokud je seznam prázdný, vydání z GitHubu se neinstalují: nebylo by jak ověřit, že jsou od autora.
     static readonly string[] updateKeys={
+        "<RSAKeyValue><Modulus>3NlTDEYtXgy0IZuYpXtX7BHuEmqtaack70LafqAvfBjJVJpocsnufLbBPG7OZuXtsc6NWsiLzwIxy9cfDvODN1mwIex5Kx5VLlShyArwRqOC/vzOWogN6p7CWJMhahgkwHZMwSbaVQx/t1Ft1A+YKiQ3+byic6zURpTAdE0EpPl/SLFzWvjLf2xkXsuFfye+ok55DLi/IyBTtf2i8a0QFFQcXuFDMTj+kpyrMlqYYRVkg3R2FAEva0lGU2Q1uhQ48PbZnDYfxsb/N77AzWJ9NuGcVSNbzMLxwefz1LeVFkmwcxaYKne+ZBagaoONL+aFS4JAUfHJyW+8ugvpXFGDdgdFeVLhdH9I/maQR3bFCD7sHg9xFFdpCAEcoYPj8csX+nLlViNk3OYhtXNgbWP1n83+sT/iS4OT5bTMY7OV62z77Y7Y4VdufuqXC35mtNYLVNTdwZHraU4fKFDrtXMtHwXAwBQ8ODvYcXMQD0Tl+A62OHVFnXSj1oXxCwtNwr2B</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>",
     };
     // Vlastnosti, ne pole: ToolboxHome je pole v jiném souboru a při jiném pořadí překladu by tu ještě bylo prázdné
     // (tests/poradi_souboru_check.py).
