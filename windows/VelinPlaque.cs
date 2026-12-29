@@ -54,11 +54,6 @@ partial class Abyssa {
         return new PlaqueLook { Metal=Tone("ramecek-terminalu").Color,Rim=Tone("karta-okraj"),Text=Tone("pult-titulek"),Dim=Tone("pult-tlumene"),
             Seal=plaqueSeal,Mark=SkinValue("znak","🐙") };
     }
-    // Barva stavu jako v pultu: pracuje = žlutá, ptá se/čeká na volbu = fialová, hotovo = zelená, na pozadí = tlumená.
-    SolidColorBrush PlaqueStateTone(string state) {
-        return Tone(state=="working"?"stav-ceka":state=="waiting"?"stav-otazka":state=="background"?"pult-tlumene":"stav-hotovo");
-    }
-
     // Prvky plakety; drží je TerminalFrame, Terminals.cs je jen vyměňuje za obyčejný štítek.
     internal sealed class Plaque {
         internal Grid Root;

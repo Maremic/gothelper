@@ -302,3 +302,5 @@ Projekt: {0}	Project: {0}
 Odpověď není dostupná. Otevři Academy v Toolboxu.	The answer is not available. Open Academy in the Toolbox.
 Odklopit	Unfold
 Tahle postava je zatím zamčená	This character is locked for now
+Další možnosti: {0}	More options: {0}
+pořád čeká	still waiting

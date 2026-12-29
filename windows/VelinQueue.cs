@@ -114,13 +114,13 @@ partial class Abyssa {
         return new TextBlock { Text=text,FontSize=12.5,FontWeight=FontWeights.Bold,Foreground=Tone(tone),Margin=new Thickness(2,2,0,4) };
     }
     void QueueHeading(System.Collections.Generic.List<UIElement> order,PultItem item) {
-        if(queueWaitHead==null) { queueWaitHead=QueueCaption(T("❗ Čeká na tebe"),"riziko-nebezpeci");queueDoneHead=QueueCaption(T("✓ Hotovo"),"stav-hotovo"); }
+        if(queueWaitHead==null) { queueWaitHead=QueueCaption(T("❗ Čeká na tebe"),"stav-ceka");queueDoneHead=QueueCaption(T("✓ Hotovo"),"stav-hotovo"); }
         var head=item.Order==3?queueDoneHead:queueWaitHead;
         if(!order.Contains(head)) order.Add(head);
     }
     void QueueRest() {
         if(velinQueue==null || !velinQueue.Children.Contains(reelStack)) return;
-        if(queueRestHead==null) { queueRestHead=QueueCaption(T("⏳ Pracují a ostatní"),"stav-ceka");velinQueue.Children.Insert(velinQueue.Children.IndexOf(reelStack),queueRestHead); }
+        if(queueRestHead==null) { queueRestHead=QueueCaption(T("⏳ Pracují a ostatní"),"stav-pracuje");velinQueue.Children.Insert(velinQueue.Children.IndexOf(reelStack),queueRestHead); }
         queueRestHead.Visibility=QueueInScrolls && reelStack.Children.Count>0?Visibility.Visible:Visibility.Collapsed;
     }
 

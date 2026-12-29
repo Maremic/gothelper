@@ -201,7 +201,7 @@ partial class Abyssa {
                     return new Dictionary<string,object> {
                         {"key",w.Key},{"name",w.Name},{"model",w.Model},{"label",label},
                         {"tone",label.StartsWith("chce") || label.StartsWith("ptá") || label.StartsWith("čeká na tebe")?"otazka":
-                                label.StartsWith("točí") || label.StartsWith("stojí")?"riziko":label.StartsWith("hotovo")?"hotovo":""},
+                                label.StartsWith("točí") || label.StartsWith("stojí")?"riziko":label.StartsWith("hotovo")?"hotovo":s!=null && s.State=="working"?"pracuje":""},
                         {"result",Shorten(result,300)},{"running",s!=null},
                         {"started",w.Started.ToString("HH:mm")},
                     };

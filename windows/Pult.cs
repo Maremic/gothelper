@@ -176,7 +176,7 @@ partial class Abyssa {
             pultEmpty=new TextBlock { Text=T("Nikdo na tebe nečeká. Až se Claude zeptá, bude chtít povolení nebo doběhne, objeví se tady."),
                 Foreground=PultDim,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(14,20,14,0) };
             pultStatus=new TextBlock { Foreground=PultDim,FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12,4,12,8) };
-            var head=new TextBlock { Text=T("Kdo na tebe čeká"),FontSize=18,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,Margin=new Thickness(12,10,12,2) };
+            var head=pultHead=new TextBlock { Text=T("Kdo na tebe čeká"),FontSize=18,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,Margin=new Thickness(12,10,12,2) };
             var hint=new TextBlock { Foreground=PultDim,FontSize=11.5,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(12,0,12,4),
                 Tag="pult-napoveda",   // podle Tagu ji najde PultCompactTop (text se překládá)
                 Text=T("Odpověď napiš rovnou sem: Enter ji vepíše do terminálu session a odešle (Shift+Enter = nový řádek). Esc nebo {0} pult složí do lištičky, stejná zkratka ho vrátí.",pultHotkey) };
@@ -386,14 +386,14 @@ partial class Abyssa {
         pultQueueSignature=signature;
         pultQueue.Inlines.Clear();
         bool urgent=others.Any(i => i.Order==0);
-        if(urgent) pultQueue.Inlines.Add(new System.Windows.Documents.Run("❗ ") { Foreground=Tone("riziko-nebezpeci"),FontWeight=FontWeights.Bold });
+        if(urgent) pultQueue.Inlines.Add(new System.Windows.Documents.Run("❗ ") { Foreground=Tone("stav-ceka"),FontWeight=FontWeights.Bold });
         pultQueue.Inlines.Add(new System.Windows.Documents.Run(T("Po jednom · čeká ještě {0}: ",others.Count)));
         bool first=true;
         foreach(var i in others.Take(5)) {
             if(!first) pultQueue.Inlines.Add(new System.Windows.Documents.Run(", "));
             first=false;
             string name=i.Session!=null?SessionName(i.Session):T("otázka");
-            var link=new System.Windows.Documents.Hyperlink { Foreground=i.Order==0?Tone("riziko-nebezpeci"):Tone("stav-otazka"),Cursor=Cursors.Hand,
+            var link=new System.Windows.Documents.Hyperlink { Foreground=ItemTone(i),Cursor=Cursors.Hand,
                 ToolTip=T("Ukázat teď – rozepsaný text u té, kterou máš otevřenou, zůstane schovaný a vrátí se.") };
             if(i.Order==0) link.Inlines.Add(new System.Windows.Documents.Run("❗"));
             link.Inlines.Add(new System.Windows.Documents.Run(name+(IsPermItem(i)?T(" (povolení)"):i.Order==0?T(" (otázka)"):"")) {
@@ -482,9 +482,8 @@ partial class Abyssa {
         // otázka nebo volba v terminálu, kdy session doběhla. Pevný čas, ne „před 5 min“ – řádek se nepřestavuje každou minutu.
         string since=item.Since.ToLocalTime().ToString("HH:mm"),briefAt=s!=null?s.BriefTime.ToLocalTime().ToString("HH:mm"):"";
         string label=PultItemLabel(item);
-        // Povolení podle nejhoršího rizika (⚠ oranžově, jinak jako ostatní změny), ostatní podle stavu – vše z Tones.cs.
-        var labelBrush=helpers?Tone("stav-otazka"):perm?RiskTone(ask.Question,"riziko-zmena"):health!=null?Tone("riziko-nebezpeci"):repeat?PultDim:ask==null && s.FailKind.Length>0 && s.State=="idle"?AlarmTone(s.FailKind=="rate_limit"?AlarmLimit:AlarmFailed):ask!=null || s.BriefKind=="question"?Tone("stav-otazka"):
-            s.State=="waiting"?Tone("stav-ceka"):Tone("stav-hotovo");
+        // Jedna barva = jeden stav (ItemTone v Tones.cs); rizikové povolení (⚠) oranžově.
+        var labelBrush=ItemTone(item);
         // Přehlednost (uživatel 7. 12. 2026: „je toho na pultu moc … důležité věci líp viditelné“). Vzor inbox / notifikační centrum:
         // nahoře jen kdo + výrazný štítek stavu, pod tím na co se ptá, pole pro odpověď a 2–3 hlavní tlačítka. Složka, zadání,
         // shrnutí, kontext % a Haiku jsou pod „podrobnosti“ (rozbalí klik; soubor pult-podrobnosti = vždy rozbalené),
@@ -596,7 +595,9 @@ partial class Abyssa {
                 Foreground=Brushes.Ivory,BorderBrush=PultRim,FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
                 Background=Tone(strong?"pult-tlacitko-silne":"pult-tlacitko") };
             if(act!=null) b.Click+=delegate { act(); };
-            buttons.Children.Add(b);return b;
+            int at=buttons.Children.Count;
+            while(at>0 && Equals(((Button)buttons.Children[at-1]).Tag,"stranou")) at--;   // „⋯“ a Ukončit hotové session zůstanou poslední (PultCompact.cs)
+            buttons.Children.Insert(at,b);return b;
         };
         IntPtr host;
         bool hasWindow=s!=null && sessionHosts.TryGetValue(s.Key,out host) && IsWindow(host);

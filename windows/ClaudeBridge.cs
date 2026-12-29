@@ -207,7 +207,7 @@ partial class Abyssa {
         if(quiet) Place(finishCard,area.Right*scale.M11-width-12,area.Bottom*scale.M22-finishCard.Height);
         else Place(finishCard,(area.Left+area.Width*.5)*scale.M11-width*.5,area.Bottom*scale.M22-finishCard.Height);
         // Animate inside the clipped window so she cannot slide onto a lower monitor.
-        finishRise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(400,0,TimeSpan.FromSeconds(1.15)) {
+        if(!CalmMotion) finishRise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(400,0,TimeSpan.FromSeconds(1.15)) {
             EasingFunction=new CubicEase { EasingMode=EasingMode.EaseOut },FillBehavior=FillBehavior.Stop });
     }
     // A second session finished while the small card was up and you are elsewhere now: the usual big card.

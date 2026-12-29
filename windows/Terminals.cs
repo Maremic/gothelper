@@ -499,7 +499,7 @@ partial class Abyssa {
         if(frame==null) terminalFrames.Add(target,frame=CreateTerminalFrame());
         // Abyssa's dark green (plum in the violet palette); the state colour of the scroll glows around it.
         var main=Tone("ramecek-terminalu");
-        var glow=(SolidColorBrush)StateBrush(info.State);
+        var glow=StateTone(info);
         for(int i=0;i<4;i++) {
             if(frame.Cores[i].Background!=main) frame.Cores[i].Background=main;
             if(frame.Glows[i].Background!=glow) frame.Glows[i].Background=glow;
@@ -511,9 +511,8 @@ partial class Abyssa {
             var art=violetVisit?cornerViolet:cornerArt;
             foreach(var w in frame.Corners) { var img=(Image)w.Content;if(img.Source!=art) img.Source=art; }
         }
-        string state=info.State=="working"?(ActivityText.ContainsKey(info.Activity)?ActivityText[info.Activity]:ActivityText["think"]):
-            StateText.ContainsKey(info.State)?StateText[info.State]:info.State;
-        string text=SkinValue("znak","🐙")+" "+ScrollLabel(info)+" · "+T(state)+" · 📁 "+SessionWhere(info)+(more>0?"  +"+more:"");
+        string state=StateWords(info);
+        string text=SkinValue("znak","🐙")+" "+ScrollLabel(info)+" · "+state+" · 📁 "+SessionWhere(info)+(more>0?"  +"+more:"");
         if(frame.Label.Text!=text) frame.Label.Text=text;
         // Na stole velínu plaketa nad rámem místo štítku (VelinPlaque.cs); vyměňuje se jen obsah okénka.
         bool onDesk=PlaqueFor(target);
@@ -524,7 +523,7 @@ partial class Abyssa {
             frame.TabWindow.Height=onDesk?velinPlaqueHeight:frame.Tab;
             frame.NextCheck=0;
         }
-        if(onDesk && FillPlaque(frame.Plaque,PlaqueLookNow(),ScrollLabel(info),T(state),PlaqueStateTone(info.State),SessionWhere(info),more,
+        if(onDesk && FillPlaque(frame.Plaque,PlaqueLookNow(),ScrollLabel(info),state,StateTone(info),SessionWhere(info),more,
                 deskSpot.ActualWidth-2*frame.Corner*.62-3*velinPlaqueHeight))
             frame.NextCheck=0;   // jiná délka textu = plaketu znovu vycentrovat
         FadeTabUnderMouse(frame.TabWindow,onDesk?(UIElement)frame.Plaque.Root:frame.Badge,onDesk?1:.88);

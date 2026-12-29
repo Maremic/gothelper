@@ -226,7 +226,7 @@ partial class Abyssa {
         SessionInfo s;sessions.TryGetValue(w.Key,out s);
         string label=WorkerLabel(w);
         var brush=label.StartsWith("chce")||label.StartsWith("čeká na tebe")?Tone("stav-otazka"):label.StartsWith("točí")||label.StartsWith("stojí")?Tone("riziko-nebezpeci"):
-            label.StartsWith("hotovo")?Tone("stav-hotovo"):PultDim;
+            label.StartsWith("hotovo")?Tone("stav-hotovo"):s!=null && s.State=="working"?Tone("stav-pracuje"):PultDim;
         var line=new DockPanel { Margin=new Thickness(10,3,0,0) };
         var buttons=new StackPanel { Orientation=Orientation.Horizontal };
         DockPanel.SetDock(buttons,Dock.Right);line.Children.Add(buttons);

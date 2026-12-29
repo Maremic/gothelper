@@ -99,7 +99,7 @@ partial class Abyssa {
         lanternLevel=level;
         lantern.Visibility=Visibility.Visible;
         // The nearly empty lamp flickers (cheap opacity change, no extra frames needed).
-        lantern.Opacity=level==2?.72+.18*Math.Sin(Now*7.3)+.10*Math.Sin(Now*13.1):1;
+        lantern.Opacity=level==2?.72+.18*Math.Sin(MotionNow*7.3)+.10*Math.Sin(MotionNow*13.1):1;
     }
     bool TouchLantern(double x,double y) {
         if(lantern==null || lantern.Visibility!=Visibility.Visible || x>.28 || y<.74) return false;

@@ -47,7 +47,7 @@ partial class Abyssa {
             lastPerchPixels=System.Drawing.Rectangle.FromLTRB(box.Left,box.Top,box.Right,box.Bottom);
     }
     void StartVisit(IntPtr monitorHost,bool automatic) {
-        if(TechMode) return;   // technická verze: žádné zjevení (Tech.cs)
+        if(TechMode || CalmMotion) return;   // technická verze: žádné zjevení (Tech.cs); je to celé jen pohyb, v klidu tedy taky ne
         if(visitWindow!=null && visitWindow.IsVisible) return;
         if(visitor==null) {
             // Skin: vlastní visit.png, cizí postava bez něj se zjeví zvětšená v klidu.

@@ -98,7 +98,7 @@ partial class Abyssa {
             int wait=g.Count(x => waiting.Contains(x.S.Key));
             var text=new TextBlock { FontSize=12.5,Foreground=Brushes.Ivory,VerticalAlignment=VerticalAlignment.Center };
             text.Inlines.Add(new Run(p.Name+" ") { FontWeight=FontWeights.SemiBold });text.Inlines.Add(new Run(g.Count().ToString()) { Foreground=PultDim });
-            if(wait>0) text.Inlines.Add(new Run("  ❗"+wait) { Foreground=Tone("riziko-nebezpeci"),FontWeight=FontWeights.Bold });
+            if(wait>0) text.Inlines.Add(new Run("  ❗"+wait) { Foreground=Tone("stav-ceka"),FontWeight=FontWeights.Bold });
             var inner=new StackPanel { Orientation=Orientation.Horizontal };
             inner.Children.Add(ProjectSeal(p,17));inner.Children.Add(text);
             var tab=new Border { Child=inner,Padding=new Thickness(4,2,9,3),Margin=new Thickness(0,0,6,4),CornerRadius=new CornerRadius(11),Cursor=Cursors.Hand,Opacity=off?.5:1,

@@ -124,7 +124,7 @@ partial class Abyssa {
                 {"key",i.Key},
                 {"name",s!=null?SessionName(s):ask.Folder},
                 {"where",s!=null?SessionWhere(s):""},
-                {"label",PultItemLabel(i)},
+                {"label",PultItemLabel(i)},{"tone",ItemToneKey(i)},
                 {"kind",ask!=null?(ask.Key.StartsWith("perm")?"perm":"ask"):s.BriefKind},
                 {"question",ask!=null?ask.Question:s.BriefQuestion},
                 {"context",ask==null && s!=null?s.BriefContext:""},
@@ -144,7 +144,7 @@ partial class Abyssa {
         }).ToList();
         var all=ShownSessions().Select(s => new Dictionary<string,object> {
             {"key",s.Key},{"name",SessionName(s)},{"where",SessionWhere(s)},{"state",s.State},
-            {"label",SessionStateText(s)},
+            {"label",SessionStateText(s)},{"tone",StateToneKey(s)},
             {"since",s.Changed.ToLocalTime().ToString("HH:mm")},
             {"context",s.Context},
             // „Vidět víc“ (uživatel 20. 12. 2026): po klepnutí na session zadání a shrnutí poslední odpovědi.

@@ -442,7 +442,7 @@ async function zmeny(key, box) {
 }
 
 function karta(w) {
-  const k = el("article", "karta " + (w.kind || ""));
+  const k = el("article", "karta " + (w.kind || "") + " barva-" + w.tone);
   const hlava = el("div", "hlava");
   hlava.append(...stitky(w.badges), el("strong", null, w.name || "?"), el("span", "stitek", w.label));
   k.append(hlava);
@@ -474,7 +474,7 @@ function karta(w) {
 
 // Řádek v „Všech session“: klepnutím se rozbalí zadání, shrnutí poslední odpovědi a ovládání.
 function session(x) {
-  const li = el("li", "session " + x.state);
+  const li = el("li", "session barva-" + x.tone);
   const d = el("details"); d.open = otevreno.has(x.key);
   d.ontoggle = () => { if (d.open) { otevreno.add(x.key); obnovTerminaly(true); } else otevreno.delete(x.key); };
   const s = el("summary");
@@ -724,7 +724,7 @@ function fronta(items) {
   ostatni.slice(0, 5).forEach((i, n) => {
     if (n) kusy.push(el("span", "tlumene", ", "));
     const b = tlacitko((i.urgent ? "❗" : "") + (i.name || "otázka") + (i.kind === "perm" ? " (povolení)" : i.urgent ? " (otázka)" : "") + " " + (i.since || ""),
-      "odkaz" + (i.urgent ? " akutni" : "") + (znamo.has(i.key) ? "" : " nove"), () => {
+      "odkaz barva-" + i.tone + (znamo.has(i.key) ? "" : " nove"), () => {
         if (!skok) skokOd = ukazano;
         skok = ukazano = i.key; kresli();
       });

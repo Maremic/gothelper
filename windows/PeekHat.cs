@@ -83,6 +83,7 @@ partial class Abyssa {
         image.MouseRightButtonUp+=delegate(object sender,System.Windows.Input.MouseButtonEventArgs e) { e.Handled=true;HatMenu(); };
     }
     void Rise(double to) {
+        if(CalmMotion) { peekRise.BeginAnimation(TranslateTransform.YProperty,null);peekRise.Y=to;return; }
         peekRise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(to,TimeSpan.FromSeconds(.35)) { EasingFunction=new SineEase() });
     }
     // Called every frame: shown only while she is hidden because there is nothing to sit on.
@@ -99,7 +100,8 @@ partial class Abyssa {
         if(!wanted) { hatDown=false;peekHat.Hide();return; }
         peekHat.Show();
         PlaceHat();
-        if(peekRise!=null) peekRise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(90,24,TimeSpan.FromSeconds(1.2)) { EasingFunction=new SineEase() });
+        if(peekRise!=null && CalmMotion) Rise(24);
+        else if(peekRise!=null) peekRise.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(90,24,TimeSpan.FromSeconds(1.2)) { EasingFunction=new SineEase() });
     }
     Matrix HatScale() {
         var handle=new System.Windows.Interop.WindowInteropHelper(peekHat).EnsureHandle();

@@ -137,7 +137,7 @@ by úkol rozděloval, text se nerozděluje a jde celý na jednu kartu.
 Běžící session zůstávají na svém účtu. Pult volá Clauda sám (rozdělení Nového úkolu, předávka, shrnutí od Haiku) na
 zvoleném účtu (rozdělení na tom, který vybereš u úkolu), přepnutí platí hned bez restartu. Když jednomu účtu docházejí kredity, rada u Abyssy nabídne přepnutí na druhý.
 
-Běžící session na jiném účtu, než je teď zvolený, má na svitku a v pultu tlačítko **Převzít**: otevře nové okno na zvoleném
+Běžící session na jiném účtu, než je teď zvolený, má na svitku a v pultu tlačítko **Převzít** (u hotové pod „⋯“): otevře nové okno na zvoleném
 účtu a pokračuje v kopii celé konverzace (`claude --resume <id> --fork-session`, jde to, protože přepisy session v `projects/`
 jsou mezi účty sdílené). Nic se neshrnuje, stará session i její okno zůstanou beze změny. První zpráva nové session je
 v `pokyny/prevzit.txt` (upravitelná, `{ucet}` = původní účet). U plného kontextu je úspornější **Předat** (jen předávka).
