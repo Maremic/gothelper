@@ -269,10 +269,10 @@ partial class Abyssa {
         // Z historie: konektor poskládá den z přepisů session (i z doby před novým konektorem), pak se okno načte znovu.
         Button load=null;
         load=button("Načíst z historie",delegate {
-            load.IsEnabled=false;load.Content="Načítám…";
+            WaitButton(load,"Načítám…");
             RunConnector("day-backfill "+day.ToString("yyyy-MM-dd"),delegate(List<string> lines,string error) {
                 if(dayWindow!=dialog) return;
-                if(error!=null) { load.Content="Nešlo";load.ToolTip=error;return; }
+                if(error!=null) { WaitButtonDone(load,"Nešlo");load.IsEnabled=false;load.ToolTip=error;return; }
                 // Telemetrie navíc; chybí-li sběrač (u kolegy bez OTel), přehled se ukáže i bez ní.
                 RunConnector("analytika "+day.ToString("yyyy-MM-dd"),delegate(List<string> more,string otelError) {
                     if(dayWindow==dialog) ShowDay(day);
@@ -286,10 +286,10 @@ partial class Abyssa {
         if(day==DateTime.Today && chats.Length>0) {
             Button read=null;
             read=button(T("Přečíst WhatsApp"),delegate {
-                read.IsEnabled=false;read.Content=T("Čtu, chvilku nesahej…");
+                WaitButton(read,T("Čtu, chvilku nesahej…"));
                 RunConnector("rano-whatsapp",delegate(List<string> lines,string error) {
                     if(dayWindow!=dialog) return;
-                    read.IsEnabled=true;read.Content=error==null?T("✓ přečteno"):T("Nešlo přečíst");
+                    WaitButtonDone(read,error==null?T("✓ přečteno"):T("Nešlo přečíst"));
                     read.ToolTip=error??string.Join("\n",lines);
                     if(error!=null) MessageBox.Show(dialog,error,"Abyssa");
                 });

@@ -15,7 +15,8 @@ using System.Windows.Threading;
 // konec předem neznáme. Když se nová session neozve, svitek to řekne, místo aby se točil donekonečna.
 // Stejně je vidět ukončování (fáze „konci“, 28. 12. 2026: „měl bych vidět aspoň hodinky, jestli to čeká na ukončení, když je
 // Abyssa schovaná“): na svitku, na kartě v pultu a na klobouku, dokud session opravdu nezmizí.
-// WaitBadge (hodiny + text + čas) je samostatný prvek, ať ho jde použít i jinde, kde se čeká.
+// WaitBadge (hodiny + text + čas) je samostatný prvek pro všechna místa, kde se čeká (quest:275): okénko odesílání (PultSent.cs),
+// Prověřit, Rozhodit, Komunikace a Přehled dne. Na tlačítko patří WaitButton / WaitButtonDone.
 partial class Abyssa {
     sealed class Transit {
         public SessionInfo Old;            // jak session vypadala při kliknutí (svitek ji drží, i když už skončila)
@@ -131,13 +132,27 @@ partial class Abyssa {
     }
 
     // ---- čekání: přesýpací hodiny, text a běžící čas ----
-    static UIElement WaitBadge(Func<string> text,DateTime started,Brush ink,bool failed) {
-        var label=new TextBlock { FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=ink,TextWrapping=TextWrapping.Wrap,MaxWidth=240,
+    // Tlačítko, které spustilo něco delšího: místo nápisu hodiny a běžící čas. Schválně se nevypíná přes IsEnabled – vypnuté tlačítko
+    // Windows přebarví do šedé a světlé písmo by na ní nebylo čitelné. Kliknout ani dojít na něj klávesou stejně nejde.
+    static void WaitButton(Button b,string text) {
+        b.IsHitTestVisible=false;b.Focusable=false;
+        b.Content=WaitSmall(text,DateTime.UtcNow,b.Foreground,b.FontSize);
+    }
+    static void WaitButtonDone(Button b,object content) { b.IsHitTestVisible=true;b.Focusable=true;b.Content=content; }
+    // Malé hodiny do řádku nebo tlačítka. Tři tečky na konci textu nahrazuje běžící čas.
+    static FrameworkElement WaitSmall(string text,DateTime started,Brush ink,double size) {
+        string label=text.TrimEnd('…');
+        var badge=(FrameworkElement)WaitBadge(() => label,started,ink,false,size,.85);
+        badge.Margin=new Thickness(0);
+        return badge;
+    }
+    static UIElement WaitBadge(Func<string> text,DateTime started,Brush ink,bool failed,double size=12.5,double glass=1.35,double width=240) {
+        var label=new TextBlock { FontSize=size,FontWeight=FontWeights.SemiBold,Foreground=ink,TextWrapping=TextWrapping.Wrap,MaxWidth=width,
             VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(7,0,0,0) };
         Action write=delegate { label.Text=text()+(failed?"":" · "+WaitTime((DateTime.UtcNow-started).TotalSeconds)); };
         write();
         var line=new StackPanel { Orientation=Orientation.Horizontal,Margin=new Thickness(2,4,0,2) };
-        line.Children.Add(failed?new TextBlock { Text="⚠",FontSize=15,Foreground=ink }:Hourglass(ink));
+        line.Children.Add(failed?new TextBlock { Text="⚠",FontSize=15,Foreground=ink }:Hourglass(ink,glass));
         line.Children.Add(label);
         if(!failed) {
             // Čas běží jen, dokud je prvek vidět; po přestavění svitku starý zmizí i s časovačem.
@@ -153,8 +168,8 @@ partial class Abyssa {
     }
     // Kreslené v barvě písma, takže sedí na pergamen, tmavý pult i technický vzhled. Písek přeteče a hodiny se otočí.
     // S vypnutými animacemi ve Windows (CalmMotion) stojí a pohyb ukazuje jen běžící čas.
-    static UIElement Hourglass(Brush ink) {
-        var box=new Canvas { Width=14,Height=18,LayoutTransform=new ScaleTransform(1.35,1.35),RenderTransformOrigin=new Point(.5,.5),VerticalAlignment=VerticalAlignment.Center };
+    static UIElement Hourglass(Brush ink,double size=1.35) {
+        var box=new Canvas { Width=14,Height=18,LayoutTransform=new ScaleTransform(size,size),RenderTransformOrigin=new Point(.5,.5),VerticalAlignment=VerticalAlignment.Center };
         Func<string,ScaleTransform,double,Path> sand=(data,scale,opacity) => new Path { Data=Geometry.Parse(data),Fill=ink,Opacity=opacity,RenderTransform=scale };
         var above=new ScaleTransform(1,1,7,9);var below=new ScaleTransform(1,0,7,16);   // horní písek mizí k hrdlu, dolní roste ode dna
         box.Children.Add(sand("M3,3 L11,3 L7,9 Z",above,.75));
