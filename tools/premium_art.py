@@ -27,6 +27,11 @@ ENV = "GOTHELPER_PREMIUM_DIR"
 PREMIUM_SKINS = frozenset({"carodej", "carodejnice", "nekromant", "rytir", "sweet-daymares"})
 PREMIUM_WALLPAPERS = frozenset({"abyssa", "carodej", "carodejnice", "nekromant", "rytir"})
 
+# Postavy, které jsou v aplikaci zamčené (nejdou zvolit, windows/Skins.cs SkinOffer), a proto se do oficiálního ZIPu
+# nebalí ani s tapetami (rozhodnutí 29. 12. 2026: kupující by je ve složce našel, ale nemohl použít). Prémiové zůstávají,
+# do veřejného repa dál nesmí. Až se některá odemkne v SkinOffer, vyškrtni ji i tady (hlídá tests/premium_art_check.py).
+LOCKED_SKINS = frozenset({"carodej", "carodejnice", "nekromant", "rytir"})
+
 # Obrázky ve windows/, které nejsou postavou Abyssy (ozdoby, lucerny, karty, polička) – zůstávají volné (CC BY 4.0).
 # Všechny ostatní windows/*.png jsou Abyssa (pózy, karty s ní, vykukující hlava, chobotnička…) a ikona abyssa.ico.
 FREE_WINDOWS_ART = frozenset({
@@ -48,6 +53,12 @@ def is_premium(name):
         low = parts[1].lower()
         return low == "abyssa.ico" or (low.endswith(".png") and low not in FREE_WINDOWS_ART)
     return False
+
+
+def is_locked(name):
+    """True pro soubor zamčené postavy (její skin nebo tapeta): do oficiálního ZIPu nejde."""
+    parts = name.replace("\\", "/").split("/")
+    return parts[0] in ("skins", "wallpapers") and len(parts) > 2 and parts[1].lower() in LOCKED_SKINS
 
 
 def premium_dir(given=None):

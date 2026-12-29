@@ -2,8 +2,8 @@
 
 Two variants (decision 20. 12. 2026):
   python tools/package_abyssa.py <version>             public build: only what is in Git (free skins, CC BY 4.0)
-  python tools/package_abyssa.py <version> --premium   official build: also Abyssa and the premium skins from
-                                                       GOTHELPER_PREMIUM_DIR (or --premium <folder>), LICENSE-ART.md
+  python tools/package_abyssa.py <version> --premium   official build: also Abyssa from GOTHELPER_PREMIUM_DIR
+                                                       (or --premium <folder>), LICENSE-ART.md; without the locked characters
 For the official build, copy the premium art into the checkout first (tools/premium_art.py install) and only then run
 windows/Spustit.cmd /build, so the EXE gets Abyssa's icon.
 """
@@ -61,10 +61,11 @@ def selection(tracked):
 
 
 def premium_selection(folder):
-    """Premium files for the official build (same paths as in the repo); Abyssa herself must be there."""
+    """Premium files for the official build (same paths as in the repo); Abyssa herself must be there.
+    Characters locked in the app stay out, wallpapers included (premium_art.LOCKED_SKINS)."""
     if folder is None or not Path(folder).is_dir():
         raise ValueError("Premium art folder not found (set " + premium_art.ENV + " or pass --premium <folder>)")
-    files = [n for n in premium_art.premium_files(folder) if MEDIA.fullmatch(n)]
+    files = [n for n in premium_art.premium_files(folder) if MEDIA.fullmatch(n) and not premium_art.is_locked(n)]
     if "windows/abyssa.png" not in files:
         raise ValueError("Premium art folder has no windows/abyssa.png")
     return files
