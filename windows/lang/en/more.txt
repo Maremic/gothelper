@@ -310,16 +310,16 @@ Kliknutím na cedulku potvrdit	Click the sign to confirm
 {0} je schovaná – klik = zavolat a otevřít pult, pravý klik = nabídka	{0} is hiding – click = call and open the desk, right click = menu
 {0} je schovaný – klik = zavolat a otevřít pult, pravý klik = nabídka	{0} is hiding – click = call and open the desk, right click = menu
 {0} čeká – klik = zavolat a otevřít pult, pravý klik = nabídka	{0} is waiting – click = call and open the desk, right click = menu
-mimo práci · kletba za {0} s	away from work · curse in {0} s
+mimo práci · kletba za {0} s	curse in {0} s
 Limit Clauda (okno 5 h / týden)	Claude limit (5 h window / week)
 Limit Clauda: okno 5 h {0} % · týden {1} %	Claude limit: 5 h window {0} % · week {1} %
 Klik = pult · pravý klik = nabídka · tažením posunout	Click = desk · right click = menu · drag to move
 hlubina mlčí	the deep is silent
-{0} čeká na tebe · {1}	{0} waiting for you · {1}
+{0} čeká na tebe · {1}	{0} waiting · {1}
 {0} pracuje · {1}	{0} working · {1}
 {0} pracují · {1}	{0} working · {1}
 vše dokonáno · {0}	all is done · {0}
 nic se nepohnulo	nothing stirred
-něco volá z hlubin	something calls from below
-šepot v terminálech	whispers in the terminals
+něco volá z hlubin	the deep is calling
+šepot v terminálech	terminals whisper
 ticho po bouři	calm after the storm
