@@ -217,7 +217,8 @@ class WorkerResults(unittest.TestCase):
         self.assertEqual(self.level(scope="partial", counts=dict(passed=4)), ("partial", ["scope_partial"]))
         self.assertEqual(self.level(scope="full", counts=dict(passed=9, skipped=2)), ("partial", ["skipped"]))
         self.assertIn("přeskočeno 2", c.review_status(self.root, self.key))
-        self.assertEqual(self.level(**whole), ("full", []))
+        self.assertEqual(self.level(**whole), ("partial", ["run_unseen"]))   # jen tvrzení workera, běh v přepisu není
+        self.assertIn("není v přepisu", c.review_status(self.root, self.key))
         self.transcript("3 passed, 1 skipped in 2s")
         self.assertEqual(self.level(**whole), ("partial", ["skipped"]))
         self.transcript("1 failed, 8 passed in 2s")
@@ -232,7 +233,8 @@ class WorkerResults(unittest.TestCase):
     def test_tests_ran_on_submitted_commit(self):
         whole = dict(scope="full", counts=dict(passed=9, failed=0, skipped=0))
         self.transcript("9 passed in 2s")
-        self.assertEqual(self.level(**whole), ("full", []))        # hook běh neviděl: nevíme, mlčet
+        self.assertEqual(self.level(**whole), ("partial", ["content_unknown"]))   # hook běh neviděl: nevíme, tedy ne zelená
+        self.assertIn("nejde ověřit", c.review_status(self.root, self.key))
         (self.repo / "sub").mkdir()
         (self.repo / "sub/a.py").write_text("1")
         objects = self.git("count-objects")
@@ -249,9 +251,11 @@ class WorkerResults(unittest.TestCase):
         self.ran()
         self.assertEqual(self.level(**whole), ("full", []))
         (self.root / ("testrun-" + self.key + ".txt")).write_text("jine-volani\nabc")
-        self.assertEqual(self.level(**whole), ("full", []))
+        self.assertEqual(self.level(**whole), ("partial", ["content_unknown"]))
 
     def test_only_full_suite_is_called_verified(self):
+        self.transcript("9 passed in 2s")
+        self.ran()
         for fields, word in ((dict(scope="partial"), "Přijato"), (dict(scope="full", counts=dict(passed=9, skipped=0)), "Ověřeno")):
             self.level(**fields)
             c.write_worker_lines(self.root, "coord", [self.row[:6] + ["hotovo", ""], c.worker_lines(self.root, "coord")[1]])
