@@ -92,6 +92,6 @@ partial class Abyssa {
     string TechFocusHint() {
         if(!focusMode || cursed || away<=0 || homeTime>0) return null;
         int left=(int)Math.Ceiling(Math.Max(0,limit-away));
-        return left>0?"mimo práci · kletba za "+left+" s":null;
+        return left>0?T("mimo práci · kletba za {0} s",left):null;
     }
 }

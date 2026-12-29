@@ -16,10 +16,12 @@ partial class Abyssa {
     }
     internal static void PanelScreenshot(string output,bool cs,string kind) {
         new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };
+        if(kind=="karty-technicka") File.WriteAllText(skinChoicePath,"technicka");
         LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
         var app=new Abyssa(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png"));
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
+        if(kind.StartsWith("karty")) { app.CardLanguageCheck();Environment.Exit(0); }
         if(kind=="jmeno") { app.FirstNameCheck();Environment.Exit(0); }
         if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
         if(kind=="barvy") { app.ColorCheck(output);Environment.Exit(0); }
@@ -245,6 +247,27 @@ partial class Abyssa {
         film.Render(strip);
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(film));
         using(var file=File.Create(output)) png.Save(file);
+    }
+    // Texty na ploše (tests/karty_jazyk_check.py): karta „Hotovo“ po dokončené session, klobouk v rohu a dok technické verze.
+    // Anglicky v nich nesmí zbýt čeština: 29. 12. 2026 ukazovala anglická Abyssa dál „Hotovo“ a dok „1 čeká na tebe“.
+    void CardLanguageCheck() {
+        var texts=new List<string>();
+        Action<DependencyObject> collect=null;
+        collect=o => {
+            var t=o as System.Windows.Controls.TextBlock;if(t!=null) texts.Add(t.Text);
+            var e=o as FrameworkElement;if(e!=null && e.ToolTip is string) texts.Add((string)e.ToolTip);
+            foreach(var child in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) collect(child);
+        };
+        completedCount=1;lastDoneUtc=DateTime.UtcNow;ShowFinished(true);collect(finishCard);finishCard.Hide();
+        foreach(string state in new[]{"","idle","working","waiting"}) {   // dok: prázdno, hotovo, práce, čekání
+            sessions.Clear();if(state!="") sessions["zkouska"]=Sample("zkouska","","shop",state,0);
+            nextTechDock=0;TechDockFrame();collect(peekHat);
+        }
+        foreach(bool on in new[]{true,false}) { tuckMode=on;UpdateHatTip();collect(peekHat); }
+        sessions.Clear();
+        if(!texts.Contains(Language=="cs"?"Hotovo":"Done")) throw new InvalidOperationException("karta nemá nadpis v jazyce aplikace: "+string.Join(" | ",texts));
+        if(Language!="cs") foreach(string t in texts)
+            if(System.Text.RegularExpressions.Regex.IsMatch(t,"[ěščřžýáíéúůďťňĚŠČŘŽÝÁÍÉÚŮĎŤŇ]") && !t.Contains("Hřbetník")) throw new InvalidOperationException("nepřeložený text: "+t);
     }
     // Nápověda (tests/napoveda_check.py): každá kapitola má obsah, anglicky v ní nezbyla čeština a karta ji nabídne jen jednou.
     void HelpCheck() {

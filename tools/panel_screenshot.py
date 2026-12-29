@@ -36,6 +36,10 @@ def build(work):
         if path.name == "Pult.cs":
             assert code.count(SHOW) == 1
             code = code.replace(SHOW, "quiet=true;pult.ShowActivated=false;pult.ShowInTaskbar=false;pult.Left=-20000;")
+        if path.name == "Scene.cs":   # Place: karta Hotovo a klobouk by se jinak ukázaly na skutečné obrazovce
+            here = "x=Math.Round(x);y=Math.Round(y);"
+            assert code.count(here) == 1
+            code = code.replace(here, "x=-20000;y=0;")
         if path.name == "Velin.cs":   # velín se roztahuje přes skutečný hlavní monitor; tady přes vymyšlený 1600×900 mimo obrazovku
             here = "var a=Forms.Screen.PrimaryScreen.WorkingArea;"
             assert code.count(here) == 1

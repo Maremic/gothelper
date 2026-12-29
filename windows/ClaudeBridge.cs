@@ -166,7 +166,7 @@ partial class Abyssa {
             finishPortrait=new Image { Width=w,Height=h,IsHitTestVisible=false };
             figure.Children.Add(finishPortrait);
             var words=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center };
-            words.Children.Add(new TextBlock { Text="Hotovo",FontSize=48,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,TextAlignment=TextAlignment.Center });
+            words.Children.Add(new TextBlock { Text=T("Hotovo"),FontSize=48,FontWeight=FontWeights.Bold,Foreground=Brushes.Ivory,TextAlignment=TextAlignment.Center });
             finishText=new TextBlock { FontSize=24,Foreground=Brushes.Honeydew,TextAlignment=TextAlignment.Center };
             words.Children.Add(finishText);
             // Keep the illustrated frame visible in every button state.
@@ -176,7 +176,7 @@ partial class Abyssa {
             var face=new FrameworkElementFactory(typeof(Border));face.SetValue(Border.BackgroundProperty,Brushes.Transparent);
             face.AppendChild(presenter);
             finishSign=new Button { Width=252,Height=118,Content=words,Cursor=System.Windows.Input.Cursors.Hand,
-                ToolTip="Kliknutím na cedulku potvrdit",Template=new ControlTemplate(typeof(Button)) { VisualTree=face } };
+                ToolTip=T("Kliknutím na cedulku potvrdit"),Template=new ControlTemplate(typeof(Button)) { VisualTree=face } };
             Canvas.SetLeft(finishSign,318);Canvas.SetTop(finishSign,199);
             finishSign.Click+=delegate { completedCount=0;finishCard.Hide(); };
             figure.Children.Add(finishSign);
