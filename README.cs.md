@@ -36,13 +36,13 @@ Jsou to hooky, místní server MCP a obyčejné soubory vedle tvého Claude Code
 
 ## Co dělá
 
-Popis odpovídá verzi v0.4.0-alpha. Větev `main` může být o něco napřed před posledním [vydáním](https://github.com/Maremic/gothelper/releases).
+Popis odpovídá verzi v0.5.0-alpha. Větev `main` může být o něco napřed před posledním [vydáním](https://github.com/Maremic/gothelper/releases).
 
-- **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)). Pruh nahoře ukazuje jednu věc, která tě potřebuje nejvíc, a pracující session svítí.
-- **Koordinace:** vše [výše](#koordinace-session), k tomu zprávy mezi session, více účtů Claude a pokračování session na jiném tvém účtu.
+- **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)). Pruh nahoře ukazuje jednu věc, která tě potřebuje nejvíc, a pracující session svítí. Jedna barva znamená všude jeden stav: žlutá čeká na tebe, zelená je hotovo, oranžová potíž. Pult se otevře po startu Gothelperu (jde to vypnout).
+- **Koordinace:** vše [výše](#koordinace-session), k tomu zprávy mezi session, více účtů Claude a pokračování session na jiném tvém účtu. Přesýpací hodiny ukazují, že převod běží a jak dlouho; agenti a workeři, kteří 20 minut stojí, se ohlásí sami.
 - **Kontrola práce:** fronta hotových výsledků a náhled (jen pro čtení), co session v repozitáři od začátku změnila. Na zkoušku: druhá session Claude jen pro čtení umí hotovou práci prověřit a ke každému nálezu musí citovat kód (čerpá limit tarifu).
 - **Kontrola tvrzení:** `connect.py tvrzeni` porovná, co session tvrdila („testy prošly“, „upravil jsem X“), s tím, co opravdu běželo. Pevná pravidla, bez AI a bez tokenů.
-- **Ranní přehled:** co čeká, co stojí, termíny a nesloučené větve. Pravidelné spouštění je ve výchozím stavu vypnuté.
+- **Ranní přehled:** co čeká, co stojí, termíny a nesloučené větve. Pravidelné spouštění je ve výchozím stavu vypnuté. Jednou týdně umí ukázat i to, co různým session opravuješ pořád dokola, a krátký výběr z fór a repozitářů; obojí je ve výchozím stavu vypnuté a stojí tokeny.
 - **Úklid session:** navrhne zavřít session, které už nemají co dělat; když to povolíš, zavře je sama a nezodpovězená otázka zůstane v pultu.
 - **Samohlídání:** pozná, že Abyssa zamrzla nebo spadla nebo že WSL dochází paměť, a zapíše to do questu. `connect.py doctor` navíc hledá ztracené poznámky a mrtvé odkazy v paměti Clauda.
 - **Průvodce nastavením:** najde Claude Code ve Windows, WSL i Dockeru, dá ti instalační příkaz a potvrdí, že spojení funguje.
