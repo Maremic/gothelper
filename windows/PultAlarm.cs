@@ -241,7 +241,7 @@ partial class Abyssa {
     // Vypnuté animace ve Windows (Nastavení → Usnadnění → Vizuální efekty → Efekty animace, bývá i přes vzdálenou plochu). Platí i pro postavu,
     // chapadla a kostěné ruce: jsou vidět, ale stojí, přeskok je hned na místě a z okrajů se nic nesune. Změna platí hned.
     static bool CalmMotion { get { return calmForced ?? !SystemParameters.ClientAreaAnimation; } }
-    internal static bool? calmForced;   // jen testy
+    internal static bool? calmForced=null;   // nastavují jen testy; null = podle Windows
     // Hodiny ozdobného pohybu (dech, houpání, vlnění): v klidu stojí na nule, takže každá vlna drží jednu pózu.
     double MotionNow { get { return CalmMotion?0:Now; } }
     void WorkFrameOn(Border card) {

@@ -21,6 +21,7 @@ partial class Abyssa {
         // Jako Main (Scene.cs): skin se načte před postavou. Bez abyssa.png (veřejné repo, prémiová grafika mimo) se tak
         // vezme první dodaný skin – dřív tu postava zůstala prázdná a test padal na „Resting sprite missing“ (quest:208).
         LoadSkin(AppDomain.CurrentDomain.BaseDirectory);
+        calmForced=false;   // pohyb zkoušíme i na počítači s vypnutými animacemi
         var ghost=new Abyssa(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"abyssa.png"));
         ghost.frames.Stop();
         ghost.EnableBridge(true);Directory.CreateDirectory(ghost.bridgeDir);
@@ -151,6 +152,10 @@ partial class Abyssa {
                     if(!ghost.fogEnabled || ghost.fogLayer!=null) throw new Exception("Vape switch affected other smoke or let a puff through");
                     ghost.vapeEnabled=true;
                     ghost.puffAt=ghost.Now-10;
+                    // Vypnuté animace ve Windows: kouř se nekreslí. Dál test běží se zapnutými, server GitHubu je má vypnuté.
+                    double due=ghost.puffAt;calmForced=true;ghost.Chill(0,0,320,180,false);
+                    if(ghost.fogLayer!=null) throw new Exception("Smoke ignored switched-off animations");
+                    calmForced=false;ghost.puffAt=due;
                     ghost.Chill(0,0,320,180,false);
                     ghost.PlaceFog(new System.Drawing.Rectangle(-320,-30,640,210),System.Windows.Media.Matrix.Identity,160,50,8.5);
                     ghost.fogLayer.UpdateLayout();
