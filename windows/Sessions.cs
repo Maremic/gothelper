@@ -51,6 +51,8 @@ partial class Abyssa {
         public int LoopCount;
         // Řetěz session (connect.py chain_of, retez-<klíč>.txt): id řetězu, kolikátý díl, složka ve WSL (kontext.md, předávky).
         // ChainParent = začátek klíče session, po které navázala; ChainName = společný název všech dílů (Chains.cs).
+        // LiveName = živý název na svitku (nazev-<klíč>.txt), prázdný = platí Title, název z terminálu.
+        public string LiveName="";
         public string Chain="",ChainFolder="",ChainParent="",ChainName="";
         public int ChainPart;
     }
@@ -119,6 +121,7 @@ partial class Abyssa {
         string[] chain=ReadMarker("retez-"+key+".txt");int part;
         info.Chain=chain.Length>2?chain[0].Trim():"";info.ChainPart=chain.Length>2 && int.TryParse(chain[1].Trim(),out part)?part:0;
         info.ChainFolder=chain.Length>2?chain[2].Trim():"";info.ChainParent=chain.Length>3?chain[3].Trim():"";info.ChainName=chain.Length>4?chain[4].Trim():"";
+        string[] live=ReadMarker("nazev-"+key+".txt");info.LiveName=live.Length>0?live[0].Trim():"";
         string[] brief=ReadMarker("brief-"+key+".txt");
         // Druh „question|ai“ = shrnutí napsal Haiku (connect.py humanize), jinak je bez AI.
         string kind=brief.Length>0?brief[0].Trim():"";info.BriefAi=kind.EndsWith("|ai");
@@ -309,10 +312,25 @@ partial class Abyssa {
         } catch(IOException) {} catch(UnauthorizedAccessException) {} catch(ArgumentException) {} catch(NotSupportedException) {}
         return name;
     }
+    // Trvalé označení session do zápisů. Název se může měnit, tohle ne; Claude podle něj session dohledá (connect.py session_ref).
+    static string SessionRef(SessionInfo s) { return s.SessionId!=null && s.SessionId.Length>=8?"session:"+s.SessionId.Substring(0,8):""; }
+    // Řádek v rozbaleném svitku: id, klik ho i s názvem zkopíruje.
+    UIElement SessionIdLine(SessionInfo s) {
+        string id=SessionRef(s),text=id+" ("+ChainTitle(s)+")";
+        if(id.Length==0) return null;
+        var line=new TextBlock { Text=id,FontSize=11,Foreground=Tone("svitek-tlumene"),Cursor=System.Windows.Input.Cursors.Hand,Margin=new Thickness(0,2,0,0),
+            HorizontalAlignment=HorizontalAlignment.Left,ToolTip=T("Trvalé id session do zápisů. Klik ho zkopíruje i s názvem.") };
+        line.MouseLeftButtonDown+=(o,e) => { e.Handled=true; };
+        line.MouseLeftButtonUp+=(o,e) => {
+            e.Handled=true;
+            try { Clipboard.SetText(text);line.Text=T("Zkopírováno"); } catch(System.Runtime.InteropServices.ExternalException) {}
+        };
+        return line;
+    }
     // Collapsed label: the folder; several sessions in one folder are told apart by the start of their prompt.
     string ScrollLabel(SessionInfo s) {
         // Claude Code names each session itself ("Gothelper chapadla jako sessions"); that says more than the folder.
-        if(!string.IsNullOrEmpty(s.Title) || s.ChainName.Length>0) return SessionName(s);
+        if(!string.IsNullOrEmpty(s.Title) || s.ChainName.Length>0 || s.LiveName.Length>0) return SessionName(s);
         string folder=s.Folder.Length>0?s.Folder:"session";
         bool shared=sessions.Values.Count(o => o.Folder==s.Folder)>1;
         return shared && s.Prompt.Length>0?folder+" · "+s.Prompt:folder;
@@ -420,6 +438,8 @@ partial class Abyssa {
                  (s.Context>=ContextWarn?"\n"+T("Kontext {0} %: Předat = nová session s předávkou, dřív než ji zkrátí kompaktace.",s.Context):"")+HandoffText(s) });
         var actions=HandoffButtons(s);
         if(actions!=null) detail.Children.Add(actions);
+        var ident=SessionIdLine(s);
+        if(ident!=null) detail.Children.Add(ident);
         var body=new StackPanel();
         body.Children.Add(head);
         // Převod na jinou session: přesýpací hodiny přímo na svitku, bez rozbalování (Transit.cs).
@@ -593,7 +613,7 @@ partial class Abyssa {
         frontSession=SessionOfWindow(GetForegroundWindow());
         if(VelinDocked && frontSession==null) frontSession=pultCurrentKey;   // ve velínu jsi v pultu: svítí jeho aktuální session
         string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.FailKind+s.BriefKind+s.BriefRepeat+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
-            TransitMark(s.Key)+handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
+            TransitMark(s.Key)+handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.LiveName+s.ChainName+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
         // Not while the mouse is over a scroll: rebuilding would collapse the one you are reading or clicking.
         if(signature!=reelSignature && (reelForce || !mouseOver)) {
             reelSignature=signature;reelRight=right;reelForce=false;
@@ -727,7 +747,7 @@ partial class Abyssa {
         // Uspanou otázku uklízíš ty: zmizí i s kartami, které by jinak smazal konec session (connect.py drop_leftovers).
         bool sleeping=File.Exists(Path.Combine(bridgeDir,"spi-"+key+".txt"));
         foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat((sleeping?new[]{"session-","handoff-","handed-","brief-","context-","collide-",
-            "loop-","unsaved-","continue-","retez-","vzbudit-","spi-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
+            "loop-","unsaved-","continue-","retez-","nazev-","vzbudit-","spi-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
             try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         // Jinak by konektor svitek běžící session za chvíli doplnil sám (connect.py restore_live_scrolls); značka zmizí s její další zprávou.
         if(!sleeping) try { File.WriteAllText(Path.Combine(bridgeDir,"gone-"+key+".txt"),"gone"); } catch(IOException) {} catch(UnauthorizedAccessException) {}

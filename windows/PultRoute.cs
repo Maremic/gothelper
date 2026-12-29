@@ -282,7 +282,7 @@ partial class Abyssa {
         };
         button(T("Nová session"),delegate { RouteRemove(t);RouteNewSession(t.Folder.Length>0?t.Folder:s.Cwd,t.Title,t.Prompt); });
         button(T("Zrušit"),delegate { RouteRemove(t);PultSay(T("Úkol „{0}“ zrušen.",t.Title)); });
-        body.Children.Add(new TextBlock { Text=T("⏳ „{0}“ → {1} (odejde, až bude volná a vpředu její záložka)",t.Title,s.Title.Length>0?s.Title:s.Folder),
+        body.Children.Add(new TextBlock { Text=T("⏳ „{0}“ → {1} (odejde, až bude volná a vpředu její záložka)",t.Title,PlainName(s)),
             Foreground=PultDim,FontSize=12,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center });
         t.View=new Border { Child=body,Padding=new Thickness(6,4,6,4),Margin=new Thickness(0,0,0,4),Background=PultCard,CornerRadius=new CornerRadius(4) };
         routeList.Children.Add(t.View);

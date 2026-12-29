@@ -24,7 +24,7 @@ partial class Abyssa {
         if(text.StartsWith("!")) return RunBang(key,text.Substring(1).Trim(),row);
         SessionInfo s;
         if(!sessions.TryGetValue(key,out s)) return false;
-        string name=s.Title.Length>0?s.Title:s.Folder;
+        string name=PlainName(s);
         string id=Guid.NewGuid().ToString("N").Substring(0,12);
         try { File.WriteAllText(Path.Combine(bridgeDir,"send-"+id+".txt"),key+"\n"+text,new UTF8Encoding(false)); }
         catch(IOException) { return false; } catch(UnauthorizedAccessException) { return false; }
@@ -67,7 +67,7 @@ partial class Abyssa {
     bool RunBang(string key,string command,PultRow row) {
         SessionInfo s;
         if(command.Length==0 || !sessions.TryGetValue(key,out s)) return false;
-        string name=s.Title.Length>0?s.Title:s.Folder;
+        string name=PlainName(s);
         string id=Guid.NewGuid().ToString("N").Substring(0,12);
         try { File.WriteAllText(Path.Combine(bridgeDir,"bang-"+id+".txt"),key+"\n"+command,new UTF8Encoding(false)); }
         catch(IOException) { return false; } catch(UnauthorizedAccessException) { return false; }
@@ -93,7 +93,7 @@ partial class Abyssa {
     bool TryInterruptQuiet(string key) {
         SessionInfo s;
         if(!QuietSendOn || !sessions.TryGetValue(key,out s)) return false;
-        string name=s.Title.Length>0?s.Title:s.Folder;
+        string name=PlainName(s);
         string id=Guid.NewGuid().ToString("N").Substring(0,12);
         try { File.WriteAllText(Path.Combine(bridgeDir,"send-"+id+".txt"),key+" now\n"+T("Zastav, co právě děláš, a počkej na můj další pokyn. Odpověz jen krátce, kde jsi skončil."),new UTF8Encoding(false)); }
         catch(IOException) { return false; } catch(UnauthorizedAccessException) { return false; }

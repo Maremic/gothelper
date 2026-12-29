@@ -156,6 +156,12 @@ Hooks run with every message and every tool and have 5 s to finish. After instal
 
 When no confirmation arrives after sending a message or an e-mail or starting a worker, it may already have happened. The connector therefore does not repeat it; it says that the result is unclear and where to check it. For a worker it first looks whether it is in fact running. What certainly did not happen (no connection, refused by the server) is reported as an ordinary error and can be tried again.
 
+### Live names and permanent session ids
+
+Claude Code names a session once, at the start. With the Haiku summary turned on, the same call also checks whether the name still fits the main task. If not, Gothelper changes it: on the scroll right away, in the terminal with your next message. A name you set with `/rename` and the names of workers are never changed. Settings: `nazvy.txt` (menu → *Settings and tools → Session → Live session names*; `rezim = provadet` (do it), `navrhnout` (only log suggestions) or `vypnuto` (off); `odstup` = minimum minutes between changes). Log: `nazvy.log`.
+
+Each session also has a permanent id such as `session:f8be9fee` (the start of its Claude Code id) for handoffs, notes and quests. Click it on the unrolled scroll to copy it. `mcp__gothelper__session_read` finds a session by this id even after it has ended.
+
 ### Sessions across accounts
 
 `ListAgents` and `SendMessage` in Claude Code see only sessions of the same account. Gothelper therefore adds:

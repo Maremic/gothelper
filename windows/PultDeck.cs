@@ -140,7 +140,7 @@ partial class Abyssa {
         else if(now.Prompt!=was.Prompt && s.PromptStamp>0 && s.State!="idle")
             news=T("začala")+(s.Prompt.Length>0?": "+Short(s.Prompt,100):"");
         else if(s.State=="waiting" && was.State!="waiting") news=T("čeká na volbu v terminálu");
-        if(news!=null) PultFeed(news,s.Key,s.Title.Length>0?s.Title:s.Folder);
+        if(news!=null) PultFeed(news,s.Key,PlainName(s));
     }
     static string Short(string text,int max) {
         string one=text.Replace("\r","").Replace("\n"," ").Trim();

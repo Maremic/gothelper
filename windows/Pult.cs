@@ -372,7 +372,7 @@ partial class Abyssa {
         pultShownKey=held;
         var fresh=all.Where(i => !pultKnownKeys.Contains(i.Key)).ToList();
         if(fresh.Count==0) return "";
-        var names=fresh.Select(i => (i.Session!=null?(i.Session.Title.Length>0?i.Session.Title:i.Session.Folder):T("otázka"))+(IsPermItem(i)?T(" (povolení)"):"")).Take(3);
+        var names=fresh.Select(i => (i.Session!=null?PlainName(i.Session):T("otázka"))+(IsPermItem(i)?T(" (povolení)"):"")).Take(3);
         return " · "+(fresh.Count==1?T("Nově čeká: {0} – přijde na řadu, až tuhle vyřídíš.",string.Join(", ",names)):T("Nově čekají: {0} – přijde na řadu, až tuhle vyřídíš.",string.Join(", ",names)));
     }
 
@@ -685,7 +685,7 @@ partial class Abyssa {
         if(!sessionHosts.TryGetValue(key,out host) || !IsWindow(host)) { PultSay(T("Nevím, ve kterém okně session běží – nic jsem neukončila."));return; }
         TransitStart(s,"konci");   // přesýpací hodiny, dokud session nezmizí (Transit.cs)
         FocusSession(key);
-        string name=s.Title.Length>0?s.Title:s.Folder;
+        string name=PlainName(s);
         if(s.State!="idle") { ForceEndSession(s,host,name);return; }
         int tries=0;Action wait=null;
         wait=delegate {
@@ -737,7 +737,7 @@ partial class Abyssa {
     // Výrazně v okénku nad pultem (PultSent.cs), malá hláška dole zůstává jako záznam.
     void ConfirmDelivery(string key,long stampBefore,string sentNote,string text,int patience=20) {   // patience = kolikrát se podívat (po 0,25 s)
         SessionInfo s;
-        string name=sessions.TryGetValue(key,out s)?(s.Title.Length>0?s.Title:s.Folder):"session";
+        string name=sessions.TryGetValue(key,out s)?PlainName(s):"session";
         string preview=SentPreview(text);
         PultSay(T("Odesílám do „{0}“…",name));SentToast("sending",T("Odesílám do „{0}“…",name),preview);
         int tries=0;
@@ -765,7 +765,7 @@ partial class Abyssa {
         if(continuing) { PultSay(T("Ještě dokončuji předchozí krok, zkus to za chvilku."));return; }
         if(!sessions.TryGetValue(key,out s)) { PultSay(T("Session už neběží – nic jsem nenapsala."));return; }
         // Čeká na volbu / povolení v terminálu: text by spadl do dialogu (třeba jako „ano“). Tam nikdy.
-        if(s.State!="idle" && s.State!="working") { PultSay(T("„{0}“ čeká na volbu v terminálu – text by spadl do ní. Odpověz tam (Ukázat).",s.Title.Length>0?s.Title:s.Folder));return; }
+        if(s.State!="idle" && s.State!="working") { PultSay(T("„{0}“ čeká na volbu v terminálu – text by spadl do ní. Odpověz tam (Ukázat).",PlainName(s)));return; }
         // Pracuje: Claude Code text zařadí do fronty a vezme ho, až dokončí kolo (doručení se pak nedá hned potvrdit).
         bool queued=s.State=="working";
         if(!sessionHosts.TryGetValue(key,out host) || !IsWindow(host)) { PultSay(T("Nevím, ve kterém okně session běží – nic jsem nenapsala."));return; }
@@ -808,8 +808,8 @@ partial class Abyssa {
                 bool sent=GetForegroundWindow()==host;
                 if(sent) { PressEnter();if(row.Input!=null) row.Input.Clear();
                     // Příkaz Claude Code (/exit) hook zadání nespustí – tam se doručení poznat nedá.
-                    if(text.StartsWith("/")) PultSay(sentNote??T("Odesláno do „{0}“.",s.Title.Length>0?s.Title:s.Folder));
-                    else if(queued) { string qn=T("Zařazeno do „{0}“ – vezme to, až dokončí, na čem pracuje",s.Title.Length>0?s.Title:s.Folder);
+                    if(text.StartsWith("/")) PultSay(sentNote??T("Odesláno do „{0}“.",PlainName(s)));
+                    else if(queued) { string qn=T("Zařazeno do „{0}“ – vezme to, až dokončí, na čem pracuje",PlainName(s));
                         PultSay(qn+".");SentToast("ok","⏳ "+qn,SentPreview(text)); }
                     else ConfirmDelivery(key,stampBefore,sentNote,text); }
                 else PultSay(T("Text je v okně session, jen ho tam odešli Enterem."));

@@ -23,6 +23,13 @@ partial class Abyssa {
         string order=string.Join(",",OrderScrolls(new[]{one,lone,three,Part("gggg7777","",0,"",false,"working"),two,other}).Select(s => s.Key.Substring(0,1)));
         if(order!="e,g,c,b,a" && order!="e,c,b,a,g") { Console.WriteLine(order);return 8; }
         if(ChainTitle(Part("a","x",2,"","".Length>0,"idle","Jiný název, díl 2","Agenti"))!="Agenti" || ChainTitle(Part("a","x",2,"",false,"idle","Agenti, díl 2"))!="Agenti") return 9;
+        // Živý název (connect.py): na svitku má přednost před názvem z terminálu, u řetězu platí společný; id do zápisů se nemění.
+        var live=Part("a","",0,"",false,"idle","Starý název");
+        if(ChainTitle(live)!="Starý název") return 19;
+        live.LiveName="Nový úkol";live.SessionId="f8be9fee-aa29-4ac1-8282-7c49c117523b";
+        if(ChainTitle(live)!="Nový úkol" || live.Title!="Starý název" || SessionRef(live)!="session:f8be9fee") return 20;
+        live.ChainPart=2;live.ChainName="Společný";
+        if(ChainTitle(live)!="Společný" || SessionRef(other)!="") return 21;
         var t=new DateTime(2026,12,26,4,0,0);
         if(!HandedNeedsAsk(DateTime.MinValue,t,t.AddSeconds(10)) || HandedNeedsAsk(t.AddSeconds(1),t,t.AddHours(1)) || HandedNeedsAsk(t.AddSeconds(-30),t,t.AddSeconds(10))) return 10;
         // Nepovedené zavření: po třetím pokusu dost (ohlásí se jednou), nová zpráva v session počítá znovu (SessionClose.cs, quest:244).

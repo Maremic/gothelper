@@ -190,7 +190,7 @@ partial class Abyssa {
         if(pultTitleCount!=null) pultTitleCount.Text=(n>0?(n==1?T("· {0} čeká",n):n<5?T("· {0} čekají",n):T("· {0} čeká",n)):T("· klid"))+tempo;
         if(pultMiniText==null || (!mini && !force)) return;
         var first=items.FirstOrDefault();
-        string name=first==null?"":first.Session!=null?(first.Session.Title.Length>0?first.Session.Title:first.Session.Folder):T("otázka");
+        string name=first==null?"":first.Session!=null?PlainName(first.Session):T("otázka");
         if(name.Length>34) name=name.Substring(0,33)+"…";
         pultMiniText.Text=n==0?T("☾ pult · klid"):n==1?T("☾ pult · {0} čeká · {1}",n,name):n<5?T("☾ pult · {0} čekají · {1}",n,name):T("☾ pult · {0} čeká · {1}",n,name);
         // Přibyl někdo, kdo čeká: lem zazáří barvou otázky, dokud pult neotevřeš.
