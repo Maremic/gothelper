@@ -18,6 +18,11 @@ partial class Abyssa {
         if(TransitStep("otevira",false,100)!="" || TransitStep("otevira",false,181)!="chyba") return 2;
         if(TransitStep("pise",false,600)!="" || TransitStep("pise",false,901)!="chyba") return 3;
         if(TransitStep("chyba",false,599)!="" || TransitStep("chyba",false,601)!="zapomenout") return 4;
+        // Nepovedený převod nad session, která pořád čeká, zůstane vidět i po delší době (quest:273).
+        if(TransitStep("chyba",false,7200,true)!="" || TransitStep("chyba",true,7200,true)!="hotovo") return 14;
+        // Nástupce se při mlčení WSL zkouší do limitu, nová session třikrát; odmítnutí tmuxem se donekonečna neopakuje.
+        if(!StartTryAgain(true,-1,50,true) || StartTryAgain(true,-1,50,false) || StartTryAgain(true,1,3,true) || StartTryAgain(false,-1,3,true) || !StartTryAgain(false,-1,2,true)) return 15;
+        if(ContinueLogLine(new DateTime(2026,12,30,9,5,1),"prevod-chyba","0123456789ab","WSL\tmlčí\nuž dlouho")!="2026-12-30 09:05:01\tprevod-chyba\t01234567\tWSL mlčí už dlouho\n") return 16;
         if(TransitSlow("otevira",30) || !TransitSlow("otevira",46) || TransitSlow("pise",60) || !TransitSlow("pise",181)) return 5;
         // Ukončování: minuta od posledního pokusu; výpadek WSL se opakuje jen u jedné session a jen do limitu.
         if(TransitStep("konci",false,59)!="" || TransitStep("konci",false,61)!="chyba" || TransitSlow("konci",14) || !TransitSlow("konci",16)) return 12;
