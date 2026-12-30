@@ -27,6 +27,7 @@ Nový obrázek nebo skin = nový řádek tady, řádky `autor` a `licence` ve `s
 | Tapety kostlivce (jedna a dvě obrazovky) | `wallpapers/kostlivec/single.jpg`, `dual.jpg` | Gothelper contributors – vlastní generované ilustrace (Vlna 3) | CC BY 4.0 |
 | Silueta „Witch Flight“ (kletba okna) | v kódu jako vektor | Lorc, game-icons.net | CC BY 3.0 (uvádět autora) |
 | xterm.js a doplňky (vestavěný terminál) | `windows/terminal/` | The xterm.js authors | MIT (`windows/terminal/LICENSE-xterm.txt`) |
+| Ženský hlas Supertonic 3 (není v repu ani v ZIPu, stáhne se až na klik) | `%LOCALAPPDATA%\Gothelper\hlas\` | Supertone Inc. | Open RAIL-M (`windows/licence/supertonic-3-OpenRAIL-M.txt`), platí omezení z přílohy A |
 
 ## Prémiová grafika (jen v oficiálním sestavení, mimo repo)
 

@@ -1,0 +1,62 @@
+# Hlas v pultu (Hlas.cs): český text<TAB>anglický text
+Hlas	Voice
+Zapneš ho v ⚙ volbách pultu. 🔊 přečte otázku, 🎤 spustí diktování Windows do pole. Po diktování odešleš klikem na Odeslat.	Turn it on in ⚙ Desk options. 🔊 reads the question aloud, 🎤 starts Windows voice typing in the box. After dictating, you send by clicking Send.
+Hlas: 🔊 přečte otázku, 🎤 diktování do pole	Voice: 🔊 reads the question, 🎤 dictates into the box
+Čte přímo v počítači, hlasem z Windows nebo staženým. Diktování je z Windows (jako Win+H) a zvuk při něm jde do Microsoftu. Nic nečte ani neposlouchá samo, jen po stisku. Po diktování odešleš klikem na Odeslat.	Reading happens on this computer, with a Windows voice or a downloaded one. Dictation is Windows voice typing (like Win+H) and its audio goes to Microsoft. Nothing reads or listens on its own, only when you press. After dictating, you send by clicking Send.
+Hlas zapnutý: 🔊 na kartě, 🎤 u pole.	Voice on: 🔊 on the card, 🎤 by the box.
+Hlas vypnutý.	Voice off.
+Diktovat do pole (diktování Windows, Win+H). Text si zkontroluj a odešli klikem na Odeslat.	Dictate into the box (Windows voice typing, Win+H). Check the text and send it by clicking Send.
+Kurzor se nedostal do pole, diktování jsem nespustila.	The cursor did not reach the box, so I did not start dictation.
+Odeslat	Send
+Po diktování se odesílá jen klikem, ne Enterem ani hlasem	After dictating, only a click sends – not Enter and not your voice
+Po diktování odešli klikem na Odeslat – hlas sám nic neodsouhlasí.	After dictating, click Send – voice alone never approves anything.
+Přečíst nahlas, na co se ptá (další stisk zastaví)	Read the question aloud (press again to stop)
+{0} chce povolení. Podívej se na obrazovku.	{0} wants permission. Look at the screen.
+{0} chce vidět obrazovku.	{0} wants to see the screen.
+{0} se ptá: {1} Volby: {2}.	{0} asks: {1} Options: {2}.
+{0} se ptá: {1}	{0} asks: {1}
+{0}: všichni pomocníci doběhli.	{0}: all helpers have finished.
+{0} stojí nebo se točí v kruhu.	{0} is stuck or going in circles.
+{0} čeká na volbu v terminálu.	{0} is waiting for a choice in the terminal.
+{0} skončila chybou. Podívej se na obrazovku.	{0} ended with an error. Look at the screen.
+{0}: hotovo. {1}	{0}: done. {1}
+odkaz	link
+adresa	address
+příkaz	command
+cesta	path
+soubor	file
+Zbytek je na obrazovce.	The rest is on the screen.
+Ve Windows chybí hlas pro tento jazyk. Přidá se v Nastavení Windows → Čas a jazyk → Řeč.	Windows has no voice for this language. Add one in Windows Settings → Time & language → Speech.
+Přečíst to nešlo: {0}	Could not read it aloud: {0}
+Stažený hlas neodpověděl, čte hlas z Windows.	The downloaded voice did not answer, a Windows voice is reading.
+Licence	Licence
+Úplný text licence stahovaného hlasu a k čemu se používat nesmí (příloha A)	Full licence of the downloaded voice and what it must not be used for (Attachment A)
+Výslovnost	Pronunciation
+Otevře seznam, jak číst některá slova, třeba anglická	Opens the list of how to read certain words
+Zastaví stahování, nic po něm nezůstane	Stops the download and leaves nothing behind
+Ženský hlas na tomhle počítači nejde, čte hlas z Windows.	The female voice does not work on this computer; a Windows voice is used.
+Stáhnout ženský hlas ({0} MB)	Download a female voice ({0} MB)
+Stáhne model Supertonic 3 z GitHubu a knihovnu sherpa-onnx z NuGetu. Čte pak přímo v počítači, text nikam neposílá.	Downloads the Supertonic 3 model from GitHub and the sherpa-onnx library from NuGet. It then reads on this computer and sends no text anywhere.
+Teď čte hlas z Windows. Stažený hlas je strojový; stažením přijímáš omezení z přílohy A jeho licence.	A Windows voice is reading now. The downloaded voice is machine-generated; by downloading it you accept the restrictions in Attachment A of its licence.
+žena {0}	woman {0}
+muž {0}	man {0}
+hlas z Windows	Windows voice
+Kdo čte	Who reads
+rychlejší	faster
+lepší, pomalejší	better, slower
+Kvalita staženého hlasu	Quality of the downloaded voice
+Ukázka	Sample
+Přečte zkušební větu	Reads a test sentence
+Abyssa se ptá: Mám otevřít pull request? Volby: ano, nebo ne.	Abyssa asks: Should I open a pull request? Options: yes, or no.
+Smazat hlas	Delete voice
+Smaže stažený hlas z disku, číst bude hlas z Windows. Druhé klepnutí potvrdí.	Deletes the downloaded voice from disk; a Windows voice will read instead. A second click confirms.
+Opravdu smazat?	Really delete?
+Mažu…	Deleting…
+Stažený hlas je smazaný.	The downloaded voice is deleted.
+Hlas se nepodařilo smazat: {0}	Could not delete the voice: {0}
+Stahuji hlas…	Downloading the voice…
+Stahuji hlas: {0} z {1} MB	Downloading the voice: {0} of {1} MB
+Rozbaluji hlas…	Unpacking the voice…
+Ženský hlas je připravený, zkus Ukázku.	The female voice is ready, try Sample.
+Hlas se nestáhl: {0}	The voice was not downloaded: {0}
+Jak má hlas číst některá slova. Na řádek jedno: co je napsané = jak se to řekne. Platí hned po uložení.	How the voice should say certain words. One per line: as written = as spoken. Applies as soon as you save.

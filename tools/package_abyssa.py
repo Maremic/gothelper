@@ -32,6 +32,8 @@ FIXED = {
     "connector/skills/koordinator/SKILL.md", "connector/skills/rozhod/SKILL.md",
     "connector/skills/gothelper-nastaveni/SKILL.md",
     "windows/gothelper.ico",
+    # Hlas si stáhne až uživatel; licence modelu vyžaduje, aby u toho měl její úplný text (windows/HlasMluvci.cs).
+    "windows/licence/supertonic-3-OpenRAIL-M.txt", "docs/hlas.md", "docs/en/voice.md",
 }
 MEDIA = re.compile(
     r"windows/[\w-]+\.(?:png|ico|wav)|windows/player\.js|"

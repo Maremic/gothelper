@@ -696,6 +696,8 @@ partial class Abyssa {
     [STAThread] static int Main(string[] args) {
         // Kopie programu puštěná jako Vymena.exe: jen vymění soubory za novou verzi a skončí (Vymena.cs).
         if(args.Length==2 && args[0]=="--vymenit") return Vymena.Spust(args[1]);
+        // Kopie programu puštěná jako AbyssaHlas.exe: jen převádí text na zvuk (HlasMluvci.cs).
+        if(args.Length==1 && args[0]=="--hlas") return Mluvci.Spust();
         SetProcessDPIAware();
         ChooseFirstLanguage();
         var app=new Application { ShutdownMode=ShutdownMode.OnExplicitShutdown };

@@ -20,6 +20,16 @@ xterm.js 6.0.0, @xterm/addon-fit 0.11.0, @xterm/addon-unicode11 0.9.0,
   Copyright (c) 2014-2016, SourceLair Private Company
   Copyright (c) 2012-2013, Christopher Jeffrey
 
+Supertonic 3 text-to-speech model (int8 build from sherpa-onnx) and the
+sherpa-onnx library (with ONNX Runtime)
+  Not bundled: downloaded only when the user clicks "Download a female voice".
+  Model:    Copyright (c) Supertone Inc., BigScience Open RAIL-M License,
+            full text in windows/licence/supertonic-3-OpenRAIL-M.txt.
+            Its use is subject to the restrictions in Attachment A.
+            https://huggingface.co/Supertone/supertonic-3
+  Library:  sherpa-onnx, Apache License 2.0, https://github.com/k2-fsa/sherpa-onnx
+            ONNX Runtime, MIT License, https://github.com/microsoft/onnxruntime
+
 "Witch Flight" silhouette by Lorc, from Game-icons.net
   Source:   https://game-icons.net/1x1/lorc/witch-flight.html
   Licence:  Creative Commons Attribution 3.0 Unported

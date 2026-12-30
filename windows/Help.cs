@@ -57,6 +57,7 @@ partial class Abyssa {
         HelpPoint(T("Nechat na jindy"),T("„Odložit“ kartu schová, dokud se v session něco nezmění. „Na později“ z ní udělá quest, tedy připomínku."));
         HelpPoint(T("▣ Velín"),T("Pult přes celý hlavní monitor. Na dost širokém monitoru má vlevo svitky a uprostřed terminál session."));
         HelpPoint(T("⚙ Volby pultu"),T("Ukazovat věci po jedné, nebo všechny pod sebou. Shrnutí odpovědí od malého modelu Haiku."));
+        HelpPoint(T("Hlas"),T("Zapneš ho v ⚙ volbách pultu. 🔊 přečte otázku, 🎤 spustí diktování Windows do pole. Po diktování odešleš klikem na Odeslat."));
         HelpButtons(T("Otevřít pult"),delegate { ShowPult(); },T("Nastavit okna a velín"),delegate { OpenHub(null,"Okna"); });
     }
     // Barvy a štítky tady berou stejné klíče jako svitky a pult (Tones.cs StateToneKey), takže se s nimi nemůžou rozejít.

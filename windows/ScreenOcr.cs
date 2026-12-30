@@ -21,10 +21,10 @@ partial class Abyssa {
     static T WaitWinRt<T>(IAsyncOperation<T> op) {
         var until=DateTime.UtcNow.AddSeconds(15);
         while(op.Status==AsyncStatus.Started) {
-            if(DateTime.UtcNow>until) { op.Cancel();throw new IOException("OCR: vypršel čas"); }
+            if(DateTime.UtcNow>until) { op.Cancel();throw new IOException("Windows: vypršel čas"); }
             System.Threading.Thread.Sleep(5);
         }
-        if(op.Status!=AsyncStatus.Completed) throw new IOException("OCR: "+op.Status);
+        if(op.Status!=AsyncStatus.Completed) throw new IOException("Windows: "+op.Status);
         return op.GetResults();
     }
     static void WaitWinRt<T>(IAsyncOperationWithProgress<T,T> op) {
