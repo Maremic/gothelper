@@ -1,10 +1,10 @@
 """Stav pultu pro prohlížeč (docs/plan-mac.md část 4, quest:322): kdo na tebe čeká, v jakém pořadí, s jakým štítkem a barvou.
 
 Na Windows to počítá aplikace (Pult.cs PultItems a PultItemLabel, Sessions.cs SessionStateText, Chains.cs, Tones.cs StateToneKey,
-WebPult.cs). Na Macu aplikace není, proto je tu totéž v Pythonu, jen ke čtení. Aby se obě strany nerozešly, projdou stejné příklady
+WebPult.cs). Na Macu aplikace není, proto je tu totéž v Pythonu. Akce z pultu dělá pult_akce.py. Aby se obě strany nerozešly, projdou stejné příklady
 z tests/pult-stav/: změníš-li pravidlo jen na jedné straně, test spadne (tests/test_pult_stav.py a tests/WebPultCheck.cs).
 
-Co tu proti Windows chybí: workeři koordinátora, převod mezi účty, odložené řádky, pečeti projektů a cena dalšího kroku."""
+Co tu proti Windows chybí: workeři koordinátora, převod mezi účty, pečeti projektů a cena dalšího kroku."""
 import datetime
 import json
 import os
@@ -56,7 +56,7 @@ def read_session(root, path):
         return found if len(found) > least else []
 
     s = {"key": key, "state": line[0] if line[0] in ("working", "waiting") else "idle", "activity": line[1], "folder": line[2],
-         "prompt": line[3], "cwd": line[5], "session_id": line[6], "transcript": line[8], "title": line[9], "place": line[10],
+         "prompt": line[3], "prompted": line[4], "cwd": line[5], "session_id": line[6], "transcript": line[8], "title": line[9], "place": line[10],
          "account": line[11], "changed": changed, "asleep": (root / ("spi-" + key + ".txt")).exists(),
          "handed": (root / ("handed-" + key + ".txt")).exists(), "health": ""}
     loop = mark("loop-", 1)
@@ -144,13 +144,16 @@ def health_limits(text):
 
 
 def read_asks(root, now):
-    """Otevřené karty (ask-<klíč>.txt): povolení a otázky mcp__gothelper__ask (Asks.cs PollAsks). Nic nemaže, uklízí je konektor."""
+    """Otevřené karty (ask-<klíč>.txt): povolení a otázky mcp__gothelper__ask (Asks.cs PollAsks). Nic nemaže, uklízí je konektor.
+    Karta, která už odpověď má, se neukazuje: konektor si ji do vteřiny vyzvedne a podruhé odpovědět nejde."""
     found = []
     for path in root.glob("ask-*.txt"):
         lines = lines_of(path)
         try:
             deadline, count, created = int(lines[0]), int(lines[2]), path.stat().st_mtime
         except (OSError, ValueError, IndexError):
+            continue
+        if (root / ("answer-" + path.stem[len("ask-"):] + ".txt")).exists():
             continue
         if deadline >= now and 0 <= count <= 4 and len(lines) >= 4 + count:
             found.append({"key": path.stem[len("ask-"):], "folder": lines[1].strip(), "options": lines[3:3 + count],
@@ -279,6 +282,16 @@ def waiting_items(sessions, asks):
     return sorted(items, key=lambda i: (not i["urgent"], i["since"]))
 
 
+def stable(item):
+    """Podpis řádku pro Odložit: dokud se nezmění, zůstane odložený řádek schovaný (Pult.cs PultItem.Stable)."""
+    s, ask = item["session"], item["ask"]
+    if not s:
+        return ask["key"]
+    if not ask and not s["health"] and s["state"] == "idle" and s["repeat"]:
+        return "repeat|" + str(s["asked"])
+    return "|".join([s["state"], ask["key"] if ask else "", str(s["brief_time"]), s["prompted"], "" if ask else s["health"]])
+
+
 def item_label(item):
     """Štítek karty: „ptá se · 14:05“ (Pult.cs PultItemLabel)."""
     s, ask, since = item["session"], item["ask"], clock(item["since"])
@@ -334,15 +347,17 @@ def quest_row(quest):
     return {"id": ident, "text": text, "stamp": stamp, "key": text, "url": link.group().rstrip(".,);") if link else "", "due": False, "dueTitle": ""}
 
 
-def page_state(root, now, quests=(), feed=(), started=0, alive=None, limits=(10, 20), busy=lambda s: False):
-    """Celý stav pro stránku pultu. Žádné „teď“ uvnitř: stejný stav se pak neposílá znovu jen kvůli času."""
+def page_state(root, now, quests=(), feed=(), started=0, alive=None, limits=(10, 20), busy=lambda s: False,
+               away=None):
+    """Celý stav pro stránku pultu. away = odložené řádky {klíč: podpis}. Žádné „teď“ uvnitř: stejný stav se pak neposílá znovu jen kvůli času."""
     sessions = read_sessions(root, now, started, alive)
     note_health(sessions, now, limits, busy)
     done = sorted((q for q in quests if q[0] and q[3]), key=lambda q: -q[3])[:LAST_QUESTS]
-    return {"waiting": [waiting_row(i, sessions) for i in waiting_items(sessions, read_asks(root, now))],
+    waiting = [i for i in waiting_items(sessions, read_asks(root, now)) if (away or {}).get(i["key"]) != stable(i)]
+    return {"waiting": [dict(waiting_row(i, sessions), stable=stable(i)) for i in waiting],
             "sessions": [session_row(s, sessions) for s in ordered(sessions)],
             "quests": [quest_row(q) for q in quests if not q[0]], "questsDone": [quest_row(q) for q in done],
-            "control": False, "routes": [], "newTask": {}, "settings": {}, "workers": [], "messages": None, "prod": None, "feed": list(feed),
+            "control": True, "routes": [], "newTask": {}, "settings": {}, "workers": [], "messages": None, "prod": None, "feed": list(feed),
             # Co stránka na Macu neukáže a co má psát jinak (webovy-pult/app.js). Windows tohle pole neposílá a stránka ukáže vše.
             "mac": True}
 

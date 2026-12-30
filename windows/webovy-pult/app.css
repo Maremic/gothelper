@@ -70,6 +70,7 @@ li.session .telo { padding: 4px 0 6px 10px; border-left: 2px solid var(--okraj);
 /* Živá postava z PC v hlavičce a obrazovka terminálu. */
 .hlavicka { display: flex; align-items: center; gap: 10px; }
 #postava { height: 64px; width: auto; max-width: 96px; object-fit: contain; transition: opacity .3s; }
+.zvonek { margin-left: auto; }
 #postava.odpojeno { opacity: .3; filter: grayscale(1); }
 #novy-ukol .pole { margin: 8px 0 4px; }
 .term-zdroj { color: var(--tlumene); font-size: .8rem; margin-bottom: 4px; }

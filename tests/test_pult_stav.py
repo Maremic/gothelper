@@ -1,4 +1,4 @@
-"""Pult v prohlížeči pro Mac (connector/pult.py, connector/pult_stav.py; docs/plan-mac.md část 4, quest:322).
+"""Pult v prohlížeči pro Mac (connector/pult.py, pult_stav.py, pult_akce.py; docs/plan-mac.md část 4, quest:322).
 
 Příklady v tests/pult-stav/ jsou společné: tentýž vstup a očekávané řádky ověřuje na Windows WebPultCheck.cs (tests/webovy_pult_check.py).
 Zápis: soubory mostu s časem `cas` v sekundách proti „teď“; {ts-300} = ten čas jako číslo, {-300} = jako 14:05, {d-300} = i s datem.
@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "connector"))
 import connect as c
 import pult
+import pult_akce
 import pult_stav
 
 PAGES = ROOT / "windows" / "webovy-pult"
@@ -108,15 +109,23 @@ class Bridge(unittest.TestCase):
         self.assertEqual([(q["id"], q["url"]) for q in state["quests"]], [(7, "https://example.com/a")])
         self.assertEqual([q["id"] for q in state["questsDone"]], [3])
 
-    def test_read_only_status(self):
+    def test_status_like_the_windows_app(self):
         pult.write_status(c, self.root, {"sessions": [{"state": "working"}, {"state": "waiting"}]})
         state = c.status(self.root)
-        self.assertEqual((state["online"], state["read_only"], state["pose"], state["active_agents"]), (True, True, "working", 1))
-        text, failed = c.ask(self.root, {"question": "Sloučit to?", "options": ["Ano", "Ne"]}, state, 1)
-        self.assertTrue(failed and "terminálu" in text)   # nečeká čtvrt hodiny na odpověď, kterou nemá kdo dát
-        self.assertEqual(list(self.root.glob("ask-*")), [])
-        (self.root / "status.txt").write_text("0\n0\n0\navailable\n0")   # takhle píše aplikace pro Windows
-        self.assertNotIn("read_only", c.status(self.root))
+        self.assertEqual((state["online"], state["pose"], state["active_agents"]), (True, "working", 1))
+        self.assertEqual(len((self.root / "status.txt").read_text().splitlines()), 5)
+
+    def test_put_away_until_something_changes(self):
+        put(self.root, "session-a.txt", "waiting\n\nx\n\n1", self.now)
+        watcher = pult.Watcher(c, self.root)
+        watcher.away_path = self.root / "pult-odlozeno.txt"
+        waiting = lambda one=watcher: [row["key"] for row in one.state()["waiting"]]
+        self.assertFalse(watcher.put_away("a"))   # na stránce ještě nic není
+        self.assertEqual(waiting(), ["a"])
+        self.assertTrue(watcher.put_away("a"))
+        self.assertEqual(waiting(), [])
+        put(self.root, "session-a.txt", "waiting\n\nx\n\n2", self.now)   # nové zadání
+        self.assertEqual(waiting(), ["a"])
 
     def test_features_of_the_windows_app_are_off(self):
         root = self.root / "bridge"
@@ -186,10 +195,42 @@ class Door(unittest.TestCase):
             self.assertEqual(self.get("/app.js", Host=host).status, 403, host)
         self.assertEqual(self.get("/stav", Cookie=cookie, Host="localhost:" + str(self.server.port)).status, 200)
 
-    def test_read_only(self):
-        self.assertEqual(self.get("/akce", "POST").status, 403)
-        answer = self.get("/akce", "POST", Cookie=self.sign_in())
-        self.assertEqual((answer.status, json.loads(answer.read())["ok"]), (403, False))
+    def post(self, data, cookie=None, **headers):
+        host = "127.0.0.1:" + str(self.server.port)
+        own = {"Cookie": cookie or "", "Host": host, "Origin": "http://" + host, "Sec-Fetch-Site": "same-origin", "X-Abyssa-Pult": "1",
+               "Content-Type": "application/json"}
+        own.update({name.replace("_", "-"): value for name, value in headers.items()})
+        link = http.client.HTTPConnection("127.0.0.1", self.server.port, timeout=10)
+        self.addCleanup(link.close)
+        link.request("POST", "/akce", data if isinstance(data, bytes) else json.dumps(data).encode(),
+                     {name: value for name, value in own.items() if value is not None})
+        answer = link.getresponse()
+        return answer.status, json.loads(answer.read()) if "json" in answer.headers["Content-Type"] else {}
+
+    def test_who_may_act(self):
+        root = Path(self.temp.name) / "bridge"
+        root.mkdir()
+        self.server.actions = pult_akce.Actions(c, root, pult.Watcher(c, root))
+        quests, wish = root.parent / "questy.md", {"co": "quest", "text": "koupit mléko"}
+        cookie = self.sign_in()
+        port = str(self.server.port)
+        for name, headers in {"bez cookie": {"Cookie": None}, "cizí adresa": {"Host": "example.com"}, "bez hlavičky": {"X_Abyssa_Pult": None},
+                              "formulář": {"Content_Type": "text/plain"}, "cizí stránka": {"Sec_Fetch_Site": "cross-site"},
+                              "jiný port": {"Origin": "http://127.0.0.1:1", "Sec_Fetch_Site": "same-site"},
+                              "jiné jméno": {"Origin": "http://localhost:" + port}, "null": {"Origin": "null"}}.items():
+            self.assertEqual(self.post(wish, **dict({"cookie": cookie}, **headers))[0], 403, name)
+        self.assertFalse(quests.exists())
+        self.assertEqual(self.post(wish, cookie), (200, {"ok": True, "zprava": "Zapsáno do questů."}))
+        self.assertIn("quest:1 · koupit mléko", quests.read_text(encoding="utf-8"))
+        self.assertEqual(self.post(b"[1]", cookie)[0], 400)
+        self.assertEqual(self.post(b"\xff", cookie)[0], 400)
+        self.assertEqual(self.post(b"x" * 20000, cookie)[0], 413)
+        self.assertEqual(self.post({"co": "\ud800", "klic": 5}, cookie)[0], 409)   # neznámá akce, a nečitelný znak nesmí shodit záznam
+        log = (root.parent / "webovy-pult-log.tsv").read_text(encoding="utf-8")
+        self.assertTrue("akce quest" in log and "odmítnuto: Požadavek přišel z cizí stránky" in log)
+        self.assertNotIn("mléko", log)
+        codes = [self.post({"co": "quest-hotovo", "klic": "99"}, cookie)[0] for _ in range(pult_akce.PER_MINUTE)]
+        self.assertEqual((codes[0], codes[-1], codes.count(409)), (409, 429, pult_akce.PER_MINUTE - 5))
 
     def test_live_changes(self):
         cookie = self.sign_in()
@@ -202,6 +243,109 @@ class Door(unittest.TestCase):
 
     def test_listens_only_here(self):
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
+
+
+class Acts(unittest.TestCase):
+    """Co se smí a co se opravdu stane. Pravidla odpovídají WebPultCheck.cs."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name) / "bridge"
+        self.root.mkdir()
+        self.acts = pult_akce.Actions(c, self.root, pult.Watcher(c, self.root))
+        self.sent = []
+        faked = patch.object(c, "deliver", lambda *args: self.sent.append(args))
+        faked.start()
+        self.addCleanup(faked.stop)
+
+    def do(self, what, key="", text="", **more):
+        return self.acts.run(dict({"co": what, "klic": key, "text": text}, **more))
+
+    def card(self, key, *options, seconds=60):
+        put(self.root, "ask-" + key + ".txt", "\n".join([str(int(time.time() + seconds)), "x", str(len(options)), *options, "Co s tím?"]), time.time())
+        return self.root / ("answer-" + key + ".txt")
+
+    def test_rules(self):
+        perm = ["Povolit", "Povolit vždy", "Zamítnout"]
+        refused = lambda *args: pult_akce.answer_refusal(*args) is not None
+        self.assertTrue(refused(perm, True, "option", "Povolit", False))
+        self.assertFalse(refused(perm, True, "option", "Povolit", True))
+        self.assertTrue(refused(perm, True, "option", "Povolit vždy", True))
+        self.assertFalse(refused(perm, True, "option", "Zamítnout", False))
+        self.assertTrue(refused(perm, True, "option", "Smazat vše", True))
+        self.assertFalse(refused(perm, True, "text", "dělej to jinak", False))
+        self.assertTrue(refused(perm, True, "text", "  ", False))
+        self.assertTrue(refused(perm, True, "text", "x" * 4001, False))
+        self.assertFalse(refused(["Povolit", "Zamítnout"], False, "option", "Povolit", False))   # obyčejná otázka: jedno klepnutí
+        for kind in ("terminal", "shot", "declined", ""):
+            self.assertTrue(refused(perm, True, kind, "", True), kind)
+        self.assertIsNone(pult_akce.message_refusal("ahoj"))
+        for text in ("  ", "!rm -rf ~", " /clear", "x" * 4001):
+            self.assertIsNotNone(pult_akce.message_refusal(text), text[:9])
+
+    def test_answer(self):
+        file = self.card("perma-1", "Povolit", "Zamítnout")
+        self.assertFalse(self.do("odpoved", "perma-1", "Povolit", druh="option")[0])
+        self.assertFalse(self.do("odpoved", "perma-1", "Povolit", druh="option", potvrzeno="true")[0])   # jen skutečné true
+        self.assertFalse(file.exists())
+        self.assertTrue(self.do("odpoved", "perma-1", "Povolit", druh="option", potvrzeno=True)[0])
+        self.assertEqual(file.read_text(encoding="utf-8"), "option\nPovolit")
+        self.assertFalse(self.do("odpoved", "perma-1", "Zamítnout", druh="option")[0])   # druhá odpověď první nepřepíše
+        self.assertEqual(pult_stav.read_asks(self.root, time.time()), [])
+        file = self.card("abc", "Ano", "Ne")
+        self.assertTrue(self.do("odpoved", "abc", " jinak\na takhle ", druh="text")[0])
+        self.assertEqual(file.read_text(encoding="utf-8"), "text\njinak\na takhle")
+        self.assertFalse(self.do("odpoved", "../abc", "Ano", druh="option")[0])
+        self.card("stara", "Ano", "Ne", seconds=-5)
+        self.assertFalse(self.do("odpoved", "stara", "Ano", druh="option")[0])
+
+    def test_permission_hook_gets_the_answer(self):
+        """Celá cesta: hook Claude Code čeká na kartu, pult odpoví a hook povolení vypíše."""
+        pult.write_status(c, self.root, {"sessions": []})
+        env = dict(os.environ, HOME=self.temp.name, GOTHELPER_BRIDGE_DIR=str(self.root), PYTHONUTF8="1")
+        env.pop("GOTHELPER_QUIET", None)
+        hook = subprocess.Popen([sys.executable, str(ROOT / "connector" / "connect.py"), "hook", "PermissionRequest"], env=env, text=True,
+                                encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            hook.stdin.write(json.dumps({"session_id": "s1", "tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": self.temp.name}))
+            hook.stdin.close()
+            hook.stdin, until, asks = None, time.time() + 15, []
+            while not asks and time.time() < until:
+                time.sleep(0.05)
+                asks = pult_stav.read_asks(self.root, time.time())
+            self.assertEqual(asks[0]["options"], ["Povolit", "Zamítnout"])
+            self.assertTrue(self.do("odpoved", asks[0]["key"], "Povolit", druh="option", potvrzeno=True)[0])
+            out, errors = hook.communicate(timeout=15)
+        finally:
+            hook.kill()
+        self.assertEqual(json.loads(out)["hookSpecificOutput"]["decision"], {"behavior": "allow"}, errors)
+
+    def test_message_and_interrupt(self):
+        put(self.root, "session-a.txt", "idle\n\nprojekt", time.time())
+        put(self.root, "session-b.txt", "working\n\nprojekt", time.time())
+        put(self.root, "session-c.txt", "waiting\n\nprojekt", time.time())
+        self.assertEqual(self.do("zprava", "a", " ahoj "), (True, "Odesláno do „projekt“."))
+        self.assertIn("až dokončí", self.do("zprava", "b", "ahoj")[1])
+        for key, text in (("c", "ahoj"), ("neni", "ahoj"), ("a", "!ls")):
+            self.assertFalse(self.do("zprava", key, text)[0], key)
+        self.assertFalse(self.do("prerusit", "a")[0])
+        self.assertTrue(self.do("prerusit", "b")[0])
+        self.assertEqual(self.sent, [("a", "ahoj"), ("b", "ahoj"), ("b", pult_akce.STOP, "now")])
+        with patch.object(c, "deliver", side_effect=c.Unclear("není jasné, jestli zpráva došla")):
+            self.assertEqual(self.do("zprava", "a", "ahoj"), (False, "není jasné, jestli zpráva došla"))
+
+    def test_quests(self):
+        path = self.root.parent / "questy.md"
+        path.write_bytes("- [ ] 2026-12-30 10:00 · quest:1 · první [ ] x\r\n- [ ] quest:12 · druhý\r\n".encode())
+        self.assertTrue(self.do("quest-hotovo", "1")[0])
+        self.assertEqual(path.read_bytes().decode(), "- [x] 2026-12-30 10:00 · quest:1 · první [ ] x\r\n- [ ] quest:12 · druhý\r\n")
+        self.assertFalse(self.do("quest-hotovo", "1")[0])
+        self.assertTrue(self.do("quest-vratit", "1")[0])
+        self.assertFalse(self.do("quest-hotovo", "")[0])
+        self.assertTrue(self.do("quest", text="dva\nřádky")[0])
+        self.assertIn("quest:13 · dva řádky", path.read_text(encoding="utf-8"))
+        self.assertFalse(self.do("quest", text=" \n ")[0])
+        self.assertFalse(self.do("quest", text="x" * 1001)[0])
 
 
 class Command(unittest.TestCase):
@@ -237,7 +381,11 @@ class Command(unittest.TestCase):
                     time.sleep(0.1)
                 self.assertEqual((state["waiting"][0]["name"], state["quests"][0]["text"]), ("Zkouška", "koupit mléko"))
                 self.assertFalse((root / "done-1.txt").exists())
-                self.assertTrue(c.status(root)["read_only"])
+                self.assertTrue(c.status(root)["online"])
+                link.request("POST", "/akce", json.dumps({"co": "quest-hotovo", "klic": "1"}),
+                             {"Cookie": cookie, "X-Abyssa-Pult": "1", "Content-Type": "application/json"})
+                self.assertTrue(json.loads(link.getresponse().read())["ok"])
+                self.assertIn("- [x]", (root.parent / "questy.md").read_text(encoding="utf-8"))
             finally:
                 running.send_signal(signal.SIGTERM)
                 out, errors = running.communicate(timeout=20)

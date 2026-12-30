@@ -13,7 +13,7 @@ const otevreno = new Set();    // klíče rozbalených session
 let psat = new Set();          // session, do jejichž terminálu jde psát (stav: typing)
 let potvrzuji = null;          // { id, do } – první klepnutí na Povolit, druhé do 5 s potvrdí
 let posledni = null, ovladat = false, odlozeno = false;
-// Pult přímo na tomhle počítači (Mac, connector/pult.py) nemá postavu, terminál, změny ani nastavení. Na Windows se otevírá jen
+// Pult přímo na tomhle počítači (Mac, connector/pult.py) nemá postavu, terminál, změny, nastavení, fotky ani Nový úkol. Na Windows se otevírá jen
 // přes adresu Tailscale, takže místní adresa = Mac.
 const mistni = ["127.0.0.1", "localhost"].includes(location.hostname);
 const pise = () => document.activeElement && document.activeElement.tagName === "TEXTAREA";
@@ -25,7 +25,7 @@ async function akce(data) {
     const r = await fetch("/akce", { method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Abyssa-Pult": "1" }, body: JSON.stringify(data) });
     j = await r.json().catch(() => ({ ok: false, zprava: "Chyba " + r.status }));
-  } catch (_) { j = { ok: false, zprava: "PC neodpovídá – zkus to znovu." }; }
+  } catch (_) { j = { ok: false, zprava: mistni ? "Pult neodpovídá. Běží ještě connect.py pult?" : "PC neodpovídá – zkus to znovu." }; }
   hlaska(j.zprava, j.ok);
   return j.ok;
 }
@@ -345,7 +345,7 @@ function pole(id, napoveda, popisek, odeslat, foto) {
     if (await odeslat(text)) { delete rozepsano[id]; t.value = ""; }
     b.disabled = false;
   };
-  f.append(t, ...(foto && ovladat ? tlacitkoFotky(id, t) : []), b);
+  f.append(t, ...(foto && ovladat && !mistni ? tlacitkoFotky(id, t) : []), b);
   return f;
 }
 
@@ -501,7 +501,7 @@ function session(x) {
   const zm = el("div", "zmeny");
   const zt = el("div", "tlacitka");
   if (!mistni) zt.append(tlacitko("Zobrazit změny", "male", () => zmeny(x.key, zm)));
-  if (ovladat && x.unsaved && x.unsaved.length && (x.state === "idle" || x.state === "working"))
+  if (ovladat && !mistni && x.unsaved && x.unsaved.length && (x.state === "idle" || x.state === "working"))
     zt.append(tlacitko("Ať zapíše kontext", "male", () => akce({ co: "zapsat-kontext", klic: x.key })));
   telo.append(zt, zm);
   if (!mistni) telo.append(terminal(x.key, "vse"));
@@ -740,9 +740,39 @@ function fronta(items) {
   f.replaceChildren(...kusy);
 }
 
+// Upozornění prohlížeče (jen Mac, connector/pult.py): na Windows na čekající session upozorní Abyssa sama. Zapíná se tlačítkem, protože
+// svolení smí prohlížeč chtít jen po klepnutí. Přijde, když přibude čekající řádek a stránka zrovna není vpředu; musí zůstat otevřená.
+// Je v něm jen název session a štítek, ne text otázky: upozornění bývá vidět i na zamčené obrazovce.
+const videno = new Set();
+let zvonek = null, prvniStav = true;
+const zvoni = () => mistni && "Notification" in window && Notification.permission === "granted" && localStorage.getItem("pult-upozorneni") === "1";
+function popisZvonek() { zvonek.textContent = zvoni() ? "🔔 Upozornění zapnutá" : "🔕 Upozorňovat"; zvonek.setAttribute("aria-pressed", String(zvoni())); }
+if (mistni && "Notification" in window) {
+  zvonek = tlacitko("", "male zvonek", async () => {
+    const zapnout = !zvoni();
+    if (zapnout && await Notification.requestPermission() !== "granted") hlaska("Prohlížeč upozornění nepovolil. Změníš to v jeho nastavení pro tuhle stránku.", false);
+    else localStorage.setItem("pult-upozorneni", zapnout ? "1" : "0");
+    popisZvonek();
+  });
+  popisZvonek();
+  document.querySelector(".hlavicka").append(zvonek);
+}
+function upozorni(cekaji) {
+  for (const w of cekaji) {
+    const id = [w.key, w.ask || w.kind, w.since].join("|");
+    if (videno.has(id)) continue;
+    videno.add(id);
+    if (prvniStav || !zvoni() || document.hasFocus() || w.kind === "continue" || w.kind === "continue-new") continue;
+    const n = new Notification(w.name || "Claude", { body: w.label, tag: w.key });
+    n.onclick = () => { window.focus(); n.close(); if (!skok) skokOd = ukazano; skok = ukazano = w.key; kresli(); };
+  }
+  prvniStav = false;
+}
+
 function vykresli(s) {
   if (!s) return;
   posledni = s;
+  if (mistni) upozorni(s.waiting || []);
   if (pise()) { odlozeno = true; return; }
   kresli();
 }
@@ -761,7 +791,7 @@ function kresli() {
   $("questy-hotove").replaceChildren(...(s.questsDone || []).map(x => quest(x, true)));
   $("questy-hotove-box").hidden = !(s.questsDone || []).length;
   $("questy-pocet").textContent = "(" + (s.quests || []).length + ")";
-  $("novy-ukol").replaceChildren(...(ovladat ? [pole("ukol", "Nový úkol…", rozepsano["nk"] === "1" ? "Koordinátor" : "Zadat",
+  $("novy-ukol").replaceChildren(...(ovladat && !mistni ? [pole("ukol", "Nový úkol…", rozepsano["nk"] === "1" ? "Koordinátor" : "Zadat",
     text => akce({ co: "ukol", text, koordinator: rozepsano["nk"] === "1", slozka: rozepsano["nk"] === "1" ? (rozepsano["ns"] || "") : "", ucet: rozepsano["na"] || "" })
       .then(ok => { if (ok) { delete rozepsano["nk"]; delete rozepsano["ns"]; delete rozepsano["na"]; } return ok; }), true),
     volbyNovehoUkolu(s.newTask || {})] : []));
@@ -777,7 +807,7 @@ function kresli() {
   // Přenesená a nová těla terminálu: vrátit pozici (nebo dolů, když byl uživatel dole / terminál je nový).
   document.querySelectorAll("[data-term]").forEach(t => { if (t._pozice === undefined) return; if (t._pozice < 0) dolu(t); else t.scrollTop = t._pozice; delete t._pozice; });
   obnovTerminaly(false);
-  $("pata").textContent = mistni && !ovladat ? "Zatím jen ke čtení: na otázky a povolení odpověz v terminálu."
+  $("pata").textContent = mistni ? "Povolit jde jen jednou a po druhém klepnutí. „Povolit vždy“ a příkazy „/…“ a „!…“ patří do terminálu."
     : ovladat ? "Ovládání zapnuté. Povolit jde jen jednou a po druhém klepnutí; „Povolit vždy“ a příkazy jen na PC."
                                   : "Jen ke čtení (webovy-pult.txt: rezim=ovladat zapne odpovídání). Data z pracovního PC přes Tailscale.";
 }
