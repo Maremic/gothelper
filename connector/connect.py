@@ -156,6 +156,21 @@ def shared():
     return Path(subprocess.check_output(["wslpath", "-u", win], text=True).strip()) / "Gothelper" / "bridge"
 
 
+_language = None
+
+
+def language():
+    """Kód jazyka zvoleného v Abysse („cs“, „en“…; menu → Jazyk / Language, %LOCALAPPDATA%\\Gothelper\\jazyk.txt). Nejde-li přečíst, čeština."""
+    global _language
+    if _language is None:
+        try:
+            code = (shared().parent / "jazyk.txt").read_text(encoding="utf-8-sig").strip().lower()
+        except (OSError, subprocess.SubprocessError, KeyError):
+            code = ""
+        _language = code if re.fullmatch(r"[a-z_-]{2,12}", code) else "cs"
+    return _language
+
+
 _words = None
 _word_prefixes = []
 
@@ -168,11 +183,8 @@ def t(cs, *args):
     global _words, _word_prefixes
     if _words is None:
         _words = {}
-        try:
-            code = (shared().parent / "jazyk.txt").read_text(encoding="utf-8-sig").strip().lower() or "cs"
-        except (OSError, subprocess.SubprocessError, KeyError):
-            code = "cs"
-        if code != "cs" and re.fullmatch(r"[a-z_-]{2,12}", code):
+        code = language()
+        if code != "cs":
             folder = BASE / "lang"
             for file in [folder / (code + ".txt")] + sorted((folder / code).glob("*.txt")):
                 try:
@@ -4644,6 +4656,43 @@ pracovní soubory ukládej tam. Složka se časem smaže, trvalé věci patří 
 ## Ke každému zadání
 Konec odpovědi: poslední řádek `Stav: hotovo` / `Stav: čekám na tebe – …` / `Stav: navazuji – …` / `Stav: navazuji v nové session – …` / `Stav: čekám na agenty – …` (pravidla Abyssy).
 """
+# Totéž anglicky: dostane ho, kdo má Abyssu v jiném jazyce než v češtině (quest:45). Jinak by anglicky mluvící člověk četl na konci
+# každé odpovědi „Stav: hotovo“. Měníš-li české znění, změň i tohle; otisk starého patří do OLD_RULES stejně jako u českého.
+RULES_DEFAULT_EN = """# Rules for Claude (Abyssa sends them to every Claude Code session at the start and after compaction)
+# Edit them to suit you. If you delete the file, the default text comes back. Claude does not get lines starting with #.
+
+## End of every reply
+The last line is exactly one of these (the desk in Abyssa uses it to show the state of the session):
+- `Status: done` – you need nothing from me.
+- `Status: waiting for you – <what exactly>` – one specific thing I can settle in one word. Do not repeat a request you have already made.
+- `Status: continuing – <what I do next>` – you go on by yourself, Abyssa lets you continue. Only when you need no decision or approval from me.
+- `Status: waiting for agents – <what for>` – you are only waiting for agents or background tasks; their report wakes you.
+- `Status: continuing in a new session – <why>` – only after calling mcp__gothelper__continue.
+In these lines "you" is me, the user, and "I" is you, Claude. Keep the words before the dash exactly as written.
+
+## Decisions and approvals
+For a decision in the middle of work, ask with the card mcp__gothelper__ask. Every step that cannot be undone or that others can see
+needs approval: push, merge, deployment, writing to production, deleting, installing. If the task explicitly asks for it, that is approval.
+Suggest side work outside the topic with mcp__gothelper__propose_session, do not do it silently.
+
+## Continuing in a new session
+When a coherent part is done and the next one stands on its own, or Abyssa reports the context over the threshold, write the context down
+and call mcp__gothelper__continue; never in the middle of an unfinished step. If you are waiting for me, continue in a new session only when
+Abyssa tells you to, and put the question in the handoff word for word; your successor will ask me again.
+Sessions that continue each other share the folder ~/.gothelper/retezy/<id>/ (Abyssa tells you which). Its kontext.md is the living context
+of the whole work: goal, decisions, done, what remains in order, pitfalls, links. Read it at the start, keep rewriting it as you go and
+update it before every continuation; keep working files there. The folder is deleted after a while, lasting things belong in the repo or memory.
+
+## Quests and the desk
+- Tick a quest off yourself (mcp__gothelper__quest_done), even one I wrote, once there is proof that it is done or no longer applies.
+  Without proof leave it. Say in your reply which one and what proves it.
+- If a quest has a note (a date, "waiting for…", "Remaining: …") and the work touches it, remind me of it in one sentence.
+- Put the quest id in the branch name (quest-12-<topic>) and in commit messages ("… (quest:12)"): Abyssa then knows someone is on it.
+- A message "from another session" with the prefix from Abyssa's desk is my text.
+
+## With every message
+End of reply: last line `Status: done` / `Status: waiting for you – …` / `Status: continuing – …` / `Status: continuing in a new session – …` / `Status: waiting for agents – …` (Abyssa's rules).
+"""
 CONTINUE_DEFAULT = """# Abyssa – navazování (pravidla pro Clauda: pravidla-claude.md). Změny platí hned.
 # pokracovat = co udělá řádek „Stav: navazuji“ na konci odpovědi: provadet (Claude pokračuje sám) | vypnuto
 pokracovat = provadet
@@ -4724,19 +4773,28 @@ OLD_RULES = {"53e3ad9b95cbc658", "0cb29f492a92555b", "f7c65654ccbaba27", "cb657c
              "8e13599f66babacf"}  # výchozí do 30. 12. 2026, než se zkrátilo podle měření (quest:311, tests/mereni_pravidel)
 
 
+# Nadpis části, která chodí s každou zprávou (česká i anglická výchozí pravidla).
+EVERY_HEAD = r"^## (?:Ke každému zadání|With every message)\s*\n"
+
+
 def claude_rules(root):
-    """(celá pravidla, část ke každému zadání) z pravidla-claude.md bez řádků s # na začátku."""
+    """(celá pravidla, část ke každému zadání) z pravidla-claude.md bez řádků s # na začátku.
+    Neupravený soubor drží dnešní výchozí znění v jazyce Abyssy: povýší se ze starého a po změně jazyka se vymění.
+    Jazyk se zjišťuje jen u něj, protože čtení z disku Windows hook zdržuje (quest:312)."""
     path = root.parent / "pravidla-claude.md"
     text = ensure_text(path, RULES_DEFAULT)
-    if hashlib.sha256(text.strip().encode()).hexdigest()[:16] in OLD_RULES:
-        try:
-            atomic(path, RULES_DEFAULT.replace("\n", "\r\n"))
-            text = RULES_DEFAULT
-        except OSError:
-            pass
+    if (text.strip() in (RULES_DEFAULT.strip(), RULES_DEFAULT_EN.strip())
+            or hashlib.sha256(text.strip().encode()).hexdigest()[:16] in OLD_RULES):
+        default = RULES_DEFAULT if language() == "cs" else RULES_DEFAULT_EN
+        if text.strip() != default.strip():
+            try:
+                atomic(path, default.replace("\n", "\r\n"))
+                text = default
+            except OSError:
+                pass
     lines = [line for line in text.split("\n") if not line.startswith("# ")]
     full = "\n".join(lines).strip()
-    every = re.search(r"^## Ke každému zadání\s*\n(.*?)(?=^## |\Z)", full, re.MULTILINE | re.DOTALL)
+    every = re.search(EVERY_HEAD + r"(.*?)(?=^## |\Z)", full, re.MULTILINE | re.DOTALL)
     return full, (every.group(1).strip() if every else "")
 
 
@@ -4759,7 +4817,7 @@ def start_rules(root):
     k souboru, kde si ji přečte."""
     full, _ = claude_rules(root)
     if status(root)["online"]:
-        full = re.sub(r"^## Ke každému zadání\s*\n.*?(?=^## |\Z)", "", full, flags=re.MULTILINE | re.DOTALL).strip()
+        full = re.sub(EVERY_HEAD + r".*?(?=^## |\Z)", "", full, flags=re.MULTILINE | re.DOTALL).strip()
     if len(full) <= RULES_LIMIT:
         return full
     path, kept, left_out, room = str(root.parent / "pravidla-claude.md"), [], [], RULES_LIMIT
@@ -5000,11 +5058,23 @@ def continue_log(root, *parts):
         pass
 
 
-STATUS_LINE = re.compile(r"^\W{0,3}stav\W{0,2}:\W{0,3}\s*(.*?)[\s*_`.]*$", re.IGNORECASE)
+# Řádek na konci odpovědi česky a anglicky. Píše se v jazyce Abyssy (status_line), čte se vždy v obou (answer_status): kdo jazyk
+# přepne, má rozdělané session ještě ve starém.
+STATUS_WORDS = {
+    "cs": {"done": "Stav: hotovo", "continue": "Stav: navazuji", "continue-new": "Stav: navazuji v nové session"},
+    "en": {"done": "Status: done", "continue": "Status: continuing", "continue-new": "Status: continuing in a new session"}}
+
+
+def status_line(kind, detail=""):
+    """Řádek, kterým má Claude ukončit odpověď, do pokynů pro něj („Stav: hotovo“ / „Status: done“)."""
+    return STATUS_WORDS["cs" if language() == "cs" else "en"][kind] + (" – " + detail if detail else "")
+
+
+STATUS_LINE = re.compile(r"^\W{0,3}(?:stav|status)\W{0,2}:\W{0,3}\s*(.*?)[\s*_`.]*$", re.IGNORECASE)
 
 
 def answer_status(answer):
-    """(druh, text) z posledního řádku „Stav: …“: done / question / continue / continue-new / agents; (None, "") když řádek chybí."""
+    """(druh, text) z posledního řádku „Stav: …“ nebo „Status: …“: done / question / continue / continue-new / agents; (None, "") když řádek chybí."""
     lines = [line.strip() for line in (answer or "").strip().splitlines() if line.strip()]
     if not lines:
         return None, ""
@@ -5015,18 +5085,19 @@ def answer_status(answer):
     plain_rest = rest.lower()
     detail = re.split(r"\s[–—-]\s|:\s", rest, maxsplit=1)
     detail = detail[1].strip() if len(detail) > 1 else ""
-    if plain_rest.startswith("hotovo"):
+    if re.match(r"hotovo|(done|finished|completed?)\b", plain_rest):
         return "done", detail
     # „čekám na agenty“ (uživatel 9. 12. 2026: „při čekání na agenty se jich nemusíš ptát 4× v řadě“ – dřív Claude psal
     # „navazuji – čekám na agenty“ a hook Stop ho pobízel prázdnými koly). Agenty na pozadí Clauda po doběhnutí probudí samy:
     # žádné pobízení, pult ho ukáže jako pracující, ne jako otázku na uživatele ani hotovo. Musí být před obecným „čekám“.
-    if re.match(r"(čekám|cekam|čekáme|cekame) na (agent|pomocn|úloh|uloh)", plain_rest):
+    if re.match(r"(čekám|cekam|čekáme|cekame) na (agent|pomocn|úloh|uloh)"
+                r"|waiting (for|on) (the |my |\d+ )?(background|(sub)?agents?\b|helpers?\b)", plain_rest):
         return "agents", detail
-    if plain_rest.startswith(("čekám", "cekam")):
+    if plain_rest.startswith(("čekám", "cekam", "waiting")):
         return "question", detail or rest
-    if plain_rest.startswith(("navazuji v nové", "navazuji v nove", "navazuju v nové", "navazuju v nove")):
+    if plain_rest.startswith(("navazuji v nové", "navazuji v nove", "navazuju v nové", "navazuju v nove", "continuing in a new", "continuing in new")):
         return "continue-new", detail
-    if plain_rest.startswith(("navazuji", "navazuju", "pokračuji", "pokracuji")):
+    if plain_rest.startswith(("navazuji", "navazuju", "pokračuji", "pokracuji", "continuing")):
         return "continue", detail
     return None, ""
 
@@ -5052,8 +5123,8 @@ def keep_going(root, key, data):
     atomic(counter, str(rounds + 1))
     continue_log(root, "pokracuje", key[:8], "kolo " + str(rounds + 1) + "/" + str(limit), detail)
     print(json.dumps({"decision": "block", "reason":
-        "Abyssa: odpověď končí „Stav: navazuji“ – pokračuj sám (kolo " + str(rounds + 1) + "/" + str(limit) + "): " + (detail or "další krok") +
-        ". Až budeš hotový nebo budeš potřebovat uživatele, ukonči odpovídajícím řádkem Stav:." +
+        "Abyssa: odpověď končí „" + status_line("continue") + "“ – pokračuj sám (kolo " + str(rounds + 1) + "/" + str(limit) + "): " + (detail or "další krok") +
+        ". Až budeš hotový nebo budeš potřebovat uživatele, ukonči odpovídajícím řádkem " + status_line("continue").split(" ")[0] + "." +
         # I když Claude pokračuje sám (uživatel nic nepíše), má vědět, že kontext přešel práh.
         (" " + context_note(root, key) if context_note(root, key) else "")}, ensure_ascii=False))
     return True
@@ -5125,13 +5196,13 @@ def continue_new(root, args, state):
         except OSError:
             pass
         return ("Předávka uložena (" + str(target) + "), Abyssa teď otevře novou session. Odpověz jednou větou a ukonči "
-                "odpověď řádkem „Stav: navazuji v nové session – Předat z pultu“."), False
+                "odpověď řádkem „" + status_line("continue-new", "Předat z pultu") + "“."), False
     # Práci už má nástupce a uživatel sem od té doby nic nenapsal (jinak by značka „předáno“ nebyla): nic dalšího neotvírat.
     running = running_successor(root, key) if taken_over(root, key) else ""
     if running:
         continue_log(root, "nova-session-zrusena", key[:8], running)
         return ("Na tuhle session už navázala jiná (" + running + "), další se neotevře a předávka se neukládá. Nic dalšího nedělej "
-                "a ukonči odpověď řádkem „Stav: hotovo“."), False
+                "a ukonči odpověď řádkem „" + status_line("done") + "“."), False
     _, _, mode, per_hour = continue_settings(root)
     if mode == "vypnuto":
         return "Navazování v nové session je vypnuté (navazovani.txt). Napiš to uživateli v odpovědi.", True
@@ -5171,7 +5242,7 @@ def continue_new(root, args, state):
              "Uživatel dostane v pultu návrh Navázat s tvou předávkou.") + " Předávka: " + str(target) +
             (". Řetěz session: " + str(chain[2]) + " – než kolo skončí, ověř, že " + str(chain[2] / "kontext.md") +
              " je aktuální (cíl, rozhodnutí, hotovo, zbývá, pasti, odkazy); nástupce ho čte jako první" if chain else "") +
-            ". Dokonči odpověď a ukonči ji řádkem „Stav: navazuji v nové session – " + (why or "…") + "“."), False
+            ". Dokonči odpověď a ukonči ji řádkem „" + status_line("continue-new", why or "…") + "“."), False
 
 
 
@@ -7094,7 +7165,7 @@ def launch_worker(name, place, prompt, prepared=False, model=""):
     since = time.time()
     try:
         result = claude_background(["--bg", *isolation, *(["--model", model] if model else []), "--name", name,
-                                    prompt + WORKER_RULES], cwd=str(place))
+                                    prompt + WORKER_RULES.replace(STATUS_WORDS["cs"]["done"], status_line("done"))], cwd=str(place))
     except Unclear:
         real = started_worker(name, since)   # nejdřív skutečný stav; běží-li, je to normální start
         if real:
@@ -7290,7 +7361,7 @@ def worker_handover(root, key, words=None):
         return ""
     return ("\n\n" + words["navazat-worker.txt"].replace("{jmeno}", name)
             + "\n[Abyssa · worker " + name + " · koordinátor " + coordinator + "]\n"
-            "Dokončený úkol zakonči samostatným řádkem „Stav: hotovo“.")
+            "Dokončený úkol zakonči samostatným řádkem „" + status_line("done") + "“.")
 
 
 def worker_adopt(root, key, data):
@@ -7711,7 +7782,7 @@ def claim_warning(row, step, alive):
             "1. ListAgents → najdi ji podle názvu; SendMessage: co máš hotové ty (větev, commity, co je podle tebe lepší) a zeptej se na její stav.\n"
             "2. Pokračuje ta, která je dál (při shodě ta, co zabrala dřív). Druhá commitne rozpracované do své větve, pošle shrnutí "
             "(větev, které části jsou lepší), uvolní krok (python3 ~/.gothelper/connect.py uvolnit '" + step + "') a skončí "
-            "odpovědí „Stav: hotovo – předáno …“.\n"
+            "odpovědí „" + status_line("done", "předáno …") + "“.\n"
             "3. Pokračující převezme lepší části (git merge / cherry-pick té větve; dělí-li se fáze, ať každou dokončí ta, která ji má lepší) "
             "a krok drží dál (je-li to ona druhá: zabrat '" + step + "' --prevzit).\n"
             "Push a sloučení do main dál jen se souhlasem uživatele. Neshodnete-li se nebo jsou konflikty nejasné, zeptej se uživatele "
@@ -8040,7 +8111,7 @@ def quiet_workers(root, coordinator, lines, agents, since):
         if minutes < options["agenti"] or told.get(line[2]) == int(step):
             continue
         told[line[2]] = int(step)
-        found.append((line[0], minutes, "skončil kolo bez „Stav: hotovo“: na něco čeká, nebo závěr zapomněl" if state == "blocked"
+        found.append((line[0], minutes, "skončil kolo bez „" + status_line("done") + "“: na něco čeká, nebo závěr zapomněl" if state == "blocked"
                       else "tváří se, že pracuje, ale neudělal žádný krok"))
     if found:
         alive = {line[2] for line in lines}
@@ -8452,7 +8523,7 @@ def wait_workers_once(root, started):
         if quiet:
             wake_log(root, coordinator, "stojí " + ", ".join(name + " " + str(minutes) + " min" for name, minutes, _ in quiet) + " – probouzím")
             print("Workeři, kteří se dlouho nepohnuli:\n" + "".join("- " + name + ": " + str(minutes) + " min, " + why + "\n" for name, minutes, why in quiet)
-                  + "Přečti si jejich závěr níž. Má-li worker hotovo, napiš mu (SendMessage), ať odpověď zakončí řádkem „Stav: hotovo“. "
+                  + "Přečti si jejich závěr níž. Má-li worker hotovo, napiš mu (SendMessage), ať odpověď zakončí řádkem „" + status_line("done") + "“. "
                   "Čeká-li na uživatele, řekni to uživateli. Dlouhý test je v pořádku. Pak pusť wait-workers znovu na pozadí, "
                   "totéž ticho už podruhé hlásit nebude.\n\nStav všech workerů:\n")
             list_workers(root)
@@ -9462,7 +9533,19 @@ MAC_TOOLS = {"status", "quests", "quest_add", "quest_done", "ask", "sessions", "
 
 def offered_tools():
     """Nástroje MCP pro tenhle počítač."""
-    return [tool for tool in TOOLS + [academy_module().TOOL] if not system.MAC or tool["name"] in MAC_TOOLS]
+    tools = [tool for tool in TOOLS + [academy_module().TOOL] if not system.MAC or tool["name"] in MAC_TOOLS]
+    if language() == "cs":
+        return tools
+    # Popisy počítají s češtinou („short options in Czech“): v jiném jazyce by Claude psal karty a předávky česky (quest:45).
+    return [dict(tool, description=in_users_language(tool["description"])) for tool in tools]
+
+
+def in_users_language(text):
+    for czech, general in (("options in Czech;", "options in the user's language;"), ("can act on (Czech).", "can act on (in the user's language)."),
+                           ("pitfalls (Czech, max", "pitfalls (in the user's language, max"), ("trip. Czech, one or", "trip. In the user's language, one or"),
+                           (STATUS_WORDS["cs"]["continue-new"] + " – <proč>", status_line("continue-new", "<why>"))):
+        text = text.replace(czech, general)
+    return text
 
 
 def quick_request(message):
