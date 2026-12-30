@@ -12,8 +12,8 @@ python3 "/cesta/k/rozbalenemu/Gothelp/connector/connect.py" install
 
 Ve Windows můžeš použít `py -3` místo `python3`. Ve WSL je disk C: obvykle v `/mnt/c/`. Otevři novou relaci Claude Code a zkontroluj `/mcp` a `/hooks`. Pokud pracovní účet omezuje MCP servery nebo hooky, platí pravidla správce účtu.
 
-**macOS (rozpracované, na skutečném Macu nevyzkoušené):** stejný příkaz `install --global`. Aplikace pro Windows tam není; běžící session vypíše
-`python3 ~/.gothelper/connect.py stav`. Pult v prohlížeči otevře `python3 ~/.gothelper/connect.py pult`, skončí Ctrl+C. Jde z něj odpovědět na kartu, jednou povolit nástroj, napsat session a psát questy; upozornění na čekající session zapíná 🔕 v hlavičce stránky. Most leží v `~/Library/Application Support/Gothelper/bridge`. Plán: [docs/plan-mac.md](../docs/plan-mac.md).
+**macOS (rozpracované, tester ho poprvé vyzkoušel na macOS 26 s Apple silicon):** stejný příkaz `install --global`. Aplikace pro Windows tam není; běžící session vypíše
+`python3 ~/.gothelper/connect.py stav`. Pult v prohlížeči otevře `python3 ~/.gothelper/connect.py pult`, skončí Ctrl+C. Jde z něj odpovědět na kartu, jednou povolit nástroj, napsat session a psát questy; upozornění na čekající session zapíná 🔕 v hlavičce stránky. Data a nastavení leží v `~/Library/Application Support/Gothelper`. Každá session odtud dostane i pravidla ze souboru `pravidla-claude.md` (třeba řádek „Stav: …“ na konci odpovědi), jdou v něm upravit. Karta se jmenuje podle prvního úkolu; aby se název měnil s prací, založ v té složce prázdný soubor `pult-haiku` (shrnutí a názvy pak píše malý model Haiku na tvůj účet Claude). Plán: [docs/plan-mac.md](../docs/plan-mac.md).
 
 Instalátor zkopíruje adaptér do `~/.gothelper`, přidá místní MCP server pouze pro aktuální projekt a doplní hooky do `.claude/settings.local.json`. Při první změně existujícího nastavení vytvoří zálohu. Každý další projekt se připojuje zvlášť. Přenos používá soubory v `%LOCALAPPDATA%/Gothelper/bridge`.
 

@@ -362,6 +362,15 @@ class Command(unittest.TestCase):
             put(root, "session-a.txt", "waiting\n\nprojekt\n\n\n\n\n\n\nZkouška", time.time())
             put(root, "done-1.txt", "done", time.time())
             put(root.parent, "questy.md", "- [ ] 2026-12-30 10:00 · quest:1 · koupit mléko\n", time.time())
+            # Session, která běžela dřív než pult, a most o ní neví. Její proces tu hraje tenhle test.
+            live = {"pid": os.getpid(), "sessionId": "0f0e0d0c-1111-4222-8333-444455556666", "cwd": str(home), "status": "idle", "name": "Běžela dřív",
+                    "kind": "interactive", "entrypoint": "cli", "startedAt": int(time.time() * 1000)}
+            if not c.system.MAC:
+                live["procStart"] = c.process_identity(os.getpid())[1]
+            (home / ".claude" / "sessions").mkdir(parents=True)
+            put(home / ".claude" / "sessions", str(os.getpid()) + ".json", json.dumps(live), time.time())
+            for name in ("CLAUDE_CONFIG_DIR", "GOTHELPER_QUIET"):
+                env.pop(name, None)
             running = subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8")
             try:
                 first = running.stdout.readline().split()[-1]
@@ -374,11 +383,10 @@ class Command(unittest.TestCase):
                 link.request("GET", second.partition(port)[2])
                 answer = link.getresponse()
                 answer.read()
-                cookie, state, until = answer.headers["Set-Cookie"].split(";")[0], {}, time.time() + 15
-                while not state.get("waiting") and time.time() < until:
-                    link.request("GET", "/stav", headers={"Cookie": cookie})
-                    state = json.loads(link.getresponse().read())
-                    time.sleep(0.1)
+                cookie = answer.headers["Set-Cookie"].split(";")[0]
+                link.request("GET", "/stav", headers={"Cookie": cookie})   # napoprvé: stránka nesmí začít prázdná
+                state = json.loads(link.getresponse().read())
+                self.assertIn("Běžela dřív", [row["name"] for row in state.get("sessions", [])])
                 self.assertEqual((state["waiting"][0]["name"], state["quests"][0]["text"]), ("Zkouška", "koupit mléko"))
                 self.assertFalse((root / "done-1.txt").exists())
                 self.assertTrue(c.status(root)["online"])

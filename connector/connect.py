@@ -929,8 +929,8 @@ def scroll_of_live(folder, info):
                       str(folder), pane]), changed
 
 
-def restore_live_scrolls(root):
-    """Doplní svitky běžícím session, kterým v mostu chybí. Až když chybí aspoň minutu: končící Claude po SessionEnd ještě chvíli
+def restore_live_scrolls(root, wait=MISSING_SECONDS):
+    """Doplní svitky běžícím session, kterým v mostu chybí. Až když chybí aspoň minutu (wait): končící Claude po SessionEnd ještě chvíli
     běží a svitek by se mu na okamžik vrátil. Kdy chyběl poprvé, drží ~/.gothelper/chybejici-svitky.json."""
     if not status(root)["online"]:
         return 0
@@ -954,7 +954,7 @@ def restore_live_scrolls(root):
                 if path.exists() or (root / ("gone-" + key + ".txt")).exists():
                     continue
                 first = seen.get(key) if isinstance(seen.get(key), (int, float)) else now
-                found = scroll_of_live(folder, info) if now - first >= MISSING_SECONDS else None
+                found = scroll_of_live(folder, info) if now - first >= wait else None
                 if not found:
                     missing[key] = first
                     continue
@@ -8768,6 +8768,12 @@ def doctor_quest(root, text, prefix=DOCTOR_QUEST):
                 return int(numbered.group(1))
     return add_quest(root, text)
 
+
+def doctor_quest_close(root):
+    """Doctor už nic nehlásí → jeho dřívější quest „po aktualizaci … nesedí“ se odškrtne sám, ať nezůstane viset."""
+    quest_done(root, DOCTOR_QUEST.strip(), "hotovo: doctor hlásí v pořádku")
+
+
 def fold(text):
     """Pro hledání: bez diakritiky a malými písmeny („Koordinátor“ najde i „koordinator“)."""
     import unicodedata
@@ -11852,6 +11858,7 @@ DOCTOR_FLAGS = ["--bg", "--worktree", "--fork-session", "--resume", "--name", "-
                 "--setting-sources", "--strict-mcp-config", "--no-session-persistence", "--model"]
 DOCTOR_CARD_KEYS = ["sessionId", "pid", "cwd", "messagingSocketPath"]
 DOCTOR_NO_LIVE = "žádná běžící session"
+DOCTOR_NO_TALK = "zatím žádná konverzace"
 DOCTOR_MEMORY = "paměť Claude"
 
 
@@ -12029,7 +12036,10 @@ def doctor_check():
         line(with_socket == live, "schránka zpráv (odpověď z pultu bez okna): " + str(with_socket) + " z " + str(live))
         line(with_token == live, "přístupový klíč ke schránce: " + str(with_token) + " z " + str(live))
     transcripts = sum(1 for folder in folders for _ in itertools.islice((folder / "projects").glob("*/*.jsonl"), 1))
-    line(transcripts > 0, "přepisy konverzací (projects/*/*.jsonl)")
+    if transcripts or any((folder / "history.jsonl").exists() for folder in folders):
+        line(transcripts > 0, "přepisy konverzací (projects/*/*.jsonl)")
+    else:   # čistě nainstalovaný Claude Code: do prvního zadání žádný přepis není, to není závada
+        line(None, DOCTOR_NO_TALK + " – přepisy konverzací nejde ověřit")
     try:
         listed = json.loads(subprocess.run([cli, "agents", "--json", "--all"], capture_output=True, text=True, timeout=20, env=quiet).stdout or "null")
         line(isinstance(listed, (list, dict)), "výpis workerů (claude agents --json --all)")
@@ -12103,6 +12113,9 @@ def doctor():
     for ok, text in results:
         print({True: "✓ ", False: "⚠ ", None: "· "}[ok] + text)
     problems = [text for ok, text in results if ok is False]
+    if not [text for text in problems if not text.startswith(DOCTOR_MEMORY)]:
+        with contextlib.suppress(OSError, KeyError):   # bez mostu není ani quest
+            doctor_quest_close(shared())
     print("\n" + ("Všechno sedí." if not problems else str(len(problems)) + "× nesedí – Abyssa může v těch místech přestat fungovat."))
     sys.exit(1 if problems else 0)
 
@@ -12141,8 +12154,8 @@ def doctor_auto(root):
 
 def doctor_auto_run(root, version):
     results = doctor_check()
-    if any(ok is None and text.startswith(DOCTOR_NO_LIVE) for ok, text in results):
-        return  # bez běžící session nejde ověřit všechno – zkusí to příští SessionStart
+    if any(ok is None and text.startswith((DOCTOR_NO_LIVE, DOCTOR_NO_TALK)) for ok, text in results):
+        return  # bez běžící session nebo první konverzace nejde ověřit všechno – zkusí to příští SessionStart
     atomic(DOCTOR_SEEN, version + "\n")
     doctor_save(results)
     # Nepořádek v paměti s novou verzí Claude Code nesouvisí – quest „po aktualizaci nesedí“ by mátl. V doctorovi vidět je.
@@ -12150,6 +12163,8 @@ def doctor_auto_run(root, version):
     if problems:
         doctor_quest(root, DOCTOR_QUEST + version.split()[0] + " nesedí " + "; ".join(problems)[:200]
                   + " – spusť connect.py doctor")
+    else:
+        doctor_quest_close(root)
 
 
 def doctor_auto_spawn():

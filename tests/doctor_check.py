@@ -191,4 +191,35 @@ with tempfile.TemporaryDirectory() as tmp:
     result = run(c.doctor_telemetry, [acc, other])[0]
     check(result[0] is False and ".claude-firma" in result[1], "účet bez env má varovat: " + str(result))
 
+    # Čistá instalace (ohlas z Macu 30. 12. 2026): session běží, ale žádné zadání ještě nebylo, takže není ani přepis. Dřív z toho
+    # vznikl quest „nesedí přepisy konverzací“ a zůstal viset, i když doctor o chvíli později hlásil v pořádku.
+    fresh = tmp / "cista"
+    (fresh / ".claude" / "sessions").mkdir(parents=True)
+    (fresh / ".claude" / "sessions" / "1.json").write_text(json.dumps(dict(dict.fromkeys(c.DOCTOR_CARD_KEYS, "x"), pid=os.getpid())))
+    fake = tmp / "claude"
+    fake.write_text("#!/bin/sh\necho '9.9.9 (Claude Code)'\n")
+    fake.chmod(0o755)
+    c.claude_cli = lambda: str(fake)
+    c.Path.home, real_home = staticmethod(lambda: fresh), c.Path.home
+
+    def talks_line():
+        return next((ok, text) for ok, text in c.doctor_check() if "přepisy konverzací" in text)
+    try:
+        check(talks_line()[0] is None, "bez první konverzace nejde přepisy ověřit: " + str(talks_line()))
+        c.doctor_auto_run(root, "9.9.9 (Claude Code)")
+        check(not c.DOCTOR_SEEN.exists() and not any(c.DOCTOR_QUEST in q[2] for q in c.quests(root)), "čistá instalace nesmí založit quest ani se odbýt")
+        (fresh / ".claude" / "history.jsonl").write_text("{}\n")
+        check(talks_line()[0] is False, "zadání už bylo a přepis chybí = opravdová závada")
+        (fresh / ".claude" / "projects" / "p").mkdir(parents=True)
+        (fresh / ".claude" / "projects" / "p" / "a.jsonl").write_text("{}\n")
+        check(talks_line()[0] is True, "s přepisem má projít")
+    finally:
+        c.Path.home = real_home
+    # Quest z doctora se odškrtne sám, jakmile už není co hlásit.
+    c.doctor_quest(root, c.DOCTOR_QUEST + "9.9.9 nesedí přepisy konverzací")
+    c.doctor_check = lambda: [(True, "vše")]
+    c.doctor_auto_run(root, "9.9.9 (Claude Code)")
+    left = [q for q in c.quests(root) if c.DOCTOR_QUEST in q[2]]
+    check(len(left) == 1 and left[0][0], "quest z doctora se měl odškrtnout: " + str(left))
+
 print("DOCTOR-OK")
