@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        os: [macos-latest, ubuntu-24.04]  # ubuntu-latest (26.04) už Python 3.9 nenabízí
         python: ['3.9', '3.13']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
