@@ -123,6 +123,8 @@ Nápady, ne hotové funkce: vizuální ověření po akcích na ploše, mapa toh
 
 ## Stav projektu
 
+[Plán přechodu z veřejné alfy k betě](docs/plan-verejne-bety.md) – úkoly, kritéria vydání a testovací matice pro nové uživatele.
+
 **Raná alfa / náhled pro vývojáře.** Funkce se mění a některé jsou pokusné. Část napojení stojí na neoficiálním chování Claude Code, takže jeho aktualizace ho může rozbít. Aplikace je česky nebo anglicky podle Windows. Známá omezení: [START-HERE.cs.md](START-HERE.cs.md#známá-omezení-alfy).
 
 ## Složky
