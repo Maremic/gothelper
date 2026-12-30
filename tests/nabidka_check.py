@@ -20,7 +20,7 @@ for file, text in source.items():
     text = re.sub(NAME, lambda m: "{%s}" % m[1] + ("" if m[0].endswith('"') else '"'), text)
     for m in re.finditer(r'\bmenu\.Items\.Add\("([^"]+)', text):
         labels[m[1]] = file
-    for var, label in re.findall(r'(\w+)=new (?:System\.Windows\.)?(?:Forms\.)?ToolStripMenuItem\("([^"]+)', text):
+    for var, label in re.findall(r'(\w+)=(?:\w+=)?new (?:System\.Windows\.)?(?:Forms\.)?ToolStripMenuItem\("([^"]+)', text):
         if re.search(r"\bmenu\.Items\.(?:Add\(%s\)|AddRange)" % var, text) or re.search(r"return (?:%s;|new\b[^;\n]*\b%s\b)" % (var, var), text):
             labels[label] = file
     if file == "DesktopTidy.cs":   # podnabídka Nástroje se v plánu rozpouští
