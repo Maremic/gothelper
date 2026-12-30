@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 AKTUALNI = "f5a1662ec2227884"
+ANGLICKA = "d863d9e01afc8b90"   # RULES_DEFAULT_EN
 VYDANE = {"8e13599f66babacf"}   # znění, se kterými vyšla v0.4 až v0.6.1
 
 connector = Path(__file__).resolve().parent.parent / "connector" / "connect.py"
@@ -30,8 +31,12 @@ def check(ok, what):
 now = hashlib.sha256(module.RULES_DEFAULT.strip().encode()).hexdigest()[:16]
 check(now == AKTUALNI, "RULES_DEFAULT se změnil (" + now + "), postup je nahoře v tomhle souboru")
 check(now not in module.OLD_RULES, "dnešní znění je mezi starými")
+english = hashlib.sha256(module.RULES_DEFAULT_EN.strip().encode()).hexdigest()[:16]
+check(english == ANGLICKA, "RULES_DEFAULT_EN se změnil (" + english + "), postup je nahoře v tomhle souboru (ANGLICKA místo AKTUALNI)")
+check(english not in module.OLD_RULES, "dnešní anglické znění je mezi starými")
 check(VYDANE <= module.OLD_RULES, "v OLD_RULES chybí vydané znění " + ", ".join(sorted(VYDANE - module.OLD_RULES)))
 
+module._language = "cs"   # kontrola nesmí záviset na jazyku Abyssy na tomhle počítači
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp) / "Gothelper" / "most"
     root.mkdir(parents=True)

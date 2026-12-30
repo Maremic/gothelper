@@ -157,8 +157,9 @@ partial class Abyssa {
         changesKey=docs.Key;changesReply.Visibility=Visibility.Visible;
         string snapshot="@repo\t/home/user/docs\tmain\tabc1234\t1767000000\t\tmain\tabc1234\n"+
             "@file\tM\tsrc/cart.ts\t\t0\t2\t1\n|@@ -4,3 +8,4 @@\n| export function total(cart) {\n|-  return sum(cart.items);\n|+  const items = cart.items;\n|+  return sum(items) + shipping(cart.address);\n| }\n"+
-            "@file\tM\tsrc/mail.ts\t\t0\t1\t0\n|@@ -1 +1,2 @@\n| import { send } from './smtp';\n|+send(order);\n";
+            "@file\tM\tsrc/mail.ts\t\t0\t1\t0\n|@@ -1 +1,2 @@\n| import { send } from './smtp';\n|+send(order);\n@tests\tok\t42\t0\t\tsrc/mail.ts\n";
         FillChanges(snapshot,null);
+        need(changesTests.Visibility==Visibility.Visible && changesTests.Text.Contains("42") && changesTests.Text.Contains("src/mail.ts"),"výsledek testů není nahoře v okně: "+changesTests.Text);
         changesWindow.Show();changesWindow.UpdateLayout();
         Action<int,int> click=(file,line) => {
             changesList.SelectedIndex=file;
@@ -282,11 +283,12 @@ partial class Abyssa {
         string names=string.Join(",",done.Select(b => b.Content));
         need((string)done[0].Content==T("Navázat") && done[0].FontWeight==FontWeights.SemiBold,"první má být Navázat: "+names);
         need((string)done[done.Count-1].Content==T("Ukončit") && done[done.Count-1].Margin.Left>10,"Ukončit má být stranou na konci: "+names);
-        need((string)done[done.Count-2].Content=="⋯" && done.Count<=5,"méně časté patří pod ⋯: "+names);
-        foreach(string rare in new[]{T("Předat"),T("Zobrazit změny"),T("Prověřit"),T("Na později")}) {
+        need((string)done[done.Count-2].Content=="⋯" && done.Count<=6,"méně časté patří pod ⋯: "+names);
+        foreach(string rare in new[]{T("Předat"),T("Prověřit"),T("Na později")}) {
             need(!names.Contains(rare),rare+" má být v nabídce: "+names);
             need(((string)done[done.Count-2].ToolTip).Contains(rare),rare+" v nabídce chybí");
         }
+        need(names.Contains(T("Změny a testy")),"změny a testy mají být na kartě jedním klepnutím: "+names);
         need(buttons(docs.Key).Any(b => (string)b.Content==T("Předat")),"karta s otázkou se změnila");
 
         // Velín: karty vlevo jsou vidět → pruh není; odrolovaná karta ho vrátí, stejně tak filtr projektu.
@@ -477,7 +479,7 @@ partial class Abyssa {
     }
     // Okno Nastavení a nástroje nad skutečnou nabídkou (tests/nastaveni_okno_check.py): výjimka = chyba.
     // Nový člověk (bez jmeno.txt): nejdřív jen úvodní dotazník, pult až po něm (dřív se pult otevřel přes otázku a zakryl ji).
-    // how = "" jen zavřít, "projit" projít celý se změnou postavy i barvy, číslo = obrázek kroku.
+    // how = "" jen zavřít, "projit" projít celý se změnou postavy i barvy, číslo = obrázek kroku (4 = konec posledního).
     void IntroCheck(string how,string output) {
         Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException("dotazník: "+what); };
         Action settle=delegate {
@@ -498,7 +500,9 @@ partial class Abyssa {
         need(introWindow!=null && introWindow.IsVisible,"nový člověk ho nedostal");
         need(!PultOpen,"pult se otevřel dřív");
         int step;
-        if(int.TryParse(how,out step)) { for(int i=0;i<step;i++) click("Přeskočit");translated();Capture(introWindow,output);return; }
+        if(int.TryParse(how,out step)) { for(int i=0;i<step && i<3;i++) click("Přeskočit");translated();
+            if(step==4) { introWindow.Height=900;introScroll.ScrollToEnd();settle(); }   // zbytek posledního kroku: přehled, co jde připojit
+            Capture(introWindow,output);return; }
         if(how=="") {
             introWindow.Close();settle();
             need(PultOpen,"po zavření se pult neotevřel");need(restarts==0,"zavření restartovalo");
@@ -513,6 +517,19 @@ partial class Abyssa {
             OpenIntro();click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
             need(restarts==0 && UserName=="Jana","přeskočení něco změnilo");need(setupWindow!=null,"průvodce připojením se neotevřel");
             setupWindow.Close();
+            // Poslední krok ukazuje všechno, co jde připojit; tlačítka otevřou příslušné okno a dotazník nechají být.
+            OpenIntro();click("Přeskočit");click("Přeskočit");click("Přeskočit");
+            foreach(string name in new[]{"GitHub","Kalendář","Pošta","Prohlížeč","Slack","Ovládání plochy","Pult v mobilu","Hlas","Víc účtů Claude","Koordinátor"})
+                need(inside(introFeatures).OfType<System.Windows.Controls.TextBlock>().Any(t => t.Text==name || t.Text.StartsWith(name+" · ")),"v přehledu chybí "+name);
+            need(!VoiceOn && desktopMode==DesktopMode.Off && webPult==null,"něco je zapnuté bez ptaní");
+            click("Slack: Nastavit");need(setupWindow!=null && setupShown==4,"Slack neotevřel svou stránku");
+            click("Pult v mobilu: Nastavit");need(setupShown==setupPhone && inside(setupWindow).OfType<System.Windows.Controls.TextBox>().Any(b => b.Text.Contains("docs/webovy-pult.md")),"mobil nemá návod");
+            click("Ovládání plochy: Nastavit");
+            need(hubWindow!=null && inside(hubWindow).OfType<System.Windows.Controls.TextBlock>().Any(t => t.Text=="Vypnuto (výchozí)"),"ovládání plochy se neukázalo rozbalené");
+            hubWindow.Close();need(desktopMode==DesktopMode.Off,"otevření nastavení zapnulo ovládání plochy");
+            click("Hlas: Zapnout");need(VoiceOn && button("Hlas: Vypnout")!=null,"hlas se nezapnul");click("Hlas: Vypnout");need(!VoiceOn,"hlas se nevypnul");
+            click("Připojit Claude Code");need(setupWindow!=null && setupShown==-1,"připojení zůstalo na stránce mobilu");setupWindow.Close();
+            setupNext=setupOffered;sessions.Clear();
             // Jen změna jazyka: jeden restart a připojení počká na novou Abyssu.
             OpenIntro();click("English");click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
             need(restarts==1 && File.Exists(introNextPath) && setupWindow==null,"změna jazyka nerestartovala");

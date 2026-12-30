@@ -16,7 +16,8 @@ using System.Windows.Media;
 //    note_base). Ukazují se commity od té doby + necommitnuté úpravy + nové soubory (connect.py changes <klíč>).
 //  • ⚠ u souboru = byl rozpracovaný už před úkolem: diff obsahuje i starší/cizí změny (z gitu nejde poznat autora).
 //  • Okno drží snímek z chvíle otevření; když session mezitím pracuje dál, „Obnovit“ načte nový (vybraný soubor zůstane).
-//  • Dokončená odpověď sama o sobě neznamená, že prošly testy – okno to připomíná.
+//  • Nahoře je poslední běh testů, jak ho konektor našel v přepisu session (řádek @tests), a co se měnilo až po něm.
+//    Když ho konektor neposlal, okno připomene, že dokončená odpověď sama o sobě neznamená, že prošly testy.
 // Další kroky ze seznamu (celý soubor, změny od poslední kontroly) na tohle okno navážou.
 partial class Abyssa {
     sealed class ChangedFile {
@@ -36,7 +37,7 @@ partial class Abyssa {
     string changesKey,changesTitle;
     int changesRequest;
     Button changesReply;
-    TextBlock changesInfo,changesStatus;
+    TextBlock changesInfo,changesStatus,changesTests;
     ListBox changesList;
     RichTextBox changesDiff;
 
@@ -48,6 +49,7 @@ partial class Abyssa {
         PultRow row;
         changesReply.Visibility=pultRows.TryGetValue(s.Key,out row) && row.SessionReply && row.Input!=null &&
             row.Input.IsVisible?Visibility.Visible:Visibility.Collapsed;
+        changesTests.Visibility=Visibility.Collapsed;
         changesInfo.Text=T("Načítám změny…");changesList.Items.Clear();ShowDiff(null);ShowNotes();
         changesWindow.Owner=pult!=null && pult.IsVisible?pult:null;
         changesWindow.Show();changesWindow.Activate();
@@ -97,6 +99,25 @@ partial class Abyssa {
         return repos;
     }
 
+    // Řádek @tests → věta pro člověka (okno i webový pult). null = konektor o testech nic neposlal.
+    // state: ok, fail, stale = prošly, ale potom se ještě měnily soubory, unknown, none.
+    static string TestsText(string text,out string state) {
+        state="";
+        string raw=(text??"").Replace("\r","").Split('\n').FirstOrDefault(l => l.StartsWith("@tests\t"));
+        var f=raw==null?null:raw.Split('\t');
+        if(f==null || f.Length<6) return null;
+        state=f[1];
+        if(state=="none") return T("V téhle session žádné testy neběžely.");
+        if(state=="unknown") return T("Výsledek testů z přepisu session nejde poznat.");
+        if(state!="ok" && state!="fail") return null;
+        var parts=new List<string> { state=="ok"?T("✓ Poslední testy prošly"):T("✕ Poslední testy spadly") };
+        if(f[2].Length>0 && f[2]!="0") parts.Add(T("prošlo {0}",f[2]));
+        if(f[3].Length>0 && f[3]!="0") parts.Add(T("spadlo {0}",f[3]));
+        if(f[4].Length>0 && f[4]!="0") parts.Add(T("přeskočeno {0}",f[4]));
+        if(f[5].Length>0) { parts.Add(T("⚠ po nich ještě upraveno: {0}",f[5]));if(state=="ok") state="stale"; }
+        return string.Join(" · ",parts);
+    }
+
     static string ShortSha(string sha) { return sha.Length>7?sha.Substring(0,7):sha.Length>0?sha:"(bez commitu)"; }
     static string KindName(string kind) {
         switch(kind) { case "A": return "nový"; case "?": return "nový, mimo git"; case "D": return "smazán"; case "R": return "přejmenován";
@@ -138,7 +159,12 @@ partial class Abyssa {
         }
         foreach(string n in notes) { if(info.Length>0) info.Append("\n");info.Append(n); }
         if(repos.Count>0 && repos.All(r => r.Files.Count==0)) info.Append("\nOd výchozího stavu se v repu nic nezměnilo.");
-        info.Append("\nDokončená odpověď sama o sobě neznamená, že prošly testy.");
+        string tests,state;
+        tests=TestsText(text,out state);
+        changesTests.Visibility=tests==null?Visibility.Collapsed:Visibility.Visible;
+        changesTests.Text=tests??"";
+        changesTests.Foreground=Tone(state=="ok"?"stav-hotovo":state=="none" || state=="unknown"?"pult-tlumene":"zmeny-varovani");
+        if(tests==null) info.Append("\nDokončená odpověď sama o sobě neznamená, že prošly testy.");
         changesInfo.Text=info.ToString();
         bool several=repos.Count>1;
         object keep=null;
@@ -276,6 +302,8 @@ partial class Abyssa {
         changesWindow.KeyDown+=(sender,e) => { if(e.Key==Key.Escape) changesWindow.Hide(); };
         var dock=new DockPanel { Margin=new Thickness(10) };
         changesInfo=new TextBlock { Foreground=Tone("pult-kontext"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8),FontSize=13 };
+        changesTests=new TextBlock { TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6),FontSize=15,FontWeight=FontWeights.SemiBold,Visibility=Visibility.Collapsed };
+        DockPanel.SetDock(changesTests,Dock.Top);dock.Children.Add(changesTests);
         DockPanel.SetDock(changesInfo,Dock.Top);dock.Children.Add(changesInfo);
         var bottom=new DockPanel { Margin=new Thickness(0,8,0,0) };
         Func<string,string,Button> make=ChangesButton;

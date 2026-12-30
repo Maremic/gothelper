@@ -19,7 +19,7 @@ try:
     for lang, kind in (("cs", "jmeno"), ("cs", "jmenoprojit"), ("en", "jmenoprojit")):
         shot.shoot(exe, lang, kind, None)
     for lang in ("cs", "en") if sys.argv[1:] else ():
-        for step in range(4):
+        for step in range(5):
             shot.shoot(exe, lang, "jmeno%d" % step, pathlib.Path(sys.argv[1]).with_suffix(".%s%d.png" % (lang, step)))
     print("prvni_jmeno_check: OK")
 finally:

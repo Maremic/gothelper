@@ -4,7 +4,7 @@ Návrh k diskusi. Při práci v PhpStormu zdržovalo přepínání mezi agenty. 
 
 ## Jak má vypadat jedna kontrola
 
-1. U dokončené odpovědi v pultu otevřu „⋯“ → **Zobrazit změny**. Vidím zadání, projekt, větev a rozsah porovnání. Dokončení odpovědi samo o sobě nepotvrzuje úspěch testů.
+1. U dokončené odpovědi v pultu kliknu na **Změny a testy**. Vidím zadání, projekt, větev a rozsah porovnání. Dokončení odpovědi samo o sobě nepotvrzuje úspěch testů.
 2. Vyberu soubor a přečtu si přidané a odebrané řádky s okolním kódem. Náhled je pouze pro čtení. Přímo z diffu můžu rozbalit celý soubor, vyhledat v projektu použití změněné metody a vrátit se na původní řádek. U obrázku nebo binárního souboru stačí uvést druh změny.
 3. U konkrétního řádku můžu napsat „Co se stane, když objednávka nemá adresu?“ Připomínka se souborem, řádkem a úryvkem se pošle session daného úkolu. Pult drží místo v seznamu, takže můžu rovnou zkontrolovat dalšího workera.
 4. Až worker připomínku zapracuje, otevřu změny od poslední kontroly a ověřím opravu přímo v pultu.
@@ -66,6 +66,13 @@ Dosavadní fronta, pořadí položek, zkratky, koncepty a odesílání zůstáva
 - **Poznámky k řádkům** (30. 12. 2026): klikni na řádek diffu, napiš poznámku do pole pod ním a dej Enter (Shift+Enter = nový řádek). Tak projdi všechny soubory; poznámka je vidět pod řádkem i v seznamu, × ji smaže. **Vložit do odpovědi (N)** je připojí za rozepsaný text téže session jako jednu očíslovanou zprávu, odešleš ji v pultu. Poznámky přežijí Obnovit i zavření okna, restart Abyssy ne. U pomocníka bez pole odpovědi je **Kopírovat poznámky**.
 - **Kopírovat řádek** funguje i u tichého workera bez vlastního pole. Nevkládat výběr automaticky do koordinátora, požadavku na povolení nebo jiné session. Ctrl+C dál kopíruje obyčejný výběr.
 - **Obnovit** označí tečkou nové a změněné náhledy oproti předchozímu neprázdnému seznamu v otevřeném okně. Porovnává zobrazený text a počty, takže změnu mimo zkrácený náhled se stejnými počty nemusí poznat. Úplná revize od uloženého bodu zbývá. Při chybě WSL zůstane starší snímek.
+
+### Změny a testy jedním klikem (30. 12. 2026, quest:332)
+
+Tlačítko **Změny a testy** je přímo na kartě hotové session. Nahoře v okně je poslední běh testů: prošly, spadly, výsledek nejde
+poznat, nebo žádné neběžely. Konektor ho čte z přepisu session (`tests_state` v `connector/claims_check.py`) a testy sám nespouští.
+Soubory změněné až po testech vypíše zvlášť, na ty výsledek neplatí. Poslední běh může být jen jeden test, ne celá sada; říká to
+počet. Testy, které pustil pomocník session, v jejím přepisu vidět nejsou.
 
 ### Zbývá ověřit na Windows
 

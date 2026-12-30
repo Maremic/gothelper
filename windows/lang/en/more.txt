@@ -95,7 +95,16 @@ Přebírám „{0}“ na jiném účtu.	Taking over “{0}” on another account
 Vepíše do session prosbu zapsat kontext ({0}; nezapsáno po: {1})	Asks the session to write down its context ({0}; not written since: {1})
 Zapiš prosím krátce kontext k tomu, co jsi udělal ({0}) – ať na to další session naváže.	Please write down briefly the context of what you did ({0}) so the next session can continue.
 Od posledního zápisu kontextu ({0}): {1}	Since the context was last written down ({0}): {1}
-Zobrazit změny	Show changes
+Změny a testy	Changes and tests
+Co session změnila v repu a jak dopadly její poslední testy. Jen pro čtení.	What the session changed in the repository and how its last tests went. Read only.
+V téhle session žádné testy neběžely.	No tests ran in this session.
+Výsledek testů z přepisu session nejde poznat.	The test result cannot be read from the session transcript.
+✓ Poslední testy prošly	✓ Last tests passed
+✕ Poslední testy spadly	✕ Last tests failed
+prošlo {0}	{0} passed
+spadlo {0}	{0} failed
+přeskočeno {0}	{0} skipped
+⚠ po nich ještě upraveno: {0}	⚠ edited after that: {0}
 Změny	Changes
 Co session změnila v repu (diff proti stavu, kdy na něj poprvé sáhla) – jen pro čtení, bez PhpStormu.	What the session changed in the repository (diff against the state when it first touched it) – read only.
 Zobrazit změny tohoto pomocníka a stav odevzdaného výsledku.	Show this helper's changes and the state of the result it handed in.

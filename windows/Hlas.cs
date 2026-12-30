@@ -31,8 +31,9 @@ partial class Abyssa {
         return "vypnuto";
     }
     readonly List<WeakReference> voiceButtons=new List<WeakReference>();   // 🔊 a 🎤 na kartách: vypínač je ukáže a schová hned
+    CheckBox voiceBox;
     CheckBox BuildVoiceBox() {
-        var box=new CheckBox { Content=T("Hlas: 🔊 přečte otázku, 🎤 diktování do pole"),Foreground=PultDim,FontSize=11.5,Margin=new Thickness(12,0,12,4),IsChecked=VoiceOn,
+        var box=voiceBox=new CheckBox { Content=T("Hlas: 🔊 přečte otázku, 🎤 diktování do pole"),Foreground=PultDim,FontSize=11.5,Margin=new Thickness(12,0,12,4),IsChecked=VoiceOn,
             ToolTip=T("Čte přímo v počítači, hlasem z Windows nebo staženým. Diktování je z Windows (jako Win+H) a zvuk při něm jde do Microsoftu. Nic nečte ani neposlouchá samo, jen po stisku. Po diktování odešleš klikem na Odeslat.") };
         box.Click+=delegate { SetVoice(box.IsChecked==true); };
         return box;
@@ -40,6 +41,7 @@ partial class Abyssa {
     void SetVoice(bool on) {
         voiceOn=on;
         VoiceSave("rezim",on?"na-stisk":"vypnuto");
+        if(voiceBox!=null) voiceBox.IsChecked=on;   // zapnout jde i z úvodního dotazníku
         voiceButtons.RemoveAll(w => !w.IsAlive);
         foreach(var b in voiceButtons.Select(w => w.Target as Button).Where(b => b!=null)) b.Visibility=on?Visibility.Visible:Visibility.Collapsed;
         if(!on) { VoiceStop();System.Threading.Tasks.Task.Factory.StartNew(() => Mluvci.Ukonci()); }   // pojistka po diktování platí dál, dokud nadiktovaný text neodejde

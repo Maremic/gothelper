@@ -166,6 +166,29 @@ def tries(command):
     return bool(TRY.search(re.sub(r"\bgit\s+(?:-C\s+\S+\s+)?(?:add|commit)\b[^|;&\n]*|\S*connect\.py\s+worker-result\b", "", bare)))
 
 
+# Skutečné spuštění testů, na rozdíl od TRY, kterému stačí stopa (chytí i „git checkout“ nebo „private_check“).
+RUNNER = re.compile(r"\b(?:phpunit|pest|pytest|unittest|jest|vitest|mocha|rspec|ctest|tox)\b|\b(?:npm|yarn|pnpm|bun|cargo|go|dotnet|artisan|make|composer"
+                    r"|playwright|mvn|gradlew?|node)\b[^|;&]*[\s:-]test|(?:^|[\s/])tests?/\S+\.(?:py|sh|js|mjs|ts|php|rb)\b|\btest_\w+\.py\b|\brun[-_]tests?\b", re.I)
+NOT_RUN = re.compile(r"(?:for|sed|git|gh|cp|mv|rm|mkdir|chmod|touch|tee|python3?\s+-m\s+(?:py_compile|json)|php\s+-l|node\s+--check|npm\s+(?:i|install|ci))\b")
+
+
+def steps(command):
+    bare = re.sub(r"<<-?\s*(['\"]?)(\w+)\1.*?^\s*\2\b", "", command, flags=re.S | re.M)
+    # Oddělovač uvnitř uvozovek (grep "a\\|b") nový příkaz nezačíná.
+    bare = re.sub(r"\"(?:\\.|[^\"\\])*\"|'[^']*'", lambda m: re.sub(r"[;|&\n]", " ", m.group()), bare)
+    for part in re.split(r"&&|\|\||[;|&\n]", re.sub(r"\d?>&\d", "", bare)):
+        yield re.sub(r"^(?:\w+=\S*\s+|(?:do|then|time|env|nohup|(?:timeout|nice)\s+(?:-\S+\s+)*\d*)\s+)+", "", part.strip(" \t({"))
+
+
+def runs_tests(command):
+    return any(RUNNER.search(s) and not NOT_RUN.match(s) and not READING.match(s) for s in steps(command))
+
+
+def test_log(command):
+    """Čte příkaz uložený výstup (testy na pozadí)? Hledání ve zdrojovém kódu se nepočítá, i tam bývá „1 failed“."""
+    return only_reads(command) and bool(re.search(r"\b(?:cat|tail|head)\b[^|;&]*\.(?:log|txt|out|output)\b", command))
+
+
 def only_reads(command):
     """Příkaz jen čte (cat, grep, git status…). Co nejde poznat, se bere jako práce."""
     if "<<" in command or REDIRECT.search(command) or "$(" in command:
@@ -203,6 +226,8 @@ class Seen:
         self.acted = ""         # vstupy nástrojů, které něco dělají
         self.told = ""          # co přišlo od člověka nebo z výstupů: převzaté údaje
         self.edits = {}         # jméno souboru -> povedla se poslední úprava?
+        self.run = None         # poslední skutečný běh testů pro kartu hotové session (tests_state): (výsledek, počty, kdy skončil)
+        self.now = None         # čas právě čteného řádku přepisu
         self.calls = {}
         self.start = None
         self.cwd = ""
@@ -234,6 +259,8 @@ class Seen:
             self.hear(text)
             return
         known = outcome(text)
+        if name in ("Bash", "PowerShell") and (runs_tests(command) or known is not None and counts(text) and test_log(command)):
+            self.run = (known, counts(text), self.now)
         if known is None:
             # Zkouška, z jejíhož výstupu nejde nic poznat (výsledek šel do souboru, běží na pozadí): starší neúspěch už neplatí.
             if name in ("Bash", "PowerShell") and not only_reads(command) and tries(command):
@@ -260,15 +287,33 @@ class Seen:
 
 def last_run(rows):
     """Poslední běh testů, jehož výsledek je v přepisu vidět: {"ok", "command", "counts", "id"}, jinak None."""
+    seen = watch(rows)
+    return None if seen.last is None else {"ok": seen.last, "command": seen.command, "counts": seen.counts, "id": seen.id}
+
+
+def tests_state(rows):
+    """Pro člověka, který si prohlíží hotovou práci: jak dopadly poslední testy a kdy skončily (when, čas Unixu nebo None).
+    state: ok / fail, unknown = testy běžely, ale výsledek z přepisu nejde poznat (nebo je mohl pustit podagent), none = neběžely.
+    Přísnější než last_run: ten smí při pochybnosti věřit, tady by zelené „prošly“ bez skutečných testů člověka uklidnilo neprávem.
+    Příkaz se nevrací, mohl by obsahovat tajné údaje."""
+    seen = watch(rows)
+    known, numbers, when = seen.run or (None, None, None)
+    state = "ok" if known else "fail" if known is False else "unknown" if seen.run or seen.agents else "none"
+    return {"state": state, "counts": numbers, "when": when if known is not None else None}
+
+
+def watch(rows):
+    """Projde přepis a vrátí, co session opravdu udělala (Seen)."""
     seen = Seen()
     for row in rows:
         content = (row.get("message") or {}).get("content")
         if row.get("isSidechain") or row.get("type") not in ("user", "assistant") or not isinstance(content, list):
             continue
+        seen.now = moment(row)
         for part in content:
             if isinstance(part, dict) and part.get("type") in ("tool_use", "tool_result"):
                 (seen.use if part["type"] == "tool_use" else seen.result)(part)
-    return None if seen.last is None else {"ok": seen.last, "command": seen.command, "counts": seen.counts, "id": seen.id}
+    return seen
 
 
 def partial(sentence):

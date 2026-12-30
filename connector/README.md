@@ -83,13 +83,13 @@ název někde zůstal, `connect.py doctor` ho nahlásí. Běžící session dost
 ## Pravidla pro Clauda a navazování
 
 - `%LOCALAPPDATA%\Gothelper\pravidla-claude.md` (menu Abyssy → Pravidla pro Clauda): celý soubor dostane každá session na začátku,
-  po kompaktaci a po `/clear`; část `## Ke každému zadání` chodí místo toho s každou zprávou (když Abyssa neběží, je na začátku). Smazaný soubor se obnoví výchozím.
+  po kompaktaci a po `/clear`; část `## Ke každému zadání` chodí místo toho s každou zprávou (když Abyssa neběží, je na začátku). Smazaný soubor se obnoví výchozím. Výchozí znění je v jazyce Abyssy (česky, jinak anglicky), upravený soubor se nemění.
   Na začátek session se vejde 6 500 znaků pravidel. Z delších Abyssa vynechá celé sekce `## …`, které se nevejdou, a Claudovi napíše
   jejich názvy a cestu k souboru. Důležité sekce proto dávej nahoru.
 - `%LOCALAPPDATA%\Gothelper\profil\` (osobní profil: `prostredi.md`, `konektory.md`): vyplní je průvodce `/gothelper-nastaveni`, nástroj `mcp__gothelper__profile` je čte a zapisuje (zálohy v `profil\zalohy`, hesla odmítne). Každá session dostane sekci „Shrnutí pro Clauda“ a stav konektorů; vypne se souborem `profil-claude-off`. Co existuje a jak se zapojí: [konektory-katalog.md](konektory-katalog.md), návod: [docs/prvni-nastaveni.md](../docs/prvni-nastaveni.md).
 - Osobní postup (workflow) mimo kostru: `predavka.txt` (co je zápis kontextu – `kontext = …`, kam se kontext píše – `kde = …`, kam patří úkoly – `úkoly do = …`), `vzdy-se-ptat.txt` (příkazy, u kterých se Claude vždy zeptá), `toolbox.md` (příklady v Toolboxu). Kostra dává obecné výchozí hodnoty (paměť, CLAUDE.md, předávka); soubory leží v `%LOCALAPPDATA%\Gothelper\` a `mcp__gothelper__profile` je umí číst a měnit (`file: predavka | vzdy-se-ptat | toolbox`).
 - Konec odpovědi: řádek `Stav: hotovo` / `Stav: čekám na tebe – …` / `Stav: navazuji – …` / `Stav: navazuji v nové session – …`
-  / `Stav: čekám na agenty – …`. Pult podle něj ukáže stav (bez řádku zůstane odhad podle otazníku). `hotovo` zruší dřívější
+  / `Stav: čekám na agenty – …`; s Abyssou v angličtině `Status: done` / `Status: waiting for you – …` atd., pult rozumí vždy obojímu. Pult podle něj ukáže stav (bez řádku zůstane odhad podle otazníku). `hotovo` zruší dřívější
   nevyřízenou prosbu. `čekám na agenty` = kolo končí jen kvůli agentům na pozadí: žádné pobízení, žádná karta Hotovo,
   svitek „čeká na agenty“ (agenti Clauda po doběhnutí probudí sami).
 - `Stav: navazuji` = Claude pokračuje sám (hook Stop, nejvýš `pokracovat_max` kol do tvé další zprávy).

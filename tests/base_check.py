@@ -122,6 +122,22 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     check(files["a.txt"][4] == "1" and files["d.txt"][4] == "0" and files["d.txt"][1] == "?", "značka rozpracovaný předtím / nový soubor")
     check(files["a.txt"][5] == "2" and files["a.txt"][6] == "1", "počty řádků +2 −1 u a.txt – " + "/".join(files["a.txt"][5:]))
     check("|+session" in out and all(l[:1] in "@|" for l in out), "řádky diffu s předponou |, nic jiného")
+
+    # Řádek @tests: poslední běh testů z přepisu a soubory, které se změnily až po něm.
+    check(not any(l.startswith("@tests") for l in out), "bez přepisu session není co říct o testech")
+    transcript = tmp / "prepis.jsonl"
+    ran = time.time() - 600
+    stamp_text = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ran))
+    transcript.write_text("\n".join(json.dumps({"type": kind, "timestamp": stamp_text, "message": {"content": [part]}}) for kind, part in (
+        ("assistant", {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "python3 -m pytest"}}),
+        ("user", {"type": "tool_result", "tool_use_id": "t1", "content": "8 passed, 1 skipped in 2s"}))), encoding="utf-8")
+    (root / ("session-" + key + ".txt")).write_text("idle\n" + "\n" * 7 + str(transcript) + "\n", encoding="utf-8")
+    for name in ("a.txt", "c.txt", "novy soubor.txt", "d.txt"):
+        os.utime(dirty / name, (ran - 60,) * 2)
+    check("@tests\tok\t8\t0\t1\t" in changes(key), "nic se po testech neměnilo – " + repr([l for l in changes(key) if l.startswith("@tests")]))
+    os.utime(dirty / "d.txt", (ran + 60,) * 2)
+    check("@tests\tok\t8\t0\t1\td.txt" in changes(key), "soubor změněný po testech")
+    check("@tests\tok\t8\t0\t1\t" in "\n".join(changes(key)) and connect.tests_line(root, "n" * 32, []) == "", "session bez přepisu")
     shutil.rmtree(clean)
     final = changes(key)
     check(any(l.startswith("@gone\t") for l in final), "smazané repo má dát @gone")

@@ -26,7 +26,8 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 2. Ověř zdroj a kontrolní součet podle [rychlého startu](../START-HERE.cs.md). Spusť `windows\Abyssa.exe`.
    Sestavení není podepsané. Při varování se obrať na správce.
 3. Otevře se **úvodní dotazník**: jazyk, jak tě má Abyssa oslovovat (jméno uvidí Claude ve zprávách z pultu), postava, barva a krátká
-   nápověda s tlačítkem *Připojit Claude Code*. Každý krok jde přeskočit. Po změně postavy nebo barvy se Abyssa na konci jednou
+   nápověda s tlačítkem *Připojit Claude Code* a přehledem všeho, co jde připojit nebo zapnout (GitHub, kalendář, pošta, prohlížeč, Slack,
+   ovládání plochy, pult v mobilu, hlas, víc účtů, koordinátor). Nic z toho se nezapne samo. Každý krok jde přeskočit. Po změně postavy nebo barvy se Abyssa na konci jednou
    restartuje. Znovu ho otevřeš v menu → *Nastavení a nástroje → Nastavení → Úvodní dotazník…*
 4. V okně *První nastavení a připojení* (otevře ho tlačítko *Připojit Claude Code*, později menu Abyssy → pravý klik na ikonu v oznamovací
    oblasti → *Nastavení a nástroje → Nastavení → První nastavení a připojení…*) zapni **Místní konektor pro Claude Code**.
