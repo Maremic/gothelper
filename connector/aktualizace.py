@@ -172,9 +172,9 @@ def newest_green(repo, slug, stamps, required):
                 continue
             changed = changed or git(repo, "diff", "--quiet", old, sha, "--", *parts(name)).returncode != 0
         if not changed:
-            if all(is_ancestor(repo, sha, str(stamp.get("commit"))) for stamp in stamps.values()):
-                break   # dál už jsou jen verze, které máme
-            continue
+            # Aplikace i konektor mají stejný obsah jako tahle verze, nebo novější. Starší verze už nic nepřinesou, i když je
+            # nainstalováno z větve, která se do main sloučila až potom (quest:315: hlásilo se, že by se její práce ztratila).
+            break
         if green(github_checks(slug, sha), required):
             return sha, waiting
         waiting = True

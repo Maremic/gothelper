@@ -183,6 +183,28 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     with patch.object(update, "build", failing):
         refused("sestavení selhalo", update.prepare, root, broken[:7])
     check(not (nova / "verze.json").exists(), "nesestavená verze nesmí mít otisk")
+    # Nainstalovaná zkušební větev se mezitím sloučila (quest:315): obsah je stejný jako v main, takže není co nabízet.
+    # Dřív se hledalo dál ve starších verzích a Abyssa hlásila, že by výměnou přišla o práci, která už v main je.
+    base = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "zkouska")
+    trial = commit("windows/C.cs", "zkouška\n", "Zkušební věc")
+    git(repo, "checkout", "-q", "-b", "jina", base)
+    commit("connector/connect.py", "# jiný\n", "jiný konektor")
+    git(repo, "checkout", "-q", "main")
+    other = merge("jina", 9, "Jiný konektor")
+    results[other] = OK
+    install(trial, connector=other)
+    check("Zkušební věc" in update.check(root), "před sloučením se zkušební práce hlídá: " + update.check(root))
+    results[merge("zkouska", 10, "Zkouška")] = OK
+    check(update.check(root) == "nic\t\t", "sloučená zkušební větev: " + update.check(root))
+    # Další skutečná změna se nabídne: nejdřív čeká na testy (bez řeči o ztracené práci), pak projde.
+    git(repo, "checkout", "-q", "-b", "dalsi")
+    commit("windows/C.cs", "další\n", "další")
+    git(repo, "checkout", "-q", "main")
+    later = merge("dalsi", 11, "Další")
+    check(update.check(root).startswith("nic\t") and "testy" in update.check(root), "čeká na testy: " + update.check(root))
+    results[later] = OK
+    check(update.check(root).startswith("nova\t" + later[:7]), "další verze: " + update.check(root))
     for fake in fakes:
         fake.stop()
 
