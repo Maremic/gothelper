@@ -146,7 +146,7 @@ partial class Abyssa {
             {"key",s.Key},{"name",SessionName(s)},{"where",SessionWhere(s)},{"state",s.State},
             {"label",SessionStateText(s)},{"tone",StateToneKey(s)},
             {"since",s.Changed.ToLocalTime().ToString("HH:mm")},
-            {"context",s.Context},
+            {"context",s.Context},{"stepPrice",StepPriceText(s)},
             // „Vidět víc“ (uživatel 20. 12. 2026): po klepnutí na session zadání a shrnutí poslední odpovědi.
             {"prompt",Shorten(s.Prompt,400)},
             {"briefKind",s.BriefKind},{"briefQuestion",s.BriefQuestion},{"briefContext",s.BriefContext},

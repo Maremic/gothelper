@@ -12,7 +12,7 @@ partial class Abyssa {
     // Skupina "" = přímo v hlavní nabídce, pojmenovaná = v okně Nastavení a nástroje, "-" = čára, {1}/{2}/{4} = jméno postavy v tom pádě (Names.cs).
     static readonly string[][] MenuPlan={
         new[]{"","Pult","Nový Claude","Quest","Přehled dne","Komunikace","Ukaž Claudovi","-"},
-        new[]{"Session","Svitky session","Projekty na svitcích","-","Navázat na svitku","Navazování Clauda","Živé názvy sessions","Pokyny pro Předat a navázat","-",
+        new[]{"Session","Svitky session","Projekty na svitcích","-","Navázat na svitku","Navazování Clauda","Živé názvy sessions","Cena dalšího kroku","Pokyny pro Předat a navázat","-",
             "Zavírání nepotřebných","Obnova session","Probuzení po obnově","-","Sessions napříč účty"},
         new[]{"Claude","Toolbox Clauda","Povolení Clauda a hlídač","Ovládání plochy","Pravidla pro Clauda"},
         new[]{"Okna","Velín","Terminály session","Rozložení oken","-","Připnout okna","Vrátit připnuté okno","Připnutá okna: kouř nebo neon","-",

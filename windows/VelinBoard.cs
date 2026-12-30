@@ -92,7 +92,7 @@ partial class Abyssa {
         }
         string text=s==null?"":s.BriefContext.Length>0?s.BriefContext:s.BriefQuestion;
         if(s==null || text.Length==0) { BoardHide();return; }
-        string sign=s.Key+"|"+s.BriefTime.Ticks+"|"+s.State+"|"+s.Context+"|"+s.BriefAi;
+        string sign=s.Key+"|"+s.BriefTime.Ticks+"|"+s.State+"|"+s.Context+"|"+StepPriceText(s)+"|"+s.BriefAi;
         if(sign!=boardShown) {
             boardShown=sign;
             string name=SessionName(s);
@@ -100,7 +100,7 @@ partial class Abyssa {
             boardHead.Text=(s.State=="working"?T("SHRNUTÍ PŘEDCHOZÍ ODPOVĚDI (teď pracuje)"):T("SHRNUTÍ POSLEDNÍ ODPOVĚDI"))+
                 " · "+s.BriefTime.ToLocalTime().ToString("HH:mm")+" · "+from+" · "+T("patří k: {0}",(ProjectOf(s)!=null?ProjectOf(s).Name+" / ":"")+name);
             boardText.Text=text;boardText.ToolTip=text;
-            boardWhere.Text="📁 "+SessionWhere(s)+(s.Context>=0?" · "+T("kontext {0} %",s.Context):"")+(s.Chain.Length>0?" · "+T("řetěz · {0}. díl",s.ChainPart):"");
+            boardWhere.Text="📁 "+SessionWhere(s)+(s.Context>=0?" · "+T("kontext {0} %",s.Context):"")+(StepPriceText(s).Length>0?" · "+StepPriceText(s):"")+(s.Chain.Length>0?" · "+T("řetěz · {0}. díl",s.ChainPart):"");
         }
         if(boardView.Visibility!=Visibility.Visible) { boardView.Visibility=Visibility.Visible;BoardMakeRoom(); }
     }

@@ -33,6 +33,7 @@ partial class Abyssa {
         public long PromptStamp;
         public int Children;
         public int Context=-1; // % kontextu session ze statusline (context-<key>.txt), -1 = zatím nevíme
+        public double StepWarm,StepCold;public long StepExpires; // cena dalšího kroku (cena-<key>.txt, StepPrice.cs), 0 = nevíme
         // Shrnutí poslední odpovědi pro pult (brief-<key>.txt z connect.py): druh question/done, otázka, kontext, čas.
         public string BriefKind="",BriefQuestion="",BriefContext="";
         // Kolo ukončila chyba, ne Claude (connect.py StopFailure, druh „question|fail:rate_limit“): druh chyby, jinak prázdné.
@@ -137,6 +138,7 @@ partial class Abyssa {
         if(brief.Length>0) try { info.BriefTime=File.GetLastWriteTimeUtc(Path.Combine(bridgeDir,"brief-"+key+".txt")); } catch(IOException) {}
         string[] context=ReadMarker("context-"+key+".txt");
         int percent;info.Context=context.Length>0 && int.TryParse(context[0].Trim(),out percent)?percent:-1;
+        ReadStepPrice(info,ReadMarker("cena-"+key+".txt"));
         long promptStamp;long.TryParse(line(4),out promptStamp);info.PromptStamp=promptStamp;
         long known;
         if(promptStamp>0 && (!sessionPromptSeen.TryGetValue(key,out known) || known!=promptStamp)) {
@@ -435,7 +437,8 @@ partial class Abyssa {
             Text=doing+" · "+Ago(s.Changed)+"\n📁 "+SessionWhere(s)+(s.ChainPart>0 && s.Title.Length>0 && s.Title!=ChainTitle(s)?"\n"+T("Claude ji pojmenoval: {0}",s.Title):"")+(s.Prompt.Length>0?"\n„"+s.Prompt+"“":"")+
                  (tangled!=null?"\n"+tangled:"")+
                  (sessionHosts.ContainsKey(s.Key)?"":"\n"+T("Okno zatím neznám – pošli v session další zprávu."))+
-                 (s.Context>=ContextWarn?"\n"+T("Kontext {0} %: Předat = nová session s předávkou, dřív než ji zkrátí kompaktace.",s.Context):"")+HandoffText(s) });
+                 (s.Context>=ContextWarn?"\n"+T("Kontext {0} %: Předat = nová session s předávkou, dřív než ji zkrátí kompaktace.",s.Context):"")+
+                 (StepPriceText(s).Length>0?"\n"+StepPriceText(s):"")+HandoffText(s),ToolTip=StepPriceText(s).Length>0?StepPriceTip():null });
         var actions=HandoffButtons(s);
         if(actions!=null) detail.Children.Add(actions);
         var ident=SessionIdLine(s);
@@ -612,7 +615,7 @@ partial class Abyssa {
         // The terminal you are in right now (the user 3. 12.: tab titles often say "abyssa", so the scroll must show it).
         frontSession=SessionOfWindow(GetForegroundWindow());
         if(VelinDocked && frontSession==null) frontSession=pultCurrentKey;   // ve velínu jsi v pultu: svítí jeho aktuální session
-        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.FailKind+s.BriefKind+s.BriefRepeat+s.Activity+s.Children+"c"+s.Context+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
+        string signature=projectFilter+"|"+right+"|"+reelAll+"|"+host+"|"+frontSession+"|"+string.Join("|",shown.Select(s => s.Key+s.State+s.FailKind+s.BriefKind+s.BriefRepeat+s.Activity+s.Children+"c"+s.Context+StepPriceText(s)+s.Handoff+s.Handed+ChainTitle(s)+ChainBadge(s)+
             TransitMark(s.Key)+handoffWaiting.Contains(s.Key)+handoffRequested.Contains(s.Key)+s.Prompt+s.Title+s.LiveName+s.ChainName+s.Folder+SessionWhere(s)+CollisionText(s)+(Health(s)!=null?Health(s).Short:"")+s.Unsaved.Count+sessionHosts.ContainsKey(s.Key)+Ago(s.Changed)))+"|"+DeliverySignature()+"|"+CloseSignature();
         // Not while the mouse is over a scroll: rebuilding would collapse the one you are reading or clicking.
         if(signature!=reelSignature && (reelForce || !mouseOver)) {
@@ -747,7 +750,7 @@ partial class Abyssa {
         // Uspanou otázku uklízíš ty: zmizí i s kartami, které by jinak smazal konec session (connect.py drop_leftovers).
         bool sleeping=File.Exists(Path.Combine(bridgeDir,"spi-"+key+".txt"));
         foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat((sleeping?new[]{"session-","handoff-","handed-","brief-","context-","collide-",
-            "loop-","unsaved-","continue-","retez-","nazev-","vzbudit-","spi-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
+            "loop-","unsaved-","continue-","retez-","nazev-","vzbudit-","spi-","cena-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
             try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         // Jinak by konektor svitek běžící session za chvíli doplnil sám (connect.py restore_live_scrolls); značka zmizí s její další zprávou.
         if(!sleeping) try { File.WriteAllText(Path.Combine(bridgeDir,"gone-"+key+".txt"),"gone"); } catch(IOException) {} catch(UnauthorizedAccessException) {}

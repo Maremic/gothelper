@@ -824,7 +824,7 @@ def drop_session(root, path):
 
 def drop_leftovers(root, key):
     """Karty a značky skončené session (bez samotného svitku)."""
-    for leftover in list(root.glob("child-" + key + "-*.txt")) + [root / (n + key + ".txt") for n in ("handoff-", "handed-", "brief-", "context-", "collide-", "loop-", "unsaved-", "continue-", "retez-", "gone-", "spi-", "vzbudit-", "nazev-")]:
+    for leftover in list(root.glob("child-" + key + "-*.txt")) + [root / (n + key + ".txt") for n in ("handoff-", "handed-", "brief-", "context-", "collide-", "loop-", "unsaved-", "continue-", "retez-", "gone-", "spi-", "vzbudit-", "nazev-", "cena-")]:
         leftover.unlink(missing_ok=True)
     (FAILS_DIR / (key + ".json")).unlink(missing_ok=True)
     (MILESTONE_DIR / (key + ".json")).unlink(missing_ok=True)
@@ -1363,7 +1363,7 @@ def hook(root, event):
             retire_session(root, path)
             for child in root.glob("child-" + key + "-*.txt"):
                 child.unlink(missing_ok=True)
-            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-", "nazev-", "presun-"):
+            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-", "nazev-", "presun-", "cena-"):
                 (root / (name + key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".predano")).unlink(missing_ok=True)
@@ -10273,6 +10273,89 @@ def account_setup(name):
           " claude\na v Claudovi napiš /login (vyber druhý účet). Pak v Abysse: Nový Claude → účet.")
 
 
+# ---- Cena dalšího kroku session (quest:306) ----
+# Krok = jedno volání modelu. Claude Code při něm posílá celý rozhovor znovu; dokud je v cache (dočasná paměť u Anthropicu,
+# 5 minut nebo hodinu), stojí to zlomek, po vychladnutí se celý ukládá znovu, u Opusu 5.6 za 40× víc. Proto se ukazují dvě čísla:
+# teď a po vychladnutí. Tokeny hlásí Claude Code (https://code.claude.com/docs/en/statusline), nic se neodhaduje.
+# Je to ceníková cena vstupu bez odpovědi modelu; na předplatném se neplatí, ale říká, jak rychle krok ubírá z limitu.
+# Dolary za milion tokenů: vstup, zápis cache na 5 minut, zápis na hodinu, čtení cache
+# (https://platform.claude.com/docs/en/about-claude/pricing, 30. 12. 2026). „nad N“ = ceny pro delší prompt než N tokenů.
+# Jsou v kódu, ať je opraví nové vydání; vlastní nebo novější cenu dá uživatel do ceny.txt.
+STEP_PRICES = {
+    "claude-fable-5-2": (8, 10, 16, 0.20),
+    "claude-opus-5-6": (4, 5, 8, 0.20), "claude-opus-5-5": (4, 5, 8, 0.20),
+    "claude-sonnet-5-6": (2, 2.5, 4, 0.10), "claude-sonnet-5-5": (2, 2.5, 4, 0.10),
+    "claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01), "claude-haiku-5-5 nad 100000": (0.50, 0.625, 1, 0.05),
+}
+STEP_PRICE_DEFAULT = """# Abyssa – cena dalšího kroku session (stavový řádek v terminálu, svitek, pult). Platí hned.
+# Krok = jedno volání modelu. Ukazuje se ceníková cena vstupu: teď a po vychladnutí cache. Na předplatném ji neplatíš.
+# cena = zapnuto | vypnuto (výchozí)
+cena = vypnuto
+# rychly_nasobek = kolikrát je dražší rychlý režim (/fast)
+rychly_nasobek = 2
+# Ceny běžných modelů Abyssa zná. Vlastní cena, v dolarech za milion tokenů (vstup / zápis cache 5 min / zápis 1 h / čtení cache):
+# claude-opus-5-6 = 4 / 5 / 8 / 0,20
+# Jiná cena pro prompt delší než N tokenů:
+# claude-haiku-5-5 nad 100000 = 0,50 / 0,625 / 1 / 0,05
+"""
+
+
+def step_price(root, data):
+    """(cena s teplou cache, cena po vychladnutí, kdy cache vychladne) z JSON stavového řádku, nebo None = nevíme či vypnuto."""
+    prices, enabled, fast = dict(STEP_PRICES), False, 2.0
+    for line in ensure_text(root.parent / "ceny.txt", STEP_PRICE_DEFAULT).split("\n"):
+        name, _, value = line.split("#", 1)[0].partition("=")
+        name, value = " ".join(name.lower().split()), value.strip().lower().replace(",", ".")
+        try:
+            if name == "cena":
+                enabled = value == "zapnuto"
+            elif name == "rychly_nasobek":
+                fast = float(value)
+            elif name.startswith("claude-"):
+                numbers = tuple(float(part) for part in value.split("/"))
+                if len(numbers) == 4:
+                    prices[name] = numbers
+        except ValueError:
+            pass   # rozbitý řádek: platí vestavěná cena
+    window, cache = data.get("context_window") or {}, data.get("prompt_cache") or {}
+    tokens, again, expires = window.get("total_input_tokens"), cache.get("recache_tokens_if_cold"), cache.get("expires_at")
+    # Po kompaktaci je current_usage prázdné a velikost nového rozhovoru se ještě neví; bez expires_at se cache nehlásí.
+    if not (enabled and window.get("current_usage") and tokens and again and expires and cache.get("ttl") in ("5m", "1h")):
+        return None
+    model = re.sub(r"\[.*\]$|-20\d{6}$", "", str((data.get("model") or {}).get("id") or "").lower())
+    price, reached = prices.get(model), 0
+    for name, numbers in prices.items():
+        base, _, limit = name.partition(" nad ")
+        if base == model and limit.isdigit() and reached < int(limit) < tokens:
+            price, reached = numbers, int(limit)
+    if price is None:
+        return None
+    times = (fast if data.get("fast_mode") else 1) / 1e6
+    return tokens * price[3] * times, again * price[2 if cache["ttl"] == "1h" else 1] * times, int(expires)
+
+
+def dollars(amount):
+    return "<0,01 $" if amount < 0.005 else "~" + ("%.2f" % amount).replace(".", ",") + " $"
+
+
+def note_step_price(root, data, key):
+    """Zapíše cenu dalšího kroku pro Abyssu (cena-<klíč>.txt: teplá, studená, kdy cache vychladne) a vrátí text do terminálu."""
+    price = step_price(root, data)
+    path = root / ("cena-" + key + ".txt") if key else None
+    if price is None:
+        if path:
+            path.unlink(missing_ok=True)   # stará cena by po kompaktaci nebo změně modelu lhala
+        return ""
+    warm, cold, expires = price
+    if path:
+        text = "%.6f\n%.6f\n%d\n" % price
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            atomic(path, text)
+    if expires <= time.time():
+        return "krok " + dollars(cold)
+    return "krok " + dollars(warm) + ", po " + time.strftime("%H:%M", time.localtime(expires)) + " " + dollars(cold)
+
+
 def statusline(root):
     """Status line command: Claude Code sends the session state as JSON on stdin, including the plan limits.
     The 5-hour and weekly usage go to limits.txt for Abyssa's lantern; the line printed here shows in the terminal."""
@@ -10315,6 +10398,14 @@ def statusline(root):
                     atomic(cpath, ctext)
             except (OSError, ValueError):
                 pass
+    session = data.get("session_id")
+    quiet = not isinstance(session, str) or not session or os.environ.get("GOTHELPER_QUIET")
+    try:
+        step = note_step_price(root, data, "" if quiet else hashlib.sha256(session.encode()).hexdigest()[:32])
+        if step:
+            parts.append(step)
+    except (OSError, ValueError, TypeError):
+        pass  # cena je pomůcka, stavový řádek nesmí shodit
     print("🏮 " + " · ".join(parts) if parts else "")
     if parts:
         try:

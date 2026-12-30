@@ -178,6 +178,10 @@ a hotové zůstávají; přijde-li limit dřív, platí převzetí popsané vý�
 jednou za okno limitu, výchozí / provadet), `predem_procent`, `predem_obnova_min`, `predem_cisla_min`, `predem_odstup_min`. Při
 `nova_session = vypnuto` nedělá nic. Záznam: `prevzeti.log`, řádky `predem-…`.
 
+**Cena dalšího kroku** (quest:306): stavový řádek, svitek, pult i web ukážou, kolik podle ceníku stojí vstup příštího volání modelu teď
+a po vychladnutí cache (`krok ~0,03 $, po 14:05 ~1,20 $`). Tokeny i čas vychladnutí hlásí Claude Code, odpověď modelu v ceně není a na
+předplatném se neplatí. U neznámého modelu a hned po kompaktaci se cena neukáže. Ve výchozím stavu je vypnutá; zapneš ji řádkem `cena = zapnuto` v `ceny.txt`, kde jdou nastavit i vlastní ceny.
+
 **Přerušený krok:** spadne-li session uprostřed příkazu, nástupce z Navázat a koordinátor po restartu (u workerů) dostane seznam
 kroků bez zapsaného výsledku s pokynem nejdřív ověřit stav a nepouštět je znovu naslepo. U `claude --resume` to dělá Claude Code sám.
 
