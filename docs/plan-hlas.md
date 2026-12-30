@@ -90,10 +90,59 @@ hlasového agenta spolehlivě nezastavil (NVIDIA) [6].
 zkontrolovat text před odesláním), automatické odeslání po domluvení, souhlas hlasem, klonování hlasu, vlastní model hned
 na začátku. Piper zatím ne: Jakub už je v systému a jádro Piperu má licenci GPL-3.0 [14].
 
+## 7. Ženský hlas (návrh zapojení, 30. 12. 2026, čeká na schválení)
+Vybraný je **Supertonic 3, hlas F5**. Běží v počítači, zdarma, text nikam neposílá. Jakub z Windows zůstává jako náhradní.
+
+**Čím ho pustit:** `sherpa-onnx` (Apache 2.0) [12]. Supertonic 3 i češtinu podporuje [15] a má knihovnu pro .NET Framework 4.5.
+Zkušební program přeložený stejným `csc.exe`, jaký používá `Spustit.cmd`, ve Windows mluví (změřeno). ONNX Runtime přímo ne: přípravu
+textu a skládání zvuku bychom museli napsat a udržovat sami.
+
+| (změřeno ve Windows, 4 jádra, procesor při měření vytížený, 4 kroky) | malý model (int8) | velký model |
+|---|---|---|
+| Stažení / na disku | 129 MB / 145 MB | 398 MB / 398 MB |
+| Paměť, když mluví | 350 MB | 520 MB |
+| Načtení | 1,2–2,3 s | 1,8–2,1 s |
+| Úvod „Session X se ptá:“ | 0,8–1,2 s | 0,7–0,8 s |
+| Celá otázka (9 s řeči) | 2,1–2,7 s | 1,7–3,1 s |
+
+K tomu knihovna: stažení 9 MB, na disku 24 MB. Osm kroků trvá asi dvakrát déle. Navrhujeme **malý model, 4 kroky, 2 vlákna**, pokud
+poslech nenajde rozdíl.
+
+**Jak to poběží**
+- **Samostatný proces**, ne uvnitř Abyssy: `Abyssa.exe --hlas` (stejný způsob jako `--vymenit` u aktualizace). Knihovna při chybě,
+  třeba když chybí soubor modelu, shodí celý proces a v C# to nejde zachytit (změřeno). Takhle spadne jen hlas a přečte to Jakub.
+- **Paměť:** proces se spustí prvním 🔊 a po 5 minutách ticha skončí, tím se uvolní všechno. Při běžné práci nezabírá nic.
+- **Po částech:** nejdřív „Session X se ptá:“, otázka a volby se připravují, zatímco úvod zní. Knihovna sama krátký text nedělí
+  (změřeno), dělíme ho po větách my. První stisk: do řeči asi 3 s, další asi 1 s. Stisk ⏹ zahodí i rozpracované části.
+- **Když hlas chybí, spadne nebo do 6 s nic nevydá,** přečte to Jakub.
+
+**Stažení:** ⚙ → Hlas nabídne „Stáhnout ženský hlas (138 MB)“. Bez toho kliku se nic nestahuje. Model je z vydání sherpa-onnx na GitHubu,
+knihovna z NuGetu, oboje s pevnou verzí a otiskem SHA-256 v kódu; nesedí-li otisk, soubor se smaže. Archiv `.tar.bz2` rozbalí `tar.exe`
+z Windows (změřeno, 18 s). Uložení: `%LOCALAPPDATA%\Gothelper\hlas\`, v nastavení i „Smazat stažený hlas“. V repu a v ZIPu Abyssy nic
+z toho není.
+
+**Nastavení `hlas.txt`:** `rezim=` jako dnes; `hlas=F5` (F1–F5, M1–M5, nebo `windows`); `kvalita=rychla` (4 kroky) nebo `lepsi` (8).
+Neznámá hodnota = výchozí. V pultu výběr hlasu a tlačítko „Ukázka“.
+
+**Výslovnost:** `vyslovnost.txt`, řádek `pull request = pul rikvest`. Celá slova bez ohledu na velikost písmen, delší výraz má přednost,
+platí i pro Jakuba. Výchozí seznam vznikne poslechem, ne odhadem.
+
+**Licence modelu (OpenRAIL-M):** balík sherpa-onnx přikládá jen licenci MIT k ukázkovému kódu, na model OpenRAIL-M jen odkazuje. Proto:
+úplný text přiložíme (`windows/licence/supertonic-3-OpenRAIL-M.txt`), uložíme ho i k modelu, u tlačítka stažení na něj a na omezení
+z přílohy A odkážeme, přidáme řádek do `NOTICE` a do nápovědy větu, že hlas je strojový.
+
+**Testy:** nastavení a neznámé hodnoty, náhrady, dělení na části, špatný otisk, chybějící model a pád procesu → Jakub, ukončení po tichu.
+Skutečný model jen v ruční zkoušce, ne v každém běhu testů.
+
+**Neověřeno:** počítač bez podpory AVX2, Windows na ARM (tam zůstane Jakub), zvuk přes vzdálenou plochu.
+
+**Záměrně ne:** službu v cloudu, klonování hlasu, grafickou kartu, automatické čtení (to je bod 2 v Postupu).
+
 ## Postup
 0. **Bez kódu:** zkusit Win+H v poli pultu.
 1. **První krok:** 🔊 u karty (přečte otázku a volby, druhý stisk zastaví), 🎤 u pole a pojistka z bodu 2.
    Nastavení `hlas.txt`: `rezim=vypnuto` (výchozí) nebo `na-stisk`. Testy: co se čte a co ne, vypínač, Enter z diktování kartu neodešle.
+   Navazuje ženský hlas z bodu 7 (po schválení).
 2. Automatické čtení nových otázek s pravidly, kdy mlčet, a soubor náhrad výslovnosti.
 3. Měření přepisu; vlastní přepis jen podle výsledku.
 4. Povely ze skupin „dívat se“ a „připravit“.
@@ -115,3 +164,5 @@ Po každém kroku pár dní používat. Když se hlas neujme, další krok se ne
 12. https://www.nuget.org/packages/org.k2fsa.sherpa.onnx
 13. https://pithflow.com/blog/voice-typing-not-working-remote-desktop-fix/ (jen z výsledku hledání)
 14. https://github.com/OHF-Voice/piper1-gpl
+15. https://k2-fsa.github.io/sherpa/onnx/tts/supertonic.html a příklad https://github.com/k2-fsa/sherpa-onnx/tree/master/dotnet-examples/supertonic-tts
+16. https://huggingface.co/Supertone/supertonic-3 (model a jeho licence)
