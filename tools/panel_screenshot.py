@@ -6,15 +6,17 @@ repa nesmí. Skript proto sestaví zvláštní program z kopie windows/, ve kter
 (%LOCALAPPDATA%) nahradí prázdnou složkou vedle programu – k datům skutečné Abyssy se nedostane a běžící Abyssy se
 nedotkne. Vymyšlené session jsou v tools/PanelScreenshot.cs. Vychází vždy s volným skinem, bez prémiové grafiky.
 
-Použití (WSL): python3 tools/panel_screenshot.py [panel|velin]"""
+Použití (WSL, nebo přímo Windows jako v CI): python3 tools/panel_screenshot.py [panel|velin]"""
+import os
 import pathlib
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
-CSC = pathlib.Path("/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
+CSC = pathlib.Path(("C:" if os.name == "nt" else "/mnt/c") + "/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
 DATA = "Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)"
 SHOW = "pult.ShowActivated=!quiet;"
 OUT = {(kind, lang): root / "docs/img" / (name + (".cs" if lang == "cs" else "") + ".png")
@@ -50,6 +52,9 @@ def build(work):
         if path.name == "Art.cs":   # restart po změně vzhledu by spustil další kopii; tady se jen počítá (tests/prvni_jmeno_check.py)
             assert code.count("void RestartForArt() {") == 1
             code = code.replace("void RestartForArt() {", "int restarts;\n    void RestartForArt() {\n        restarts++;if(restarts>0) return;")
+        if path.name == "Profile.cs":   # první nastavení a připojení
+            assert code.count("win.Show();win.Activate();") == 1
+            code = code.replace("win.Show();win.Activate();", "win.WindowStartupLocation=WindowStartupLocation.Manual;win.Left=-20000;win.ShowActivated=false;win.ShowInTaskbar=false;win.Show();")
         if path.name == "SettingsHub.cs":
             assert code.count("window.Show();") == 1 and code.count("window.Activate();") == 1   # ShowPaper: nastavení i nápověda
             code = code.replace("window.Show();", "window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-20000;window.ShowActivated=false;window.ShowInTaskbar=false;window.Show();")
@@ -69,6 +74,8 @@ def build(work):
 
 def workdir():
     """Složka na straně Windows: program ze složky WSL by .NET nespustil s plnými právy."""
+    if os.name == "nt":
+        return pathlib.Path(tempfile.gettempdir()) / "gothelper-panel-screenshot"
     temp = subprocess.run(["/mnt/c/Windows/System32/cmd.exe", "/c", "echo %TEMP%"], cwd="/mnt/c", capture_output=True, text=True).stdout.strip()
     base = pathlib.Path(subprocess.run(["wslpath", temp], capture_output=True, text=True, check=True).stdout.strip())
     return base / "gothelper-panel-screenshot"

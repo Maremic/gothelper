@@ -6,13 +6,15 @@ You have Gothelper installed ([Installation](installation.md)) and want Claude t
 
 ## Connect Claude Code first
 
-Right-click the icon next to the clock and open **Settings and tools → Settings → First setup and connections…**. The guide works even without the commands for Claude installed. Turn on the local connector and leave Gothelper running. Run the installation where you have the `claude` command, in the project folder. Open a new session there and send exactly the message from the guide. You can tell the hook arrived by the folder name. Check the MCP connection separately with `/mcp`, and the hooks with `/hooks`.
+Right-click the icon next to the clock and open **Settings and tools → Settings → First setup and connections…**. The guide works even without the commands for Claude installed. Turn on the local connector and leave Gothelper running. Run the installation where you have the `claude` command, in the project folder. Open a new session there and send exactly the message from the guide. **Connection status** shows each step separately: Claude, Python, the local connector, the project and hook, Claude's reply and the tools (MCP). Whatever has not been checked stays marked. The result belongs to one environment and project, so repeat the check after switching environments. If something is not confirmed, check `/hooks` and `/mcp` in Claude.
 
 ### Find Claude on this computer
 
-The button starts a check in the background. On Windows it looks for `claude.exe` or `claude.cmd` in PATH. It may start your WSL distributions and their login Bash. Through local Docker, on Windows and in each distribution, it checks for the command in the first 20 running containers per connection. Use it with environments you trust. The check may stop after 25 seconds. It does not sign you in anywhere and does not install the connector.
+The button starts a check in the background. It goes through Windows, your WSL distributions (it may start them) and the first 20 running local containers per connection. In each one it actually runs `claude --version`, checks the Python version and whether the default account is signed in. It does not show your email or any other account details. Use it with environments you trust. The check may stop after 25 seconds. It does not sign you in anywhere and does not install the connector.
 
-Click a result to see the steps for that environment. Docker can also run inside WSL. If the container has no `sh`, uses another user, or you have a custom path to Docker, choose manually. Finding the command does not by itself confirm that you are signed in or that the connection works.
+Click a result to see the steps for that environment. Docker can also run inside WSL. If the container has no `sh`, uses another user, or you have a custom path to Docker, choose manually. Finding Claude does not by itself confirm that the connection works.
+
+Below the results you see what is missing: a broken link, a Claude that does not start, missing or old Python, an account that is not signed in. If `claude` works only in a terminal you open yourself (common with nvm, which is set up in `.bashrc`), Gothelper offers a command that links it into `~/.local/bin`. You can point to a Claude installed anywhere else the same way: `ln -s /path/to/claude ~/.local/bin/claude`.
 
 - **WSL** uses Windows Terminal and Bash for New Claude. For a folder on the desktop, the distribution chosen in the results takes precedence. **Go back to choosing WSL automatically** restores the choice based on history; without history, the default distribution is tried. Pick another one through Linux in File Explorer. Check `bash -lc 'command -v claude'` in the same distribution.
 - **Windows** has to be started manually through PowerShell.

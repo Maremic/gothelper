@@ -76,7 +76,7 @@ class Pilot(unittest.TestCase):
         self.assertEqual(path.read_text(encoding="utf-8"),(ROOT/"connector/skills/koordinator/SKILL.md").read_text(encoding="utf-8"))
 
     def test_setup_prompt_through_shared_bridge(self):
-        message = "Odpověz pouze OK bez použití nástrojů. Test Abyssy 4d46d26a93"
+        message = "Zavolej nástroj mcp__gothelper__status a odpověz jen OK. Test Abyssy 4d46d26a93"
         env = dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home),
                    GOTHELPER_BRIDGE_DIR=str(self.bridge), GOTHELPER_QUIET="", PYTHONUTF8="1")
         def submit(text):

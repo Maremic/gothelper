@@ -64,7 +64,7 @@ try:
     done = subprocess.run([str(exe)], capture_output=True, text=True)
     assert done.returncode == 0, "krok %d %s" % (done.returncode, done.stdout)
 
-    # Kontrola složky doopravdy: neexistující, bez claude, bez konektoru, v pořádku.
+    # Kontrola složky doopravdy: neexistující, bez claude, bez konektoru, v pořádku, claude nejde spustit.
     with tempfile.TemporaryDirectory() as temp:
         temp = pathlib.Path(temp)
         (temp / "bin").mkdir()
@@ -84,6 +84,11 @@ try:
         (temp / ".gothelper").mkdir()
         (temp / ".gothelper" / "connect.py").write_text("")
         assert check(str(temp)) == 0
+        claude.write_text("#!/bin/sh\nexit 1\n")
+        assert check(str(temp)) == 45, "claude, který nejde spustit"
+        claude.unlink()
+        claude.symlink_to(temp / "smazana-verze")
+        assert check(str(temp)) == 45, "rozbitý odkaz"
 finally:
     exe.unlink(missing_ok=True)
 

@@ -189,7 +189,8 @@ with tempfile.TemporaryDirectory() as tmp:
              "c = u.module_from_spec(s); s.loader.exec_module(c); c.RESTORE_SETTLED = 2; pid = int(sys.argv[4]); "
              "c.watch_restore(Path(sys.argv[2]), sys.argv[3], pid, str(c.process_identity(pid)[1]))")
     try:
-        (home / ".claude" / "sessions" / (str(living.pid) + ".json")).write_text(json.dumps({"pid": living.pid, "sessionId": "x"}), encoding="utf-8")
+        (home / ".claude" / "sessions" / (str(living.pid) + ".json")).write_text(json.dumps({"pid": living.pid, "sessionId": "x",
+            "procStart": Path("/proc/%d/stat" % living.pid).read_text().rpartition(")")[2].split()[19]}), encoding="utf-8")
         subprocess.run([sys.executable, "-c", watch, str(connect), str(root), keys["aprace"], str(living.pid)], env=env, check=True, timeout=30)
     finally:
         living.kill()

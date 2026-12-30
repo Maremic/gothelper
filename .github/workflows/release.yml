@@ -49,6 +49,14 @@ jobs:
         run: Spustit.cmd /build
       - name: Hledání Clauda (jen Windows)
         run: python -m unittest discover -s tests -p "test_claude_discovery.py"
+      # Bez překladače Windows skončí obojí chybou, projít přeskočením nejde.
+      - name: Úvodní dotazník a první připojení
+        env:
+          PYTHONUTF8: '1'
+        run: |
+          python tests/prvni_jmeno_check.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tests/pripojeni_check.py
       - name: Sestavit a ověřit ZIP
         shell: pwsh
         run: |

@@ -13,7 +13,7 @@ using System.Windows.Media;
 //  • Výběr cíle (PickTarget): složka a distribuce WSL (= který Linux v počítači). Když to není jasné, NIC se neotevře a úkol počká na kartě.
 //    Dřív pult při neznámé cestě tiše vzal první známou složku a při stejné cestě ve dvou distribucích první běžící: úkol mohl
 //    skončit v cizím projektu.
-//  • Kontrola před otevřením (CheckTarget): složka existuje, je tam konektor a příkaz claude.
+//  • Kontrola před otevřením (CheckTarget): složka existuje, claude se dá spustit, je tam konektor a Python pro něj.
 //  • Potvrzení startu (Launch): otevřený terminál ještě neznamená běžícího Clauda. Zadání leží v mostu jako begin-<id>.txt,
 //    connect.py begin ho přejmenuje na starting-<id>.txt a hook začátku session ho smaže. Dokud jeden ze souborů je, session se neozvala.
 // Test: tests/spusteni_check.py. Překlady: lang/en/route.txt.
@@ -71,8 +71,9 @@ partial class Abyssa {
 
     // Skript kontroly; kód říká, co chybí. Složka se zkouší přes cd: wsl.exe --cd neexistující složku jen ohlásí a skončí úspěchem v „/“.
     internal static string CheckScript(string cwd) {
-        return "cd '"+cwd+"' 2>/dev/null || exit 44; command -v claude >/dev/null || test -x ~/.local/bin/claude || exit 42; "+
-            "printenv WSL_DISTRO_NAME; test -f ~/.gothelper/connect.py || exit 43";
+        return "cd '"+cwd+"' 2>/dev/null || exit 44; "+ClaudeDiscovery.FindCli+ClaudeDiscovery.RunCli+
+            "case $s in neni) exit 42;; rozbity|pada) exit 45;; esac; "+
+            "printenv WSL_DISTRO_NAME; test -f ~/.gothelper/connect.py || exit 43; command -v python3 >/dev/null || exit 46";
     }
     // Ověří cíl na pozadí (nejdéle 15 s) a na vlákně okna zavolá done(problém nebo null, distribuce, je tam konektor).
     void CheckTarget(string distro,string cwd,Action<string,string,bool> done) {
@@ -80,7 +81,7 @@ partial class Abyssa {
         System.Threading.ThreadPool.QueueUserWorkItem(delegate {
             string problem=null;bool connector=false;
             try {
-                using(var p=Process.Start(new ProcessStartInfo("wsl.exe",(distro.Length==0?"":"-d "+distro+" ")+"-- bash -lc \""+CheckScript(cwd)+"\"") {
+                using(var p=Process.Start(new ProcessStartInfo("wsl.exe",(distro.Length==0?"":"-d "+distro+" ")+"-e bash -lc \""+CheckScript(cwd)+"\"") {
                     CreateNoWindow=true,UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true })) {
                     p.BeginErrorReadLine();
                     var output=p.StandardOutput.ReadToEndAsync();
@@ -88,6 +89,8 @@ partial class Abyssa {
                         try { p.Kill(); } catch(InvalidOperationException) {}
                         problem=T("WSL do 15 sekund neodpovědělo. Ověř distribuci pomocí wsl -l -v.");
                     } else if(p.ExitCode==42) problem=T("Bash ve WSL nenašel claude. Ověř PATH pro bash -lc. Pokud běží jen v Dockeru, otevři ho v kontejneru.");
+                    else if(p.ExitCode==45) problem=T("Claude Code je ve WSL nainstalovaný, ale nejde spustit. Zkus v terminálu claude --version, případně ho nainstaluj znovu.");
+                    else if(p.ExitCode==46) problem=T("Ve WSL chybí Python 3, bez něj konektor Abyssy session neotevře. V Ubuntu ho nainstaluje sudo apt install python3.");
                     else if(p.ExitCode==44) problem=T("Složka {0} v Linuxu není. Zkontroluj cestu.",cwd);
                     else if(p.ExitCode!=0 && p.ExitCode!=43 || !output.Wait(1000)) problem=T("WSL ({0}) se nepodařilo otevřít. Ověř distribuci pomocí wsl -l -v.",distro.Length==0?T("výchozí"):distro);
                     else {

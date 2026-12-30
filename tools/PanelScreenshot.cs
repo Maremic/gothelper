@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 // Snímek pultu do README na vymyšlených datech. Sestavuje a pouští ho tools/panel_screenshot.py (tam je i proč).
 // Okno stojí mimo obrazovku, neběží žádné časovače ani most ke Claudovi: session, povolení a pomocníci jsou jen tady v kódu.
@@ -57,7 +58,9 @@ partial class Abyssa {
         File.WriteAllLines(Path.Combine(app.bridgeDir,"workers-"+lead.Key+".txt"),lines);
 
         if(kind=="start") { app.LaunchCheck();Capture(app.pult,output,1);Environment.Exit(0); }
-        if(kind=="wsl") { app.OpenSetup();app.setupWindow.Left=-20000;Capture(app.setupWindow,output,1.3);Environment.Exit(0); }
+        if(kind=="wsl") { app.OpenSetup();Capture(app.setupWindow,output,1.3);Environment.Exit(0); }
+        if(kind=="hledani") { app.ScanCheck(output);Environment.Exit(0); }
+        if(kind=="pripojeni") { app.SetupCheck(cs,output);Environment.Exit(0); }
         if(kind=="prehlednost") { app.ClarityCheck(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         if(kind=="poznamky") { app.NotesCheck(cs,docs,search);Capture(app.changesWindow,output,1.5);Environment.Exit(0); }
         if(kind=="velin") { app.ControlRoom(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
@@ -66,6 +69,80 @@ partial class Abyssa {
         app.PultFrame();
         Capture(app.pult,output);
         Environment.Exit(0);
+    }
+    // Stav připojení po krocích (tests/pripojeni_check.py, GH-03): zkušební zpráva → odpověď → MCP → uložené ověření → první úkol.
+    void SetupCheck(bool cs,string output) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        Func<SetupFacts,string> states=f => string.Join(",",SetupStepList(f).Select(s => s.State.ToString()));
+        // Bez důkazu nic zeleného; vypnutý konektor je problém i se starým ověřením.
+        need(states(new SetupFacts { Bridge=true })=="0,0,1,0,0,0","prázdný stav "+states(new SetupFacts { Bridge=true }));
+        need(states(new SetupFacts { Cwd="/x",Reply=true,Mcp=true })=="0,0,-1,0,0,0","vypnutý konektor");
+        need(states(new SetupFacts { Bridge=true,Scan=new ClaudeDiscovery.Probe { Cli="ok",Python="neni" } })=="1,-1,1,0,0,0","nález bez Pythonu");
+        need(states(new SetupFacts { Bridge=true,Cwd="/x",Foreign=true,Reply=true,Mcp=true })=="0,0,1,-1,0,0","cizí prostředí");
+        need(states(new SetupFacts { Bridge=true,Cwd="/x" })=="1,1,1,1,0,0","čeká na odpověď");
+        need(states(new SetupFacts { Bridge=true,Cwd="/x",Failed=true })=="1,1,1,1,-1,0","chyba odpovědi");
+        need(states(new SetupFacts { Bridge=true,Cwd="/x",Reply=true })=="1,1,1,1,1,-1","bez MCP");
+        need(states(new SetupFacts { Bridge=true,Cwd="/x",Reply=true,Mcp=true })=="1,1,1,1,1,1","vše");
+        // Uložené ověření patří prostředí.
+        string saved=SetupRecord("wsl:Ubuntu","/home/user/web","30. 12. 2026",true,true);
+        need(SetupRecall(saved,"wsl:Ubuntu",new SetupFacts()) && SetupRecall(saved,"wsl:",new SetupFacts()),"stejné prostředí");
+        foreach(string other in new[]{ "wsl:Debian","docker:","docker:app","windows" }) need(!SetupRecall(saved,other,new SetupFacts()),"ověření platí i pro "+other);
+        need(!SetupRecall("","windows",new SetupFacts()) && !SetupRecall(null,"windows",new SetupFacts()),"prázdný záznam");
+        need(SetupForeign("windows","Ubuntu") && SetupForeign("docker:app","Ubuntu") && SetupForeign("wsl:Debian","Ubuntu") && SetupForeign("wsl:",""),"cizí");
+        need(!SetupForeign("windows","") && !SetupForeign("wsl:","Ubuntu") && !SetupForeign("wsl:Ubuntu","Ubuntu"),"vlastní");
+        need(SetupMcp(new[]{"k1","/jinde"},"k1","/x") && !SetupMcp(new[]{"k2","/x"},"k1","/x") && SetupMcp(new[]{"","/x"},"k1","/x") && !SetupMcp(new string[0],"k1","/x"),"MCP jiné session");
+        foreach(string message in new[]{ T("Zavolej nástroj mcp__gothelper__status a odpověz jen OK. Test Abyssy ") }) need(message.Length+10<=120,"konektor předává jen 120 znaků");
+        // Živě: zpráva dorazí, Claude odpoví a zavolá nástroj; po zmizení session zůstane uložené ověření.
+        bridgeEnabled=true;WriteSetting(SetupFile("claude-wsl"),"");
+        DateTime sent=DateTime.UtcNow.AddMinutes(-1);
+        var s1=Sample("test1","Test","web","working",0);s1.Prompt="zkouska";s1.Changed=DateTime.UtcNow.AddSeconds(5);sessions["test1"]=s1;
+        need(states(ReadSetupFacts(0,"zkouska",sent,null))=="1,1,1,1,0,0","zpráva dorazila");
+        need(states(ReadSetupFacts(2,"zkouska",sent,null))=="0,0,1,-1,0,0","zpráva z WSL potvrdila Windows");
+        File.WriteAllText(Path.Combine(bridgeDir,"mcp-overeni.txt"),"test1\n"+s1.Cwd+"\n");s1.State="idle";
+        need(states(ReadSetupFacts(0,"zkouska",sent,null))=="1,1,1,1,1,1","odpověď a MCP");
+        sessions.Remove("test1");
+        var kept=ReadSetupFacts(0,"nova",DateTime.UtcNow,null);
+        need(states(kept)=="1,1,1,1,1,1" && kept.Date.Length>0 && kept.Distro=="Ubuntu","uložené ověření "+states(kept));
+        WriteSetting(SetupFile("claude-wsl"),"Debian");
+        need(states(ReadSetupFacts(0,"nova",DateTime.UtcNow,null))=="0,0,1,0,0,0","po změně distribuce ověření neplatí");
+        WriteSetting(SetupFile("claude-wsl"),"");
+        // Okno a první úkol na kartě.
+        OpenSetup();setupWindow.Height=1250;setupWindow.MaxHeight=1300;setupWindow.UpdateLayout();
+        Capture(setupWindow,output,1.2);
+        int before=routeTasks.Count;
+        OfferFirstTask(kept.Distro,kept.Cwd);
+        need(routeTasks.Count==before+1 && routeTasks.Last().Prompt==FirstTask && routeTasks.Last().Folder.EndsWith("/home/user/web"),"první úkol na kartě");
+        need(launches.Count==0,"první úkol se sám nespouští");
+    }
+    // Hledání Clauda v průvodci připojením (tests/hledani_okno_check.py): skutečné hledání doběhne, okno při něm žije a jde ho
+    // pustit znovu. Obrázek = připravené nálezy, ať nezávisí na počítači.
+    void ScanCheck(string output) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        OpenSetup();
+        var page=(Panel)((Panel)((ScrollViewer)setupWindow.Content).Content).Children[1];
+        var scan=page.Children.OfType<WrapPanel>().SelectMany(p => p.Children.OfType<Button>()).First(b => (string)b.Content==T("Najít Clauda v počítači"));
+        int ticks=0;var frame=new DispatcherFrame();var clock=System.Diagnostics.Stopwatch.StartNew();long last=0,gap=0;
+        var watch=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(50) };
+        watch.Tick+=delegate {
+            ticks++;gap=Math.Max(gap,clock.ElapsedMilliseconds-last);last=clock.ElapsedMilliseconds;
+            if(scan.IsEnabled || clock.ElapsedMilliseconds>35000) frame.Continue=false;
+        };
+        scan.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        need(!scan.IsEnabled,"při hledání nejde spustit druhé");
+        watch.Start();Dispatcher.PushFrame(frame);watch.Stop();
+        need(scan.IsEnabled && (string)scan.Content==T("Hledat znovu"),"hledání nedoběhlo do 35 s");
+        need(gap<2000,"okno při hledání stálo "+gap+" ms");
+        var body=new StackPanel { Margin=new Thickness(20) };
+        var row=new WrapPanel();var report=new TextBlock { Foreground=Brushes.PaleGreen,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6) };
+        var fixes=new StackPanel();body.Children.Add(row);body.Children.Add(report);body.Children.Add(fixes);
+        var notes=new List<string> {
+            ClaudeDiscovery.Problem("WSL · Ubuntu",new ClaudeDiscovery.Probe { Cli="domov",Python="neni",Account="ne" }),
+            ClaudeDiscovery.Problem("WSL · Debian",new ClaudeDiscovery.Probe { Cli="interaktivni",Path="/home/user/.nvm/versions/node/v22.1.0/bin/claude" }),
+            ClaudeDiscovery.Problem("Docker · app (Ubuntu)",new ClaudeDiscovery.Probe { Cli="rozbity",Path="/usr/local/bin/claude" }) };
+        ShowScan(row,report,fixes,new ComboBox(),new List<ClaudeDiscovery.Target> { new ClaudeDiscovery.Target { Distro="Ubuntu",Label="WSL · Ubuntu" } },notes);
+        need(row.Children.Count==1 && fixes.Children.Count>=2 && !report.Text.Contains("mkdir"),"příkaz k opravě patří do pole ke zkopírování");
+        var win=new Window { Content=new ScrollViewer { Content=body },Width=610,Height=400,Left=-20000,WindowStartupLocation=WindowStartupLocation.Manual,ShowActivated=false,ShowInTaskbar=false,Background=setupWindow.Background };
+        win.Show();win.UpdateLayout();Capture(win,output,1.3);
     }
     // Poznámky k řádkům změn (tests/poznamky_diff_check.py): poznámky ze dvou souborů jdou do odpovědi jako jedna zpráva,
     // za rozepsaný text a té správné session; nic se samo neodešle a nic se neztratí. Obrázek = okno se dvěma poznámkami.

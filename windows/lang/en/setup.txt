@@ -26,13 +26,32 @@ Zkopíruj zadání do připojeného Clauda. Přihlášení proveď přímo u slu
 Pokračování jen posune další nabídku. Připojení ověř s Claudem.	Continuing only moves on to the next suggestion. Check the connection with Claude.
 Najít Clauda v počítači	Find Claude on this computer
 Hledat znovu	Search again
-Hledání může spustit distribuce WSL. V jejich Bashi a v běžících místních kontejnerech ověří dostupnost příkazu claude. Nic neinstaluje.	The search may start WSL distributions. It checks in their Bash and in running local containers whether the claude command is available. It installs nothing.
 Kontroluji Windows, WSL a Docker…	Checking Windows, WSL and Docker…
 Vyber nalezené prostředí výše.	Choose one of the environments found above.
 Claude se nepotvrdil. Vyber prostředí ručně, pokud ho spouštíš jiným způsobem.	Claude was not confirmed. Choose the environment by hand if you start it some other way.
 Nenašla jsem běžnou distribuci WSL.	I found no regular WSL distribution.
- – Bash nepotvrdil příkaz claude.	 – Bash did not confirm the claude command.
- není dostupný.	 is not available.
+Hledání může spustit distribuce WSL. Ve Windows, v distribucích a v běžících místních kontejnerech zkusí spustit claude, zjistí verzi Pythonu a jestli je účet přihlášený. Nic neinstaluje a údaje o účtu nečte ven.	The search may start WSL distributions. In Windows, in the distributions and in running local containers it tries to run claude, checks the Python version and whether the account is signed in. It installs nothing and does not pass on any account details.
+Čas vypršel. Některá prostředí se nestihla ověřit.	Time ran out. Some environments could not be checked.
+Kontrola se nezdařila. Vyber prostředí ručně.	The check failed. Choose the environment by hand.
+Oprava: spusť v terminálu té distribuce a hledej znovu.	Fix: run this in a terminal of that distribution, then search again.
+{0}: neodpovědělo včas nebo nejde spustit.	{0}: did not respond in time or could not be started.
+{0}: Claude Code tu není nainstalovaný.	{0}: Claude Code is not installed here.
+{0}: {1} je rozbitý odkaz nebo nemá právo ke spuštění. Nainstaluj Claude Code znovu.	{0}: {1} is a broken link or is not executable. Install Claude Code again.
+{0}: {1} se nepodařilo spustit. Zkus v terminálu claude --version, případně Claude Code nainstaluj znovu.	{0}: {1} could not be run. Try claude --version in a terminal, or install Claude Code again.
+{0}: claude funguje jen v ručně otevřeném terminálu ({1}). Abyssa ho odtud nespustí, dokud nebude v ~/.local/bin.	{0}: claude works only in a terminal you open yourself ({1}). Abyssa cannot start it until it is in ~/.local/bin.
+složka ~/.local/bin není v PATH, příkaz claude proto v terminálu nemusí fungovat	the folder ~/.local/bin is not in PATH, so the claude command may not work in a terminal
+chybí Python 3, bez něj konektor nepoběží	Python 3 is missing and the connector will not run without it
+Python {0} je starý, konektor potřebuje 3.8 nebo novější	Python {0} is too old, the connector needs 3.8 or newer
+výchozí účet není přihlášený, spusť claude a přihlas se	the default account is not signed in, run claude and sign in
+{0}: Claude funguje, ale {1}.	{0}: Claude works, but {1}.
+Windows: složka .local\bin v tvém profilu není v PATH, příkaz claude v PowerShellu nepůjde.	Windows: the .local\bin folder in your profile is not in PATH, so the claude command will not work in PowerShell.
+Docker ({0}) neběží, nebo k němu nemám přístup.	Docker ({0}) is not running, or I have no access to it.
+Docker ({0}): zkontrolovala jsem jen prvních 20 kontejnerů.	Docker ({0}): I checked only the first 20 containers.
+Docker ({0}): kontejnery bez Clauda: {1}.	Docker ({0}): containers without Claude: {1}.
+Docker ({0}): neodpověděly nebo nemají příkaz sh: {1}.	Docker ({0}): did not respond or have no sh command: {1}.
+Docker ({0}) nemá běžící kontejnery.	Docker ({0}) has no running containers.
+Claude Code je ve WSL nainstalovaný, ale nejde spustit. Zkus v terminálu claude --version, případně ho nainstaluj znovu.	Claude Code is installed in WSL but does not start. Try claude --version in a terminal, or install it again.
+Ve WSL chybí Python 3, bez něj konektor Abyssy session neotevře. V Ubuntu ho nainstaluje sudo apt install python3.	WSL has no Python 3, and without it Abyssa's connector cannot open the session. In Ubuntu, install it with sudo apt install python3.
 Kde spouštíš příkaz claude?	Where do you run the claude command?
 Ve WSL přímo v Linuxu	In WSL, directly in Linux
 Uvnitř Docker kontejneru	Inside a Docker container
@@ -40,10 +59,33 @@ Přímo ve Windows (PowerShell)	Directly in Windows (PowerShell)
 Konektor čte místní stav relací včetně začátku zadání. Síť ani ovládání plochy tím nezapínáš.	The connector reads the local state of sessions, including the beginning of your prompts. This does not turn on networking or desktop control.
 Otevřít pult	Open the desk
 Nabízet další propojení od GitHubu	Suggest more connections, starting with GitHub
-Zapni místní konektor.	Turn on the local connector.
-Čekám na zkušební zprávu. Pokud nedorazí, ověř v nové session /hooks (connect.py) a /mcp (gothelper).	Waiting for the test message. If it does not arrive, check /hooks (connect.py) and /mcp (gothelper) in a new session.
-Zpráva dorazila z {0}. Hook funguje. Spojení MCP ověř zvlášť přes /mcp.	The message arrived from {0}. The hook works. Check the MCP connection separately with /mcp.
 Nastavení se nepodařilo uložit.	The setting could not be saved.
+Stav připojení	Connection status
+Místní konektor v Abysse	Local connector in Abyssa
+Projekt a hook	Project and hook
+Odpověď Clauda	Claude's reply
+Nástroje Abyssy (MCP)	Abyssa's tools (MCP)
+ověřeno {0}	checked {0}
+ověřeno zkušební zprávou	confirmed by the test message
+neověřeno	not checked
+nalezen	found
+klikni na Najít Clauda v počítači	click Find Claude on this computer
+chybí, konektor ho potřebuje (3.8 nebo novější)	missing, the connector needs it (3.8 or newer)
+verze {0} je stará, konektor potřebuje 3.8 nebo novější	version {0} is too old, the connector needs 3.8 or newer
+zapnutý	on
+vypnutý, zapni ho výše	off, turn it on above
+zpráva přišla z jiného prostředí ({0}), než je vybrané	the message came from a different environment ({0}) than the one selected
+připoj projekt a pošli zkušební zprávu; když nedorazí, zkontroluj v nové session /hooks	connect a project and send the test message; if it does not arrive, check /hooks in a new session
+skončila chybou, podívej se do terminálu na přihlášení a limit	ended with an error, check the sign-in and the limit in the terminal
+Claude čeká na povolení v terminálu, povol mu nástroj gothelper	Claude is waiting for permission in the terminal, allow the gothelper tool
+čekám, až Claude odpoví	waiting for Claude to answer
+Claude odpověděl, ale nástroj nezavolal. Zkontroluj v něm /mcp: gothelper má být připojený	Claude answered but did not call the tool. Check /mcp there: gothelper should be connected
+První úkol	First task
+Zkusit první úkol	Try a first task
+zkus ho přes Nová session; jen čte a nic nemění.	try it with New session; it only reads and changes nothing.
+Projdi tenhle projekt a v pěti větách napiš, co dělá a kde v něm začít. Nic neměň.	Look through this project and write in five sentences what it does and where to start. Do not change anything.
+Zadání je ve schránce. Vlož ho do Clauda v ověřeném projektu:	The task is in the clipboard. Paste it into Claude in the checked project:
+Zavolej nástroj mcp__gothelper__status a odpověz jen OK. Test Abyssy 	Call the tool mcp__gothelper__status and reply only OK. Abyssa test 
 1 · Připoj projekt	1 · Connect a project
 2 · Ověř nové spojení	2 · Check the new connection
 Otevři terminál ve složce projektu, kde funguje claude a Python 3.8+. Instalace přidá místní hooky a MCP, může doplnit stavový řádek a aktualizuje sdílený ~/.gothelper. Pokud už projekt funguje, přejdi k testu.	Open a terminal in the project folder where claude and Python 3.8+ work. The installation adds local hooks and MCP, may add a status line and updates the shared ~/.gothelper. If the project already works, go on to the test.
@@ -52,8 +94,7 @@ Použij PowerShell. Novou relaci spusť ručně příkazem claude.	Use PowerShel
 Pro složky Windows použije Nový Claude distribuci {0}. Otevři ji z PowerShellu a přejdi do projektu.	For Windows folders, New Claude uses the distribution {0}. Open it from PowerShell and go to your project.
 Vrátit automatický výběr WSL	Go back to choosing WSL automatically
 Použij stejnou distribuci WSL jako pro projekt. Pokud claude funguje až po docker exec, vyber Docker.	Use the same WSL distribution as for the project. If claude only works after docker exec, choose Docker.
-Po instalaci spusť ve stejné složce novou session příkazem claude a vlož do ní tuto zprávu. Samotné spuštění terminálu nestačí.	After the installation start a new session in the same folder with the claude command and paste this message into it. Just opening a terminal is not enough.
-Odpověz pouze OK bez použití nástrojů. Test Abyssy 	Reply only OK without using any tools. Abyssa test 
+Po instalaci spusť ve stejné složce novou session příkazem claude a vlož do ní tuto zprávu. Když se Claude zeptá, povol mu nástroj gothelper: jen přečte stav Abyssy.	After the installation start a new session in the same folder with the claude command and paste this message into it. If Claude asks, allow the gothelper tool: it only reads the state of Abyssa.
 Konektor je vypnutý. Otevřít nastavení? Volba Ne spustí Clauda bez pultu.	The connector is off. Open the settings? No starts Claude without the desk.
 Ověřuji složku a příkaz claude ve WSL…	Checking the folder and the claude command in WSL…
 WSL do 15 sekund neodpovědělo. Ověř distribuci pomocí wsl -l -v.	WSL did not respond within 15 seconds. Check the distribution with wsl -l -v.

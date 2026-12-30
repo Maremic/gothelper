@@ -60,7 +60,7 @@ Navázat na [dotazník](../windows/Dotaznik.cs) a [průvodce](../windows/Profile
 - [ ] Ověření patří konkrétnímu prostředí a projektu. Po změně cíle se zneplatní.
 - [ ] Uživatel bez Clauda může používat postavu. Síťové sdílení a ovládání plochy jsou ve výchozím stavu vypnuté.
 
-**Stav 30. 12. 2026:** úvodní dotazník i stránka připojení poznají počítač bez WSL a nabídnou instalaci ([WslSetup.cs](../windows/WslSetup.cs)). Zbytek GH-03 čeká.
+**Stav 30. 12. 2026:** úvodní dotazník i stránka připojení poznají počítač bez WSL a nabídnou instalaci ([WslSetup.cs](../windows/WslSetup.cs)). Stav po krocích ([SetupSteps.cs](../windows/SetupSteps.cs)) odděluje Clauda, Python, konektor, projekt s hookem, odpověď a MCP; ověření patří prostředí a projektu a přežije restart. Po něm jde zadat první úkol, který projekt jen čte. Zbývá zkouška naživo na počítači bez předchozí instalace a ověření odeslání z pultu zpět.
 
 ### GH-04 · Najít běžící session · 2–4 dny
 
@@ -71,13 +71,17 @@ Do [pultu](../windows/Sessions.cs) doplnit ruční vyhledání. Využít [kontro
 - [ ] Ověřit opakovaně přidělený PID i starší záznam bez procStart. Neověřený proces nesmí získat cizí zadání.
 - [ ] Po výpadku WSL lze pokračovat bez ztráty zadání nebo dvojího odeslání.
 
+**Stav 30. 12. 2026:** záznam bez `procStart` platí za živý, jen když pod jeho číslem procesu běží Claude. Zbytek GH-04 čeká.
+
 ### GH-05 · Diagnostika prostředí · 1–2 dny
 
-Rozšířit [sken](../windows/Profile.cs#L139-L183). Zachovat časový rozpočet 25 s a dílčí nálezy. Umožnit ruční cestu k CLI. Kontrolovat pouze prostředí, která uživatel považuje za důvěryhodná.
+Rozšířit [sken](../windows/ClaudeDiscovery.cs). Zachovat časový rozpočet 25 s a dílčí nálezy. Umožnit ruční cestu k CLI. Kontrolovat pouze prostředí, která uživatel považuje za důvěryhodná.
 
-- [ ] Ověřit spustitelnost, odlišit rozbitý symlink, PATH v přihlašovacím shellu, chybějící Python a nepřihlášený účet.
-- [ ] Windows bez py nabídnou ověřený alternativní příkaz. Vypnutý Docker, chybějící sh a neprověřené cíle mají vlastní vysvětlení.
-- [ ] Sken nezablokuje GUI, lze jej opakovat bez restartu a výstup neobsahuje přihlašovací údaje.
+- [x] Ověřit spustitelnost, odlišit rozbitý symlink, PATH v přihlašovacím shellu, chybějící Python a nepřihlášený účet.
+- [x] Windows bez py nabídnou ověřený alternativní příkaz. Vypnutý Docker, chybějící sh a neprověřené cíle mají vlastní vysvětlení.
+- [x] Sken nezablokuje GUI, lze jej opakovat bez restartu a výstup neobsahuje přihlašovací údaje.
+
+**Stav 30. 12. 2026:** hotovo v kódu, sken i kontrola před otevřením session sdílejí stejný skript. Ruční cesta k CLI = odkaz v `~/.local/bin/claude`, který najde Abyssa i konektor. Vypnutý Docker, rozbitý odkaz a nvm jsou ověřené jen testem, na cizím počítači ještě ne.
 
 ### GH-06 · Sladit návody a CI · 1–2 dny
 
@@ -86,6 +90,8 @@ Rozšířit [sken](../windows/Profile.cs#L139-L183). Zachovat časový rozpočet
 - [ ] Aktualizovat obě jazykové verze, obrázky, navigaci a význam přepínače `--bez-skills`.
 - [ ] Na čistých Windows projít čtyři kroky s připojením i bez něj. Při chybějícím okně test selže.
 - [ ] Zapojit [test dotazníku](../tests/prvni_jmeno_check.py) a [test detekce](../tests/test_claude_discovery.py) s dostupným SDK. Povinné testy nesmějí projít přeskočením.
+
+**Stav 30. 12. 2026:** test dotazníku, stavu připojení a detekce běží v CI na Windows a přeskočením neprojdou. Obrázky a průchod čtyřmi kroky v hotovém ZIPu čekají.
 
 ## P1 – před veřejnou betou
 
