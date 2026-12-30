@@ -81,7 +81,7 @@ The official build adds **Abyssa** (the default character) with her own wallpape
 
 The source code is free (Apache-2.0) and anyone can build a fully working Gothelper from it. The artwork is split:
 
-| | Free build (from source, or the public ZIP) | Official build (paid, coming soon to itch.io) |
+| | Free build (from source, or the public ZIP) | Official build (paid, [on itch.io](https://mortician.itch.io/gothelper)) |
 |---|---|---|
 | Code and every feature | ✔ | ✔ |
 | Skins | Hřbetník (skeleton), technical mode without a character | the free skins + Abyssa |
@@ -89,7 +89,7 @@ The source code is free (Apache-2.0) and anyone can build a fully working Gothel
 | App icon | neutral lantern | Abyssa |
 | Artwork licence | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | free part CC BY 4.0, premium part [Gothelper Premium Art License](LICENSE-ART.md) |
 
-Without the premium artwork the app starts with the first available skin (the skeleton) and does not offer Abyssa in the menu. Texts that mention Abyssa stay: she exists in the official build. The official build is not on sale yet; once it is, buying it will support development. Until then, the free build has every feature; the premium artwork is not in this repository and must not be redistributed.
+Without the premium artwork the app starts with the first available skin (the skeleton) and does not offer Abyssa in the menu. Texts that mention Abyssa stay: she exists in the official build. The official build is sold [on itch.io](https://mortician.itch.io/gothelper) and buying it supports development. The free build has every feature; the premium artwork is not in this repository and must not be redistributed.
 
 For maintainers: the premium artwork lives outside the repository in a folder named by `GOTHELPER_PREMIUM_DIR` (same paths as in the repository). `python3 tools/premium_art.py install` copies it into a working copy (Git ignores it), `python3 tools/package_abyssa.py <version> --premium` builds the official ZIP, plain `python3 tools/package_abyssa.py <version>` the public one.
 
