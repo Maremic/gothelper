@@ -30,6 +30,11 @@ partial class Abyssa {
         RefreshHubItems(true);DrawHub();
         ShowPaper(hubWindow);hubSearch.Focus();
     }
+    // Otevře nastavení rovnou na jedné položce a rozbalí ji.
+    void OpenHubAt(Forms.ToolStripMenuItem item) {
+        OpenHub(item.Text);
+        hubOpen.Add(item);MainMenu.PrepareSub(item);TranslateItems(new Forms.ToolStripItem[]{item});DrawHub();
+    }
     // Okno v barvách pultu, společné pro nastavení a nápovědu (Help.cs).
     Window PaperWindow(string title,UIElement content) {
         var window=new Window { Title=title,Width=820,Height=640,MinWidth=560,MinHeight=360,

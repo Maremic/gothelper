@@ -479,7 +479,7 @@ partial class Abyssa {
     }
     // Okno Nastavení a nástroje nad skutečnou nabídkou (tests/nastaveni_okno_check.py): výjimka = chyba.
     // Nový člověk (bez jmeno.txt): nejdřív jen úvodní dotazník, pult až po něm (dřív se pult otevřel přes otázku a zakryl ji).
-    // how = "" jen zavřít, "projit" projít celý se změnou postavy i barvy, číslo = obrázek kroku.
+    // how = "" jen zavřít, "projit" projít celý se změnou postavy i barvy, číslo = obrázek kroku (4 = konec posledního).
     void IntroCheck(string how,string output) {
         Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException("dotazník: "+what); };
         Action settle=delegate {
@@ -500,7 +500,9 @@ partial class Abyssa {
         need(introWindow!=null && introWindow.IsVisible,"nový člověk ho nedostal");
         need(!PultOpen,"pult se otevřel dřív");
         int step;
-        if(int.TryParse(how,out step)) { for(int i=0;i<step;i++) click("Přeskočit");translated();Capture(introWindow,output);return; }
+        if(int.TryParse(how,out step)) { for(int i=0;i<step && i<3;i++) click("Přeskočit");translated();
+            if(step==4) { introWindow.Height=900;introScroll.ScrollToEnd();settle(); }   // zbytek posledního kroku: přehled, co jde připojit
+            Capture(introWindow,output);return; }
         if(how=="") {
             introWindow.Close();settle();
             need(PultOpen,"po zavření se pult neotevřel");need(restarts==0,"zavření restartovalo");
@@ -515,6 +517,19 @@ partial class Abyssa {
             OpenIntro();click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
             need(restarts==0 && UserName=="Jana","přeskočení něco změnilo");need(setupWindow!=null,"průvodce připojením se neotevřel");
             setupWindow.Close();
+            // Poslední krok ukazuje všechno, co jde připojit; tlačítka otevřou příslušné okno a dotazník nechají být.
+            OpenIntro();click("Přeskočit");click("Přeskočit");click("Přeskočit");
+            foreach(string name in new[]{"GitHub","Kalendář","Pošta","Prohlížeč","Slack","Ovládání plochy","Pult v mobilu","Hlas","Víc účtů Claude","Koordinátor"})
+                need(inside(introFeatures).OfType<System.Windows.Controls.TextBlock>().Any(t => t.Text==name || t.Text.StartsWith(name+" · ")),"v přehledu chybí "+name);
+            need(!VoiceOn && desktopMode==DesktopMode.Off && webPult==null,"něco je zapnuté bez ptaní");
+            click("Slack: Nastavit");need(setupWindow!=null && setupShown==4,"Slack neotevřel svou stránku");
+            click("Pult v mobilu: Nastavit");need(setupShown==setupPhone && inside(setupWindow).OfType<System.Windows.Controls.TextBox>().Any(b => b.Text.Contains("docs/webovy-pult.md")),"mobil nemá návod");
+            click("Ovládání plochy: Nastavit");
+            need(hubWindow!=null && inside(hubWindow).OfType<System.Windows.Controls.TextBlock>().Any(t => t.Text=="Vypnuto (výchozí)"),"ovládání plochy se neukázalo rozbalené");
+            hubWindow.Close();need(desktopMode==DesktopMode.Off,"otevření nastavení zapnulo ovládání plochy");
+            click("Hlas: Zapnout");need(VoiceOn && button("Hlas: Vypnout")!=null,"hlas se nezapnul");click("Hlas: Vypnout");need(!VoiceOn,"hlas se nevypnul");
+            click("Připojit Claude Code");need(setupWindow!=null && setupShown==-1,"připojení zůstalo na stránce mobilu");setupWindow.Close();
+            setupNext=setupOffered;sessions.Clear();
             // Jen změna jazyka: jeden restart a připojení počká na novou Abyssu.
             OpenIntro();click("English");click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
             need(restarts==1 && File.Exists(introNextPath) && setupWindow==null,"změna jazyka nerestartovala");
