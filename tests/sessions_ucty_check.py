@@ -147,9 +147,16 @@ with tempfile.TemporaryDirectory() as tmp:
     (root / "status.txt").write_text("1\n0\n0\navailable\n0\n", encoding="utf-8")
     handed = root / ("handed-" + key_of("s1") + ".txt")
 
+    def submit(text):
+        # Běžící Abyssa přepisuje status.txt každou chvíli; po 12 s bez změny ji konektor bere jako vypnutou a hook nic
+        # neřekne. Na vytíženém počítači trvaly předchozí kroky déle a připomínka pak „chyběla“ (quest:307).
+        if (root / "status.txt").exists():
+            os.utime(root / "status.txt")
+        return subprocess.run([sys.executable, "-I", str(connect_py), "hook", "UserPromptSubmit"], text=True, capture_output=True,
+                              input=json.dumps({"session_id": "s1", "prompt": text, "cwd": str(tmp)}), env=dict(os.environ), cwd=str(tmp))
+
     def prompt(text):
-        result = subprocess.run([sys.executable, "-I", str(connect_py), "hook", "UserPromptSubmit"], text=True, capture_output=True,
-                                input=json.dumps({"session_id": "s1", "prompt": text, "cwd": str(tmp)}), env=dict(os.environ), cwd=str(tmp))
+        result = submit(text)
         check(result.returncode == 0, "hook spadl: " + result.stderr)
         return '"decision": "block"' in result.stdout
 
@@ -171,8 +178,7 @@ with tempfile.TemporaryDirectory() as tmp:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
         connect.mark_handed(root, key)
-        result = subprocess.run([sys.executable, "-I", str(connect_py), "hook", "UserPromptSubmit"], text=True, capture_output=True,
-                                input=json.dumps({"session_id": "s1", "prompt": machine, "cwd": str(tmp)}), env=dict(os.environ), cwd=str(tmp))
+        result = submit(machine)
         check(result.returncode == 0 and "Mám pushnout?" in result.stdout and "zopakuj ji" in result.stdout, "připomínka: " + result.stdout + result.stderr)
         check(asked.exists() and counter.exists() and handed.exists(), "strojová zpráva smazala stav uživatele")
         check(connect.session_lines(root / ("session-" + key + ".txt"))[3] == "Zadání od uživatele", "strojová zpráva přepsala zadání")
