@@ -40,6 +40,9 @@ with tempfile.TemporaryDirectory() as tmp:
     chains = home / ".gothelper" / "retezy"
     check(connect.CHAINS == chains, "složka řetězů mimo HOME: " + str(connect.CHAINS))
     (root / "status.txt").write_text("1\n0\n0\navailable\n0\n", encoding="utf-8")
+    # Začátek session (SessionStart) pouští na pozadí kontrolu doctor-auto. Ta zapisuje do HOME ještě ve chvíli, kdy test končí
+    # a maže svou složku: „Directory not empty: home“ (quest:84). Vypnout ji stejně, jako to může udělat uživatel.
+    (root.parent / "doctor-off").touch()
     env = dict(os.environ, HOME=str(home), GOTHELPER_BRIDGE_DIR=str(root))
     env.pop("GOTHELPER_QUIET", None)
     env.pop("CLAUDE_CONFIG_DIR", None)
@@ -49,6 +52,7 @@ with tempfile.TemporaryDirectory() as tmp:
         (root / ("session-" + key_of(session) + ".txt")).write_text("\n".join(lines), encoding="utf-8")
 
     def hook(event, session, **extra):
+        os.utime(root / "status.txt")   # Abyssa „běží“: po 12 s bez změny souboru by ji hook bral jako vypnutou (quest:307)
         data = {"session_id": session, "cwd": str(work), "transcript_path": str(tmp / "chybi.jsonl"), "hook_event_name": event}
         data.update(extra)
         return subprocess.run([sys.executable, "-I", str(script), "hook", event], input=json.dumps(data), text=True,

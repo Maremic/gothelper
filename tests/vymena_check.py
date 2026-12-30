@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Výměna programu za novou verzi a návrat zpátky (quest:291, windows/Vymena.cs) na opravdových Windows. Jinde se přeskočí.
 
-Místo Abyssy běží malé programy AbyssaZk.exe: dobrý se ohlásí, vadný hned skončí, němý mlčí. Vlastní jméno procesu i signálu,
-takže se skutečné Abyssy nedotkne. Hlídá hlavně: po chybě je všechno jako předtím a placená grafika výměnu vždy přežije."""
+Místo Abyssy běží malé programy AbyssaZk<číslo>.exe: dobrý se ohlásí, vadný hned skončí, němý mlčí. Vlastní jméno procesu
+i signálu, takže se skutečné Abyssy nedotkne. Hlídá hlavně: po chybě je všechno jako předtím a placená grafika výměnu vždy přežije."""
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import struct
@@ -21,13 +22,16 @@ CSC = pathlib.Path("/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
 PS = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 if not CSC.exists() or not pathlib.Path(PS).exists():
     raise SystemExit("přeskočeno: bez Windows")
+# Číslo běhu ve jméně: procesy a signály jsou ve Windows společné. Se stejným jménem si dvě kontroly naráz (víc pracovních kopií
+# repa) programy navzájem počítaly a zavíraly a obě spadly (quest:302).
+NAME = "AbyssaZk%d" % os.getpid()
 FAKE = """using System;using System.IO;using System.Threading;
 class P { static int Main() { %s
  string d=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"..","..","akt"));
- var e=new EventWaitHandle(false,EventResetMode.ManualReset,"Gothelper.AbyssaZk.Quit");
+ var e=new EventWaitHandle(false,EventResetMode.ManualReset,"Gothelper.@NAME@.Quit");
  for(int i=0;i<200;i++) { if(!SILENT && File.Exists(d+"\\\\ceka.txt")) try { File.WriteAllText(d+"\\\\bezi.txt",File.ReadAllText(d+"\\\\ceka.txt")); } catch(IOException) {}
   if(e.WaitOne(200)) return 0; } return 0; }
- const bool SILENT=%s;const string V="%s"; }"""
+ const bool SILENT=%s;const string V="%s"; }""".replace("@NAME@", NAME)
 temp = subprocess.run([PS, "-NoProfile", "-Command", "[IO.Path]::GetTempPath()"], capture_output=True, text=True).stdout.strip()
 base = pathlib.Path(tempfile.mkdtemp(prefix="vymena-", dir=subprocess.check_output(["wslpath", temp], text=True).strip()))
 
@@ -43,7 +47,7 @@ def csc(out, *sources, target="exe"):
 
 
 def tool(*args, code=0):
-    if args[0] == "vymenit":   # přes Start-Process: jinak spuštěná AbyssaZk zdědí rouru WSL a čeká se až na její konec
+    if args[0] == "vymenit":   # přes Start-Process: jinak spuštěný program zdědí rouru WSL a čeká se až na její konec
         line = "$p=Start-Process '%s' -ArgumentList 'vymenit','\"%s\"' -WindowStyle Hidden -PassThru;$null=$p.Handle;$p.WaitForExit();exit $p.ExitCode" % (win(base / "tool.exe"), args[1])
         done = subprocess.run([PS, "-NoProfile", "-Command", line], capture_output=True, timeout=120)
         assert done.returncode == code, (args, done.returncode, (base / "akt" / "aktualizace.log").read_text(encoding="utf-8"))
@@ -58,12 +62,12 @@ def tree(folder):
 
 
 def running():
-    out = subprocess.run([PS, "-NoProfile", "-Command", "@(Get-Process AbyssaZk -ErrorAction SilentlyContinue).Count"], capture_output=True, text=True).stdout
-    return int(out.strip() or 0)
+    out = subprocess.run([PS, "-NoProfile", "-Command", "@(Get-Process %s -ErrorAction SilentlyContinue).Count" % NAME], capture_output=True, text=True).stdout
+    return int(out)   # prázdná odpověď = PowerShell nenaběhl; to není „nic neběží“
 
 
 def stop():
-    subprocess.run([PS, "-NoProfile", "-Command", "Stop-Process -Name AbyssaZk -Force -ErrorAction SilentlyContinue"], capture_output=True)
+    subprocess.run([PS, "-NoProfile", "-Command", "Stop-Process -Name %s -Force -ErrorAction SilentlyContinue" % NAME], capture_output=True)
     time.sleep(.5)
 
 
@@ -75,26 +79,26 @@ def scene(kind, extra=""):
     app, akt = base / "app", base / "akt"
     for folder in (app / "windows", app / "skins" / "rytir", akt / "nova" / "windows", akt / "nova" / "skins" / "kostlivec"):
         folder.mkdir(parents=True)
-    shutil.copy(base / "stara.exe", app / "windows" / "AbyssaZk.exe")
+    shutil.copy(base / "stara.exe", app / "windows" / (NAME + ".exe"))
     (app / "windows" / "abyssa.png").write_text("placená grafika")
     (app / "skins" / "rytir" / "idle.png").write_text("placený skin")
     (app / "windows" / "en.txt").write_text("stary text")
     (app / "verze.json").write_text("stara")
-    shutil.copy(base / (kind + ".exe"), akt / "nova" / "windows" / "AbyssaZk.exe")
+    shutil.copy(base / (kind + ".exe"), akt / "nova" / "windows" / (NAME + ".exe"))
     (akt / "nova" / "windows" / "en.txt").write_text("novy text")
     (akt / "nova" / "verze.json").write_text("nova")
     (akt / "nova" / "skins" / "kostlivec" / "novy.png").write_text("nový volný skin")
     plan(app, akt, "vymenit", extra)
     before = tree(app)
-    subprocess.Popen([str(app / "windows" / "AbyssaZk.exe")], cwd=app, stdout=subprocess.DEVNULL)
+    subprocess.Popen([str(app / "windows" / (NAME + ".exe"))], cwd=app, stdout=subprocess.DEVNULL)
     time.sleep(1)
     assert running() == 1
     return app, akt, before
 
 
 def plan(app, akt, action, extra=""):
-    (akt / "plan.txt").write_text("akce=%s\nverze=v2\naplikace=%s\nprogram=AbyssaZk.exe\nsignal=Gothelper.AbyssaZk.Quit\nzkouska_s=6\npokusy=4\n%s"
-                                  % (action, win(app), extra), encoding="utf-8")
+    (akt / "plan.txt").write_text("akce=%s\nverze=v2\naplikace=%s\nprogram=%s.exe\nsignal=Gothelper.%s.Quit\nzkouska_s=6\npokusy=4\n%s"
+                                  % (action, win(app), NAME, NAME, extra), encoding="utf-8")
 
 
 def ico(path, color):
@@ -113,7 +117,7 @@ try:
     tool("vymenit", win(akt / "plan.txt"))
     after = tree(app)
     assert (app / "verze.json").read_text() == "nova" and (app / "windows" / "en.txt").read_text() == "novy text"
-    assert (app / "windows" / "AbyssaZk.exe").read_bytes() == (base / "dobra.exe").read_bytes() and running() == 1
+    assert (app / "windows" / (NAME + ".exe")).read_bytes() == (base / "dobra.exe").read_bytes() and running() == 1
     for paid in ("windows/abyssa.png", "skins/rytir/idle.png"):
         assert after[paid] == before[paid], paid
     assert "jak=hotovo" in (akt / "vysledek.txt").read_text(encoding="utf-8") and not (akt / "nova").exists()

@@ -116,14 +116,20 @@ DISK_GONE = (errno.EIO, errno.ENODEV, errno.ENOTCONN, errno.ESHUTDOWN)
 
 
 def atomic(path, text):
-    path.parent.mkdir(parents=True, exist_ok=True)
+    """Zapíše soubor najednou (vedle a pak přejmenovat), aby ho nikdo nepřečetl napůl. Složka se zakládá, až když opravdu chybí,
+    a uklízí se jen po chybě: každý dotaz na disk Windows navíc zdržuje hook, který má limit 5 s (quest:312)."""
     temp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
     try:
-        temp.write_text(text, encoding="utf-8")
+        try:
+            temp.write_text(text, encoding="utf-8")
+        except FileNotFoundError:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            temp.write_text(text, encoding="utf-8")
         os.replace(temp, path)
-    finally:
-        if temp.exists():
+    except BaseException:
+        with contextlib.suppress(OSError):   # nahlásit původní chybu, ne nepovedený úklid
             temp.unlink()
+        raise
 
 
 def shared():
@@ -4438,14 +4444,31 @@ kontext_ptat_navic = 20
 CONTINUE_DIR = Path.home() / ".gothelper" / "pokracovani"
 
 
+# Nastavení leží na disku Windows a na zatíženém počítači trvá jedno jeho přečtení desítky milisekund. Jeden hook přitom totéž
+# nastavení potřebuje na několika místech (navazovani.txt po odpovědi 3×) a dřív ho četl pokaždé znovu, a ještě dvakrát za sebou
+# (quest:312). Hook proto přečtené texty drží v paměti; žije nejvýš pár vteřin, takže další hook změnu nastavení hned uvidí.
+# None = nepamatovat: dlouho běžící části (serve, wait-workers) musí změnu poznat za běhu.
+_hook_texts = None
+
+
 def ensure_text(path, default):
+    """Text nastavení; chybějící nebo prázdný soubor se založí s výchozím obsahem."""
+    if _hook_texts is not None and path in _hook_texts:
+        return _hook_texts[path]
     try:
-        if not path.exists() or not path.read_text(encoding="utf-8-sig").strip():
-            path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except FileNotFoundError:
+            text = ""
+        if not text.strip():
             atomic(path, default.replace("\n", "\r\n"))
-        return path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+            text = path.read_text(encoding="utf-8-sig")
     except OSError:
-        return default
+        return default   # nepamatovat: disk se mohl jen na chvíli odmlčet
+    text = text.replace("\r\n", "\n")
+    if _hook_texts is not None:
+        _hook_texts[path] = text
+    return text
 
 
 # Otisky starších výchozích pravidel (sha256 prvních 16 znaků, text bez okrajových mezer): soubor, který uživatel neupravil,
@@ -12305,6 +12328,7 @@ if __name__ == "__main__":
         except (ValueError, OSError, TypeError):
             pass
     elif action == ["hook"] and sys.argv[2:] == ["SessionStart"]:
+        _hook_texts = {}
         with hook_watch("SessionStart", ValueError, OSError):
             hook_ran("SessionStart")
             session_start(shared())
@@ -12317,6 +12341,7 @@ if __name__ == "__main__":
         except (ValueError, OSError, KeyError):
             pass
     elif action == ["hook"] and len(sys.argv) == 3 and sys.argv[2] in EVENTS:
+        _hook_texts = {}
         with hook_watch(sys.argv[2], ValueError, OSError, KeyError, IndexError):
             hook_ran(sys.argv[2])
             try:
