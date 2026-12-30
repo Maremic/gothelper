@@ -87,6 +87,8 @@ li.session .telo { padding: 4px 0 6px 10px; border-left: 2px solid var(--okraj);
 .ucet { color: #fff; font-size: .75rem; font-weight: 600; border-radius: 3px; padding: 0 5px 1px; margin-right: 6px; vertical-align: middle; }
 .nezapsano { margin-left: 6px; }
 .zmena summary { font-size: .85rem; cursor: pointer; padding: 3px 0; word-break: break-all; }
+.testy { font-weight: 600; margin: 4px 0; overflow-wrap: anywhere; } .testy.ok { color: var(--hotovo); } .testy.fail { color: var(--povoleni); }
+.testy.stale { color: var(--otazka); } .testy.unknown, .testy.none { color: var(--tlumene); font-weight: 400; }
 .diff { font-size: .72rem; overflow-x: auto; background: #111; color: #ccc; padding: 6px; border-radius: 4px; max-height: 60vh; }
 .diff .plus { color: #7ec97e; } .diff .minus { color: #e07a7a; } .diff .hunk { color: #7aaee0; }
 /* Komunikace: odkaz vypadá jako malé tlačítko; potvrzení odeslání je zvýrazněné, ať je jasné, co a kam odejde. */

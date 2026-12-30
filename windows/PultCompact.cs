@@ -40,7 +40,7 @@ partial class Abyssa {
     // je dost“): Navázat, Předat, Na později a Ukončit jako tlačítka; Ať zapíše kontext jen když něco chybí; pod „⋯“ jen
     // zřídka potřebný Nový úkol (/clear). Tlačítko, které teď nejde (session pracuje, předávka běží), je vidět zašedlé s důvodem.
     // Hotová session (Order 3) měla sedm stejných tlačítek vedle sebe (uživatel 28. 12. 2026): hlavní je Navázat, vidět zůstane Ukázat,
-    // Odložit a co zrovna běží nebo chybí (výsledek kontroly, nezapsaný kontext), ostatní je v nabídce „⋯“ a Ukončit stojí stranou.
+    // Odložit, Změny a testy (quest:332: hotovou práci jde zkontrolovat jedním klepnutím) a co zrovna běží nebo chybí (výsledek kontroly, nezapsaný kontext), ostatní je v nabídce „⋯“ a Ukončit stojí stranou.
     // U ostatních karet (otázka, povolení, práce) je hlavní odpověď, tam se nic nemění.
     void PultRowActions(Func<string,string,bool,Action,Button> button,SessionInfo s,PultItem item,PultRow row,bool hasWindow,bool canSend) {
         string key=s.Key,itemKey=item.Key,stable=item.Stable;
@@ -79,8 +79,9 @@ partial class Abyssa {
                 delegate { SendToSession(key,ContextRequest(),row); });
             if(!canSend) off(save,T("Session teď nepřijme text (čeká na volbu nebo nemá okno)."));
         }
-        // Zobrazit změny (PultChanges.cs): co session změnila v repu proti stavu, kdy na něj poprvé sáhla. Jen čtení, jde i během práce.
-        seldom(T("Zobrazit změny"),T("Co session změnila v repu (diff proti stavu, kdy na něj poprvé sáhla) – jen pro čtení, bez PhpStormu."),false,
+        // Změny a testy (PultChanges.cs): co session změnila v repu proti stavu, kdy na něj poprvé sáhla, a jak dopadl její poslední
+        // běh testů. Jen čtení, jde i během práce.
+        button(T("Změny a testy"),T("Co session změnila v repu a jak dopadly její poslední testy. Jen pro čtení."),false,
             delegate { SessionInfo info;if(sessions.TryGetValue(key,out info)) ShowChanges(info); });
         // Prověřit (PultSkeptik.cs, pokus 23. 12. 2026): nová session jen pro čtení zkusí hotovou práci vyvrátit. Jen na klepnutí.
         var skeptic=(SkepticKnown(key)?button:seldom)(SkepticLabel(key),T("Nezávislá kontrola: nový Claude bez historie porovná zadání se změnami a hledá skutečné chyby. Jen čte; trvá minuty a stojí tokeny z limitu účtu."),false,

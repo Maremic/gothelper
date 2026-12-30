@@ -402,7 +402,7 @@ partial class Abyssa {
             } catch(IOException e) { return TermFailed(json,e); } catch(UnauthorizedAccessException e) { return TermFailed(json,e); }
             catch(ArgumentException e) { return TermFailed(json,e); } catch(NotSupportedException e) { return TermFailed(json,e); }
         }
-        // „Zobrazit změny“ na mobilu: stejný výstup connect.py changes jako okno Změny na PC (RunChanges + ParseChanges v
+        // „Změny a testy“ na mobilu: stejný výstup connect.py changes jako okno Změny na PC (RunChanges + ParseChanges v
         // PultChanges.cs), jen ke čtení. Diff každého souboru nejvýš 300 řádků, ať stránka na mobilu nezamrzne.
         string Changes(string key) {
             var json=new JavaScriptSerializer { MaxJsonLength=8*1024*1024 };
@@ -416,7 +416,8 @@ partial class Abyssa {
                 {"files",r.Files.Select(f => new Dictionary<string,object> {
                     {"path",f.Path},{"kind",KindName(f.Kind)},{"added",f.Added},{"removed",f.Removed},{"earlier",f.Earlier},
                     {"diff",f.Diff.Take(300).ToArray()},{"cut",Math.Max(0,f.Diff.Count-300)} }).ToList()} }).ToList();
-            return json.Serialize(new Dictionary<string,object> { {"repos",repos},{"notes",notes} });
+            string state,tests=TestsText(text,out state);
+            return json.Serialize(new Dictionary<string,object> { {"repos",repos},{"notes",notes},{"tests",tests??""},{"testsState",state} });
         }
         // Obrazovka panelu tmuxu Abyssy i s barvami (-e = ANSI kódy, stránka je převede), posledních ~300 řádků historie.
         // Argumenty jsou ověřené (CanDetach: panel %číslo, distribuce bez zvláštních znaků). null = nejde.

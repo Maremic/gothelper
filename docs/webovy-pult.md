@@ -32,7 +32,7 @@ Vytvoří se samo, změny platí hned bez restartu.
   do složky snímků (mobil-*.jpg, po 7 dnech se smaže) a do pole se vloží cesta – Claude si obrázek otevře. Jen JPEG/PNG do 6 MB.
 - **⚙ Nastavení pultu**: Lidské shrnutí od Haiku (stejný soubor pult-haiku jako zaškrtávátko v pultu na PC).
 - **Štítky** jako v pultu: pečeť projektu, účet Clauda, 📝 nezapsaný kontext (v rozbalené session i složka a tlačítko
-  **Ať zapíše kontext**). **Zobrazit změny**: co session změnila v repu (jako okno Změny na PC, diff nejvýš 300 řádků na soubor).
+  **Ať zapíše kontext**). **Změny a testy** (i přímo na kartě v „Čeká na tebe“): co session změnila v repu a jak dopadl její poslední běh testů (jako okno Změny na PC, diff nejvýš 300 řádků na soubor).
 - **Odložit** a **Na později** u řádků „Čeká na tebe“ – stejné jako v pultu (Na později zapíše quest).
 - **Akce svitku** v rozbalené session – stejný seznam a stejné metody jako svitek na ploše: Ukončit (s potvrzením),
   Uklidit svitek, Nový úkol (/clear), Převzít, Navázat, Předat. Co teď nejde (session pracuje, běží předávka), se neukáže.

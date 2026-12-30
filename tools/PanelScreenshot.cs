@@ -157,8 +157,9 @@ partial class Abyssa {
         changesKey=docs.Key;changesReply.Visibility=Visibility.Visible;
         string snapshot="@repo\t/home/user/docs\tmain\tabc1234\t1767000000\t\tmain\tabc1234\n"+
             "@file\tM\tsrc/cart.ts\t\t0\t2\t1\n|@@ -4,3 +8,4 @@\n| export function total(cart) {\n|-  return sum(cart.items);\n|+  const items = cart.items;\n|+  return sum(items) + shipping(cart.address);\n| }\n"+
-            "@file\tM\tsrc/mail.ts\t\t0\t1\t0\n|@@ -1 +1,2 @@\n| import { send } from './smtp';\n|+send(order);\n";
+            "@file\tM\tsrc/mail.ts\t\t0\t1\t0\n|@@ -1 +1,2 @@\n| import { send } from './smtp';\n|+send(order);\n@tests\tok\t42\t0\t\tsrc/mail.ts\n";
         FillChanges(snapshot,null);
+        need(changesTests.Visibility==Visibility.Visible && changesTests.Text.Contains("42") && changesTests.Text.Contains("src/mail.ts"),"výsledek testů není nahoře v okně: "+changesTests.Text);
         changesWindow.Show();changesWindow.UpdateLayout();
         Action<int,int> click=(file,line) => {
             changesList.SelectedIndex=file;
@@ -282,11 +283,12 @@ partial class Abyssa {
         string names=string.Join(",",done.Select(b => b.Content));
         need((string)done[0].Content==T("Navázat") && done[0].FontWeight==FontWeights.SemiBold,"první má být Navázat: "+names);
         need((string)done[done.Count-1].Content==T("Ukončit") && done[done.Count-1].Margin.Left>10,"Ukončit má být stranou na konci: "+names);
-        need((string)done[done.Count-2].Content=="⋯" && done.Count<=5,"méně časté patří pod ⋯: "+names);
-        foreach(string rare in new[]{T("Předat"),T("Zobrazit změny"),T("Prověřit"),T("Na později")}) {
+        need((string)done[done.Count-2].Content=="⋯" && done.Count<=6,"méně časté patří pod ⋯: "+names);
+        foreach(string rare in new[]{T("Předat"),T("Prověřit"),T("Na později")}) {
             need(!names.Contains(rare),rare+" má být v nabídce: "+names);
             need(((string)done[done.Count-2].ToolTip).Contains(rare),rare+" v nabídce chybí");
         }
+        need(names.Contains(T("Změny a testy")),"změny a testy mají být na kartě jedním klepnutím: "+names);
         need(buttons(docs.Key).Any(b => (string)b.Content==T("Předat")),"karta s otázkou se změnila");
 
         // Velín: karty vlevo jsou vidět → pruh není; odrolovaná karta ho vrátí, stejně tak filtr projektu.
