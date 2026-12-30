@@ -4458,6 +4458,13 @@ def ensure_text(path, default):
     try:
         try:
             text = path.read_text(encoding="utf-8-sig")
+            # Prázdný soubor může být nastavení, které Abyssa nebo editor právě ukládá (nejdřív ho vyprázdní, pak zapíše).
+            # Hned ho přepsat výchozím obsahem by uživatelovo nastavení smazalo, proto chvilku počkat a přečíst znovu.
+            for _ in range(5):
+                if text.strip():
+                    break
+                time.sleep(0.05)
+                text = path.read_text(encoding="utf-8-sig")
         except FileNotFoundError:
             text = ""
         if not text.strip():
