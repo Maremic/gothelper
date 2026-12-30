@@ -10,7 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
-// Úvodní dotazník (quest:303, 30. 12. 2026): při prvním spuštění jazyk a jméno → postava → barva → krátká nápověda s tlačítkem
+// Úvodní dotazník (quest:303, 30. 12. 2026): při prvním spuštění jazyk a jméno → postava → barva → krátká nápověda, přehled všeho, co jde připojit, a tlačítko
 // „Připojit Claude Code“. Dřív se Abyssa zeptala jen na jméno a postavu s barvou musel nový člověk hledat v nabídce.
 //  • Každý krok jde přeskočit (zůstane, co bylo) a okno kdykoli zavřít: uloží se jen kroky potvrzené tlačítkem Další.
 //  • Postavy, barvy i jejich ukládání jsou tytéž jako v nabídce Vzhled (Skins.cs, SkinTint.cs), tady se jen jinak ukazují.
@@ -28,7 +28,7 @@ partial class Abyssa {
     static bool FirstRun { get { return !File.Exists(userNamePath) && !File.Exists(introSeenPath); } }
 
     Window introWindow;
-    StackPanel introPage;
+    StackPanel introPage,introFoot;   // introFoot = tlačítka pod obsahem, vidět jsou i bez rolování
     ScrollViewer introScroll;
     string introFolder;            // složka programu s obrázky postav
     int introStep;
@@ -70,11 +70,16 @@ partial class Abyssa {
         introLooks=IntroLooks(introFolder);
         introWanted=introKept=introLooks.FirstOrDefault(IsCurrentLook) ?? CurrentLook;
         introTint=introTintKept=TintCurrent(introKept);
-        introPage=new StackPanel { Margin=new Thickness(26,20,26,20) };
+        introPage=new StackPanel { Margin=new Thickness(26,20,26,8) };
+        introFoot=new StackPanel { Margin=new Thickness(26,8,26,12) };
         introScroll=new ScrollViewer { Content=introPage,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
-        introWindow=PaperWindow(T("Abyssa · Úvodní dotazník"),introScroll);
+        var whole=new DockPanel();
+        DockPanel.SetDock(introFoot,Dock.Bottom);whole.Children.Add(introFoot);whole.Children.Add(introScroll);
+        introWindow=PaperWindow(T("Abyssa · Úvodní dotazník"),whole);
         introWindow.Width=720;introWindow.Height=600;
         introWindow.PreviewKeyDown+=delegate(object sender,KeyEventArgs e) { if(e.Key==Key.Escape) { e.Handled=true;introWindow.Close(); } };
+        // Zapnuto / vypnuto se mohlo změnit v okně, které dotazník otevřel.
+        introWindow.Activated+=delegate { if(introFeatures!=null && introStep==introTitles.Length-1) IntroFeatures(); };
         introWindow.Closed+=delegate { if(introWindow!=null) FinishIntro(false); };
         DrawIntro();
         ShowPaper(introWindow);
@@ -82,21 +87,21 @@ partial class Abyssa {
     static bool IsCurrentLook(SkinLook look) { return look.Key.Equals(TintKey,StringComparison.OrdinalIgnoreCase); }
 
     void DrawIntro() {
-        introPage.Children.Clear();introScroll.ScrollToTop();
+        introPage.Children.Clear();introFoot.Children.Clear();introScroll.ScrollToTop();
         introPage.Children.Add(new TextBlock { Text=T("Krok {0} ze {1}",introStep+1,introTitles.Length),FontSize=12.5,Foreground=PultDim });
         introPage.Children.Add(new TextBlock { Text=T(introTitles[introStep]),FontSize=23,Foreground=Tone("pult-titulek"),Margin=new Thickness(0,2,0,8),
             TextWrapping=TextWrapping.Wrap,FontFamily=new FontFamily("Palatino Linotype, Constantia, Georgia") });
         new Action[]{IntroNameStep,IntroSkinStep,IntroTintStep,IntroHelpStep}[introStep]();
-        var row=new WrapPanel { Margin=new Thickness(0,18,0,0) };
+        var row=new WrapPanel();
         bool last=introStep==introTitles.Length-1;
         if(last) IntroButton(row,"Připojit Claude Code",true,delegate { FinishIntro(true); }).IsDefault=true;
         else IntroButton(row,"Další",true,delegate { IntroGo(true); }).IsDefault=true;
         if(last) IntroButton(row,"Dokončit",false,delegate { FinishIntro(false); });
         else IntroButton(row,"Přeskočit",false,delegate { IntroGo(false); });
         if(introStep>0) IntroButton(row,"Zpět",false,delegate { introStep--;DrawIntro(); });
-        introPage.Children.Add(row);
+        introFoot.Children.Add(row);
         bool restart=last && (IntroChanged() || Language!=introLanguage);
-        if(restart) IntroText("Kvůli novému jazyku nebo vzhledu se na konci na chvilku restartuju.",12.5,PultDim);
+        if(restart) introFoot.Children.Add(new TextBlock { Text=T("Kvůli novému jazyku nebo vzhledu se na konci na chvilku restartuju."),FontSize=12.5,Foreground=PultDim,TextWrapping=TextWrapping.Wrap });
     }
     Button IntroButton(Panel row,string label,bool strong,Action act) {
         var b=HubButton(T(label),strong);
@@ -183,6 +188,53 @@ partial class Abyssa {
         introPage.Children.Add(new Border { Height=10 });
         AddWslNotice(introPage,text => IntroText(text),(row,label,act) => IntroButton(row,label,false,act));
         IntroText("Teď zbývá připojit Claude Code, bez toho o sessions nevím. Zabere to pár minut a jde to udělat i později.");
+        introPage.Children.Add(new TextBlock { Text=T("Co všechno jde připojit"),FontSize=19,Foreground=Tone("pult-titulek"),Margin=new Thickness(0,8,0,0),
+            FontFamily=new FontFamily("Palatino Linotype, Constantia, Georgia") });
+        IntroText("Nic z toho není povinné a nic se nezapne samo. Služby zapojíš s Claudem, takže až po připojení Claude Code. Najdeš je pak i v nabídce Nastavení a nástroje.",13,PultDim);
+        introFeatures=new StackPanel();introPage.Children.Add(introFeatures);
+        IntroFeatures();
+    }
+
+    // Všechno, co jde k Abysse připojit nebo zapnout (uživatel 30. 12. 2026: v posledním kroku mají být vidět všechny funkce; dřív se
+    // nový člověk o hlasu, mobilu nebo ovládání plochy nedozvěděl). U každé je k čemu je, k čemu dostane přístup a jestli běží.
+    // Tlačítka jen otevřou okno, kde se věc nastavuje; dotazník zůstane otevřený. Rovnou přepíná jen hlas.
+    StackPanel introFeatures;
+    void IntroFeatures() {
+        introFeatures.Children.Clear();
+        IntroTopic(0,"GitHub","Claude přečte pull requesty a úkoly.","Přístup k repozitářům, které mu povolíš.");
+        IntroTopic(1,"Kalendář","Claude najde schůzku nebo volný termín.","Čte události, podle povolení je i mění.");
+        IntroTopic(2,"Pošta","Claude najde e-mail, shrne vlákno a připraví odpověď.","Čte celou poštu.");
+        IntroTopic(3,"Prohlížeč","Claude otevře stránku a zkontroluje ji.","Vidí jen stránky ve svém okně prohlížeče.");
+        IntroTopic(4,"Slack","Claude najde, co se řešilo v kanálu.","Čte zprávy, podle povolení i píše tvým jménem.");
+        LoadDesktopMode();
+        IntroFeature("Ovládání plochy","Claude kliká a píše v aplikacích ve Windows.","Podle zvolené úrovně vidí okna, nebo je i ovládá.",
+            desktopMode==DesktopMode.Off?"vypnuto":"zapnuto","Nastavit",delegate { OpenHubAt(desktopItem); });
+        IntroTopic(setupPhone,"Pult v mobilu","Odpovíš Claudovi z telefonu.","Jen tvoje zařízení v soukromé síti Tailscale.",webPult!=null?"zapnuto":"vypnuto");
+        IntroFeature("Hlas","Pult přečte otázku nahlas a zapíše, co nadiktuješ.","Čtení běží v počítači, zvuk při diktování jde do Microsoftu.",
+            VoiceOn?"zapnuto":"vypnuto",VoiceOn?"Vypnout":"Zapnout",delegate { SetVoice(!VoiceOn);IntroFeatures(); });
+        int accounts=ReadAccounts().Count;
+        IntroFeature("Víc účtů Claude","Když jednomu dojde limit, pokračuješ na druhém.","Každý účet přihlásíš zvlášť u Claude.",
+            accounts>1?T("účtů: {0}",accounts):null,"Přidat účet",AddAccount);
+        IntroFeature("Koordinátor","Velký úkol rozdělí mezi víc Claudů najednou. Napiš Claudovi /koordinator.","Nic nového, pracuje s tím, co už Claude smí.",null,null,null);
+    }
+    void IntroTopic(int topic,string name,string use,string access,string state=null) {
+        IntroFeature(name,use,access,state,"Nastavit",delegate { OpenSetup(topic); });
+    }
+    void IntroFeature(string name,string use,string access,string state,string label,Action act) {
+        var words=new StackPanel();
+        var head=new TextBlock { FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Tone("pult-titulek"),Text=T(name)+(state!=null?" · "+T(state):"") };
+        words.Children.Add(head);
+        words.Children.Add(new TextBlock { Text=T(use),FontSize=14,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap });
+        words.Children.Add(new TextBlock { Text=T(access),FontSize=12.5,Foreground=PultDim,TextWrapping=TextWrapping.Wrap });
+        var row=new DockPanel { Margin=new Thickness(0,0,0,10) };
+        if(act!=null) {
+            var side=new StackPanel { VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0) };
+            var b=IntroButton(side,label,false,act);b.Margin=new Thickness(0);b.MinWidth=100;((TextBlock)b.Content).TextAlignment=TextAlignment.Center;
+            System.Windows.Automation.AutomationProperties.SetName(b,T(name)+": "+T(label));   // deset stejných „Nastavit“ by čtečka nerozlišila
+            DockPanel.SetDock(side,Dock.Right);row.Children.Add(side);
+        }
+        row.Children.Add(words);
+        introFeatures.Children.Add(row);
     }
 
     // ---- stavební kousky ----

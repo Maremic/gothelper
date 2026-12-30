@@ -98,8 +98,9 @@ partial class Abyssa {
     }
     static string ModeName(DesktopMode mode) { return mode==DesktopMode.Read?"cteni":mode==DesktopMode.Full?"plne":mode==DesktopMode.Inspect?"prvky":"vypnuto"; }
 
+    Forms.ToolStripMenuItem desktopItem;   // dotazník na ni otevírá Nastavení (Dotaznik.cs)
     void CreateDesktopMenu(Forms.ContextMenuStrip menu) {
-        var item=new Forms.ToolStripMenuItem("Ovládání plochy Claudem");
+        var item=desktopItem=new Forms.ToolStripMenuItem("Ovládání plochy Claudem");
         var off=new Forms.ToolStripMenuItem("Vypnuto (výchozí)");
         var read=new Forms.ToolStripMenuItem("Jen číst seznam oken");
         var inspect=new Forms.ToolStripMenuItem("Číst seznam oken a prvky");

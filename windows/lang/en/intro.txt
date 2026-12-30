@@ -21,3 +21,44 @@ Teď zbývá připojit Claude Code, bez toho o sessions nevím. Zabere to pár m
 Kvůli novému jazyku nebo vzhledu se na konci na chvilku restartuju.	I'll restart for a moment at the end to apply the new language or look.
 Vzhled se mi nepodařilo uložit. Zkus ho změnit v nabídce Vzhled.	I couldn't save the new look. Try changing it in the Appearance menu.
 Původní (podle postavy)	Original (as the character came)
+# Poslední krok: co všechno jde připojit
+Co všechno jde připojit	Everything you can connect
+Nic z toho není povinné a nic se nezapne samo. Služby zapojíš s Claudem, takže až po připojení Claude Code. Najdeš je pak i v nabídce Nastavení a nástroje.	None of this is required and nothing turns on by itself. You set services up together with Claude, so connect Claude Code first. You can find them later in Settings and tools.
+Claude přečte pull requesty a úkoly.	Claude reads pull requests and issues.
+Přístup k repozitářům, které mu povolíš.	Access to the repositories you allow.
+Kalendář	Calendar
+Claude najde schůzku nebo volný termín.	Claude finds a meeting or a free slot.
+Čte události, podle povolení je i mění.	Reads events and, if you allow it, changes them.
+Pošta	E-mail
+Claude najde e-mail, shrne vlákno a připraví odpověď.	Claude finds an e-mail, sums up a thread and drafts a reply.
+Čte celou poštu.	Reads your whole mailbox.
+Prohlížeč	Browser
+Claude otevře stránku a zkontroluje ji.	Claude opens a page and checks it.
+Vidí jen stránky ve svém okně prohlížeče.	Sees only the pages in its own browser window.
+Claude najde, co se řešilo v kanálu.	Claude finds what was discussed in a channel.
+Čte zprávy, podle povolení i píše tvým jménem.	Reads messages and, if you allow it, writes in your name.
+Ovládání plochy	Desktop control
+Claude kliká a píše v aplikacích ve Windows.	Claude clicks and types in Windows apps.
+Podle zvolené úrovně vidí okna, nebo je i ovládá.	Depending on the level you choose, it sees windows or also controls them.
+Pult v mobilu	The desk on your phone
+Odpovíš Claudovi z telefonu.	Reply to Claude from your phone.
+Jen tvoje zařízení v soukromé síti Tailscale.	Only your devices in your private Tailscale network.
+Pult přečte otázku nahlas a zapíše, co nadiktuješ.	The desk reads questions aloud and types what you dictate.
+Čtení běží v počítači, zvuk při diktování jde do Microsoftu.	Reading runs on your computer; when you dictate, the audio goes to Microsoft.
+Víc účtů Claude	More Claude accounts
+Když jednomu dojde limit, pokračuješ na druhém.	When one reaches its limit, you continue on another.
+Každý účet přihlásíš zvlášť u Claude.	You sign in to each account separately with Claude.
+Koordinátor	Coordinator
+Velký úkol rozdělí mezi víc Claudů najednou. Napiš Claudovi /koordinator.	Splits a big task between several Claudes at once. Type /koordinator to Claude.
+Nic nového, pracuje s tím, co už Claude smí.	Nothing new; it works with what Claude is already allowed to do.
+Nastavit	Set up
+Zapnout	Turn on
+Vypnout	Turn off
+Přidat účet	Add account
+zapnuto	on
+účtů: {0}	accounts: {0}
+pult v mobilu	the desk on your phone
+najít jednu zprávu ve vybraném kanálu	find one message in a channel you choose
+otevřít pult v prohlížeči telefonu	open the desk in your phone's browser
+Pomoz mi v Abysse zapojit: {0}. Použij mcp__gothelper__profile pro čtení katalogu a profilu. Nejdřív ověř stávající připojení. Ptej se po jednom kroku, vysvětli oprávnění a před každou změnou si vyžádej souhlas. Po mém potvrzení zkus pouze {1}.	Help me connect this in Abyssa: {0}. Use mcp__gothelper__profile to read the catalogue and my profile. First check what is already connected. Ask one step at a time, explain the permissions and get my approval before every change. After I confirm, try only to {1}.
+Pomoz mi zapojit pult Abyssy v mobilu podle návodu {0}. Ptej se po jednom kroku, vysvětli, kdo se k pultu dostane, a před každou změnou si vyžádej souhlas. Začni režimem jen ke čtení.	Help me set up Abyssa's desk on my phone using the guide {0}. Ask one step at a time, explain who can reach the desk and get my approval before every change. Start in read-only mode.

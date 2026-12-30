@@ -42,9 +42,14 @@ partial class Abyssa {
     Window setupWindow;
     string SetupFile(string name) { return Path.Combine(Path.GetDirectoryName(userNamePath),name+".txt"); }
     // Index označuje další nabídku, nikdy oprávnění ani ověřený účet.
-    static readonly string[] setupTopics={"GitHub","kalendář","pošta","prohlížeč"};
+    // Samo se nabízejí jen první čtyři (setupOffered). Další jsou v seznamu stránek a v posledním kroku dotazníku (Dotaznik.cs);
+    // kdo nabídky dokončil nebo vypnul, má uložené číslo 4, takže nová položka na konci ho znovu neobtěžuje.
+    const int setupOffered=4;
+    static readonly string[] setupTopics={"GitHub","kalendář","pošta","prohlížeč","Slack","pult v mobilu"};
     static readonly string[] setupUses={"přečíst stav vybraného pull requestu","najít příští schůzku",
-        "najít předmět jedné vybrané zprávy","ověřit nadpis na testovací stránce"};
+        "najít předmět jedné vybrané zprávy","ověřit nadpis na testovací stránce","najít jednu zprávu ve vybraném kanálu","otevřít pult v prohlížeči telefonu"};
+    const int setupPhone=5;
+    int setupShown=-1;   // stránka, se kterou je okno připojení otevřené
     int setupNext=-1;
     DateTime setupAfter=DateTime.MaxValue;
 
@@ -57,18 +62,18 @@ partial class Abyssa {
     void GuideSetup(HashSet<string> live) {
         if(setupNext<0) {
             int n;long ticks;
-            setupNext=int.TryParse(ReadSetting(SetupFile("pruvodce")),out n) && n>=0?n:setupTopics.Length;
+            setupNext=int.TryParse(ReadSetting(SetupFile("pruvodce")),out n) && n>=0?n:setupOffered;
             if(long.TryParse(ReadSetting(SetupFile("pruvodce-cas")),out ticks) && ticks>0 && ticks<DateTime.MaxValue.Ticks)
                 setupAfter=new DateTime(ticks,DateTimeKind.Utc);
         }
-        if(setupWindow!=null || setupNext>=setupTopics.Length || DateTime.UtcNow<setupAfter ||
+        if(setupWindow!=null || setupNext>=setupOffered || DateTime.UtcNow<setupAfter ||
            !sessions.Values.Any(s=>s.Changed>=bridgeStarted && s.PromptStamp>0) || agentCount>0 || agentWaiting) return;
         int topic=setupNext;
         var hint=Hint(live,"setup-"+topic,3,T("Chceš připojit: {0}? Claude by pak mohl {1}.",T(setupTopics[topic]),T(setupUses[topic])));
         if(hint==null) return;
         hint.Actions.Add(new KeyValuePair<string,Action>(T("Ukázat"),delegate { OpenSetup(topic); }));
         hint.Actions.Add(new KeyValuePair<string,Action>(T("Přeskočit"),delegate { SaveSetup(topic+1); }));
-        hint.Actions.Add(new KeyValuePair<string,Action>(T("Už nenabízet"),delegate { SaveSetup(setupTopics.Length); }));
+        hint.Actions.Add(new KeyValuePair<string,Action>(T("Už nenabízet"),delegate { SaveSetup(setupOffered); }));
     }
 
     static void SetupText(Panel panel,string text,bool title=false) {
@@ -98,7 +103,9 @@ partial class Abyssa {
     // search = člověk právě klikl na „Připojit Claude Code“: hledání začne samo a jediný nález se rovnou vybere.
     void OpenSetup(int topic=-1,bool search=false) {
         ClaudeDiscovery.Translate=T;
-        if(setupWindow!=null) { setupWindow.WindowState=WindowState.Normal;setupWindow.Activate();return; }
+        if(setupWindow!=null && setupShown==topic) { setupWindow.WindowState=WindowState.Normal;setupWindow.Activate();return; }
+        if(setupWindow!=null) setupWindow.Close();   // otevřená je jiná stránka
+        setupShown=topic;
         var body=new StackPanel { Margin=new Thickness(20,12,20,20) };
         var scroll=new ScrollViewer { Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
         var win=setupWindow=new Window { Title=T("Abyssa · První nastavení a připojení"),Width=610,Height=690,
@@ -115,8 +122,8 @@ partial class Abyssa {
         body.Children.Add(page);
         var footer=new WrapPanel();
         body.Children.Add(footer);
-        SetupButton(footer,"Později",delegate { if(setupNext>=0 && setupNext<setupTopics.Length) SaveSetup(setupNext);win.Close(); });
-        SetupButton(footer,"Vypnout další nabídky",delegate { SaveSetup(setupTopics.Length);win.Close(); });
+        SetupButton(footer,"Později",delegate { if(setupNext>=0 && setupNext<setupOffered) SaveSetup(setupNext);win.Close(); });
+        SetupButton(footer,"Vypnout další nabídky",delegate { SaveSetup(setupOffered);win.Close(); });
         pages.SelectionChanged+=delegate {
             timer.Stop();page.Children.Clear();scroll.ScrollToTop();
             int i=pages.SelectedIndex-1;
@@ -126,9 +133,14 @@ partial class Abyssa {
             }
             SetupText(page,T("Chceš {0}?",T(setupUses[i])),true);
             SetupText(page,"Zkopíruj zadání do připojeného Clauda. Přihlášení proveď přímo u služby. Hesla ani tokeny do chatu neposílej.");
-            SetupCopy(page,"Pomoz mi v Abysse zapojit "+setupTopics[i]+". Použij mcp__gothelper__profile pro čtení katalogu a profilu. Nejdřív ověř stávající připojení. Ptej se po jednom kroku, vysvětli oprávnění a před každou změnou si vyžádej souhlas. Po mém potvrzení zkus pouze "+setupUses[i]+".");
+            SetupCopy(page,i==setupPhone?
+                T("Pomoz mi zapojit pult Abyssy v mobilu podle návodu {0}. Ptej se po jednom kroku, vysvětli, kdo se k pultu dostane, a před každou změnou si vyžádej souhlas. Začni režimem jen ke čtení.",
+                    "https://github.com/Maremic/gothelper/blob/main/docs/"+(Language=="cs"?"webovy-pult.md":"en/web-panel.md")):
+                T("Pomoz mi v Abysse zapojit: {0}. Použij mcp__gothelper__profile pro čtení katalogu a profilu. Nejdřív ověř stávající připojení. Ptej se po jednom kroku, vysvětli oprávnění a před každou změnou si vyžádej souhlas. Po mém potvrzení zkus pouze {1}.",
+                    T(setupTopics[i]),T(setupUses[i])));
+            if(i>=setupOffered) return;
             SetupText(page,"Pokračování jen posune další nabídku. Připojení ověř s Claudem.");
-            SetupButton(page,i+1==setupTopics.Length?"Dokončit nabídky":T("Příště nabídnout: {0}",T(setupTopics[i+1])),delegate { SaveSetup(i+1);win.Close(); });
+            SetupButton(page,i+1==setupOffered?"Dokončit nabídky":T("Příště nabídnout: {0}",T(setupTopics[i+1])),delegate { SaveSetup(i+1);win.Close(); });
         };
         pages.SelectedIndex=topic+1;
         win.Show();win.Activate();
