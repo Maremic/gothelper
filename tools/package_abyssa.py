@@ -27,7 +27,7 @@ FIXED = {
     "docs/en/installation.md", "docs/en/first-setup.md", "docs/en/connector.md", "docs/en/messages.md",
     "docs/en/web-panel.md", "docs/en/built-in-terminal.md", "docs/en/desktop-benchmark.md",
     "docs/sqlite-koordinator.md",
-    "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py", "connector/skeptik.py", "connector/rano.py", "connector/komunita.py", "connector/hlidac_modelu.py", "connector/samohlidani.py", "connector/system.py", "connector/aktualizace.py", "connector/claims_check.py", "connector/memory_check.py", "docs/technology-atlas-catalog.json",
+    "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py", "connector/skeptik.py", "connector/rano.py", "connector/komunita.py", "connector/hlidac_modelu.py", "connector/samohlidani.py", "connector/system.py", "connector/pult.py", "connector/pult_stav.py", "connector/aktualizace.py", "connector/claims_check.py", "connector/memory_check.py", "docs/technology-atlas-catalog.json",
     "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md",
     "connector/skills/koordinator/SKILL.md", "connector/skills/rozhod/SKILL.md",
     "connector/skills/gothelper-nastaveni/SKILL.md",

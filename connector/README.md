@@ -13,7 +13,7 @@ python3 "/cesta/k/rozbalenemu/Gothelp/connector/connect.py" install
 Ve Windows můžeš použít `py -3` místo `python3`. Ve WSL je disk C: obvykle v `/mnt/c/`. Otevři novou relaci Claude Code a zkontroluj `/mcp` a `/hooks`. Pokud pracovní účet omezuje MCP servery nebo hooky, platí pravidla správce účtu.
 
 **macOS (rozpracované, na skutečném Macu nevyzkoušené):** stejný příkaz `install --global`. Aplikace pro Windows tam není; běžící session vypíše
-`python3 ~/.gothelper/connect.py stav`. Most leží v `~/Library/Application Support/Gothelper/bridge`. Plán: [docs/plan-mac.md](../docs/plan-mac.md).
+`python3 ~/.gothelper/connect.py stav`. Pult v prohlížeči (zatím jen ke čtení) otevře `python3 ~/.gothelper/connect.py pult`, skončí Ctrl+C. Most leží v `~/Library/Application Support/Gothelper/bridge`. Plán: [docs/plan-mac.md](../docs/plan-mac.md).
 
 Instalátor zkopíruje adaptér do `~/.gothelper`, přidá místní MCP server pouze pro aktuální projekt a doplní hooky do `.claude/settings.local.json`. Při první změně existujícího nastavení vytvoří zálohu. Každý další projekt se připojuje zvlášť. Přenos používá soubory v `%LOCALAPPDATA%/Gothelper/bridge`.
 

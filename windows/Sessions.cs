@@ -186,12 +186,16 @@ partial class Abyssa {
         try { return File.ReadAllLines(path); }
         catch(FileNotFoundException) { return new string[0]; } catch(DirectoryNotFoundException) { return new string[0]; }
     }
-    void EndSessions(HashSet<string> seen) {
+    // Doběhlé session, které ve skutečnosti čekají na pomocníky. Totéž pravidlo má pult na Macu (connector/pult_stav.py read_sessions).
+    void SettleStates() {
         // Turn finished, but a helper agent still runs in the background and Claude will continue by itself: not "hotovo" yet.
         foreach(var info in sessions.Values) if(info.State=="idle" && info.Children>0) info.State="background";
         // Odpověď končí „Stav: čekám na agenty“ (connect.py answer_status, rozhodnutí 9. 12. 2026): agenti na pozadí Clauda probudí
         // sami, takže session není hotová ani se neptá – pracuje dál, jen čeká na pomocníky (pult ji neukáže jako otázku ani Hotovo).
         foreach(var info in sessions.Values) if(info.State=="idle" && info.BriefKind=="agents") info.State="background";
+    }
+    void EndSessions(HashSet<string> seen) {
+        SettleStates();
         TransitTick();   // převod session: ozvala se nová, nebo to trvá moc dlouho (Transit.cs)
         ResumeHandoffs();
         foreach(string key in handoffWaiting.ToList()) {

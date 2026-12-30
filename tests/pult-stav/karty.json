@@ -1,0 +1,117 @@
+{
+ "popis": "Karty povolení a otázky: patří ke své session, povolení má přednost, nevyřízená druhá karta má vlastní řádek.",
+ "pracuje": [],
+ "soubory": {
+  "session-aaa.txt": {
+   "text": "working\nrun\na\n\n0\n\n\n\n\nPovolení\n\n\n",
+   "cas": -200
+  },
+  "ask-permaaa-1.txt": {
+   "text": "{ts900}\nsložka\n3\nPovolit\nPovolit vždy\nZamítnout\nSmazat složku\n⚠ maže soubory\nPříkaz: rm -r x",
+   "cas": -100
+  },
+  "ask-askaaa-2.txt": {
+   "text": "{ts900}\nsložka\n2\nAno\nNe\nPokračovat?",
+   "cas": -150
+  },
+  "session-bbb.txt": {
+   "text": "idle\n\nb\n\n0\n\n\n\n\nOtázka\n\n\n",
+   "cas": -400
+  },
+  "brief-bbb.txt": {
+   "text": "agents\n\nČekám.",
+   "cas": -400
+  },
+  "ask-askbbb-3.txt": {
+   "text": "{ts900}\nsložka\n2\nAno\nNe\nSloučit?\nDva řádky.",
+   "cas": -50
+  },
+  "session-ccc.txt": {
+   "text": "working\nread\nc\n\n0\n\n\n\n\nČtení\n\n\n",
+   "cas": -30
+  },
+  "ask-permccc-4.txt": {
+   "text": "{ts900}\nsložka\n2\nPovolit\nZamítnout\nPřečíst web\n✓ jen čte stránku",
+   "cas": -20
+  },
+  "ask-ddd.txt": {
+   "text": "{ts900}\nsložka\n2\nAno\nNe\nČí je to?",
+   "cas": -10
+  },
+  "ask-stara.txt": {
+   "text": "{ts-5}\nsložka\n2\nAno\nNe\nProšlá",
+   "cas": -5
+  },
+  "ask-rozbita.txt": {
+   "text": "x",
+   "cas": -5
+  },
+  "ask-snimek.txt": {
+   "text": "{ts900}\nsložka\n0\nUkaž mi okno.",
+   "cas": -5
+  }
+ },
+ "ceka": [
+  {
+   "key": "ask:askaaa-2",
+   "name": "složka",
+   "label": "ptá se · {-150}",
+   "tone": "stav-otazka",
+   "kind": "ask",
+   "session": "",
+   "state": "",
+   "where": "",
+   "urgent": true
+  },
+  {
+   "key": "aaa",
+   "name": "Povolení",
+   "label": "chce povolení · {-100}",
+   "tone": "riziko-nebezpeci",
+   "kind": "perm",
+   "ask": "permaaa-1",
+   "options": [
+    "Povolit",
+    "Zamítnout"
+   ],
+   "question": "Smazat složku\n⚠ maže soubory\nPříkaz: rm -r x",
+   "context": "",
+   "since": "{-100}",
+   "urgent": true
+  },
+  {
+   "key": "bbb",
+   "label": "ptá se · {-50}",
+   "tone": "stav-otazka",
+   "kind": "ask",
+   "question": "Sloučit?\nDva řádky.",
+   "state": "background"
+  },
+  {
+   "key": "ccc",
+   "label": "chce povolení · {-20}",
+   "tone": "stav-ceka"
+  },
+  {
+   "key": "ask:ddd",
+   "name": "složka",
+   "shot": false
+  },
+  {
+   "key": "ask:snimek",
+   "shot": true,
+   "options": []
+  }
+ ],
+ "session": [
+  {
+   "key": "aaa"
+  },
+  {
+   "key": "bbb"
+  },
+  {
+   "key": "ccc"
+  }
+ ]
+}

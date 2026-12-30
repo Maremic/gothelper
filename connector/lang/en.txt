@@ -55,7 +55,7 @@ Použít {0}	Use {0}
 Abyssa: tuhle session jsi převzal jinde, po obnově limitu proto sama nepokračuje. Chceš-li pokračovat tady, napiš jí.	Abyssa: you took this session over elsewhere, so it does not continue by itself after the limit reset. To continue here, send it a message.
 # -- instalace a odinstalace (connect.py install / uninstall)
 Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.	Done for {0}. Turn on the connector in Gothelper and open a new Claude Code session.
-Hotovo pro {0}. Otevři novou relaci Claude Code; běžící session vypíše connect.py stav.	Done for {0}. Open a new Claude Code session; connect.py stav lists the running ones.
+Hotovo pro {0}. Pult otevře příkaz: {1}. Pak otevři novou relaci Claude Code.	Done for {0}. Open the desk with: {1}. Then open a new Claude Code session.
 Žádná session Claude Code neběží.	No Claude Code session is running.
 hotovo	done
 čeká na tebe	waiting for you

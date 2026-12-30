@@ -4,7 +4,7 @@
 name: Connector on macOS
 on:
   pull_request:
-    paths: ['connector/**', 'tests/test_system.py', '.github/workflows/connector-macos.yml']
+    paths: ['connector/**', 'windows/webovy-pult/**', 'tests/test_system.py', 'tests/test_pult_stav.py', 'tests/pult-stav/**', '.github/workflows/connector-macos.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,3 +25,4 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python tests/test_system.py -v
+      - run: python tests/test_pult_stav.py -v

@@ -1,0 +1,323 @@
+"""Pult v prohlížeči bez aplikace pro Windows: příkaz `connect.py pult` (docs/plan-mac.md část 4, quest:322). Zatím jen ke čtení.
+
+Co dělá: každou chvíli přečte most (soubory, které píšou hooky), spočítá stav (pult_stav.py) a pošle ho stránce z windows/webovy-pult.
+Každé 3 s přepíše status.txt; podle něj konektor pozná, že pult běží, a začne svitky a karty zapisovat, stejně jako u aplikace.
+
+Kdo smí dovnitř: server poslouchá jen na 127.0.0.1, takže se k němu nedostane nikdo ze sítě. Zbývá cizí webová stránka otevřená ve
+stejném prohlížeči. Proto se kontroluje hlavička Host (stránka, která se jen vydává za místní adresu, neprojde) a stav dostane jen
+prohlížeč s cookie. Tu získá výměnou za jednorázový klíč z adresy, kterou příkaz otevře. Podobně to dělá Jupyter."""
+import contextlib
+import hmac
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import secrets
+import signal
+import socketserver
+import sqlite3
+import sys
+import threading
+import time
+from urllib.parse import parse_qs, urlsplit
+import webbrowser
+
+import pult_stav
+
+PORT = 47390               # stejný jako u webového pultu na Windows (WebPult.cs)
+STATUS_SECONDS = 3         # konektor bere pult jako vypnutý po 12 s ticha
+CLEANUP_SECONDS = 1800     # jak často uklidit svitky session, které skončily bez rozloučení
+KEY_SECONDS = 600          # jak dlouho platí jednorázový klíč z adresy
+MAX_STREAMS = 8
+READ_ONLY = "cist"         # šestý řádek status.txt: na karty se tu nedá odpovědět (connect.py status)
+FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8",
+         "sw.js": "text/javascript; charset=utf-8", "manifest.webmanifest": "application/manifest+json; charset=utf-8",
+         "ikona-192.png": "image/png", "ikona-512.png": "image/png"}
+HEADERS = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
+                                      "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+           "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+           "Cross-Origin-Resource-Policy": "same-origin"}
+CLOSED = "Sem se vstupuje adresou, kterou otevře příkaz: python3 ~/.gothelper/connect.py pult"
+
+
+def page_folder(base):
+    """Soubory stránky: vedle nainstalovaného konektoru, jinak v repozitáři."""
+    return next((folder for folder in (base / "webovy-pult", base.parent / "windows" / "webovy-pult") if (folder / "index.html").is_file()), None)
+
+
+# ---- jednorázový klíč ----
+
+def new_key(path):
+    """Založí klíč do souboru, který přečte jen tenhle uživatel. Druhé spuštění příkazu tak předá nový klíč už běžícímu serveru."""
+    path.unlink(missing_ok=True)
+    key = secrets.token_urlsafe(32)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as handle:
+        handle.write(key)
+    return key
+
+
+def take_key(path, offered):
+    """True jen jednou: správný klíč se hned smaže."""
+    try:
+        if time.time() - path.stat().st_mtime > KEY_SECONDS or not hmac.compare_digest(path.read_bytes(), offered.encode()):
+            return False
+        path.unlink()
+        return True
+    except OSError:
+        return False
+
+
+# ---- server ----
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, port, pages, key_path):
+        self.pages, self.key_path = pages, key_path
+        self.token, self.key_lock = secrets.token_urlsafe(32), threading.Lock()
+        self.news, self.state, self.version, self.streams, self.closing = threading.Condition(), "{}", 0, 0, False
+        super().__init__(("127.0.0.1", port), Handler)
+        self.port = self.server_address[1]
+        self.cookie = "abyssa-pult-" + str(self.port)   # cookie platí pro všechny porty stejné adresy, proto číslo ve jméně
+
+    def server_bind(self):
+        # HTTPServer by se tu ptal na jméno počítače, což na Macu umí trvat i desítky sekund. Nepotřebujeme ho.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], OSError):   # zavřená stránka uprostřed odpovědi je běžná věc
+            super().handle_error(request, client_address)
+
+    def publish(self, state):
+        with self.news:
+            if state != self.state:
+                self.state, self.version = state, self.version + 1
+                self.news.notify_all()
+
+    def stop(self):
+        with self.news:
+            self.closing = True
+            self.news.notify_all()
+        self.shutdown()
+        self.server_close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    timeout = 60
+
+    def log_message(self, *args):
+        pass   # adresa obsahuje klíč, do terminálu nepatří
+
+    def reply(self, code, kind, body, **extra):
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        for name, value in dict(HEADERS, **{"Content-Type": kind, "Content-Length": str(len(data))}, **extra).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def text(self, code, body):
+        self.reply(code, "text/plain; charset=utf-8", body)
+
+    def known_host(self):
+        return self.headers.get("Host") in ("127.0.0.1:" + str(self.server.port), "localhost:" + str(self.server.port))
+
+    def signed_in(self):
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            name, _, value = part.strip().partition("=")
+            if name == self.server.cookie and hmac.compare_digest(value.encode(), self.server.token.encode()):
+                return True
+        return False
+
+    def do_POST(self):
+        if not self.known_host() or not self.signed_in():
+            return self.text(403, CLOSED)
+        self.reply(403, "application/json; charset=utf-8", json.dumps({"ok": False, "zprava": "Pult je zatím jen ke čtení."}))
+
+    def do_GET(self):
+        if not self.known_host():
+            return self.text(403, "Cizí adresa.")
+        url = urlsplit(self.path)
+        name = url.path.lstrip("/")
+        if url.path == "/" and "klic" in parse_qs(url.query):
+            with self.server.key_lock:
+                good = take_key(self.server.key_path, parse_qs(url.query)["klic"][0])
+            if good:   # klíč zmizí z adresy i z historie, dál platí cookie
+                cookie = self.server.cookie + "=" + self.server.token + "; HttpOnly; SameSite=Strict; Path=/"
+                return self.reply(303, "text/plain; charset=utf-8", "", Location="/", **{"Set-Cookie": cookie})
+            if self.signed_in():   # stará adresa otevřená podruhé
+                return self.reply(303, "text/plain; charset=utf-8", "", Location="/")
+            return self.text(403, "Klíč už byl použitý nebo vypršel. " + CLOSED)
+        if name in FILES and name != "index.html":
+            return self.file(name)   # kód stránky a ikony nejsou tajné a prohlížeč si pro část z nich chodí bez cookie
+        if not self.signed_in():
+            return self.text(403, CLOSED)
+        if url.path == "/":
+            return self.file("index.html")
+        if url.path == "/stav":
+            return self.reply(200, "application/json; charset=utf-8", self.server.state)
+        if url.path == "/udalosti":
+            return self.stream()
+        self.text(404, "Není.")
+
+    def file(self, name):
+        try:
+            data = (self.server.pages / name).read_bytes()
+        except OSError:
+            return self.text(500, "Chybí soubor stránky " + name + ".")
+        self.reply(200, FILES[name], data)
+
+    def stream(self):
+        """Živé změny (Server-Sent Events): stav hned a pak po každé změně; po 20 s klidu prázdná zpráva, ať je poznat zavřená stránka."""
+        server = self.server
+        with server.news:
+            full = server.streams >= MAX_STREAMS
+            server.streams += not full
+        if full:
+            return self.text(503, "Moc otevřených stránek.")
+        try:
+            self.send_response(200)
+            for name, value in dict(HEADERS, **{"Content-Type": "text/event-stream; charset=utf-8"}).items():
+                self.send_header(name, value)
+            self.end_headers()
+            seen = None
+            while True:
+                with server.news:
+                    if seen == server.version:
+                        server.news.wait(20)
+                    if server.closing:
+                        return
+                    text = ": ping\n\n" if seen == server.version else "data: " + server.state + "\n\n"
+                    seen = server.version
+                self.wfile.write(text.encode("utf-8"))
+                self.wfile.flush()
+        finally:
+            with server.news:
+                server.streams -= 1
+
+
+# ---- smyčka: čtení mostu a status.txt ----
+
+class Watcher:
+    """Čte most a drží, co se má pamatovat mezi koly. c = modul connect.py."""
+    def __init__(self, c, root):
+        self.c, self.root, self.feed, self.known, self.cleaned = c, root, [], {}, 0
+        try:
+            self.booted = c.system.boot_time() - 5
+        except (OSError, ValueError):
+            self.booted = 0
+
+    def claude(self, key):
+        """Záznam běžícího Clauda té session, nebo None. Ptá se nejvýš jednou za půl minuty, na Macu to znamená příkaz ps."""
+        asked, info = self.known.get(key, (0, None))
+        if time.time() - asked > 30:
+            found = self.c.session_entry(key)
+            info = found[0] if found else None
+            self.known[key] = (time.time(), info)
+        return info
+
+    def busy(self, s):
+        info = self.claude(s["key"])
+        return bool(info) and info.get("status", "busy") == "busy"   # starší Claude Code stav nepíše: radši hlídat
+
+    def cleanup(self):
+        """Smaže svitky mrtvých session a zprávy pro aplikaci, které by se tu jen hromadily (na Windows je maže ona)."""
+        for path in self.root.glob("done-*.txt"):
+            path.unlink(missing_ok=True)
+        for path in self.root.glob("note-*.txt"):
+            text = " ".join(" ".join(pult_stav.lines_of(path)).split())[:200]
+            path.unlink(missing_ok=True)
+            if text:
+                self.feed = [time.strftime("%H:%M:%S") + " · " + text] + self.feed[:19]
+        if time.time() - self.cleaned > CLEANUP_SECONDS:
+            self.cleaned = time.time()
+            self.c.forget_dead_sessions(self.root)
+
+    def state(self):
+        limits = pult_stav.health_limits("\n".join(pult_stav.lines_of(self.root.parent / "hlidac.txt")))
+        return pult_stav.page_state(self.root, time.time(), self.c.quests(self.root), self.feed, self.booted,
+                                    lambda key: self.claude(key) is not None, limits, self.busy)
+
+
+def write_status(c, root, state):
+    """status.txt jako z aplikace (ClaudeBridge.cs): pracovní a připnutá okna, nečinnost, póza, kolik session pracuje."""
+    states = [row["state"] for row in state["sessions"]]
+    running = states.count("working")
+    pose = "working" if running else "waiting" if "waiting" in states else "available"
+    c.atomic(root / "status.txt", "\n".join(["0", "0", "0", pose, str(running), READ_ONLY]))
+
+
+def run(c, root, args):
+    """`connect.py pult [--port N] [--bez-prohlizece]`: spustí pult, nebo jen otevře stránku, když už běží. Skončí Ctrl+C."""
+    if os.name == "nt" or not c.system.MAC and not os.environ.get("GOTHELPER_BRIDGE_DIR"):
+        sys.exit("Příkaz pult je pro Mac. Na Windows je pult součást Abyssy (webovy-pult.txt).")
+    import fcntl
+    port, browser = PORT, "--bez-prohlizece" not in args
+    rest = [arg for arg in args if arg != "--bez-prohlizece"]
+    if rest:
+        if len(rest) != 2 or rest[0] != "--port" or not rest[1].isdigit() or not 1024 < int(rest[1]) < 65536:
+            sys.exit("Použití: connect.py pult [--port 1025–65535] [--bez-prohlizece]")
+        port = int(rest[1])
+    pages = page_folder(c.BASE)
+    if not pages:
+        sys.exit("Chybí soubory stránky (webovy-pult). Spusť znovu connect.py install --global z repozitáře.")
+    home = Path.home() / ".gothelper"
+    home.mkdir(parents=True, exist_ok=True)
+    key_path = home / "pult-klic"
+
+    def show(at):
+        address = "http://127.0.0.1:" + str(at) + "/?klic=" + new_key(key_path)
+        print("Pult: " + address + "\nAdresa platí jednou a 10 minut. Novou dá stejný příkaz.", flush=True)
+        if browser:
+            webbrowser.open(address)
+
+    with open(home / "pult.lock", "a+", encoding="ascii") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:   # pult už běží: jen další stránka
+            lock.seek(0)
+            running = lock.read().strip()
+            if not running:
+                sys.exit("Pult se zrovna spouští, zkus to za chvilku.")
+            return show(running)
+        try:
+            server = Server(port, pages, key_path)
+        except OSError as error:
+            sys.exit("Port " + str(port) + " nejde otevřít (" + str(error.strerror or error) + "). Zkus: connect.py pult --port " + str(port + 1))
+        lock.seek(0)
+        lock.truncate()
+        lock.write(str(server.port))
+        lock.flush()
+        stopping = threading.Event()
+        for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(name, lambda *_: stopping.set())
+        root.mkdir(parents=True, exist_ok=True)
+        watcher, told, wrote = Watcher(c, root), "", 0
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            write_status(c, root, {"sessions": []})   # nejdřív ohlásit, že pult běží: úklid svitků se na to ptá
+            show(server.port)
+            while not stopping.is_set():
+                try:
+                    watcher.cleanup()
+                    state = watcher.state()
+                    server.publish(pult_stav.as_json(state))
+                    if time.time() - wrote >= STATUS_SECONDS:
+                        write_status(c, root, state)
+                        wrote = time.time()
+                    told = ""
+                except (OSError, ValueError, KeyError, TypeError, IndexError, sqlite3.Error) as error:
+                    # Jeden vadný soubor nesmí pult shodit; stejná potíž se vypíše jednou.
+                    if told != repr(error):
+                        told = repr(error)
+                        print("Stav nejde přečíst: " + told, file=sys.stderr, flush=True)
+                stopping.wait(1)
+        finally:
+            for path in (root / "status.txt", key_path):
+                with contextlib.suppress(OSError):
+                    path.unlink(missing_ok=True)
+            lock.seek(0)
+            lock.truncate()
+            server.stop()
+    print("Pult skončil.")
