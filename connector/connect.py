@@ -962,6 +962,40 @@ def restore_live_scrolls(root):
     return restored
 
 
+# Chybějící shrnutí odpovědi (30. 12. 2026): Claude Code dává hooku Stop 5 s a pak ho ukončí. Když je počítač zrovna pomalý, svitek
+# se stihne přepnout na „hotová“, ale shrnutí (brief-) už ne. Pult pak neukázal, co session odpověděla nebo na co se ptá, a okno
+# „session, které můžu zavřít“ tvrdilo, že odpověď nemá řádek „Stav:“, i když ho měla. Shrnutí se proto doplní z přepisu.
+MISSING_BRIEF_SECONDS = 60   # po tak dlouhém klidu už hook Stop určitě neběží
+
+
+def refresh_briefs(root):
+    """Doplní shrnutí poslední odpovědi doběhlým session, kterým v mostu chybí. Vrací počet doplněných."""
+    if not status(root)["online"]:
+        return 0
+    added = 0
+    for path in root.glob("session-*.txt"):
+        key = path.stem[len("session-"):]
+        card = root / ("brief-" + key + ".txt")
+        try:
+            changed = path.stat().st_mtime
+            if card.exists() or time.time() - changed < MISSING_BRIEF_SECONDS:
+                continue
+            lines = session_lines(path)
+            if lines[0].strip() != "idle" or not lines[8]:
+                continue
+            write_brief(root, key, {"transcript_path": lines[8]}, plain_only=True)
+            if not card.exists():
+                continue   # session ještě nic neodpověděla
+            if path.stat().st_mtime != changed:
+                card.unlink(missing_ok=True)   # mezitím přišlo nové zadání: stará odpověď už neplatí
+                continue
+            os.utime(card, (changed, changed))   # čas odpovědi, ne opravy, ať v pultu nevypadá jako nová
+            added += 1
+        except (OSError, ValueError):
+            continue
+    return added
+
+
 # Odpojený disk Windows (quest:246): 27. 12. 2026 v 22:15 WSL na šest minut přestalo vidět disk C: (/mnt/c, „Input/output error“)
 # a s ním i most. Hooky se v tu dobu k pultu nedostaly, takže session, která mezitím skončila, by v něm dál „pracovala“.
 # Hook proto na disku Linuxu nechá značku zmeskane/<klíč> a po návratu disku se svitek opraví podle toho, co o session ví Claude Code.
@@ -1088,6 +1122,7 @@ def forget_closed_sessions(root):
         return
     refresh_missed(root)
     restore_live_scrolls(root)
+    refresh_briefs(root)
     with optional_journal(root) as store:
         if store and status(root)["online"]:
             restore_sessions(root, store)
@@ -11910,6 +11945,8 @@ def close_verdict(root, key, settings):
         if sleep_ready(root, key, lines, question, settings):
             return close(SLEEP_REASON + question[:120])
         return "nechat", "čeká na tebe: " + (question[:120] or "otázka")
+    if state == "idle" and not kind:
+        return "nejiste", "nevím, jak skončila: shrnutí poslední odpovědi chybí"
     if state == "idle":
         return "nejiste", "poslední odpověď nemá řádek „Stav:“"
     return "nechat", "neznámý stav"

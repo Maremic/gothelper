@@ -140,6 +140,24 @@ with tempfile.TemporaryDirectory() as tmp:
         check(fresh.read_text(encoding="utf-8").startswith("working\n"), "oprava přepsala novější svitek")
         check(not any(marks.iterdir()), "značky po opravě zůstaly")
 
+        # 1c) Claude Code utnul hook Stop po 5 s (29. 12. 2026): svitek už byl „idle“, shrnutí odpovědi se zapsat nestihlo a hotová
+        # session se hlásila jako „nemá řádek Stav“. Shrnutí se doplní z přepisu; pracující ani právě doběhlé se nesahá.
+        cut, busy, just, unread = (hashlib.md5(name.encode()).hexdigest() for name in ("useknuta", "pracuje", "ted", "bez-prepisu"))
+        cut, busy, just, unread = ("-".join([h[:8], h[8:12], h[12:16], h[16:20], h[20:]]) for h in (cut, busy, just, unread))
+        for session in (cut, busy, just, unread):
+            process(first, session)
+            path = transcript(session, "x")
+            path.write_text(path.read_text(encoding="utf-8").replace("Stav: čekám na tebe – x", "Stav: hotovo")
+                            .replace(json.dumps("Stav: čekám na tebe – x")[1:-1], "Stav: hotovo")
+                            + json.dumps({"type": "system", "subtype": "away_summary", "content": "Recap bez stavu"}) + "\n", encoding="utf-8")
+            scroll(session, first, "" if session == unread else path, age=5 if session == just else 300, state="working" if session == busy else "idle")
+        rows = {row.split("\t")[0]: row.split("\t") for row in run("zavirani").splitlines()}
+        check(rows[key_of(cut)][1] == "zavrit" and rows[key_of(cut)][3] == "hotovo", "useknutý hook Stop: " + repr(rows[key_of(cut)]))
+        check(abs((root / ("brief-" + key_of(cut) + ".txt")).stat().st_mtime - (now - 300)) < 2, "doplněné shrnutí vypadá jako nová odpověď")
+        for session, what in ((busy, "pracující"), (just, "právě doběhlé")):
+            check(not (root / ("brief-" + key_of(session) + ".txt")).exists(), "shrnutí se doplnilo session " + what)
+        check("nemá řádek" not in rows[key_of(unread)][3], "chybějící shrnutí se vydává za chybějící řádek Stav: " + repr(rows[key_of(unread)]))
+
         # 2) Chybějící svitek živé session se doplní: název, zadání, otázka a čas poslední činnosti. Jiné procesy ne.
         lost_first, lost_second, closed = ident("e"), ident("f"), ident("1")
         worker, spare, quiet, printed, gone = ident("2"), ident("3"), ident("4"), ident("5"), ident("6")
