@@ -47,6 +47,8 @@ check(buffer.getvalue() == "", "maskuje se jen Bash")
 # Složka gitu z příkazu.
 check(c.git_scan_folder("cd ~/wt-x && git commit -m a", "/x") == Path.home() / "wt-x", "cd na začátku")
 check(c.git_scan_folder("git -C /repo push", "/x") == Path("/repo"), "git -C")
+check(c.git_scan_folder("git -c 'a.b=c d' -C '/muj repo' push", "/x") == Path("/muj repo"), "-C za jinou volbou, cesta s mezerou")
+check(c.git_scan_folder("git -C /jine status; git push", "/x") == Path("/x"), "-C patří jinému příkazu než push")
 check(c.git_secret_scan("git status && ls", "/") == "", "jiný git příkaz se neskenuje")
 
 if not (shutil.which("gitleaks") or (Path.home() / ".local" / "bin" / "gitleaks").exists()):
@@ -69,6 +71,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("a.py:1" in c.git_secret_scan("git commit -m x", str(repo)), "klíč v indexu před commitem")
     g("commit", "-qm", "klic")
     check("a.py:1" in c.git_secret_scan("git -C " + str(repo) + " push", "/"), "klíč v commitu před pushem")
+    # quest:330: hodnota -c v uvozovkách s mezerou (přihlášení přes gh) sken dřív úplně přeskočila.
+    for options in ("-c credential.helper= -c 'credential.helper=!gh auth git-credential'",
+                    '-c "credential.helper=!gh auth git-credential"', "-c credential.helper='!gh auth git-credential'",
+                    "-c 'a.b=c d' -C '" + str(repo) + "'"):
+        check("a.py:1" in c.git_secret_scan("git " + options + " push", str(repo)), "push s volbou v uvozovkách: " + options)
     g("push", "-q")
     check(c.git_secret_scan("git push", str(repo)) == "", "už pushnutý commit znovu nehlásit")
 

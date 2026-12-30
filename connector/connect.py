@@ -2655,7 +2655,9 @@ def ask_guard(root, data):
 # odešlo (u commitu změny v pracovní složce i v indexu, u pushe commity navíc oproti vzdálené větvi). Najde-li tajemství,
 # hlídač se zeptá uživatele místo propuštění. Bez gitleaks se nic nekontroluje (chybějící binárku hlásí doctor, G4);
 # chyba nebo vypršení skenu příkaz nezastaví – tohle je pojistka navíc, pravá hráz je hook před commitem v repu (G4).
-GIT_SEND = re.compile(r"(?:^|[;&|(]\s*|\s)git(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+(commit|push)\b")
+# Hodnota za -c, -C nebo --volba= smí být v uvozovkách a mít v sobě mezery (SHELL_WORD): push přes přihlášení GitHubu se píše
+# git -c "credential.helper=!gh auth git-credential" push a dřív se kvůli té mezeře neskenoval vůbec (quest:330, 30. 12. 2026).
+GIT_SEND = re.compile(r"(?:^|[;&|(]\s*|\s)git((?:\s+-[Cc]\s+" + SHELL_WORD + r"|\s+--?[\w-]+(?:=" + SHELL_WORD + r")?)*)\s+(commit|push)\b")
 
 
 def git_scan_folder(command, cwd):
@@ -2664,15 +2666,16 @@ def git_scan_folder(command, cwd):
     start = re.match(r"\s*cd\s+(\"[^\"]+\"|'[^']+'|\S+)\s*(?:&&|;)", command)
     if start:
         folder = folder / Path(os.path.expanduser(start.group(1).strip("\"'")))
-    option = re.search(r"\bgit\s+-C\s+(\"[^\"]+\"|'[^']+'|\S+)", command)
-    if option:
+    # -C se čte jen z toho gitu, který commituje nebo pushuje, a může stát až za jinou volbou (git -c x=y -C <složka> push).
+    send = GIT_SEND.search(command)
+    for option in re.finditer(r"\s-C\s+(" + SHELL_WORD + ")", send.group(1) if send else ""):
         folder = folder / Path(os.path.expanduser(option.group(1).strip("\"'")))
     return folder
 
 
 def git_secret_scan(command, cwd):
     """Popis nálezu („gitleaks: generic-api-key v a.py:3“), jinak prázdný text."""
-    kinds = {m.group(1) for m in GIT_SEND.finditer(command)}
+    kinds = {m.group(2) for m in GIT_SEND.finditer(command)}
     if not kinds:
         return ""
     exe = shutil.which("gitleaks") or str(Path.home() / ".local" / "bin" / "gitleaks")
