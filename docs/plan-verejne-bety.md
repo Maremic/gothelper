@@ -60,7 +60,7 @@ Navázat na [dotazník](../windows/Dotaznik.cs) a [průvodce](../windows/Profile
 - [ ] Ověření patří konkrétnímu prostředí a projektu. Po změně cíle se zneplatní.
 - [ ] Uživatel bez Clauda může používat postavu. Síťové sdílení a ovládání plochy jsou ve výchozím stavu vypnuté.
 
-**Stav 30. 12. 2026:** úvodní dotazník i stránka připojení poznají počítač bez WSL a nabídnou instalaci ([WslSetup.cs](../windows/WslSetup.cs)). Zbytek GH-03 čeká.
+**Stav 30. 12. 2026:** úvodní dotazník i stránka připojení poznají počítač bez WSL a nabídnou instalaci ([WslSetup.cs](../windows/WslSetup.cs)). Stav po krocích ([SetupSteps.cs](../windows/SetupSteps.cs)) odděluje Clauda, Python, konektor, projekt s hookem, odpověď a MCP; ověření patří prostředí a projektu a přežije restart. Po něm jde zadat první úkol, který projekt jen čte. Zbývá zkouška naživo na počítači bez předchozí instalace a ověření odeslání z pultu zpět.
 
 ### GH-04 · Najít běžící session · 2–4 dny
 

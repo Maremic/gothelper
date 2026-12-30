@@ -216,21 +216,25 @@ partial class Abyssa {
         SetupText(page,"Konektor čte místní stav relací včetně začátku zadání. Síť ani ovládání plochy tím nezapínáš.");
         var instructions=new StackPanel();
         page.Children.Add(instructions);
-        var status=new TextBlock { TextWrapping=TextWrapping.Wrap,Foreground=Brushes.PaleGreen,FontSize=14,Margin=new Thickness(0,8,0,3) };
+        SetupText(page,"Stav připojení",true);
+        var status=new StackPanel();
         page.Children.Add(status);
         var done=new WrapPanel();
         page.Children.Add(done);
+        SetupButton(done,"Zkusit první úkol",delegate {
+            if(env.SelectedIndex==0) { var f=new SetupFacts();SetupRecall(ReadSetting(SetupFile("pripojeni")),SetupKey(0),f);win.Close();OfferFirstTask(f.Distro,f.Cwd);return; }
+            // V Dockeru a ve Windows nové session z pultu neotevřeme, zadání si člověk vloží sám.
+            try { Clipboard.SetText(FirstTask);MessageBox.Show(win,T("Zadání je ve schránce. Vlož ho do Clauda v ověřeném projektu:")+"\n\n"+FirstTask,"Abyssa"); }
+            catch(System.Runtime.InteropServices.ExternalException) { MessageBox.Show(win,FirstTask,"Abyssa"); }
+        });
         SetupButton(done,"Otevřít pult",delegate { win.Close();ShowPult(); });
         SetupButton(done,"Nabízet další propojení od GitHubu",delegate { SaveSetup(0);win.Close(); });
-        string challenge="",verified=null;
+        string challenge="";DateTime sent=DateTime.UtcNow;
+        ClaudeDiscovery.Probe scanned=null;
         Action refresh=delegate {
-            var match=sessions.Values.FirstOrDefault(s=>s.Prompt==challenge && s.Changed>=bridgeStarted);
-            if(!bridgeEnabled) verified=null;
-            else if(match!=null) verified=match.Cwd;
-            done.IsEnabled=verified!=null;
-            status.Text=!bridgeEnabled?T("Zapni místní konektor."):
-                verified==null?T("Čekám na zkušební zprávu. Pokud nedorazí, ověř v nové session /hooks (connect.py) a /mcp (gothelper)."):
-                T("Zpráva dorazila z {0}. Hook funguje. Spojení MCP ověř zvlášť přes /mcp.",verified);
+            var facts=ReadSetupFacts(env.SelectedIndex,challenge,sent,scanned);
+            ShowSetupSteps(status,SetupStepList(facts));
+            done.IsEnabled=facts.Bridge && facts.Cwd.Length>0 && !facts.Foreign;
         };
         enabled.Click+=delegate {
             bool on=enabled.IsChecked==true;
@@ -243,8 +247,11 @@ partial class Abyssa {
             if(env.SelectedIndex<0) return;
             var target=env.Tag as ClaudeDiscovery.Target;
             env.Tag=null;
-            instructions.Children.Clear();verified=null;
+            instructions.Children.Clear();
             int choice=env.SelectedIndex;
+            // Ověření patří prostředí: po ruční změně se nález z hledání zapomene a uložené ověření platí jen pro stejný klíč.
+            scanned=target!=null?target.Found:null;
+            if(target!=null && target.Kind==1) WriteSetting(SetupFile("claude-docker"),target.Container);
             WriteSetting(SetupFile("claude-prostredi"),choice.ToString());
             string script=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\connector\connect.py"));
             string command=null;
@@ -282,8 +289,9 @@ partial class Abyssa {
             }
             if(command!=null) SetupCopy(instructions,command+" install --bez-skills"+(choice==1?"; fi":""));
             SetupText(instructions,"2 · Ověř nové spojení",true);
-            SetupText(instructions,"Po instalaci spusť ve stejné složce novou session příkazem claude a vlož do ní tuto zprávu. Samotné spuštění terminálu nestačí.");
-            challenge=T("Odpověz pouze OK bez použití nástrojů. Test Abyssy ")+Guid.NewGuid().ToString("N").Substring(0,10);
+            SetupText(instructions,"Po instalaci spusť ve stejné složce novou session příkazem claude a vlož do ní tuto zprávu. Když se Claude zeptá, povol mu nástroj gothelper: jen přečte stav Abyssy.");
+            // Konektor předává jen prvních 120 znaků zadání, delší zpráva by se nepoznala.
+            challenge=T("Zavolej nástroj mcp__gothelper__status a odpověz jen OK. Test Abyssy ")+Guid.NewGuid().ToString("N").Substring(0,10);sent=DateTime.UtcNow;
             SetupCopy(instructions,challenge);
             refresh();
         };

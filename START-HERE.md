@@ -34,7 +34,7 @@ You can stop here if you do not use Claude Code.
 
    This adds an MCP server, hooks and possibly a status line for this folder only. `--bez-skills` ("without skills") leaves your shared Claude skills alone.
 3. Start a new Claude Code session in that folder. `/mcp` should list `gothelper`, `/hooks` should show entries with `connect.py`.
-4. Paste the test message from the guide into the session. The guide confirms that it arrived, and the session appears on the desk. Send a second short message straight from the desk and check that it arrives.
+4. Paste the test message from the guide into the session. The guide shows step by step what has been confirmed (project and hook, Claude's reply, the tools), and the session appears on the desk. **Try a first task** then prepares a task on the desk that only reads the project. Send a second short message straight from the desk and check that it arrives.
 5. If something does not work, run `python3 ~/.gothelper/connect.py doctor` (its output is in Czech for now).
 
 Good to know:

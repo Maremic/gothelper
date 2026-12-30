@@ -34,7 +34,7 @@ Pokud Claude Code nepoužíváš, tady můžeš skončit.
 
    Přidá MCP server, hooky a případně stavový řádek, a to jen pro tuhle složku. `--bez-skills` nechá tvoje společné skilly Claude beze změny.
 3. V té složce otevři novou session Claude Code. V `/mcp` má být `gothelper`, v `/hooks` položky s `connect.py`.
-4. Do session vlož zkušební zprávu z průvodce. Průvodce potvrdí, že dorazila, a session se objeví v pultu. Druhou krátkou zprávu pošli přímo z pultu a ověř, že dorazila.
+4. Do session vlož zkušební zprávu z průvodce. Průvodce po krocích ukáže, co se potvrdilo (projekt a hook, odpověď Clauda, nástroje Abyssy), a session se objeví v pultu. Tlačítko **Zkusit první úkol** pak připraví v pultu úkol, který projekt jen přečte. Druhou krátkou zprávu pošli přímo z pultu a ověř, že dorazila.
 5. Když něco nefunguje, spusť `python3 ~/.gothelper/connect.py doctor`.
 
 Dobré vědět:

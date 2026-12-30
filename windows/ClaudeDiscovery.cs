@@ -13,6 +13,7 @@ internal static class ClaudeDiscovery {
     internal sealed class Target {
         internal int Kind;                                    // 0 = WSL, 1 = Docker, 2 = Windows
         internal string Distro="", Container="", Id="", Label;
+        internal Probe Found;                                 // co se o prostředí zjistilo (kroky v SetupSteps.cs)
         internal string Python="";                            // jen Windows: ověřený příkaz Pythonu („py -3“, „python“)
         public override string ToString() { return Label; }
     }
@@ -146,7 +147,7 @@ internal static class ClaudeDiscovery {
             }
             note(Problem("Windows",p));
             if(p.Usable && !inPath) notes.Add(Translate("Windows: složka .local\\bin v tvém profilu není v PATH, příkaz claude v PowerShellu nepůjde."));
-            if(p.Usable) found.Add(new Target { Kind=2,Label="Windows · Claude",Python=python });
+            if(p.Usable) found.Add(new Target { Kind=2,Label="Windows · Claude",Python=python,Found=p });
         }
         string list=run("wsl","--list --quiet");
         var distros=Lines(list).Select(s=>s.Trim()).Where(s=>ValidName(s) &&
@@ -155,7 +156,7 @@ internal static class ClaudeDiscovery {
         foreach(string d in distros) {
             var p=Read(run("wsl","-d "+d+" -e bash -lc \""+ProbeScript+"\""));
             note(Problem("WSL · "+d,p));
-            if(p!=null && p.Usable) found.Add(new Target { Kind=0,Distro=d,Label="WSL · "+d });
+            if(p!=null && p.Usable) found.Add(new Target { Kind=0,Distro=d,Label="WSL · "+d,Found=p });
         }
         var ids=new HashSet<string>();
         Action<string> docker=delegate(string distro) {
@@ -178,7 +179,7 @@ internal static class ClaudeDiscovery {
                 if(p.Cli=="neni") { without++;continue; }
                 string label="Docker · "+parts[1]+" ("+host+")";
                 note(Problem(label,p));
-                if(p.Usable) found.Add(new Target { Kind=1,Distro=distro,Container=parts[1],Id=parts[0],Label=label });
+                if(p.Usable) found.Add(new Target { Kind=1,Distro=distro,Container=parts[1],Id=parts[0],Label=label,Found=p });
             }
             if(without>0) notes.Add(Say("Docker ({0}): kontejnery bez Clauda: {1}.",host,without));
             if(silent>0) notes.Add(Say("Docker ({0}): neodpověděly nebo nemají příkaz sh: {1}.",host,silent));

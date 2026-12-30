@@ -6,7 +6,7 @@ You have Gothelper installed ([Installation](installation.md)) and want Claude t
 
 ## Connect Claude Code first
 
-Right-click the icon next to the clock and open **Settings and tools → Settings → First setup and connections…**. The guide works even without the commands for Claude installed. Turn on the local connector and leave Gothelper running. Run the installation where you have the `claude` command, in the project folder. Open a new session there and send exactly the message from the guide. You can tell the hook arrived by the folder name. Check the MCP connection separately with `/mcp`, and the hooks with `/hooks`.
+Right-click the icon next to the clock and open **Settings and tools → Settings → First setup and connections…**. The guide works even without the commands for Claude installed. Turn on the local connector and leave Gothelper running. Run the installation where you have the `claude` command, in the project folder. Open a new session there and send exactly the message from the guide. **Connection status** shows each step separately: Claude, Python, the local connector, the project and hook, Claude's reply and the tools (MCP). Whatever has not been checked stays marked. The result belongs to one environment and project, so repeat the check after switching environments. If something is not confirmed, check `/hooks` and `/mcp` in Claude.
 
 ### Find Claude on this computer
 

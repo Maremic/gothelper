@@ -10179,6 +10179,15 @@ def dispatch(request, root):
         record_activity(root, "desktop", name, outcome)
 
 
+def note_mcp_alive(root):
+    """Průvodce připojením (windows/SetupSteps.cs) podle toho pozná, že nástroje Abyssy v Claudovi opravdu fungují:
+    která session si nástroj status zavolala (klíč, na macOS bez /proc prázdný) a z jaké složky."""
+    try:
+        (root / "mcp-overeni.txt").write_text((own_session_key() or "") + "\n" + os.getcwd() + "\n", encoding="utf-8")
+    except OSError:
+        pass   # jen pomůcka průvodce, nástroj kvůli ní nesmí selhat
+
+
 def dispatch_request(request, root):
     method = request.get("method")
     params = request.get("params", {})
@@ -10198,6 +10207,7 @@ def dispatch_request(request, root):
         raise KeyError("nástroj na Macu není: " + str(name))
     state = status(root)
     if name == "status":
+        note_mcp_alive(root)
         text = json.dumps(state, ensure_ascii=False)
     elif name == "note":
         text = params.get("arguments", {}).get("text", "")
