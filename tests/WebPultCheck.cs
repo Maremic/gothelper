@@ -168,8 +168,72 @@ partial class Abyssa {
         WebExpect(WebPultImageRefusal(new byte[]{0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0})==null,"PNG projde");
         WebExpect(WebPultImageRefusal(Encoding.UTF8.GetBytes("<script>alert(1)</script>"))!=null,"HTML se odmítne");
         WebExpect(WebPultImageRefusal(null)!=null && WebPultImageRefusal(new byte[3])!=null,"prázdná fotka se odmítne");
+        DevicesCheck(pageDir);
         Console.WriteLine("WEBPULT-OK");
         return 0;
+    }
+
+    // Víc počítačů (windows/Zarizeni.cs): dva skutečné servery, práva po zařízeních a úzký výpis.
+    static WebAnswer Ask(string url,string caps,string origin,string method) {
+        var r=Request(url,"ja@example.com",method);r.Headers["X-Forwarded-For"]="100.64.0.7";
+        if(caps!=null) r.Headers["Tailscale-App-Capabilities"]=caps;
+        if(origin!=null) r.Headers["Origin"]=origin;
+        if(method=="POST") { r.ContentType="application/json";r.Headers["X-Abyssa-Pult"]="1";var b=Encoding.UTF8.GetBytes("{\"co\":\"zprava\"}");using(var s=r.GetRequestStream()) s.Write(b,0,b.Length); }
+        HttpWebResponse response;
+        try { response=(HttpWebResponse)r.GetResponse(); } catch(WebException e) { response=(HttpWebResponse)e.Response;if(response==null) throw; }
+        using(response) using(var reader=new StreamReader(response.GetResponseStream(),Encoding.UTF8))
+            return new WebAnswer { Code=(int)response.StatusCode,Body=reader.ReadToEnd(),Csp=response.Headers["Access-Control-Allow-Origin"] };
+    }
+    static int FreePort() { var l=new TcpListener(IPAddress.Loopback,0);l.Start();int p=((IPEndPoint)l.LocalEndpoint).Port;l.Stop();return p; }
+    static void DevicesCheck(string pageDir) {
+        string read="{\""+DeviceCapability+"\":[{\"prava\":[\"cist\"]}]}",control=read.Replace("cist","ovladat");
+        WebExpect(ParseDeviceRights(read).SetEquals(new[]{"cist"}) && ParseDeviceRights(control).Contains("ovladat"),"práva z hlavičky");
+        foreach(string bad in new[]{null,"","{","[]","null","5","{\"jina.example/cap/x\":[{\"prava\":[\"ovladat\"]}]}","{\""+DeviceCapability+"\":\"ovladat\"}",
+            "{\""+DeviceCapability+"\":[{\"prava\":\"ovladat\"}]}","{\""+DeviceCapability+"\":[{\"prava\":[\"vse\",1,null]}]}","=?utf-8?q?"+control+"?="})
+            WebExpect(ParseDeviceRights(bad).Count==0,"nečitelné právo = žádné: "+bad);
+        WebExpect(!ParseWebPultSettings("").DeviceRights && !ParseWebPultSettings("").Link,"výchozí: jako dřív");
+        WebExpect(ParseWebPultSettings("spojeni=zapnuto\nprava=login").DeviceRights,"spojení vynutí práva podle zařízení");
+        WebExpect(ParseWebPultSettings("prava=zarizeny").DeviceRights && !ParseWebPultSettings("spojeni=ano").Link,"překlep = přísnější varianta");
+        var many=ParseWebPultSettings("pocitace=doma.sit.ts.net, https://prace.sit.ts.net/, https://zlo.example, https://a.ts.net;script-src, https://x.sit.ts.net/cesta");
+        WebExpect(string.Join(",",many.Computers)=="https://doma.sit.ts.net,https://prace.sit.ts.net","jen adresy Tailscale: "+string.Join(",",many.Computers));
+        WebExpect(DeviceName("<b>Práce</b>")=="bPráceb" && DeviceColor("Růžová")=="ruzova" && DeviceColor("red;x")=="fialova","název a barva");
+
+        int a=FreePort(),b=FreePort();while(b==a) b=FreePort();
+        string A="http://127.0.0.1:"+a,B="http://127.0.0.1:"+b,log=Path.Combine(Path.GetTempPath(),"zarizeni-check-"+a+".tsv");
+        var setA=ParseWebPultSettings("rezim=ovladat\nport="+a+"\nloginy=ja@example.com\nspojeni=zapnuto\nnazev=Práce\nbarva=modrá\npocitace="+B);
+        var server=new WebPultServer(setA,pageDir,log);int acted=0;
+        server.Act=(who,data) => { acted++;return "ok\tHotovo."; };
+        WebExpect(server.Start()==null,"server zařízení");
+        try {
+            server.Publish("{\"tajne\":\"ZADANI\"}");
+            server.Overview=DeviceOverviewJson("0123",setA,2,new[]{ new[]{"Oprava","~/web","pracuje","stav-pracuje","10:15"} },new[]{ new KeyValuePair<int,string>(12,"Koupit čaj") });
+            // Druhé PC (právo cist): přehled ano, pult, stav, terminál a akce ne. Tohle je pojistka, kvůli které etapa 1 začíná právy.
+            var got=Ask(A+"/prehled",read,null,"GET");
+            WebExpect(got.Code==200 && got.Body.Contains("Koupit čaj") && !got.Body.Contains("ZADANI"),"cist: přehled");
+            foreach(string path in new[]{"/","/stav","/udalosti","/terminal?klic=s1","/zmeny?klic=s1","/postava.png","/app.js"}) WebExpect(Ask(A+path,read,null,"GET").Code==403,"cist nesmí "+path);
+            WebExpect(Ask(A+"/akce",read,null,"POST").Code==403 && Ask(A+"/obrazek",read,null,"POST").Code==403 && acted==0,"cist nesmí akce");
+            foreach(string path in new[]{"/prehled","/stav","/"}) WebExpect(Ask(A+path,null,null,"GET").Code==403,"zařízení bez práva nesmí "+path);
+            WebExpect(Ask(A+"/akce",null,null,"POST").Code==403 && acted==0,"bez práva žádná akce");
+            WebExpect(Ask(A+"/stav",control,null,"GET").Code==200 && Ask(A+"/akce",control,null,"POST").Code==200 && acted==1,"mobil s ovladat jako dřív");
+            // Stránka z druhého PC: jen adresa ze seznamu.
+            WebExpect(Ask(A+"/prehled",control,B,"GET").Csp==B,"stránka druhého PC přehled přečte");
+            WebExpect(Ask(A+"/prehled",control,"https://zlo.example","GET").Code==403,"cizí stránka ne");
+            WebExpect(Get(A+"/prehled","cizi@example.com").Code==403,"cizí login ne");
+            // Dotaz z pultu na ploše: bez práva „odmítl“, po výpadku starý stav s důvodem, ne prázdno.
+            var pc=FetchOverview(new RemoteComputer { Address=A,Name="x" },3000);
+            WebExpect(!pc.Fresh && pc.Error=="spojení odmítl","bez hlaviček Tailscale odmítnuto");
+            WebExpect(ReadOverview(pc,got.Body) && pc.Name=="Práce" && pc.Color=="modra" && pc.Waiting==2 && pc.Sessions[0][0]=="Oprava" && pc.Quests[0].Key==12,"přehled přečten");
+            WebExpect(!ReadOverview(new RemoteComputer(),"[]") && !ReadOverview(new RemoteComputer(),"{\"sessions\":1}") && !ReadOverview(new RemoteComputer(),"<html>"),"nečitelná odpověď se pozná");
+            server.Settings=ParseWebPultSettings("rezim=ovladat\nloginy=ja@example.com");
+            WebExpect(Ask(A+"/prehled",control,null,"GET").Code==403,"vypnuté spojení přehled nevydá");
+            WebExpect(Ask(A+"/stav",null,null,"GET").Code==200,"bez spojení platí dnešní login");
+            server.Stop();
+            pc.LastOk=DateTime.Now;pc=FetchOverview(pc,1500);
+            WebExpect(!pc.Fresh && pc.Error=="neodpovídá" && pc.Sessions.Count==1,"výpadek: starý stav a důvod");
+        } finally { server.Stop(); }
+        string written=File.ReadAllText(log);
+        WebExpect(written.Contains("přehled · 100.64.0.7\tok") && written.Contains("GET /stav · 100.64.0.7\todmítnuto"),"záznam se zařízením");
+        File.Delete(log);
     }
 
     sealed class WebAnswer { public int Code; public string Body="",Csp; }

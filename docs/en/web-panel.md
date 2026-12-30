@@ -16,6 +16,7 @@ Created automatically; changes apply at once, without a restart.
 - `port=47390`
 - `loginy=name@example.com`: who is allowed in (a refused page shows which login to add)
 - `chyby=cist` (default, read) | `vypnuto` (off) | `oznacovat` (mark): production errors on the web; `oznacovat` works only with `rezim=ovladat`
+- `spojeni`, `pocitace`, `nazev`, `barva`, `prava`: several computers in one desk (read only), see [vice-pocitacu.md](../vice-pocitacu.md) (Czech)
 
 ## What you can do from the phone (rezim=ovladat)
 - **Answer a card** from Claude (options, "Write my own…").

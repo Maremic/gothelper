@@ -193,3 +193,14 @@ Ukončuji „{0}“…	Ending “{0}”…
 Ukončeno: „{0}“. Rozhovor zůstal v /resume.	Ended: “{0}”. The conversation stays in /resume.
 V terminálu „{0}“ už Claude neběží – nic jsem nenapsala. Svitek zmizí sám.	Claude no longer runs in the terminal of “{0}” – I typed nothing. The scroll will disappear by itself.
 „{0}“ se ukončit nepovedlo – podívej se do jejího terminálu na stole.	Could not end “{0}” – check its terminal on the desk.
+# -- další počítače (Zarizeni.cs)
+Session a questy z tvých dalších počítačů, jen ke čtení. Ovládá je Abyssa, která na nich běží.	Sessions and quests from your other computers, read only. Each is controlled by the Abyssa running on it.
+ DALŠÍ POČÍTAČE	 OTHER COMPUTERS
+, stav z {0}	, state from {0}
+zjišťuji…	checking…
+čeká na tebe {0}	{0} waiting for you
+nic nečeká	nothing waiting
+neodpovídá	not responding
+spojení odmítl	refused the connection
+Abyssa tam neběží	Abyssa is not running there
+odpověděl nečitelně	sent an unreadable reply

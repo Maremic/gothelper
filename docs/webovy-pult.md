@@ -19,6 +19,7 @@ Vytvoří se samo, změny platí hned bez restartu.
 - `port=47390`
 - `loginy=jmeno@example.com` – kdo smí (odmítnutá stránka ukáže, jaký login přidat)
 - `chyby=cist` (výchozí) | `vypnuto` | `oznacovat` – chyby z produkce na webu; `oznacovat` platí jen s `rezim=ovladat`
+- `spojeni`, `pocitace`, `nazev`, `barva`, `prava`: víc počítačů v jednom pultu, viz [vice-pocitacu.md](vice-pocitacu.md)
 
 ## Co jde z mobilu (rezim=ovladat)
 - **Odpovědět na kartu** Clauda (volby, „Napsat jinak…“).

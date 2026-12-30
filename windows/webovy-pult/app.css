@@ -13,6 +13,12 @@ h1 { font-size: 1.3rem; margin: 0; }
 #fronta .odkaz { background: transparent; border: 0; padding: 0 2px; min-height: 0; color: var(--otazka); text-decoration: underline; font: inherit; }
 #fronta .odkaz.nove { font-weight: bold; }
 #fronta .prepni { float: right; }
+/* Víc počítačů: štítek PC (barvu posílá jen jménem ze seznamu, Zarizeni.cs) a řádek počítačů nahoře. */
+.pc-fialova { --pc: #b07cff; } .pc-modra { --pc: #6fb3ff; } .pc-zelena { --pc: #6fbf8a; }
+.pc-zluta { --pc: #e8b04b; } .pc-ruzova { --pc: #f08fc0; } .pc-tyrkysova { --pc: #5fd0d0; }
+.pc { color: var(--pc); border: 1px solid var(--pc); border-radius: 6px; padding: 0 6px; font-size: .8rem; white-space: nowrap; align-self: center; }
+#pocitace { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: .9rem; }
+#pocitace .nedostupny, .stare { opacity: .6; }
 .hlava { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .stitek { color: var(--otazka); font-size: .9rem; }
 .otazka { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

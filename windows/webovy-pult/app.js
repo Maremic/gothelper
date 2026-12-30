@@ -476,10 +476,12 @@ function karta(w) {
 
 // Řádek v „Všech session“: klepnutím se rozbalí zadání, shrnutí poslední odpovědi a ovládání.
 function session(x) {
+  if (x.cizi) return ciziSession(x);
   const li = el("li", "session barva-" + x.tone);
   const d = el("details"); d.open = otevreno.has(x.key);
   d.ontoggle = () => { if (d.open) { otevreno.add(x.key); obnovTerminaly(true); } else otevreno.delete(x.key); };
   const s = el("summary");
+  if (x.pc) s.append(stitekPc(x.pc));
   s.append(...stitky(x.badges), el("span", "jmeno", x.name), el("span", "stav", x.label + " · " + x.since));
   if (x.unsaved && x.unsaved.length) { const u = el("span", "nezapsano", "📝"); u.title = "Nezapsaný kontext po: " + x.unsaved.join("; "); s.append(u); }
   if (x.where) s.append(el("span", "kde tlumene", x.where));
@@ -736,27 +738,114 @@ function fronta(items) {
   f.replaceChildren(...kusy);
 }
 
+// ---- Víc počítačů (Zarizeni.cs, docs/vice-pocitacu.md): session a questy ostatních PC, jen ke čtení ----
+// Stránka se ptá každého PC přímo na jeho /prehled, takže výpadek jednoho neskryje druhé. V telefonu zůstávají uložené jen
+// názvy a adresy počítačů (ať se dají zeptat, i když je domovské PC pultu vypnuté), nikdy jejich session ani questy.
+const pocitace = new Map();    // adresa → { data, kdy, chyba }
+const BARVY_PC = ["fialova", "modra", "zelena", "zluta", "ruzova", "tyrkysova"];
+let spojene = [];              // [{ adresa, nazev, barva }]
+try { spojene = JSON.parse(localStorage.getItem("pult-pocitace") || "[]"); } catch (_) {}
+if (!Array.isArray(spojene)) spojene = [];
+let mojePc = null, domaDostupne = false;
+const stitekPc = p => el("span", "pc pc-" + (BARVY_PC.includes(p.barva) ? p.barva : "fialova"), p.nazev);
+const hodiny = d => d.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" });
+const jmenoZAdresy = a => { try { return new URL(a).hostname.split(".")[0]; } catch (_) { return "počítač"; } };
+function spojenePocitace(c) {
+  mojePc = c && c.ostatni.length ? { nazev: c.nazev, barva: c.barva, id: c.id } : null;
+  const nove = (c ? c.ostatni : []).map(a => spojene.find(p => p.adresa === a) || { adresa: a, nazev: jmenoZAdresy(a), barva: "fialova" });
+  const zmena = JSON.stringify(nove.map(p => p.adresa)) !== JSON.stringify(spojene.map(p => p.adresa));
+  spojene = nove;
+  [...pocitace.keys()].forEach(a => { if (!nove.some(p => p.adresa === a)) pocitace.delete(a); });
+  if (zmena) { ulozPocitace(); zeptejSe(); }
+}
+const ulozPocitace = () => localStorage.setItem("pult-pocitace", JSON.stringify(spojene));
+async function zeptejSe() {
+  if (document.hidden || !spojene.length) return;
+  await Promise.all(spojene.map(async p => {
+    const stav = pocitace.get(p.adresa) || { data: null, kdy: null };
+    try {
+      const r = await fetch(p.adresa + "/prehled", { credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(r.status === 403 ? "spojení odmítl" : r.status >= 502 ? "Abyssa tam neběží" : "chyba " + r.status);
+      const d = await r.json();
+      if (!Array.isArray(d.sessions) || !Array.isArray(d.quests)) throw new Error("odpověděl nečitelně");
+      const nazev = String(d.nazev || p.nazev).slice(0, 24), barva = String(d.barva);
+      if (nazev !== p.nazev || barva !== p.barva) { p.nazev = nazev; p.barva = barva; ulozPocitace(); }
+      pocitace.set(p.adresa, { data: d, kdy: new Date(), chyba: "" });
+    } catch (e) {
+      // Nedostupný a odmítnutý bez hlavičky pro tuhle stránku vypadají v prohlížeči stejně (TypeError), proto obojí v hlášce.
+      const znamy = e instanceof Error && !(e instanceof TypeError) && !(e instanceof SyntaxError) && e.name === "Error";
+      pocitace.set(p.adresa, { data: stav.data, kdy: stav.kdy, chyba: znamy ? e.message : "neodpovídá (vypnutý, bez sítě, nebo spojení nepovoluje)" });
+    }
+  }));
+  if (pise()) odlozeno = true; else kresli();
+}
+setInterval(zeptejSe, 15000);
+document.addEventListener("visibilitychange", zeptejSe);
+function ciziSession(x) {
+  const li = el("li", "session barva-" + x.tone + (x.stare ? " stare" : ""));
+  const s = el("div", "cizi-hlava");
+  s.append(stitekPc(x.pc), " ", el("span", "jmeno", x.name), " ", el("span", "stav", x.label + " · " + x.since));
+  if (x.where) s.append(el("div", "kde tlumene", x.where));
+  li.append(s); return li;
+}
+// Řádek nahoře: všechny počítače a co na nich čeká. Neznámý stav se vždycky řekne, prázdno by vypadalo jako klid.
+function radekPocitacu() {
+  const box = $("pocitace"); box.hidden = !spojene.length;
+  if (!spojene.length) { box.replaceChildren(); return; }
+  const kusy = [];
+  if (mojePc) {
+    const n = (posledni && posledni.waiting || []).length, k = el("span", domaDostupne ? null : "nedostupny");
+    k.append(stitekPc(mojePc), " " + (domaDostupne ? (n ? "čeká " + n : "nic nečeká") : "neodpovídá")); kusy.push(k);
+  }
+  spojene.forEach(p => {
+    const st = pocitace.get(p.adresa), k = el("span", st && st.chyba ? "nedostupny" : null);
+    k.append(stitekPc(p), " " + (!st ? "zjišťuji…" : st.chyba ? st.chyba + (st.kdy ? ", stav z " + hodiny(st.kdy) : "")
+      : st.data.ceka > 0 ? "čeká " + st.data.ceka : "nic nečeká"));
+    kusy.push(k);
+  });
+  box.replaceChildren(...kusy);
+}
+// Položky ostatních PC do společných seznamů; PC se stejným id jako tohle (dvě adresy téhož počítače) se vynechá.
+function zOstatnich(co) {
+  return spojene.flatMap(p => {
+    const st = pocitace.get(p.adresa);
+    if (!st || !st.data || mojePc && st.data.id === mojePc.id) return [];
+    return st.data[co].map((x, i) => ({ ...x, cizi: true, stare: !!st.chyba, pc: { nazev: p.nazev, barva: p.barva }, key: "pc|" + p.adresa + "|" + i }));
+  });
+}
+function ciziQuest(x) {
+  const li = el("li", x.stare ? "stare" : null);
+  li.append(stitekPc(x.pc), el("span", "quest-text", "quest:" + x.id + " · " + x.text)); return li;
+}
+
 function vykresli(s) {
   if (!s) return;
-  posledni = s;
+  posledni = s; domaDostupne = true;
+  spojenePocitace(s.computer);
   if (pise()) { odlozeno = true; return; }
   kresli();
 }
 function kresli() {
-  const s = posledni; ovladat = !!s.control;
+  const s = posledni || {}; ovladat = !!s.control;
+  radekPocitacu();
   psat = new Set((s.sessions || []).filter(x => x.typing).map(x => x.key));
   const cekaji = drz(s.waiting || []);
   fronta(cekaji);
   seznam($("ceka"), poJednom ? cekaji.slice(0, 1) : s.waiting || [], w => w.session || w.key || w.ask || w.name, karta);
-  $("nikdo").hidden = (s.waiting || []).length > 0;
-  seznam($("vse"), s.sessions || [], x => x.key, session);
-  $("vse-pocet").textContent = "(" + (s.sessions || []).length + ")";
+  // „Nikdo nečeká“ jen, když to víme o všech počítačích.
+  const nevim = !posledni || spojene.some(p => { const st = pocitace.get(p.adresa); return !st || st.chyba; });
+  const jindeCeka = spojene.some(p => { const st = pocitace.get(p.adresa); return st && st.data && st.data.ceka > 0; });
+  $("nikdo").hidden = (s.waiting || []).length > 0 || jindeCeka || !posledni;
+  $("nikdo").textContent = nevim ? "Tady nikdo nečeká, ale všechny počítače neodpověděly." : "Nikdo na tebe nečeká.";
+  const vse = (s.sessions || []).map(x => mojePc ? { ...x, pc: mojePc } : x).concat(zOstatnich("sessions"));
+  seznam($("vse"), vse, x => x.key, session);
+  $("vse-pocet").textContent = "(" + vse.length + ")";
   const qs = s.quests || [];
-  $("questy").replaceChildren(...qs.filter(x => x.due).concat(qs.filter(x => !x.due)).map(x => quest(x, false)));
+  $("questy").replaceChildren(...qs.filter(x => x.due).concat(qs.filter(x => !x.due)).map(x => quest(x, false)), ...zOstatnich("quests").map(ciziQuest));
   if (qs.some(x => x.due)) $("questy-box").open = true;
   $("questy-hotove").replaceChildren(...(s.questsDone || []).map(x => quest(x, true)));
   $("questy-hotove-box").hidden = !(s.questsDone || []).length;
-  $("questy-pocet").textContent = "(" + (s.quests || []).length + ")";
+  $("questy-pocet").textContent = "(" + ((s.quests || []).length + zOstatnich("quests").length) + ")";
   $("novy-ukol").replaceChildren(...(ovladat ? [pole("ukol", "Nový úkol…", rozepsano["nk"] === "1" ? "Koordinátor" : "Zadat",
     text => akce({ co: "ukol", text, koordinator: rozepsano["nk"] === "1", slozka: rozepsano["nk"] === "1" ? (rozepsano["ns"] || "") : "", ucet: rozepsano["na"] || "" })
       .then(ok => { if (ok) { delete rozepsano["nk"]; delete rozepsano["ns"]; delete rozepsano["na"]; } return ok; }), true),
@@ -772,7 +861,7 @@ function kresli() {
   // Přenesená a nová těla terminálu: vrátit pozici (nebo dolů, když byl uživatel dole / terminál je nový).
   document.querySelectorAll("[data-term]").forEach(t => { if (t._pozice === undefined) return; if (t._pozice < 0) dolu(t); else t.scrollTop = t._pozice; delete t._pozice; });
   obnovTerminaly(false);
-  $("pata").textContent = ovladat ? "Ovládání zapnuté. Povolit jde jen jednou a po druhém klepnutí; „Povolit vždy“ a příkazy jen na PC."
+  $("pata").textContent = !posledni ? "" : ovladat ? "Ovládání zapnuté. Povolit jde jen jednou a po druhém klepnutí; „Povolit vždy“ a příkazy jen na PC."
                                   : "Jen ke čtení (webovy-pult.txt: rezim=ovladat zapne odpovídání). Data z pracovního PC přes Tailscale.";
 }
 
@@ -794,6 +883,7 @@ function pripoj() {
     $("spojeni").textContent = (navigator.onLine === false ? "Mobil je bez internetu – zkouším znovu…"
       : "PC nedostupné (vypnuté, bez sítě, nebo Abyssa neběží) – zkouším znovu…") + kdy;
     $("spojeni").className = "chyba";
+    if (domaDostupne) { domaDostupne = false; if (pise()) odlozeno = true; else kresli(); }
     if (zdroj.readyState === EventSource.CLOSED) setTimeout(pripoj, 10000);
   };
 }
@@ -801,4 +891,5 @@ if (poJednom) $("vse-box").open = false;   // v režimu Po jednom je seznam vše
 // PWA: přidání na plochu a pult i bez PC (sw.js ukládá jen kostru stránky, žádná data).
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 pripoj();
+if (spojene.length) { kresli(); zeptejSe(); }   // domovské PC pultu může být vypnuté, ostatní se ukážou i tak
 obnovPostavu();
