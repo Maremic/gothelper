@@ -46,6 +46,7 @@ To go back, choose "windows around", or set `nove-session = okno` by hand. `stul
 |---|---|
 | Switch the session on the desk | click its scroll on the left (the scrolls are the list of sessions) |
 | Also open the session in a window (second monitor) | the detach button (**Odklopit**) in the Terminal header or under an expanded scroll opens the same session in Windows Terminal; both places are live at once, and closing the window does not end the session |
+| Read the full session name | the bar above the terminal: the full name (long ones wrap), state and folder; turn it off in velin.txt with `nazev-nad-terminalem = ne` |
 | Copy | select with the mouse and press Ctrl+C (with a selection it copies, without one it interrupts as usual) or Ctrl+Shift+C |
 | Scroll through history | mouse wheel |
 | Trial terminal without the desk | menu → Settings and tools → Tools → Built-in terminal (trial)… |

@@ -126,7 +126,7 @@ partial class Abyssa {
         if(deskTerm==null) { deskTerm=new EmbeddedTerminal(s.Distro,s.TmuxPane,true);deskSpot.Child=deskTerm.View;deskTerm.Open(); }
         else { deskTerm.SwitchTo(s.TmuxPane);if(deskSpot.Child!=deskTerm.View) deskSpot.Child=deskTerm.View; }
         deskShowsTerm=true;
-        DeskTop(8);   // vestavěný terminál plaketu nemá, místo po ní by zůstalo prázdné
+        DeskTitleShow(s);   // místo plakety lišta s celým názvem; určí i horní okraj stolu (DeskTitle.cs)
         DeskHeight();
         return true;
     }
@@ -142,6 +142,7 @@ partial class Abyssa {
     // Okno ze stolu pryč (jiná session, jiný režim, velín vypnutý, konec Abyssy).
     void DeskRelease() {
         var host=deskHost;
+        DeskTitleHide();
         deskHost=IntPtr.Zero;deskShowsTerm=false;   // vestavěný terminál zůstane připojený, jen schovaný (výška stolu 0)
         if(velinMiddle!=null && velinMiddle.RowDefinitions[0].Height.Value!=0) velinMiddle.RowDefinitions[0].Height=new GridLength(0);
         if(host==IntPtr.Zero || !IsWindow(host)) return;
@@ -212,6 +213,7 @@ partial class Abyssa {
     // Klik do řádku session = na stůl přijde její okno; klik jinam = stůl se vrátí k běžnému pravidlu (session, kterou pult
     // ukazuje). Klik na svitek tohle projde taky (PreviewMouseDown je dřív), ale vzápětí ho DeskTake vytáhne znovu.
     void DeskClickInPult(object sender,System.Windows.Input.MouseButtonEventArgs e) {
+        if(OnDeskTitle(e.OriginalSource as DependencyObject)) return;
         string clicked=PultRowKeyAt(e.OriginalSource as DependencyObject);
         // Klik na kartu přepne stůl vždy, nejen po vytažení svitkem (quest 169: klik na kartu jiné session okno nepřepnul).
         if(!deskByClick && (clicked==null || clicked==deskKey)) return;
