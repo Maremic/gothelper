@@ -26,13 +26,32 @@ Zkopíruj zadání do připojeného Clauda. Přihlášení proveď přímo u slu
 Pokračování jen posune další nabídku. Připojení ověř s Claudem.	Continuing only moves on to the next suggestion. Check the connection with Claude.
 Najít Clauda v počítači	Find Claude on this computer
 Hledat znovu	Search again
-Hledání může spustit distribuce WSL. V jejich Bashi a v běžících místních kontejnerech ověří dostupnost příkazu claude. Nic neinstaluje.	The search may start WSL distributions. It checks in their Bash and in running local containers whether the claude command is available. It installs nothing.
 Kontroluji Windows, WSL a Docker…	Checking Windows, WSL and Docker…
 Vyber nalezené prostředí výše.	Choose one of the environments found above.
 Claude se nepotvrdil. Vyber prostředí ručně, pokud ho spouštíš jiným způsobem.	Claude was not confirmed. Choose the environment by hand if you start it some other way.
 Nenašla jsem běžnou distribuci WSL.	I found no regular WSL distribution.
- – Bash nepotvrdil příkaz claude.	 – Bash did not confirm the claude command.
- není dostupný.	 is not available.
+Hledání může spustit distribuce WSL. Ve Windows, v distribucích a v běžících místních kontejnerech zkusí spustit claude, zjistí verzi Pythonu a jestli je účet přihlášený. Nic neinstaluje a údaje o účtu nečte ven.	The search may start WSL distributions. In Windows, in the distributions and in running local containers it tries to run claude, checks the Python version and whether the account is signed in. It installs nothing and does not pass on any account details.
+Čas vypršel. Některá prostředí se nestihla ověřit.	Time ran out. Some environments could not be checked.
+Kontrola se nezdařila. Vyber prostředí ručně.	The check failed. Choose the environment by hand.
+Oprava: spusť v terminálu té distribuce a hledej znovu.	Fix: run this in a terminal of that distribution, then search again.
+{0}: neodpovědělo včas nebo nejde spustit.	{0}: did not respond in time or could not be started.
+{0}: Claude Code tu není nainstalovaný.	{0}: Claude Code is not installed here.
+{0}: {1} je rozbitý odkaz nebo nemá právo ke spuštění. Nainstaluj Claude Code znovu.	{0}: {1} is a broken link or is not executable. Install Claude Code again.
+{0}: {1} se nepodařilo spustit. Zkus v terminálu claude --version, případně Claude Code nainstaluj znovu.	{0}: {1} could not be run. Try claude --version in a terminal, or install Claude Code again.
+{0}: claude funguje jen v ručně otevřeném terminálu ({1}). Abyssa ho odtud nespustí, dokud nebude v ~/.local/bin.	{0}: claude works only in a terminal you open yourself ({1}). Abyssa cannot start it until it is in ~/.local/bin.
+složka ~/.local/bin není v PATH, příkaz claude proto v terminálu nemusí fungovat	the folder ~/.local/bin is not in PATH, so the claude command may not work in a terminal
+chybí Python 3, bez něj konektor nepoběží	Python 3 is missing and the connector will not run without it
+Python {0} je starý, konektor potřebuje 3.8 nebo novější	Python {0} is too old, the connector needs 3.8 or newer
+výchozí účet není přihlášený, spusť claude a přihlas se	the default account is not signed in, run claude and sign in
+{0}: Claude funguje, ale {1}.	{0}: Claude works, but {1}.
+Windows: složka .local\bin v tvém profilu není v PATH, příkaz claude v PowerShellu nepůjde.	Windows: the .local\bin folder in your profile is not in PATH, so the claude command will not work in PowerShell.
+Docker ({0}) neběží, nebo k němu nemám přístup.	Docker ({0}) is not running, or I have no access to it.
+Docker ({0}): zkontrolovala jsem jen prvních 20 kontejnerů.	Docker ({0}): I checked only the first 20 containers.
+Docker ({0}): kontejnery bez Clauda: {1}.	Docker ({0}): containers without Claude: {1}.
+Docker ({0}): neodpověděly nebo nemají příkaz sh: {1}.	Docker ({0}): did not respond or have no sh command: {1}.
+Docker ({0}) nemá běžící kontejnery.	Docker ({0}) has no running containers.
+Claude Code je ve WSL nainstalovaný, ale nejde spustit. Zkus v terminálu claude --version, případně ho nainstaluj znovu.	Claude Code is installed in WSL but does not start. Try claude --version in a terminal, or install it again.
+Ve WSL chybí Python 3, bez něj konektor Abyssy session neotevře. V Ubuntu ho nainstaluje sudo apt install python3.	WSL has no Python 3, and without it Abyssa's connector cannot open the session. In Ubuntu, install it with sudo apt install python3.
 Kde spouštíš příkaz claude?	Where do you run the claude command?
 Ve WSL přímo v Linuxu	In WSL, directly in Linux
 Uvnitř Docker kontejneru	Inside a Docker container

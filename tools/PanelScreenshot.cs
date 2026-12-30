@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 // Snímek pultu do README na vymyšlených datech. Sestavuje a pouští ho tools/panel_screenshot.py (tam je i proč).
 // Okno stojí mimo obrazovku, neběží žádné časovače ani most ke Claudovi: session, povolení a pomocníci jsou jen tady v kódu.
@@ -58,6 +59,7 @@ partial class Abyssa {
 
         if(kind=="start") { app.LaunchCheck();Capture(app.pult,output,1);Environment.Exit(0); }
         if(kind=="wsl") { app.OpenSetup();app.setupWindow.Left=-20000;Capture(app.setupWindow,output,1.3);Environment.Exit(0); }
+        if(kind=="hledani") { app.ScanCheck(output);Environment.Exit(0); }
         if(kind=="prehlednost") { app.ClarityCheck(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         if(kind=="poznamky") { app.NotesCheck(cs,docs,search);Capture(app.changesWindow,output,1.5);Environment.Exit(0); }
         if(kind=="velin") { app.ControlRoom(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
@@ -66,6 +68,36 @@ partial class Abyssa {
         app.PultFrame();
         Capture(app.pult,output);
         Environment.Exit(0);
+    }
+    // Hledání Clauda v průvodci připojením (tests/hledani_okno_check.py): skutečné hledání doběhne, okno při něm žije a jde ho
+    // pustit znovu. Obrázek = připravené nálezy, ať nezávisí na počítači.
+    void ScanCheck(string output) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        OpenSetup();setupWindow.Left=-20000;
+        var page=(Panel)((Panel)((ScrollViewer)setupWindow.Content).Content).Children[1];
+        var scan=page.Children.OfType<WrapPanel>().SelectMany(p => p.Children.OfType<Button>()).First(b => (string)b.Content==T("Najít Clauda v počítači"));
+        int ticks=0;var frame=new DispatcherFrame();var clock=System.Diagnostics.Stopwatch.StartNew();long last=0,gap=0;
+        var watch=new DispatcherTimer { Interval=TimeSpan.FromMilliseconds(50) };
+        watch.Tick+=delegate {
+            ticks++;gap=Math.Max(gap,clock.ElapsedMilliseconds-last);last=clock.ElapsedMilliseconds;
+            if(scan.IsEnabled || clock.ElapsedMilliseconds>35000) frame.Continue=false;
+        };
+        scan.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        need(!scan.IsEnabled,"při hledání nejde spustit druhé");
+        watch.Start();Dispatcher.PushFrame(frame);watch.Stop();
+        need(scan.IsEnabled && (string)scan.Content==T("Hledat znovu"),"hledání nedoběhlo do 35 s");
+        need(gap<2000,"okno při hledání stálo "+gap+" ms");
+        var body=new StackPanel { Margin=new Thickness(20) };
+        var row=new WrapPanel();var report=new TextBlock { Foreground=Brushes.PaleGreen,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6) };
+        var fixes=new StackPanel();body.Children.Add(row);body.Children.Add(report);body.Children.Add(fixes);
+        var notes=new List<string> {
+            ClaudeDiscovery.Problem("WSL · Ubuntu",new ClaudeDiscovery.Probe { Cli="domov",Python="neni",Account="ne" }),
+            ClaudeDiscovery.Problem("WSL · Debian",new ClaudeDiscovery.Probe { Cli="interaktivni",Path="/home/user/.nvm/versions/node/v22.1.0/bin/claude" }),
+            ClaudeDiscovery.Problem("Docker · app (Ubuntu)",new ClaudeDiscovery.Probe { Cli="rozbity",Path="/usr/local/bin/claude" }) };
+        ShowScan(row,report,fixes,new ComboBox(),new List<ClaudeDiscovery.Target> { new ClaudeDiscovery.Target { Distro="Ubuntu",Label="WSL · Ubuntu" } },notes);
+        need(row.Children.Count==1 && fixes.Children.Count>=2 && !report.Text.Contains("mkdir"),"příkaz k opravě patří do pole ke zkopírování");
+        var win=new Window { Content=new ScrollViewer { Content=body },Width=610,Height=400,Left=-20000,Background=setupWindow.Background };
+        win.Show();win.UpdateLayout();Capture(win,output,1.3);
     }
     // Poznámky k řádkům změn (tests/poznamky_diff_check.py): poznámky ze dvou souborů jdou do odpovědi jako jedna zpráva,
     // za rozepsaný text a té správné session; nic se samo neodešle a nic se neztratí. Obrázek = okno se dvěma poznámkami.

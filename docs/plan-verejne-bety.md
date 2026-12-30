@@ -73,11 +73,13 @@ Do [pultu](../windows/Sessions.cs) doplnit ruční vyhledání. Využít [kontro
 
 ### GH-05 · Diagnostika prostředí · 1–2 dny
 
-Rozšířit [sken](../windows/Profile.cs#L139-L183). Zachovat časový rozpočet 25 s a dílčí nálezy. Umožnit ruční cestu k CLI. Kontrolovat pouze prostředí, která uživatel považuje za důvěryhodná.
+Rozšířit [sken](../windows/ClaudeDiscovery.cs). Zachovat časový rozpočet 25 s a dílčí nálezy. Umožnit ruční cestu k CLI. Kontrolovat pouze prostředí, která uživatel považuje za důvěryhodná.
 
-- [ ] Ověřit spustitelnost, odlišit rozbitý symlink, PATH v přihlašovacím shellu, chybějící Python a nepřihlášený účet.
-- [ ] Windows bez py nabídnou ověřený alternativní příkaz. Vypnutý Docker, chybějící sh a neprověřené cíle mají vlastní vysvětlení.
-- [ ] Sken nezablokuje GUI, lze jej opakovat bez restartu a výstup neobsahuje přihlašovací údaje.
+- [x] Ověřit spustitelnost, odlišit rozbitý symlink, PATH v přihlašovacím shellu, chybějící Python a nepřihlášený účet.
+- [x] Windows bez py nabídnou ověřený alternativní příkaz. Vypnutý Docker, chybějící sh a neprověřené cíle mají vlastní vysvětlení.
+- [x] Sken nezablokuje GUI, lze jej opakovat bez restartu a výstup neobsahuje přihlašovací údaje.
+
+**Stav 30. 12. 2026:** hotovo v kódu, sken i kontrola před otevřením session sdílejí stejný skript. Ruční cesta k CLI = odkaz v `~/.local/bin/claude`, který najde Abyssa i konektor. Vypnutý Docker, rozbitý odkaz a nvm jsou ověřené jen testem, na cizím počítači ještě ne.
 
 ### GH-06 · Sladit návody a CI · 1–2 dny
 

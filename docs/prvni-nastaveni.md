@@ -12,9 +12,11 @@ Pravým tlačítkem na ikonu u hodin otevři **Nastavení a nástroje → Nastav
 
 ### Najít Clauda v počítači
 
-Tlačítko spustí kontrolu na pozadí. Ve Windows hledá `claude.exe` nebo `claude.cmd` v PATH. Může spustit uživatelské distribuce WSL a jejich přihlašovací Bash. Přes místní Docker ve Windows a v jednotlivých distribucích zkontroluje příkaz v prvních 20 běžících kontejnerech na připojení. Používej u důvěryhodných prostředí. Kontrola může skončit po 25 sekundách. Nepřihlašuje tě ke službám ani neinstaluje konektor.
+Tlačítko spustí kontrolu na pozadí. Projde Windows, distribuce WSL (může je spustit) a prvních 20 běžících místních kontejnerů na připojení. V každém prostředí opravdu spustí `claude --version`, zjistí verzi Pythonu a jestli je výchozí účet přihlášený. E-mail ani jiné údaje o účtu nezobrazí. Používej u důvěryhodných prostředí. Kontrola může skončit po 25 sekundách. Nepřihlašuje tě ke službám ani neinstaluje konektor.
 
-Kliknutím na výsledek zobrazíš postup pro vybrané prostředí. Docker může běžet i uvnitř WSL. Pokud kontejner nemá `sh`, používá jiného uživatele nebo máš vlastní cestu k Dockeru, použij ruční výběr. Nalezení příkazu samo nepotvrzuje přihlášení ani spojení s Abyssou.
+Kliknutím na výsledek zobrazíš postup pro vybrané prostředí. Docker může běžet i uvnitř WSL. Pokud kontejner nemá `sh`, používá jiného uživatele nebo máš vlastní cestu k Dockeru, použij ruční výběr. Nalezení Clauda samo nepotvrzuje spojení s Abyssou.
+
+Pod výsledky je, co kde chybí: rozbitý odkaz, Claude, který nejde spustit, chybějící nebo starý Python, nepřihlášený účet. Když `claude` funguje jen v ručně otevřeném terminálu (často u nvm, které se nastavuje v `.bashrc`), Abyssa nabídne příkaz, který na něj založí odkaz v `~/.local/bin`. Stejně můžeš ukázat na Clauda nainstalovaného kdekoli jinde: `ln -s /cesta/k/claude ~/.local/bin/claude`.
 
 - **WSL** používá pro Nového Clauda Windows Terminal a Bash. U složky na ploše má přednost distribuce zvolená ve výsledcích. Tlačítkem **Vrátit automatický výběr WSL** vrátíš výběr podle historie, bez ní se zkusí výchozí distribuce. Jinou vyber přes Linux v Průzkumníku. Ověř příkaz `bash -lc 'command -v claude'` ve stejné distribuci.
 - **Windows** vyžaduje ruční spuštění přes PowerShell.

@@ -138,11 +138,14 @@ partial class Abyssa {
         page.Children.Add(row);
         var scan=new Button { Content=T("Najít Clauda v počítači"),Padding=new Thickness(10,5,10,5),Margin=new Thickness(0,5,8,2) };
         row.Children.Add(scan);
-        SetupText(page,"Hledání může spustit distribuce WSL. V jejich Bashi a v běžících místních kontejnerech ověří dostupnost příkazu claude. Nic neinstaluje.");
+        SetupText(page,"Hledání může spustit distribuce WSL. Ve Windows, v distribucích a v běžících místních kontejnerech zkusí spustit claude, zjistí verzi Pythonu a jestli je účet přihlášený. Nic neinstaluje a údaje o účtu nečte ven.");
         var report=new TextBlock { Foreground=Brushes.PaleGreen,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,4,0,6) };
         page.Children.Add(report);
+        var fixes=new StackPanel();   // příkazy k opravě nálezů, ke zkopírování
+        page.Children.Add(fixes);
         scan.Click+=delegate {
             scan.IsEnabled=false;
+            fixes.Children.Clear();
             report.Text=T("Kontroluji Windows, WSL a Docker…");
             var ui=win.Dispatcher;
             var cancel=new System.Threading.CancellationTokenSource();
@@ -155,13 +158,17 @@ partial class Abyssa {
                     var clock=System.Diagnostics.Stopwatch.StartNew();
                     string wsl=Path.Combine(Environment.SystemDirectory,"wsl.exe");
                     string docker=ClaudeDiscovery.FindExe("docker.exe");
-                    bool windows=ClaudeDiscovery.FindExe("claude.exe")!=null || ClaudeDiscovery.FindExe("claude.cmd")!=null;
+                    bool inPath;
+                    string claude=ClaudeDiscovery.FindWindowsClaude(out inPath);
                     targets=ClaudeDiscovery.Scan(delegate(string tool,string args) {
                         if(cancel.IsCancellationRequested) return null;
-                        return ClaudeDiscovery.Run(tool=="docker"?docker:wsl,args,25000-(int)clock.ElapsedMilliseconds);
-                    },windows,notes);
-                    if(clock.ElapsedMilliseconds>=24900) notes.Add("Čas vypršel. Některá prostředí se nestihla ověřit.");
-                } catch(Exception) { notes.Add("Kontrola se nezdařila. Vyber prostředí ručně."); }
+                        if(tool=="docker" && docker==null) return ClaudeDiscovery.NoDocker;
+                        string exe=tool=="docker"?docker:tool=="wsl"?wsl:tool=="claude"?claude:ClaudeDiscovery.FindExe(tool+".exe");
+                        // Nepřihlášený claude auth status skončí kódem 1, i to je odpověď.
+                        return ClaudeDiscovery.Run(exe,args,25000-(int)clock.ElapsedMilliseconds,args=="auth status");
+                    },claude!=null,inPath,notes);
+                    if(clock.ElapsedMilliseconds>=24900) notes.Add(T("Čas vypršel. Některá prostředí se nestihla ověřit."));
+                } catch(Exception) { notes.Add(T("Kontrola se nezdařila. Vyber prostředí ručně.")); }
                 if(cancel.IsCancellationRequested || ui.HasShutdownStarted) return;
                 ui.BeginInvoke(new Action(delegate {
                     if(cancel.IsCancellationRequested || setupWindow!=win || !page.Children.Contains(report)) return;
@@ -169,20 +176,29 @@ partial class Abyssa {
                     scan.IsEnabled=true;
                     scan.Content=T("Hledat znovu");
                     row.Children.Clear();row.Children.Add(scan);
-                    foreach(var item in targets) {
-                        var target=item;
-                        SetupButton(row,target.Label,delegate {
-                            if(target.Kind==0) WriteSetting(SetupFile("claude-wsl"),target.Distro);
-                            env.Tag=target;
-                            if(env.SelectedIndex==target.Kind) env.SelectedIndex=-1;
-                            env.SelectedIndex=target.Kind;
-                        });
-                    }
-                    report.Text=(targets.Count>0?T("Vyber nalezené prostředí výše."):T("Claude se nepotvrdil. Vyber prostředí ručně, pokud ho spouštíš jiným způsobem."))+
-                        "\n"+string.Join(" ",notes);
+                    ShowScan(row,report,fixes,env,targets,notes);
                 }));
             });
         };
+    }
+
+    // Výsledek hledání: tlačítko pro každé použitelné prostředí, pod nimi co kde chybí a příkazy k opravě.
+    void ShowScan(Panel row,TextBlock report,Panel fixes,ComboBox env,List<ClaudeDiscovery.Target> targets,List<string> notes) {
+        foreach(var item in targets) {
+            var target=item;
+            SetupButton(row,target.Label,delegate {
+                if(target.Kind==0) WriteSetting(SetupFile("claude-wsl"),target.Distro);
+                env.Tag=target;
+                if(env.SelectedIndex==target.Kind) env.SelectedIndex=-1;
+                env.SelectedIndex=target.Kind;
+            });
+        }
+        report.Text=(targets.Count>0?T("Vyber nalezené prostředí výše."):T("Claude se nepotvrdil. Vyber prostředí ručně, pokud ho spouštíš jiným způsobem."))+
+            string.Concat(notes.Select(n => "\n• "+n.Split('\t')[0]));
+        foreach(string fix in notes.Where(n => n.Contains("\t")).Select(n => n.Split('\t')[1]).Distinct()) {
+            SetupText(fixes,"Oprava: spusť v terminálu té distribuce a hledej znovu.");
+            SetupCopy(fixes,fix);
+        }
     }
 
     void SetupClaudePage(StackPanel page,DispatcherTimer timer,Window win) {
@@ -249,7 +265,9 @@ partial class Abyssa {
                     "else python3 /abyssa/connector/connect.py";
             } else if(choice==2) {
                 SetupText(instructions,"Použij PowerShell. Novou relaci spusť ručně příkazem claude.");
-                command="py -3 '"+script.Replace("'","''")+"'";
+                // Některá Windows nemají spouštěč py. Přednost má příkaz, který hledání opravdu vyzkoušelo.
+                string python=target!=null && target.Python.Length>0?target.Python:ClaudeDiscovery.FindExe("py.exe")!=null?"py -3":"python";
+                command=python+" '"+script.Replace("'","''")+"'";
             } else {
                 string distro=ReadSetting(SetupFile("claude-wsl"));
                 if(ClaudeDiscovery.ValidName(distro)) {
@@ -277,93 +295,5 @@ partial class Abyssa {
             refresh();
         };
         timer.Tick+=check;timer.Start();
-    }
-}
-
-// Samostatně testovatelné bez spuštění postavy. Názvy z výpisů nejsou příkazy.
-internal static class ClaudeDiscovery {
-    // Překlad hlášek dodá aplikace (OpenSetup); sama třída na zbytku Abyssy nezávisí, aby šla testovat zvlášť.
-    internal static Func<string,string> Translate=s=>s;
-    internal sealed class Target {
-        internal int Kind;
-        internal string Distro="", Container="", Id="", Label;
-        public override string ToString() { return Label; }
-    }
-    internal const string Pipe="--host npipe:////./pipe/docker_engine ";
-    internal const string Socket="--host unix:///var/run/docker.sock ";
-    internal static bool ValidName(string s) {
-        return s!=null && System.Text.RegularExpressions.Regex.IsMatch(s,@"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\z");
-    }
-    static string[] Lines(string s) {
-        return (s??"").Replace("\0","").TrimStart('\ufeff').Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
-    }
-    internal static string FindExe(string file) {
-        foreach(string dir in (Environment.GetEnvironmentVariable("PATH")??"").Split(';')) {
-            string root=dir.Trim().Trim('"');
-            if(root.Length<3 || root[1]!=':' || root[2]!='\\') continue;
-            try {
-                string path=Path.Combine(root,file);
-                if(File.Exists(path)) return path;
-            } catch(ArgumentException) {}
-        }
-        return null;
-    }
-    internal static string Run(string file,string args,int timeout) {
-        if(timeout<100 || file==null) return null;
-        try {
-            var info=new System.Diagnostics.ProcessStartInfo(file,args) {
-                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,
-                RedirectStandardOutput=true,RedirectStandardError=true,
-                WorkingDirectory=Environment.SystemDirectory,StandardOutputEncoding=System.Text.Encoding.UTF8 };
-            info.EnvironmentVariables.Remove("DOCKER_CONTEXT");
-            info.EnvironmentVariables.Remove("DOCKER_HOST");
-            using(var p=System.Diagnostics.Process.Start(info)) {
-                p.StandardInput.Close();
-                p.BeginErrorReadLine();
-                var result=p.StandardOutput.ReadToEndAsync();
-                if(!p.WaitForExit(Math.Min(timeout,5000))) { p.Kill();return null; }
-                return p.ExitCode==0 && result.Wait(500)?result.Result:null;
-            }
-        } catch(System.ComponentModel.Win32Exception) {} catch(InvalidOperationException) {}
-          catch(IOException) {} catch(AggregateException) {}
-        return null;
-    }
-    internal static List<Target> Scan(Func<string,string,string> run,bool windows,List<string> notes) {
-        var found=new List<Target>();
-        if(windows) found.Add(new Target { Kind=2,Label="Windows · Claude v PATH" });
-        var ids=new HashSet<string>();
-        Action<string> docker=delegate(string distro) {
-            string host=distro==""?"Windows":distro;
-            string tool=distro==""?"docker":"wsl";
-            string prefix=distro==""?Pipe:"-d "+distro+" -- docker "+Socket;
-            string listing=run(tool,prefix+"ps --no-trunc --format \"{{.ID}} {{.Names}}\"");
-            if(listing==null) { notes.Add("Docker ("+host+")"+Translate(" není dostupný."));return; }
-            int checkedCount=0,unavailable=0;
-            foreach(string row in Lines(listing)) {
-                string[] parts=row.Trim().Split(' ');
-                if(parts.Length!=2 || !System.Text.RegularExpressions.Regex.IsMatch(parts[0],@"\A[0-9a-f]{64}\z") || !ValidName(parts[1]) || ids.Contains(parts[0])) continue;
-                if(checkedCount>=20) { notes.Add("Docker ("+host+") zkontroloval prvních 20 kontejnerů.");break; }
-                checkedCount++;
-                string response=run(tool,prefix+"exec "+parts[0]+" sh -c \"command -v claude >/dev/null && echo ABYSSA_CLI\"");
-                if(!Lines(response).Contains("ABYSSA_CLI")) { unavailable++;continue; }
-                ids.Add(parts[0]);
-                found.Add(new Target { Kind=1,Distro=distro,Container=parts[1],Id=parts[0],
-                    Label="Docker · "+parts[1]+" ("+host+")" });
-            }
-            if(unavailable>0) notes.Add("Docker ("+host+") · bez potvrzeného Clauda: "+unavailable+".");
-            if(string.IsNullOrWhiteSpace(listing)) notes.Add("Docker ("+host+") nemá běžící kontejnery.");
-        };
-        string list=run("wsl","--list --quiet");
-        var distros=Lines(list).Select(s=>s.Trim()).Where(s=>ValidName(s) &&
-            !s.StartsWith("docker-desktop",StringComparison.OrdinalIgnoreCase)).Distinct().ToList();
-        if(distros.Count==0) notes.Add(Translate("Nenašla jsem běžnou distribuci WSL."));
-        foreach(string d in distros) {
-            string cli=run("wsl","-d "+d+" -- bash -lc \"command -v claude >/dev/null && echo ABYSSA_CLI\"");
-            if(Lines(cli).Contains("ABYSSA_CLI")) found.Add(new Target { Kind=0,Distro=d,Label="WSL · "+d });
-            else notes.Add("WSL · "+d+Translate(" – Bash nepotvrdil příkaz claude."));
-        }
-        docker("");
-        foreach(string d in distros) docker(d);
-        return found;
     }
 }
