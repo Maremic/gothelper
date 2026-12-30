@@ -169,6 +169,15 @@ konverzace by se na novém účtu načítala bez cache a stála desítky tisíc 
 pod stejným id. Starou session pak zavře Zavírání nepotřebných. Nastavení `prevzeti.txt` (vypnuto / navrhnout / provadet,
 hranice kontextu, workery), záznam `prevzeti.log`, ručně v Nastavení a nástroje → Session → Probuzení po obnově limitu → Převzít čekající na jiném účtu teď.
 
+**Přesun ještě před limitem** (quest:306): od 95 % 5h nebo týdenního limitu si session, která má co dělat dál (kolo skončilo
+„navazuji“ nebo otázkou na tebe), na konci kola sama napíše předávku a nástupce se otevře na jiném účtu. Rozdělaný krok se nepřerušuje.
+Cílový účet musí být přihlášený, pod `rezerva_procent`, povolený pro projekt a s čísly nejvýš 10 minut starými; jinak se nic nepřesune
+a Abyssa řekne proč. U účtu, na kterém nic neběží, se konektor zeptá Claude Code (`claude -p "/usage"`, bez volání modelu). Obnoví-li se
+limit do 15 minut, nepřesouvá se; tatáž práce se přesune nejvýš jednou za hodinu. Workeři na pozadí, session s běžícími pomocníky
+a hotové zůstávají; přijde-li limit dřív, platí převzetí popsané výš. Nastavení v `prevzeti.txt`: `predem` (vypnuto / navrhnout = karta
+jednou za okno limitu, výchozí / provadet), `predem_procent`, `predem_obnova_min`, `predem_cisla_min`, `predem_odstup_min`. Při
+`nova_session = vypnuto` nedělá nic. Záznam: `prevzeti.log`, řádky `predem-…`.
+
 **Přerušený krok:** spadne-li session uprostřed příkazu, nástupce z Navázat a koordinátor po restartu (u workerů) dostane seznam
 kroků bez zapsaného výsledku s pokynem nejdřív ověřit stav a nepouštět je znovu naslepo. U `claude --resume` to dělá Claude Code sám.
 

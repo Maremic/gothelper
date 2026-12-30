@@ -1221,6 +1221,7 @@ LIMIT_CONTINUE = re.compile(r"\s*Your (claude\.ai )?usage limit has reset\b", re
 PEER_PREFIX = "[Zpráva od session „"
 WAKE_PREFIX = "[Abyssa, automaticky po obnově limitu] "
 TAKEOVER_PREFIX = "[Abyssa, převzato na jiném účtu po limitu] "
+MOVE_PREFIX = "[Abyssa, přesun na jiný účet před limitem] "
 
 
 def machine_prompt(data):
@@ -1228,7 +1229,7 @@ def machine_prompt(data):
     uživatel tím na nic neodpověděl: otázka na něj, značka převzetí ani počítadla se kvůli takové zprávě nesmí smazat."""
     text = str(data.get("prompt") or "")
     # <task-notification> = Claude Code hlásí doběhlou úlohu na pozadí (quest:189).
-    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip(), NUDGE_PREFIX.strip()))
+    return bool(LIMIT_CONTINUE.match(text)) or text.lstrip().startswith("<task-notification>") or any(mark in text[:200] for mark in (PEER_PREFIX, WAKE_PREFIX.strip(), TAKEOVER_PREFIX.strip(), MOVE_PREFIX.strip(), NUDGE_PREFIX.strip()))
 
 
 # Převzatá nebo navázaná session („práci má jiná“). Značka handed-<klíč>.txt v mostě zmizí s koncem procesu (SessionEnd), jenže
@@ -1350,6 +1351,8 @@ def hook(root, event):
             forget_stopped_helpers(root, key, data)   # dřív než cokoli, co se ptá, jestli ještě běží pomocník
         if action == "done" and handoff_reminder(root, key, data):
             return  # Claude dostal pokyn zapsat kontext a pokračuje – ještě není hotovo
+        if action == "done" and early_move(root, key, data):
+            return  # účet je těsně před limitem – session napíše předávku, nástupce poběží na jiném účtu
         if action == "done" and keep_going(root, key, data):
             return  # odpověď končí „Stav: navazuji“ – Claude pokračuje sám
         if action == "done" and auto_handoff(root, key, data):
@@ -1360,7 +1363,7 @@ def hook(root, event):
             retire_session(root, path)
             for child in root.glob("child-" + key + "-*.txt"):
                 child.unlink(missing_ok=True)
-            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-", "nazev-"):
+            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-", "nazev-", "presun-"):
                 (root / (name + key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".predano")).unlink(missing_ok=True)
@@ -4675,6 +4678,9 @@ def continue_new(root, args, state):
     _, _, mode, per_hour = continue_settings(root)
     if mode == "vypnuto":
         return "Navazování v nové session je vypnuté (navazovani.txt). Napiš to uživateli v odpovědi.", True
+    move = move_wanted(root, key)   # přesun před limitem účtu: o otevření rozhodlo nastavení prevzeti.txt (early_move)
+    if move:
+        mode = "provadet"
     lines = session_lines(root / ("session-" + key + ".txt"))
     target = handoff_target(root, key, lines)
     # Pojistka proti smyčce (session navazuje sama na sebe pořád dokola): po per_hour navázáních za hodinu se Abyssa zeptá.
@@ -4688,13 +4694,15 @@ def continue_new(root, args, state):
                      and Path(line.split("\t")[5]).parent == target.parent)
     except (OSError, IndexError):
         pass
-    if mode == "provadet" and recent >= per_hour:
+    if mode == "provadet" and recent >= per_hour and not move:   # přesun hlídá predem_odstup_min
         mode = "navrhnout"
         # Důvod je vidět na kartě i v záznamu, ať je jasné, proč se Abyssa ptá, když má navazovat sama.
         why = ("ptám se, protože tenhle úkol už za hodinu navázal " + str(recent) + "× (strop " + str(per_hour) + "); " + why).rstrip("; ")
     ref = session_ref(root, key)
     atomic(target, text + "\n" + ("\nPředal: " + ref + " (" + (shown_name(root, key) or lines[2]) + ")\n" if ref else ""))
     atomic(root / ("handoff-" + key + ".txt"), "ready\n" + str(target))
+    if move:
+        move_done(root, key, *move)   # dřív než continue-: Abyssa otevírá nástupce na účtu z ucet.txt
     atomic(root / ("continue-" + key + ".txt"), mode + "\n" + why)
     continue_log(root, "nova-session", key[:8], mode, why, target)
     try:
@@ -5230,12 +5238,24 @@ workery = ano
 rezerva_procent = 90
 # cekat_min = jak dlouho karta čeká na odpověď (pak se nic nestane, nabídka se už neopakuje)
 cekat_min = 30
+# predem = přesun ještě před limitem: session po dokončení kola sama napíše předávku a nástupce se otevře na jiném účtu
+#   vypnuto | navrhnout (karta, jednou za okno limitu) | provadet (bez ptaní)
+predem = navrhnout
+# predem_procent = od kolika % 5h nebo týdenního limitu se přesouvá
+predem_procent = 95
+# predem_obnova_min = obnoví-li se limit do tolika minut, nepřesouvat (počkat vyjde líp)
+predem_obnova_min = 15
+# predem_cisla_min = nerozhodovat podle čísel starších než tolik minut
+predem_cisla_min = 10
+# predem_odstup_min = tatáž práce (řetěz session) se přesune nejvýš jednou za tolik minut, ať neskáče mezi účty
+predem_odstup_min = 60
 """
 TAKEOVER_ALL, TAKEOVER_SWITCH, TAKEOVER_WAIT = "Převzít všechny", "Jen přepnout účet", "Počkat na obnovu"
 
 
 def takeover_settings(root):
-    values = {"rezim": "navrhnout", "predavka_od_kontextu": "30", "workery": "ano", "rezerva_procent": "90", "cekat_min": "30"}
+    values = {"rezim": "navrhnout", "predavka_od_kontextu": "30", "workery": "ano", "rezerva_procent": "90", "cekat_min": "30",
+              "predem": "navrhnout", "predem_procent": "95", "predem_obnova_min": "15", "predem_cisla_min": "10", "predem_odstup_min": "60"}
     for line in ensure_text(root.parent / "prevzeti.txt", TAKEOVER_DEFAULT).split("\n"):
         name, _, value = line.split("#", 1)[0].partition("=")
         if name.strip().lower() in values and value.strip():
@@ -5247,7 +5267,10 @@ def takeover_settings(root):
             return fallback
     mode = values["rezim"] if values["rezim"] in ("provadet", "navrhnout") else "vypnuto"
     return {"rezim": mode, "predavka_od_kontextu": number("predavka_od_kontextu", 30, 0, 100), "workery": values["workery"] != "ne",
-            "rezerva_procent": number("rezerva_procent", 90, 1, 100), "cekat_min": number("cekat_min", 30, 1, 60)}
+            "rezerva_procent": number("rezerva_procent", 90, 1, 100), "cekat_min": number("cekat_min", 30, 1, 60),
+            "predem": values["predem"] if values["predem"] in ("provadet", "navrhnout") else "vypnuto",
+            "predem_procent": number("predem_procent", 95, 50, 99), "predem_obnova_min": number("predem_obnova_min", 15, 0, 300),
+            "predem_cisla_min": number("predem_cisla_min", 10, 1, 60), "predem_odstup_min": number("predem_odstup_min", 60, 0, 1440)}
 
 
 def account_usage(root, folder):
@@ -5266,7 +5289,8 @@ def stuck_on_limit(root, now):
     for folder in account_folders():
         for session, name, _busy, job in limit_candidates(folder):
             key = hashlib.sha256(session.encode()).hexdigest()[:32]
-            if taken_over(root, key):
+            # Předávku už napsala a Abyssa jí nástupce otevírá (třeba přesun před limitem): převzetí by založilo druhého.
+            if taken_over(root, key) or fresh_claim(key) or first_lines(root / ("continue-" + key + ".txt"))[:1] == ["provadet"]:
                 continue
             transcript = session_lines(root / ("session-" + key + ".txt"))[8] or next(
                 (str(p) for p in (folder / "projects").glob("*/" + session + ".jsonl")), "")
@@ -5276,9 +5300,10 @@ def stuck_on_limit(root, now):
     return found
 
 
-def takeover_target(root, source, busy_accounts, reserve, now):
+def takeover_target(root, source, busy_accounts, reserve, now, fresh=None, prefer=None):
     """Účet, na který převzít: přihlášený, jiný než source, sám nestojí na limitu a má rezervu (5h i týden pod reserve %).
-    Účet bez čísel (statusline na něm ještě nic nenapsala) až nakonec. Nejméně vyčerpaný první."""
+    Účet bez čísel (statusline na něm ještě nic nenapsala) až nakonec. Nejméně vyčerpaný první.
+    fresh = jen účty s čísly nejvýš tolik sekund starými, prefer = tenhle účet první, vyhovuje-li (zvolený pro nová okna)."""
     ranked = []
     for folder in account_folders():
         if folder == source or folder in busy_accounts or not account_email(folder) or account_logged_out(folder):
@@ -5286,8 +5311,10 @@ def takeover_target(root, source, busy_accounts, reserve, now):
         usage = account_usage(root, folder)
         if usage and any(usage[i] >= reserve and usage[i + 1] > now for i in (0, 2)):
             continue
-        ranked.append((usage is None, usage[0] if usage else 0.0, str(folder), folder))
-    return min(ranked)[3] if ranked else None
+        if fresh is not None and (usage is None or usage_age(root, folder, now) > fresh):
+            continue
+        ranked.append((folder != prefer, usage is None, usage[0] if usage else 0.0, str(folder), folder))
+    return min(ranked)[4] if ranked else None
 
 
 def takeover_log_rows(root, fields=4):
@@ -5447,7 +5474,8 @@ def takeover_locked(root, force, now, ask):
     for source, items in stuck.items():
         resets = max(item[4] for item in items)
         slug = account_slug(source)
-        decided = [row[3] for row in history if row[1] == slug and row[2] == str(int(resets))]
+        # Záznamy o přesunu před limitem (predem-…) nejsou odpověď na tuhle nabídku.
+        decided = [row[3] for row in history if row[1] == slug and row[2] == str(int(resets)) and not row[3].startswith("predem-")]
         if not force and decided and "prepnuto-vse" not in decided:
             continue   # tuhle nabídku (účet + obnova) už jednou dostal a nepřevzal
         workers = [item for item in items if item[2] is not None]
@@ -5505,6 +5533,307 @@ def takeover_locked(root, force, now, ask):
                 takeover_log(root, source, resets, "chyba", "worker · " + key[:8] + " · " + title + " · " + str(err))
                 results.append(("chyba", title, " ".join(str(err).split())[:200]))
     return results
+
+
+# ---- Přesun na jiný účet ještě před limitem (quest:306, rozhodnutí 30. 12. 2026) ----
+# Co dělá pro firmu: převzetí po limitu (výš) přijde, až když session uprostřed práce spadne; předávku pak skládá Abyssa z konce
+# přepisu a kus myšlenky se ztratí. Tady se session přesune o chvilku dřív, dokud ještě má z čeho předávku napsat sama.
+# Jak: hook Stop (= kolo doběhlo, nic se nepřerušuje) uvidí účet nad predem_procent → vrátí session pokyn zavolat
+# mcp__gothelper__continue. Ten uloží předávku, přepne nová okna na cílový účet (ucet.txt) a nástupce otevře Abyssa jako vždy, takže
+# platí i pojistky proti dvěma nástupcům (claim_successor). Nestihne-li se to, zůstává převzetí po limitu.
+# Čísla účtu, na kterém zrovna nic neběží, stárnou. Proto se od predem_procent − MOVE_AHEAD zjišťují na pozadí přes
+# `claude -p "/usage"`: nic nestojí (žádné volání modelu, ověřeno 2.1.358) a zároveň potvrdí, že účet je přihlášený.
+MOVE_AHEAD = 5
+LIMITS_REFRESH = 240      # s mezi dvěma dotazy na čísla účtů
+MOVE_YES, MOVE_NO = "Přesouvat", "Nechat být"
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+
+
+def usage_age(root, folder, now):
+    """Stáří čísel účtu v sekundách."""
+    try:
+        return now - (root / ("limits-" + account_slug(folder) + ".txt")).stat().st_mtime
+    except OSError:
+        return float("inf")
+
+
+def usage_reset(text, now):
+    """„Dec 30, 12:30pm (Europe/Prague)“ / „Jan 3, 2027, 7am“ / „3pm“ → unix čas (pásmo je místní), nebo None."""
+    found = re.match(r"(?:([A-Za-z]{3})[a-z]* (\d{1,2})(?:, (\d{4}))?(?:,| at) )?(\d{1,2})(?::(\d{2}))? ?([ap]m)", text.strip(), re.IGNORECASE)
+    if not found or found.group(1) and found.group(1).lower() not in MONTHS:
+        return None
+    today = time.localtime(now)
+    hour = int(found.group(4)) % 12 + (12 if found.group(6).lower() == "pm" else 0)
+    month = MONTHS.index(found.group(1).lower()) + 1 if found.group(1) else today.tm_mon
+    day, year = int(found.group(2) or today.tm_mday), int(found.group(3) or today.tm_year)
+    at = time.mktime((year, month, day, hour, int(found.group(5) or 0), 0, 0, 0, -1))
+    if at < now - 3600 and not found.group(3):   # bez roku přes Silvestra, bez data přes půlnoc
+        at = time.mktime((year, month, day + 1, hour, int(found.group(5) or 0), 0, 0, 0, -1) if not found.group(1) else
+                         (year + 1, month, day, hour, int(found.group(5) or 0), 0, 0, 0, -1))
+    return int(at)
+
+
+def parse_usage(text, now):
+    """(5h %, obnova, týden %, obnova) z výpisu /usage, nebo None. Nečitelný výpis = nevíme, nikdy ne „volno“."""
+    values = []
+    for name in (r"Current session", r"Current week \(all models\)"):
+        line = re.search(r"^" + name + r": (\d+(?:\.\d+)?)% used(.*)$", text, re.MULTILINE)
+        if not line:
+            return None
+        reset = re.search(r"resets (.+)$", line.group(2))
+        at = usage_reset(reset.group(1), now) if reset else 0
+        if at is None or float(line.group(1)) > 0 and not at:
+            return None
+        values += [float(line.group(1)), at]
+    return tuple(values)
+
+
+def limits_refresh(root, now=None):
+    """`connect.py limity-uctu`: zjistí čísla účtů, která jsou stará, a zapíše je tam, kam je píše statusline."""
+    now, running = now or time.time(), []
+    for folder in account_folders():
+        if not account_email(folder) or account_logged_out(folder) or usage_age(root, folder, now) < 300:
+            continue
+        env = dict({k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")}, GOTHELPER_QUIET="1")
+        if folder != Path.home() / ".claude":
+            env["CLAUDE_CONFIG_DIR"] = str(folder)
+        with contextlib.suppress(OSError):
+            running.append((folder, subprocess.Popen(
+                [claude_cli(), "-p", "/usage", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", ""], env=env,
+                cwd=str(Path.home()), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)))
+    rows = []
+    for folder, process in running:
+        try:
+            usage = parse_usage(process.communicate(timeout=30)[0] or "", now)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            usage = None
+        if usage:
+            atomic(root / ("limits-" + account_slug(folder) + ".txt"), "\n".join(str(v) for v in usage) + "\n" + str(folder) + "\n")
+        rows.append((account_slug(folder), "ok" if usage else "nezjisteno"))
+    return rows
+
+
+def connector_spawn(*args):
+    with contextlib.suppress(OSError):
+        subprocess.Popen([sys.executable, str(ENTRY), *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True,
+                         env={k: v for k, v in os.environ.items() if not k.startswith("CLAUDE")})
+
+
+def limits_spawn(root):
+    stamp = root / "limity-uctu.txt"
+    with contextlib.suppress(OSError):
+        if time.time() - stamp.stat().st_mtime < LIMITS_REFRESH:
+            return
+    atomic(stamp, time.strftime("%Y-%m-%d %H:%M:%S"))
+    connector_spawn("limity-uctu")
+
+
+def limits_ahead(root):
+    """Ze statusline: blíží-li se účet hranici přesunu, zjistit předem čísla ostatních, ať je hook Stop má hned po ruce."""
+    settings, usage = takeover_settings(root), account_usage(root, config_dir())
+    if (settings["predem"] != "vypnuto" and usage and max(usage[0], usage[2]) >= settings["predem_procent"] - MOVE_AHEAD
+            and len(account_folders()) > 1):
+        limits_spawn(root)
+
+
+def move_window(usage, settings, now):
+    """(procenta, obnova, název) okna, kvůli kterému se má přesouvat, nebo None. Okno, které se za chvilku obnoví, se nepočítá."""
+    over = [(usage[i + 1], usage[i], name) for i, name in ((0, "5h"), (2, "týdenní")) if usage[i] >= settings["predem_procent"]
+            and usage[i + 1] > now + settings["predem_obnova_min"] * 60]
+    return (max(over)[1], max(over)[0], max(over)[2]) if over else None
+
+
+def project_account(root, cwd):
+    """Účet přidělený projektu (4. pole v projekty.txt), nebo "". Stejné pravidlo jako Accounts.cs ProjectAccountRule – měnit obojí."""
+    parts = [p for p in str(cwd or "").split("/") if p]
+    if len(parts) < 3 or parts[0] != "home":
+        return ""
+    tree = re.match(r"wt-([A-Za-z0-9]+)", parts[2])
+    key = (tree.group(1) if tree else parts[2]).lower()
+    for line in first_lines(root.parent / "projekty.txt"):
+        name, sign, value = line.lstrip("\ufeff").partition("=")
+        if sign and not name.lstrip().startswith("#") and name.strip().lower() == key:
+            fields = value.split("|")
+            return fields[3].strip().lower() if len(fields) > 3 else ""
+    return ""
+
+
+def move_target(root, source, cwd, settings, now):
+    """(cílový účet, "") nebo (None, proč to nejde)."""
+    rule = project_account(root, cwd)
+    others = [f for f in account_folders() if f != source and account_email(f) and account_email(f) != account_email(source)]
+    if rule:   # projekt smí jen na svůj účet (soukromá věc nepatří na firemní účet, quest:215)
+        others = [f for f in others if f.name.lower() == rule]
+        if not others:
+            return None, "projekt má přidělený účet " + rule
+    fresh = settings["predem_cisla_min"] * 60
+    chosen = Path((first_lines(root / "ucet.txt") or [""])[0].lstrip("\ufeff").strip() or "/")
+    target = takeover_target(root, source, set(account_folders()) - set(others), settings["rezerva_procent"], now, fresh, chosen)
+    if target:
+        return target, ""
+    why = []
+    for folder in others:
+        usage = account_usage(root, folder)
+        why.append((account_email(folder)) + ": " + (
+            "odhlášený" if account_logged_out(folder) else
+            "čísla jsou stará nebo chybí" if not usage or usage_age(root, folder, now) > fresh else
+            "bez rezervy (5h " + str(round(usage[0])) + " %, týden " + str(round(usage[2])) + " %)"))
+    return None, "; ".join(why) or "žádný jiný přihlášený účet"
+
+
+def move_say(root, text):
+    atomic(root / ("note-" + uuid.uuid4().hex + ".txt"), text[:300])
+
+
+def move_skip(root, source, resets, key, why):
+    """Nepřesouvá se: důvod do záznamu a k Abysse, tentýž důvod jen jednou za okno limitu."""
+    detail = "nepřesouvám · " + why
+    if not any(row[1] == account_slug(source) and row[2] == str(int(resets)) and row[3] == "predem-ne" and row[4].strip() == detail[:300]
+               for row in takeover_log_rows(root, 5)):
+        takeover_log(root, source, resets, "predem-ne", detail)
+        move_say(root, t("Účet {0} je těsně před limitem, session ale nepřesouvám: {1}", account_email(source) or source.name, why))
+
+
+def move_words(root, key, percent, name, target, question):
+    chain = chain_of(root, key, create=True)
+    return ("Abyssa: účet, na kterém běžíš, je na " + str(round(percent)) + " % (" + name + " limit). Práci proto hned předej, nástupce "
+            "poběží na účtu " + (account_email(target) or target.name) + ". Nezačínej nic nového. "
+            + ("Aktualizuj " + str(chain[2] / "kontext.md") + " a " if chain else "") + "zavolej mcp__gothelper__continue s předávkou: cíl, co je "
+            "hotovo (commity, necommitnuté změny a kde leží), co zbývá v pořadí, na co si dát pozor."
+            + (" Čekáš na uživatele: do předávky napiš doslova nevyřízenou otázku („" + question + "“), možnosti a vše, co k rozhodnutí "
+               "potřebuje, a že souhlas zatím NEDAL. Nástupce ji má položit jako první věc kartou mcp__gothelper__ask a do odpovědi dělat "
+               "jen to, co na ní nezávisí." if question else ""))
+
+
+def move_ready(root, key, source, settings, now):
+    """Smí se session teď přesunout? (cíl, procenta, obnova, název okna), nebo None. Volá ji hook Stop i karta."""
+    usage = account_usage(root, source)
+    window = move_window(usage, settings, now) if usage else None
+    if not window:
+        return None
+    percent, resets, name = window
+    if usage_age(root, source, now) > settings["predem_cisla_min"] * 60:
+        limits_spawn(root)
+        return None
+    # Předání už běží jinou cestou, práci má nástupce, nebo ještě pracují pomocníci (jejich výsledek by se ztratil).
+    if (any((root / (kind + key + ".txt")).exists() for kind in ("predat-", "handoff-", "continue-", "prevzeti-"))
+            or taken_over(root, key) or fresh_claim(key) or any(root.glob("child-" + key + "-*.txt"))):
+        return None
+    try:
+        if worker_of(root, key):
+            return None   # workera předává koordinátor; po limitu ho pod stejným id převezme limit_takeover
+    except DB_ERRORS:
+        return None
+    # Jeden pokus na session a okno: když předávku nenapíše, nesmí se točit v kruhu.
+    if first_lines(CONTINUE_DIR / (key + ".presun"))[:1] == [str(int(resets))]:
+        return None
+    chain = chain_of(root, key)
+    since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now - settings["predem_odstup_min"] * 60))
+    if chain and any(row[3] == "predem-presun" and row[0] >= since and row[4].startswith(chain[0] + " · ") for row in takeover_log_rows(root, 5)):
+        move_skip(root, source, resets, key, "tahle práce se přesouvala před chvílí (" + chain[0] + ")")
+        return None
+    target, why = move_target(root, source, session_lines(root / ("session-" + key + ".txt"))[5], settings, now)
+    if not target:
+        if "stará" in why:
+            limits_spawn(root)   # příští konec kola už bude mít čerstvá čísla
+        move_skip(root, source, resets, key, why)
+        return None
+    return target, percent, resets, name
+
+
+def move_mark(root, key, target, resets):
+    CONTINUE_DIR.mkdir(parents=True, exist_ok=True)
+    atomic(CONTINUE_DIR / (key + ".presun"), str(int(resets)))
+    atomic(root / ("presun-" + key + ".txt"), str(target) + "\n" + str(int(resets)))
+
+
+def early_move(root, key, data):
+    """Hook Stop: účet je těsně před limitem a session má co dělat dál → napíše předávku a nástupce poběží na jiném účtu."""
+    leftover = root / ("presun-" + key + ".txt")
+    if leftover.exists():   # pokyn dostala, ale mcp__gothelper__continue nezavolala: pozdější navázání už účet přepínat nemá
+        leftover.unlink(missing_ok=True)
+        continue_log(root, "presun-nenapsala", key[:8])
+    settings = takeover_settings(root)
+    if settings["predem"] == "vypnuto" or continue_settings(root)[2] == "vypnuto" or not status(root)["online"]:
+        return False
+    try:
+        kind, detail = answer_status(last_answer(data))
+    except (OSError, ValueError):
+        return False
+    # Hotová session nemá co předat. Běží-li něco na pozadí, nástupce by o výsledek přišel.
+    if kind not in ("continue", "question") or data.get("background_tasks"):
+        return False
+    source, now = Path(config_dir()), time.time()
+    ready = move_ready(root, key, source, settings, now)
+    if not ready:
+        return False
+    target, percent, resets, name = ready
+    if settings["predem"] == "navrhnout":
+        decided = [row[3] for row in takeover_log_rows(root) if row[1] == account_slug(source) and row[2] == str(int(resets))]
+        if "predem-souhlas" not in decided:
+            if "predem-odmitnuto" not in decided:
+                connector_spawn("presun-karta", key, str(source))
+            return False
+    move_mark(root, key, target, resets)
+    takeover_log(root, source, resets, "predem-vyzva", key[:8] + " · " + str(round(percent)) + " % " + name + " · " + target.name)
+    print(json.dumps({"decision": "block", "reason": move_words(root, key, percent, name, target, detail if kind == "question" else "")},
+                     ensure_ascii=False))
+    return True
+
+
+def move_card(root, key, source, ask=takeover_card):
+    """`connect.py presun-karta`: režim navrhnout. Jedna karta za účet a okno; souhlas platí pro všechny session toho účtu."""
+    import fcntl
+    CONTINUE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(CONTINUE_DIR / "presun.lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return ""   # karta už visí
+        settings = takeover_settings(root)
+        ready = move_ready(root, key, source, settings, time.time())
+        if not ready:
+            return ""
+        target, percent, resets, name = ready
+        answer = ask(root, t("Účet {0} je na {1} % ({2} limit, obnova {3}). Přesouvat jeho session po dokončení kola na {4}?",
+                             account_email(source) or source.name, round(percent), t(name), time.strftime("%d. %m. %H:%M", time.localtime(resets)),
+                             account_email(target) or target.name),
+                     settings["cekat_min"], [t(MOVE_YES), t(MOVE_NO)], "limit účtu", lambda: not account_exhausted(root, source, time.time()))
+        takeover_log(root, source, resets, "predem-souhlas" if answer == t(MOVE_YES) else "predem-odmitnuto", answer or "bez odpovědi")
+        if answer != t(MOVE_YES):
+            return answer
+        # Pracující session se přesune na konci svého kola (hook Stop). Ta, která mezitím stojí, by se nedočkala.
+        ready = move_ready(root, key, source, settings, time.time())
+        if ready and session_lines(root / ("session-" + key + ".txt"))[0] == "idle":
+            brief = first_lines(root / ("brief-" + key + ".txt"))
+            question = brief[1] if len(brief) > 1 and brief[0].split("|")[0] == "question" else ""
+            move_mark(root, key, ready[0], ready[2])
+            try:
+                deliver(key, move_words(root, key, ready[1], ready[3], ready[0], question), prefix=MOVE_PREFIX)
+            except (OSError, ValueError) as err:
+                (root / ("presun-" + key + ".txt")).unlink(missing_ok=True)
+                takeover_log(root, source, ready[2], "predem-chyba", key[:8] + " · " + str(err))
+        return answer
+
+
+def move_wanted(root, key):
+    """(cílový účet, obnova), když session píše předávku kvůli přesunu před limitem; jinak None."""
+    lines = first_lines(root / ("presun-" + key + ".txt"))
+    folder = Path(lines[0]) if len(lines) > 1 else None
+    return (folder, int(lines[1])) if folder in account_folders() and lines[1].isdigit() else None
+
+
+def move_done(root, key, target, resets):
+    """Předávka je napsaná: nová okna (tedy i nástupce) půjdou na cílový účet."""
+    atomic(root / "ucet.txt", str(target))
+    (root / ("presun-" + key + ".txt")).unlink(missing_ok=True)
+    chain = chain_of(root, key)
+    takeover_log(root, Path(config_dir()), resets, "predem-presun", (chain[0] if chain else "-") + " · " + key[:8] + " · " + target.name)
+    move_say(root, t("Účet je těsně před limitem, session „{0}“ pokračuje na {1}.", shown_name(root, key) or key[:8],
+                     account_email(target) or target.name))
 
 
 def takeover_spawn(now=False):
@@ -9956,7 +10285,7 @@ def statusline(root):
         for path in (root / "limits.txt", root / ("limits-" + account_slug(config_dir()) + ".txt")):
             try:
                 # Rewrite only on a change (the status line refreshes often); the file time says how fresh the numbers are.
-                if not path.exists() or path.read_text(encoding="utf-8") != text or time.time() - path.stat().st_mtime > 600:
+                if not path.exists() or path.read_text(encoding="utf-8") != text or time.time() - path.stat().st_mtime > 240:   # přesun před limitem nevěří číslům starším 10 min
                     atomic(path, text)
             except OSError:
                 pass
@@ -9982,6 +10311,7 @@ def statusline(root):
     print("🏮 " + " · ".join(parts) if parts else "")
     if parts:
         try:
+            limits_ahead(root)
             saving_check(root)
         except (OSError, ValueError):
             pass  # strážce tempa je pomůcka, stavový řádek nesmí shodit
@@ -11647,6 +11977,12 @@ if __name__ == "__main__":
         else:
             for row in limit_takeover(shared(), "--ted" in sys.argv[2:]):
                 print("\t".join(row))
+    elif action == ["limity-uctu"]:
+        for row in limits_refresh(shared()):
+            print("\t".join(row))
+    elif action == ["presun-karta"] and len(sys.argv) == 4 and re.fullmatch(r"[0-9a-f]{32}", sys.argv[2]):
+        if Path(sys.argv[3]) in account_folders():
+            move_card(shared(), sys.argv[2], Path(sys.argv[3]))
     elif action == ["probudit"]:
         for row in wake_after_limit(shared(), "--ted" in sys.argv[2:]):
             print("\t".join(row))

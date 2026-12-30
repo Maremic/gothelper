@@ -66,3 +66,9 @@ Tahle session už běží, druhá se neotvírá.	This session is already running
  · a další: {0}	 · and more: {0}
 Nová verze čeká, než projdou testy na GitHubu.	A new version is waiting for its tests on GitHub to pass.
 Novou verzi {0} nenabízím: {1}	Version {0} is not offered: {1}
+Přesouvat	Move them
+Nechat být	Leave them
+týdenní	weekly
+Účet {0} je na {1} % ({2} limit, obnova {3}). Přesouvat jeho session po dokončení kola na {4}?	Account {0} is at {1}% ({2} limit, resets {3}). Move its sessions to {4} when they finish their turn?
+Účet {0} je těsně před limitem, session ale nepřesouvám: {1}	Account {0} is close to its limit, but I am not moving the session: {1}
+Účet je těsně před limitem, session „{0}“ pokračuje na {1}.	The account is close to its limit; session “{0}” continues on {1}.
