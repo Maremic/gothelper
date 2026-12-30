@@ -24,6 +24,7 @@ BASE = Path(__file__).resolve().parent
 ENTRY = BASE / "connect.py"
 # Python si překlad pamatuje jen u modulů, hlavní soubor překládá při každém spuštění znovu. Hooky se pouštějí u každého
 # nástroje a každé zprávy, takže překlad 9 800 řádků stál pokaždé čtvrt vteřiny, na plném počítači víc (quest:241).
+# Poškozený překlad (výpadek počítače) spouštěč nejdřív smaže a pak uloží nový; opačně by si ho dva hooky naráz smazaly.
 LAUNCHER = '''"""Spouštěč konektoru Abyssy. Kód je v connect_main.py; odtud se pouští jeho uložený překlad, který si Python po změně
 kódu sám obnoví. Chybí-li překlad nebo je poškozený, přeloží se kód znovu jako dřív."""
 import os
@@ -33,13 +34,16 @@ __file__ = os.path.join(os.path.dirname(os.path.realpath(__file__)), "connect_ma
 _loader = SourceFileLoader("connect_main", __file__)
 try:
     _code = _loader.get_code("connect_main")
-except (EOFError, ValueError, TypeError):   # useknutý nebo přepsaný překlad (výpadek počítače); Python ho sám nezahodí
-    _code = _loader.source_to_code(_loader.get_data(__file__), __file__)
-    try:
-        from importlib.util import cache_from_source
+except (EOFError, ValueError, TypeError):   # poškozený překlad Python sám nezahodí
+    from importlib.util import cache_from_source
+    try:   # smazat dřív, než vznikne nový
         os.remove(cache_from_source(__file__))
     except OSError:
         pass
+    try:
+        _code = _loader.get_code("connect_main")
+    except (EOFError, ValueError, TypeError):   # smazat nešel
+        _code = _loader.source_to_code(_loader.get_data(__file__), __file__)
 exec(_code, globals())
 '''
 
