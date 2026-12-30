@@ -23,6 +23,9 @@ partial class Abyssa {
         // Nástupce se při mlčení WSL zkouší do limitu, nová session třikrát; odmítnutí tmuxem se donekonečna neopakuje.
         if(!StartTryAgain(true,-1,50,true) || StartTryAgain(true,-1,50,false) || StartTryAgain(true,1,3,true) || StartTryAgain(false,-1,3,true) || !StartTryAgain(false,-1,2,true)) return 15;
         if(ContinueLogLine(new DateTime(2026,12,30,9,5,1),"prevod-chyba","0123456789ab","WSL\tmlčí\nuž dlouho")!="2026-12-30 09:05:01\tprevod-chyba\t01234567\tWSL mlčí už dlouho\n") return 16;
+        // Úkol z karty do běžící session: session bez okna (vestavěný terminál) nesmí skončit v čekání na okno (quest:219).
+        if(RouteWay(true,false,false)!="zprava" || RouteWay(true,true,false)!="zprava" || RouteWay(false,false,false)!="nejde") return 17;
+        if(RouteWay(false,true,true)!="terminal" || RouteWay(false,true,false)!="ceka") return 18;
         if(TransitSlow("otevira",30) || !TransitSlow("otevira",46) || TransitSlow("pise",60) || !TransitSlow("pise",181)) return 5;
         // Ukončování: minuta od posledního pokusu; výpadek WSL se opakuje jen u jedné session a jen do limitu.
         if(TransitStep("konci",false,59)!="" || TransitStep("konci",false,61)!="chyba" || TransitSlow("konci",14) || !TransitSlow("konci",16)) return 12;

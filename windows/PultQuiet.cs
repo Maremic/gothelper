@@ -42,6 +42,7 @@ partial class Abyssa {
                 ConfirmDelivery(key,stampBefore,sentNote??T("Znovu otevřeno a doručeno do „{0}“",name),text,360);
                 return;
             }
+            if(answer!="ok" && row.Undelivered!=null) { SentToastEnd();row.Undelivered(answer.Replace("error\t",""));return; }
             if(answer!="ok" && s.Asleep) {   // terminál nemá, zkoušet ho nemá smysl
                 if(row.Input!=null && row.Input.Text.Length==0) row.Input.Text=text;
                 PultSay(T("Odpověď se nedoručila: {0}",answer.Replace("error\t","")));SentToast("fail",T("⚠ Odpověď se nedoručila"),answer.Replace("error\t",""));
