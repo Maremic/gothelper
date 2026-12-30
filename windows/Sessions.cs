@@ -50,6 +50,8 @@ partial class Abyssa {
         public string LoopKind="",LoopLabel="",LoopError="",Transcript="",SessionId="";
         // Hlídač předávky (connect.py note_milestone, unsaved-<klíč>.txt): milníky od posledního zápisu kontextu.
         public List<string> Unsaved=new List<string>();
+        // Překryv souborů (connect.py write_overlaps, prekryv-<klíč>.txt): klíč druhé session, její větev, počet, soubory.
+        public List<string[]> Overlaps=new List<string[]>();
         public int LoopCount;
         // Řetěz session (connect.py chain_of, retez-<klíč>.txt): id řetězu, kolikátý díl, složka ve WSL (kontext.md, předávky).
         // ChainParent = začátek klíče session, po které navázala; ChainName = společný název všech dílů (Chains.cs).
@@ -118,6 +120,7 @@ partial class Abyssa {
         info.LoopKind=loop.Length>0?loop[0].Trim():"";info.LoopCount=loop.Length>1 && int.TryParse(loop[1].Trim(),out loops)?loops:0;
         info.LoopLabel=loop.Length>2?loop[2].Trim():"";info.LoopError=loop.Length>3?loop[3].Trim():"";
         info.Unsaved=ReadMarker("unsaved-"+key+".txt").Skip(1).Select(l => l.Trim()).Where(l => l.Length>0).ToList();
+        info.Overlaps=ReadMarker("prekryv-"+key+".txt").Select(l => l.Trim().Split('\t')).Where(r => r.Length>3).ToList();
         // handoff-<key>.txt from connect.py: writing / ready + path / failed + reason; handed-<key>.txt = a new session took over.
         string[] marker=ReadMarker("handoff-"+key+".txt");
         info.Handoff=marker.Length>0?marker[0].Trim():"";info.HandoffNote=marker.Length>1?marker[1].Trim():"";
@@ -757,7 +760,7 @@ partial class Abyssa {
         // Uspanou otázku uklízíš ty: zmizí i s kartami, které by jinak smazal konec session (connect.py drop_leftovers).
         bool sleeping=File.Exists(Path.Combine(bridgeDir,"spi-"+key+".txt"));
         foreach(string file in Directory.GetFiles(bridgeDir,"child-"+key+"-*.txt").Concat((sleeping?new[]{"session-","handoff-","handed-","brief-","context-","collide-",
-            "loop-","unsaved-","continue-","retez-","nazev-","vzbudit-","spi-","cena-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
+            "loop-","unsaved-","continue-","retez-","nazev-","vzbudit-","spi-","cena-","prekryv-"}:new[]{"session-","handoff-","handed-"}).Select(n => Path.Combine(bridgeDir,n+key+".txt"))))
             try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         // Jinak by konektor svitek běžící session za chvíli doplnil sám (connect.py restore_live_scrolls); značka zmizí s její další zprávou.
         if(!sleeping) try { File.WriteAllText(Path.Combine(bridgeDir,"gone-"+key+".txt"),"gone"); } catch(IOException) {} catch(UnauthorizedAccessException) {}

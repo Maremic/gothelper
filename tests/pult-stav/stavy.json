@@ -100,6 +100,14 @@
   "session-nova.txt": {
    "text": "idle\n\nm\n\n0\n\n\n\n\n\n\n\n",
    "cas": -10
+  },
+  "prekryv-cte.txt": {
+   "text": "hotova\toprava\t5\ta.py\tb.py\tc.py\td.py\te.py\nzmizela\tjina\t1\tx.py",
+   "cas": -20
+  },
+  "prekryv-hotova.txt": {
+   "text": "cte\tnova\t1\ta.py",
+   "cas": -20
   }
  },
  "ceka": [
@@ -202,7 +210,10 @@
     "commit",
     "push"
    ],
-   "since": "{-20}"
+   "since": "{-20}",
+   "overlap": [
+    "„Hotová“ (větev oprava): a.py, b.py, c.py a další 2"
+   ]
   },
   {
    "key": "ptase",
@@ -217,12 +228,16 @@
   {
    "key": "hotova",
    "label": "hotovo",
-   "tone": "stav-hotovo"
+   "tone": "stav-hotovo",
+   "overlap": [
+    "„Čte“ (větev nova): a.py"
+   ]
   },
   {
    "key": "limit",
    "label": "došel limit",
-   "tone": "riziko-nebezpeci"
+   "tone": "riziko-nebezpeci",
+   "overlap": []
   },
   {
    "key": "pad",

@@ -172,6 +172,19 @@ partial class Abyssa {
         }
         return null;
     }
+    // Překryv souborů (quest:332): jiná session mění v jiné worktree tytéž soubory, při slučování se potkají. Počítá konektor
+    // (connect.py write_overlaps, prekryv-<klíč>.txt), pult jen ukáže 🔀. Druhá session už v pultu není = stará značka, neukáže se.
+    // Totéž pro Mac: pult_stav.py overlap_texts; společné příklady tests/pult-stav.
+    List<string> OverlapTexts(SessionInfo s) {
+        var list=new List<string>();
+        foreach(var row in s.Overlaps) {
+            SessionInfo other;int count;
+            if(!sessions.TryGetValue(row[0],out other)) continue;
+            int.TryParse(row[2],out count);
+            list.Add(T("„{0}“ (větev {1}): {2}",SessionName(other),row[1],string.Join(", ",row.Skip(3).Take(3)))+(count>3?" "+T("a další {0}",count-3):""));
+        }
+        return list;
+    }
     void GuideCollisions(HashSet<string> live) {
         foreach(var c in Collisions()) {
             var list=c.Sessions;

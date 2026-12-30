@@ -491,6 +491,7 @@ function session(x) {
   const s = el("summary");
   s.append(...stitky(x.badges), el("span", "jmeno", x.name), el("span", "stav", x.label + " · " + x.since));
   if (x.unsaved && x.unsaved.length) { const u = el("span", "nezapsano", "📝"); u.title = "Nezapsaný kontext po: " + x.unsaved.join("; "); s.append(u); }
+  if (x.overlap && x.overlap.length) { const u = el("span", "nezapsano", "🔀"); u.title = "Stejné soubory mění i " + x.overlap.join("; "); s.append(u); }
   if (x.where) s.append(el("span", "kde tlumene", x.where));
   d.append(s);
   const telo = el("div", "telo");
@@ -504,6 +505,7 @@ function session(x) {
   if (x.context >= 0) telo.append(el("p", "tlumene", "Kontext session: " + x.context + " %"));
   if (x.stepPrice) telo.append(el("p", "tlumene", "Cena podle ceníku: " + x.stepPrice));
   if (x.unsaved && x.unsaved.length) telo.append(el("p", "tlumene", "📝 Nezapsaný kontext po: " + x.unsaved.join("; ")));
+  if (x.overlap && x.overlap.length) telo.append(el("p", "tlumene", "🔀 Stejné soubory mění i " + x.overlap.join("; ")));
   const zm = el("div", "zmeny");
   const zt = el("div", "tlacitka");
   if (!mistni) zt.append(tlacitko("Změny a testy", "male", () => zmeny(x.key, zm)));

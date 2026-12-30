@@ -179,6 +179,7 @@ partial class Abyssa {
             {"typing",WebPultCanType(s)},
             {"badges",WebPultBadges(s)},{"folder",s.Cwd},
             {"unsaved",s.Unsaved.ToArray()},   // nezapsaný kontext (📝, tlačítko Ať zapíše kontext)   // jde psát do terminálu z mobilu (tmux nebo okno, WebPultAkce.cs)
+            {"overlap",OverlapTexts(s).ToArray()},   // 🔀 tytéž soubory mění i jiná session
             // Akce svitku (Sessions.cs SessionScrollActions) bez těch, které mají smysl jen u PC.
             {"actions",SessionScrollActions(s).Where(a => !a.PcOnly).Select(a => new Dictionary<string,object> {
                 {"id",a.Id},{"label",a.Label},{"tip",a.Tip},{"confirm",a.Confirm} }).ToList()},

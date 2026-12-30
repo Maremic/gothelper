@@ -25,6 +25,7 @@ key = "a" * 32
 (root / ("session-" + key + ".txt")).write_text("\n".join(["x", "x", "projekt", "zadání", "", str(tmp), "sid-1", "", "", "Název"]) + "\n",
                                                encoding="utf-8")
 connect.own_session_key = lambda: key
+connect._language = "cs"   # jazyk předem: jeho zjištění pouští wslpath a počítalo by se jako kopie session
 forks = []
 connect.subprocess.run = lambda *a, **k: forks.append(a) or (_ for _ in ()).throw(OSError("kopie"))
 

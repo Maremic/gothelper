@@ -62,6 +62,8 @@ def read_session(root, path):
     loop = mark("loop-", 1)
     s["loops"] = number(loop[1], 0) if loop else 0
     s["unsaved"] = [text for text in mark("unsaved-")[1:] if text]
+    # Tytéž soubory mění i jiná session v jiné worktree (connect.py write_overlaps): klíč druhé, větev, počet, soubory.
+    s["overlaps"] = [row for row in (text.split("\t") for text in mark("prekryv-")) if len(row) > 3]
     chain = mark("retez-", 2)
     s["chain"], s["part"] = (chain[0], number(chain[1], 0)) if chain else ("", 0)
     s["chain_parent"], s["chain_name"] = (chain + ["", ""])[3:5] if chain else ("", "")
@@ -349,7 +351,14 @@ def session_row(s, sessions):
             "tone": state_tone(s), "since": clock(s["changed"]), "context": s["context"], "stepPrice": "", "prompt": shorten(s["prompt"], 400),
             "briefKind": s["brief"], "briefQuestion": s["question"], "briefContext": s["brief_context"],
             "briefTime": clock(s["brief_time"]) if s["brief"] else "", "typing": False, "badges": {}, "folder": s["cwd"],
-            "unsaved": s["unsaved"], "actions": []}
+            "unsaved": s["unsaved"], "overlap": overlap_texts(s, sessions), "actions": []}
+
+
+def overlap_texts(s, sessions):
+    """Překryv souborů slovy (Guide.cs OverlapTexts). Druhá session už v pultu není = značka je stará, neukáže se."""
+    return ["„%s“ (větev %s): %s" % (session_name(sessions[row[0]], sessions), row[1], ", ".join(row[3:6]))
+            + (" a další %d" % (number(row[2], 0) - 3) if number(row[2], 0) > 3 else "")
+            for row in s["overlaps"] if row[0] in sessions]
 
 
 def quest_row(quest):

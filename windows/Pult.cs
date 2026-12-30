@@ -124,7 +124,7 @@ partial class Abyssa {
             if(helpers!=null && health==null) {
                 // Vlastní Stable s časem posledního pomocníka: dřívější „Odložit“ (stará odpověď koordinátora) tenhle řádek neschová.
                 items.Add(new PultItem { Key=s.Key,Session=s,Order=2,Since=helpers.Value,Stable="helpers|"+helpers.Value.Ticks,
-                    Signature="helpers|"+helpers.Value.Ticks+"|"+s.PromptStamp+"|"+violetVisit+"|"+s.Unsaved.Count });
+                    Signature="helpers|"+helpers.Value.Ticks+"|"+s.PromptStamp+"|"+violetVisit+"|"+s.Unsaved.Count+"|"+string.Join(";",OverlapTexts(s)) });
                 continue;
             }
             // Pořád táž prosba (s.BriefRepeat): řadí se za nové otázky, čas = kdy padla poprvé, a odložený řádek
@@ -134,7 +134,7 @@ partial class Abyssa {
             string sick=health!=null?health.Kind:"";
             items.Add(new PultItem { Key=s.Key,Session=s,Ask=ask,Order=order,Since=ask!=null?ask.Created:repeat?s.BriefAsked:done?s.BriefTime:s.Changed,
                 Stable=repeat?"repeat|"+s.BriefAsked.Ticks:s.State+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.PromptStamp+"|"+sick,
-                Signature=s.State+"|"+s.Asleep+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+SkepticLabel(s.Key)+"|"+TransitMark(s.Key) });
+                Signature=s.State+"|"+s.Asleep+"|"+(ask!=null?ask.Key:"")+"|"+s.BriefTime.Ticks+"|"+s.BriefAi+"|"+s.PromptStamp+"|"+violetVisit+"|"+(health!=null?health.Text:"")+"|"+s.Unsaved.Count+"|"+string.Join(";",OverlapTexts(s))+"|"+SkepticLabel(s.Key)+"|"+TransitMark(s.Key) });
         }
         // Otázky přes mcp__gothelper__ask nevědí, ze které session jsou (MCP server session nezná): samostatný řádek se složkou.
         foreach(var ask in openAsks.Where(a => !attached.Contains(a.Key)))
@@ -517,6 +517,10 @@ partial class Abyssa {
         if(s!=null && ask==null && s.Unsaved.Count>0)
             head.Children.Add(new TextBlock { Text="📝",FontSize=13,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,
                 ToolTip=T("Nezapsaný kontext po: {0} (tlačítko Ať zapíše kontext)",string.Join("; ",s.Unsaved)) });
+        var overlaps=s!=null?OverlapTexts(s):new List<string>();
+        if(overlaps.Count>0)
+            head.Children.Add(new TextBlock { Text="🔀",FontSize=13,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,
+                ToolTip=T("Stejné soubory mění i {0}. Při slučování se změny potkají.",string.Join("; ",overlaps)) });
         body.Children.Add(head);
         // Nepovedený převod na jinou session: řádek zůstal a řekne proč (Transit.cs).
         var transit=s!=null?TransitView(s.Key,ink):null;
@@ -588,6 +592,9 @@ partial class Abyssa {
         // Hlídač předávky: milníky bez zápisu kontextu (uživatelovo pravidlo „kontext zapisuj průběžně“).
         if(s!=null && ask==null && s.Unsaved.Count>0)
             details.Children.Add(new TextBlock { Text=T("📝 Nezapsaný kontext po: {0}",string.Join("; ",s.Unsaved)),Foreground=Tone("riziko-zmena"),FontSize=12.5,
+                TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,0) });
+        if(ask==null && overlaps.Count>0)
+            details.Children.Add(new TextBlock { Text=T("🔀 Stejné soubory mění i {0}",string.Join("; ",overlaps)),Foreground=Tone("riziko-zmena"),FontSize=12.5,
                 TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,0) });
         // Kontext: co dělal a co navrhuje (začátek a konec poslední odpovědi).
         if(s!=null && ask==null && s.State=="idle" && s.BriefContext.Length>0)
