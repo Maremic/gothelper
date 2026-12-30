@@ -16,7 +16,7 @@ Potřebuješ Windows 10 nebo 11. Pro část s Claude Code také Claude Code CLI 
    ```
 
 3. ZIP rozbal do `C:\Programs`, aby vzniklo `C:\Programs\Abyssa\windows\Abyssa.exe`, a tenhle soubor spusť. Když ho rozbalíš jinam, uprav cesty níž.
-4. Zadej, jak ti má Gothelper říkat. Jazyk se nastaví podle Windows (čeština nebo angličtina); změníš ho u ikony vedle hodin: *Nastavení a nástroje → Nastavení → Jazyk / Language*. Ve stejné nabídce je i technický vzhled bez postavy.
+4. Vyber jazyk (předvybraný je podle Windows) a zadej, jak ti má Gothelper říkat. Jazyk později změníš u ikony vedle hodin: *Nastavení a nástroje → Nastavení → Jazyk / Language*. Ve stejné nabídce je i technický vzhled bez postavy.
 
 Pokud Claude Code nepoužíváš, tady můžeš skončit.
 

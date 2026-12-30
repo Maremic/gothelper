@@ -39,7 +39,7 @@ It is a set of hooks, a local MCP server and plain files next to your existing C
 
 ## What it does
 
-This describes v0.6.1-alpha. The `main` branch may already be ahead of the latest [release](https://github.com/Maremic/gothelper/releases).
+This describes v0.6.2-alpha. The `main` branch may already be ahead of the latest [release](https://github.com/Maremic/gothelper/releases).
 
 - **The desk (control panel):** every running session with its state (working, waiting for you, done), replies without switching windows, permission requests and questions answered from one panel, a built-in terminal ([docs/en/built-in-terminal.md](docs/en/built-in-terminal.md)). A strip at the top shows the one thing that needs you most, and working sessions glow. One colour means one state everywhere: yellow waits for you, green is done, orange is trouble. The desk opens when Gothelper starts (you can turn that off).
 - **Coordination:** everything [above](#coordinating-sessions), plus messages between sessions, several Claude accounts and continuing a session on another of your accounts. An hourglass shows that a handover is under way and how long it has taken; agents and workers that stand still for 20 minutes report themselves.
@@ -49,7 +49,7 @@ This describes v0.6.1-alpha. The `main` branch may already be ahead of the lates
 - **Tidying up:** suggests closing sessions that have nothing left to do; optionally it closes them itself, and a question left unanswered stays on the desk.
 - **Self-check:** notices when Abyssa freezes or crashes, or when WSL runs low on memory, and writes it down as a quest. `connect.py doctor` also looks for lost notes and dead links in Claude's memory.
 - **Updates:** tells you when a newer version is out and what it brings. After you confirm, it downloads the release, checks its signature and swaps the application and the connector when your sessions are quiet (or right away, if you say so). If the new version does not start, the old one comes back; you can also go back yourself. Works from v0.6.0-alpha on, older copies need one manual download ([docs/en/updates.md](docs/en/updates.md)).
-- **First start:** a short questionnaire: your name, a character, its colour with a live preview, and where to find help. Every step can be skipped and you can open it again from the menu.
+- **First start:** a short questionnaire: language, your name, a character, its colour with a live preview, and where to find help. Every step can be skipped and you can open it again from the menu.
 - **Setup guide:** finds Claude Code in Windows, WSL and Docker, gives you the installation command and confirms that the connection works.
 - **Messages:** new Slack messages and mail from Gmail or any IMAP mailbox in one window; Claude can draft a reply, nothing is sent until you confirm it ([docs/en/messages.md](docs/en/messages.md)).
 - **Desk on your phone:** an optional web panel over your own Tailscale network, off by default ([docs/en/web-panel.md](docs/en/web-panel.md)).

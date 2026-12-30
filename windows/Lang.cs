@@ -97,21 +97,26 @@ partial class Abyssa {
         }
     }
 
+    // Jazyky na výběr (kód, název): čeština je v kódu, ostatní podle souborů v lang. Stejný seznam má nabídka i úvodní dotazník.
+    static List<KeyValuePair<string,string>> Languages() {
+        var all=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("cs","Čeština") };
+        try {
+            foreach(string file in Directory.GetFiles(LangDir,"*.txt")) {
+                string code=Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+                // Název jazyka je v prvním řádku souboru: „# English“.
+                string first=File.ReadLines(file).FirstOrDefault()??"";
+                all.Add(new KeyValuePair<string,string>(code,first.StartsWith("#")?first.TrimStart('#',' '):code));
+            }
+        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+        return all;
+    }
+
     void AddLanguageMenu(Forms.ContextMenuStrip menu) {
         var choose=new Forms.ToolStripMenuItem("Jazyk / Language");
         choose.DropDownItems.Add("…");
         choose.DropDownOpening+=delegate {
             choose.DropDownItems.Clear();
-            var all=new List<KeyValuePair<string,string>> { new KeyValuePair<string,string>("cs","Čeština") };
-            try {
-                foreach(string file in Directory.GetFiles(LangDir,"*.txt")) {
-                    string code=Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
-                    // Název jazyka je v prvním řádku souboru: „# English“.
-                    string first=File.ReadLines(file).FirstOrDefault()??"";
-                    all.Add(new KeyValuePair<string,string>(code,first.StartsWith("#")?first.TrimStart('#',' '):code));
-                }
-            } catch(IOException) {} catch(UnauthorizedAccessException) {}
-            foreach(var lang in all) {
+            foreach(var lang in Languages()) {
                 string code=lang.Key;
                 var item=new Forms.ToolStripMenuItem(lang.Value,null,delegate {
                     if(code==Language) return;
