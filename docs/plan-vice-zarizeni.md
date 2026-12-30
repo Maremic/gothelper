@@ -127,6 +127,11 @@ znalost „co leží kde“, pravidla, kde úkol poběží, a pojistky.
 | 3 | **Předat práci:** úkol na druhé PC, řetěz přes PC, karty všude, ochrana před dvojím spuštěním | velká | ztracená odpověď ani restart nespustí úkol dvakrát |
 | 4 | **Paměť i při vypnutém PC a stěhování projektu** | střední | přehled funguje bez druhého PC; projekt jde přesunout a vrátit |
 | 5 | **Mobil naplno:** odpovědi pro všechna PC z jedné stránky | střední | karta z obou PC jde vyřídit bez přepínání |
+| 6, volitelná | **Mobil očima Abyssy** (Android přes ADB): snímek obrazovky, klepnutí, část nastavení, soubory | až po 1–5 | zkouška přes USB: jen snímek a přenos souboru |
+
+Etapa 6 je ve výchozím stavu vypnutá, zapíná se na omezenou dobu a každý zásah má kartu, protože přístup dosáhne i na SMS
+a ověřovací kódy. Neověřeno: jak ladění drží po restartu mobilu, přes Tailscale a mobilní data. Zamčený mobil neodemkne,
+bankovní aplikace snímek blokují, tapeta a rozložení ikon by chtěly pomocnou aplikaci.
 
 Po každé etapě se dá skončit. Každá má test, který bez pojistky padá, a zkoušku na mobilu i PC.
 Etapa 1 se vyvíjí a testuje na jednom PC se dvěma zkušebními Abyssami. Teprve pak se s kartou připojí domácí PC.

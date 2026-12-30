@@ -211,6 +211,8 @@ partial class Abyssa {
             DockPanel.SetDock(restoreBox,Dock.Top);dock.Children.Add(restoreBox);
             var workerBox=BuildWorkersBox();pultWorkerBox=workerBox;
             DockPanel.SetDock(workerBox,Dock.Top);dock.Children.Add(workerBox);
+            var computersBox=BuildComputersBox();   // session a questy z dalších PC (Zarizeni.cs), jen když je spojení zapnuté
+            DockPanel.SetDock(computersBox,Dock.Top);dock.Children.Add(computersBox);
             DockPanel.SetDock(pultStatus,Dock.Bottom);dock.Children.Add(pultStatus);
             var alarm=BuildPultAlarm();DockPanel.SetDock(alarm,Dock.Top);dock.Children.Insert(dock.Children.IndexOf(head)+1,alarm);   // co teď hoří (PultAlarm.cs)
             var deck=BuildPultDeck();DockPanel.SetDock(deck,Dock.Bottom);dock.Children.Add(deck);   // hlášky + tlačítka dole (PultDeck.cs)
@@ -256,6 +258,7 @@ partial class Abyssa {
         if(focusedBox!=null) pultRefocus=true;
         RouteFrame();
         WorkersFrame();
+        ComputersFrame();
         QueuePlace();   // ve velínu karty mezi svitky (VelinQueue.cs)
         bool inScrolls=QueueInScrolls;
         var items=PultItems();

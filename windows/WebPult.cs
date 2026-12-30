@@ -16,6 +16,7 @@ using System.Web.Script.Serialization;
 // Nastavení webovy-pult.txt (vedle questy.md, vytvoří se samo s komentáři, mění se za běhu bez restartu):
 //   rezim=vypnuto | cist | ovladat   (výchozí vypnuto; „ovladat“ = i odpovídat, povolovat, psát session – WebPultAkce.cs)
 //   port=47390                       (port na 127.0.0.1, na který míří tailscale serve)
+//   prava, spojeni, nazev, barva, pocitace   (víc počítačů, Zarizeni.cs; výchozí = nic se nemění)
 //   loginy=jmeno@example.com, …      (kdo smí; prázdné = nikdo – stránka odmítnutému ukáže jeho login k přidání)
 // Záznam webovy-pult-log.tsv: kdy, kdo, co (otevření stránky, odmítnutí, každá akce) – bez obsahu session a textu zpráv.
 //
@@ -33,6 +34,12 @@ partial class Abyssa {
         public HashSet<string> Logins=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         // Chyby z produ na webu (docs/plan-webovy-pult.md §7): vypnuto | cist | oznacovat. Výchozí cist; překlep = vypnuto.
         public string ProdErrors="cist";
+        // Víc počítačů (Zarizeni.cs): právo se řídí i zařízením, ne jen loginem. Zapnuté spojení to vždy vynutí, jinak by druhé
+        // PC pod stejným loginem smělo totéž co mobil, včetně psaní do terminálu.
+        public bool Link,RightsByDevice;
+        public bool DeviceRights { get { return RightsByDevice || Link; } }
+        public string Name=DeviceName(""),Color="fialova";
+        public List<string> Computers=new List<string>();   // adresy ostatních PC, „https://pc.sit.ts.net“
         public bool On { get { return Mode=="cist" || Mode=="ovladat"; } }
         public bool Control { get { return Mode=="ovladat"; } }
     }
@@ -50,6 +57,16 @@ partial class Abyssa {
             } else if(key=="chyby") {
                 string mode=value.ToLowerInvariant().Replace("č","c").Replace("í","i");
                 set.ProdErrors=mode=="cist" || mode=="oznacovat"?mode:"vypnuto";
+            } else if(key=="prava" || key=="práva") {
+                set.RightsByDevice=value.ToLowerInvariant()!="login";   // překlep = přísnější varianta
+            } else if(key=="spojeni" || key=="spojení") set.Link=value.ToLowerInvariant()=="zapnuto";
+            else if(key=="nazev" || key=="název") set.Name=DeviceName(value);
+            else if(key=="barva") set.Color=DeviceColor(value);
+            else if(key=="pocitace" || key=="počítače") {
+                foreach(string address in value.Split(new[]{',',';',' '},StringSplitOptions.RemoveEmptyEntries)) {
+                    string origin=DeviceOrigin(address);
+                    if(origin!=null && !set.Computers.Contains(origin) && set.Computers.Count<8) set.Computers.Add(origin);
+                }
             } else if(key=="loginy") {
                 foreach(string login in value.Split(new[]{',',';',' '},StringSplitOptions.RemoveEmptyEntries)) set.Logins.Add(login.Trim());
             }
@@ -95,6 +112,7 @@ partial class Abyssa {
         if(webPult==null) return;
         string state=WebPultState();
         if(state!=webPultLastState) { webPultLastState=state;webPult.Publish(state); }
+        if(webPult.Settings.Link) webPult.Overview=DeviceOverview(webPult.Settings);
         WebPultFigureFrame();
     }
 
@@ -109,7 +127,15 @@ partial class Abyssa {
                 "# kdo smí: přihlašovací jména Tailscale oddělená čárkou (odmítnutá stránka ukáže, jaké poslat)\r\n"+
                 "loginy=\r\n"+
                 "# chyby z produkce: vypnuto | cist | oznacovat (z mobilu Na později, Řeší se, Ignorovat, Opraveno; jen při rezim=ovladat)\r\n"+
-                "chyby=cist\r\n",new UTF8Encoding(false));
+                "chyby=cist\r\n"+
+                "# víc počítačů (docs/vice-pocitacu.md): spojeni=vypnuto | zapnuto; pocitace = adresy ostatních (https://pc.sit.ts.net) čárkou\r\n"+
+                "spojeni=vypnuto\r\n"+
+                "pocitace=\r\n"+
+                "# jméno a barva tohoto počítače (fialova, modra, zelena, zluta, ruzova, tyrkysova); prázdné jméno = jméno z Windows\r\n"+
+                "nazev=\r\n"+
+                "barva=fialova\r\n"+
+                "# prava: login | zarizeni (co smí konkrétní zařízení, určí pravidla Tailscale; spojeni=zapnuto to vynutí vždy)\r\n"+
+                "prava=login\r\n",new UTF8Encoding(false));
             webPultStamp=File.GetLastWriteTimeUtc(webPultPath);
         } catch(IOException) {} catch(UnauthorizedAccessException) {}
     }
@@ -169,6 +195,8 @@ partial class Abyssa {
         var done=quests.Where(q => q.Done && q.Id>0).OrderByDescending(q => q.Id).Take(15).Select(questRow).ToList();
         return new JavaScriptSerializer { MaxJsonLength=8*1024*1024 }.Serialize(new Dictionary<string,object> {
             {"waiting",waiting},{"sessions",all},{"quests",open},{"questsDone",done},
+            {"computer",webPult!=null && webPult.Settings.Link?new Dictionary<string,object> {
+                {"id",DeviceId()},{"nazev",webPult.Settings.Name},{"barva",webPult.Settings.Color},{"ostatni",webPult.Settings.Computers} }:null},
             {"control",webPult!=null && webPult.Settings.Control},
             {"routes",WebPultRoutes()},
             {"newTask",WebPultNewTask()},
@@ -210,6 +238,8 @@ partial class Abyssa {
         public Func<string,string> ChangesSource;
         // Uložení fotky z mobilu (WebPultSaveImage): bajty JPEG/PNG → cesta v Linuxu pro Clauda, nebo null.
         public Func<byte[],string> SaveImage;
+        // Úzký výpis pro ostatní počítače (Zarizeni.cs), obnovuje se se stavem.
+        public volatile string Overview="";
         volatile byte[] figure;
         int figureVersion;
         public bool HasClients { get { lock(streams) return streams.Count>0; } }
@@ -275,7 +305,7 @@ partial class Abyssa {
             var request=context.Request;var response=context.Response;
             string login=request.Headers["Tailscale-User-Login"]??"",path=request.Url.AbsolutePath;
             // Ochrana stránky: žádný cizí skript, žádné vložení do cizí stránky, nic do mezipaměti, odkazy bez adresy pultu.
-            response.Headers["Content-Security-Policy"]="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+            response.Headers["Content-Security-Policy"]="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'"+(Settings.Link?string.Concat(Settings.Computers.Select(c => " "+c)):"")+"; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
             response.Headers["X-Content-Type-Options"]="nosniff";
             response.Headers["Referrer-Policy"]="no-referrer";
             response.Headers["Cache-Control"]="no-store";
@@ -284,6 +314,25 @@ partial class Abyssa {
                 LogRefusal(login,request.HttpMethod+" "+path);
                 Reply(response,403,"text/plain; charset=utf-8",refusal);
                 return;
+            }
+            // Až po loginu: co smí tohle konkrétní zařízení (Zarizeni.cs). Platí pro všechno, i pro soubory stránky a akce.
+            string origin=request.Headers["Origin"];
+            if(path=="/prehled" && !string.IsNullOrEmpty(origin)) {
+                // Stránka pultu z druhého PC se ptá z prohlížeče mobilu; jiné stránky odpověď nepřečtou ani nedostanou.
+                if(!Settings.Link || !Settings.Computers.Contains(origin)) { LogRefusal(login,"přehled z cizí stránky"+Device(request));Reply(response,403,"text/plain; charset=utf-8","Tahle stránka není v pocitace=.");return; }
+                response.Headers["Access-Control-Allow-Origin"]=origin;response.Headers["Vary"]="Origin";
+            }
+            refusal=DeviceRefusal(Settings,path,request.Headers["Tailscale-App-Capabilities"]);
+            if(refusal!=null) {
+                LogRefusal(login,request.HttpMethod+" "+path+Device(request));
+                Reply(response,403,"text/plain; charset=utf-8",refusal);
+                return;
+            }
+            if(path=="/prehled") {
+                if(request.HttpMethod!="GET") { Reply(response,405,"text/plain; charset=utf-8","Jen GET.");return; }
+                if(Overview.Length==0) { Reply(response,503,"text/plain; charset=utf-8","Přehled se připravuje.");return; }
+                LogSometimes(login,"přehled"+Device(request),"ok");
+                Reply(response,200,"application/json; charset=utf-8",Overview);return;
             }
             if(request.HttpMethod=="POST" && path=="/akce") { HandleAction(request,response,login);return; }
             if(request.HttpMethod=="POST" && path=="/obrazek") { HandleImage(request,response,login);return; }
@@ -465,14 +514,19 @@ partial class Abyssa {
         }
 
         // Odmítnutí do záznamu, ale stejný login a cesta nejvýš jednou za 10 min (stránka se sama znovu připojuje).
-        void LogRefusal(string login,string what) {
+        void LogRefusal(string login,string what) { LogSometimes(login,what,"odmítnuto"); }
+        // Které zařízení se ptalo: adresa v síti Tailscale, kterou Serve vždy přepíše svou. Jen do záznamu, práva na ní nestojí.
+        static string Device(HttpListenerRequest request) {
+            IPAddress address;return IPAddress.TryParse(request.Headers["X-Forwarded-For"]??"",out address)?" · "+address:"";
+        }
+        void LogSometimes(string login,string what,string result) {
             string key=login+"|"+what;
             lock(refusalLogged) {
                 DateTime last;
                 if(refusalLogged.TryGetValue(key,out last) && (DateTime.Now-last).TotalMinutes<10) return;
                 refusalLogged[key]=DateTime.Now;
             }
-            WebPultLogTo(logPath,login.Length>0?login:"(bez Tailscale)",what,"odmítnuto");
+            WebPultLogTo(logPath,login.Length>0?login:"(bez Tailscale)",what,result);
         }
     }
     static void WebPultLogTo(string path,string login,string what,string result) {
