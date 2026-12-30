@@ -47,8 +47,9 @@ partial class Abyssa {
     // Řádky podle klíče: přestaví se jen při změně, rozepsaná odpověď se nesmaže.
     // Body + Anchor: kam se vkládá výstup terminálu (PultTerminal.cs) – nad pole pro odpověď, jinak nad tlačítka.
     // Live = obnova štítku stavu každou sekundu (řádek, ve kterém píšeš, se nepřestavuje, ale stav session se mění).
-    sealed class PultRow { public bool SessionReply; public string Signature; public Border View; public TextBox Input; public StackPanel Body; public UIElement Anchor; public Action Live; public WrapPanel Buttons; public string Name;
+    sealed class PultRow { public bool SessionReply; public string Signature; public Border View; public TextBox Input; public StackPanel Body; public UIElement Anchor; public Action Live; public Action<string> Undelivered; public WrapPanel Buttons; public string Name;
         public bool Compact,Hover,Paper; }   // Compact = krátká karta ve velínu (VelinBoard.cs), Hover = myš nad ní, Paper = mezi svitky (VelinQueue.cs)
+    // Undelivered = tichá cesta (PultQuiet.cs) zprávu nedoručila; kdo ho nastaví, rozhodne sám, co se zadáním dál (PultRoute.cs).
     readonly Dictionary<string,PultRow> pultRows=new Dictionary<string,PultRow>();
     readonly Dictionary<string,string> pultPutAway=new Dictionary<string,string>();
     sealed class PultItem { public string Key,Signature,Stable; public int Order; public DateTime Since; public SessionInfo Session; public AskInfo Ask; }

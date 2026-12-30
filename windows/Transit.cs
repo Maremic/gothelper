@@ -50,15 +50,25 @@ partial class Abyssa {
         reelSignature="";nextReelCheck=0;   // ukázat hned, i pod myší
         reelForce=true;
     }
-    // Čeká se na WSL: řekne to na svitku a odpočet minuty začne znovu.
-    void TransitNote(string key,string note) { Transit t;if(transits.TryGetValue(key,out t) && t.Stage=="konci") { t.Note=note;t.StageAt=DateTime.UtcNow; } }
+    // Čeká se na WSL: řekne to na svitku a odpočet do chyby začne znovu. Prázdný text = WSL se ozvalo.
+    void TransitNote(string key,string note) { Transit t;if(key!=null && transits.TryGetValue(key,out t) && t.Stage!="chyba") { t.Note=note;t.StageAt=DateTime.UtcNow; } }
     bool EndStopsTasks(string key) { Transit t;return transits.TryGetValue(key,out t) && t.Stage=="chyba" && t.Tasks; }
     void TransitFail(string key,string problem,bool tasks=false) {
         Transit t;
         if(key==null || !transits.TryGetValue(key,out t)) return;
         t.Stage="chyba";t.StageAt=DateTime.UtcNow;t.Problem=problem;t.Tasks=tasks;
+        if(!t.Ending) ContinueLog("prevod-chyba",key,problem);   // nepovedené ukončení zapisuje CloseLog (zavirani.log)
     }
-    void TransitPane(string key,string pane) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) t.Pane=pane; }
+    // Řádek do navazovani.log, stejný tvar jako connect.py continue_log: čas, druh, session, podrobnosti. Do 30. 12. 2026 sem Abyssa
+    // nepsala a předání, které padlo na WSL, po sobě nenechalo žádnou stopu (quest:273).
+    void ContinueLog(string kind,string key,string detail) {
+        try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(bridgeDir),"navazovani.log"),ContinueLogLine(DateTime.Now,kind,key,detail),new System.Text.UTF8Encoding(false)); }
+        catch(System.IO.IOException) {} catch(UnauthorizedAccessException) {}
+    }
+    internal static string ContinueLogLine(DateTime at,string kind,string key,string detail) {
+        return at.ToString("yyyy-MM-dd HH:mm:ss")+"\t"+kind+"\t"+key.Substring(0,Math.Min(8,key.Length))+"\t"+OneLine(detail).Replace('\t',' ')+"\n";
+    }
+    void TransitPane(string key,string pane) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) { t.Pane=pane;TransitNote(key,""); } }
     void TransitLoose(string key) { Transit t;if(key!=null && transits.TryGetValue(key,out t)) t.Loose=true; }
 
     // Každou vteřinu z EndSessions: ozvala se nová session, nebo už je to moc dlouho?
@@ -71,18 +81,27 @@ partial class Abyssa {
             // Ukončovaná session zmizela ze seznamu = hotovo; nástupce nemá.
             if(t.Ending && !sessions.ContainsKey(key)) { transits.Remove(key);reelSignature="";reelForce=true;continue; }
             var next=t.Ending || t.Stage=="pise"?null:Successor(t.Old,sessions.Values,t.Before,t.Pane,t.Loose);
-            string step=TransitStep(t.Stage,next!=null,(now-t.StageAt).TotalSeconds);
+            // Nepovedený převod zůstane na svitku, dokud s ním něco neuděláš (nový pokus, další práce v session, Uklidit, Ukončit).
+            // Dřív po 10 minutách zmizel, a kdo byl pryč od počítače, se o něm nedozvěděl (quest:273).
+            SessionInfo live;
+            bool keep=!t.Ending && sessions.TryGetValue(key,out live) && live.State=="idle";
+            string step=TransitStep(t.Stage,next!=null,(now-t.StageAt).TotalSeconds,keep);
             if(step=="hotovo") { transits.Remove(key);arrivals[next.Key]=now; }
             else if(step=="chyba" && t.Ending) TransitFail(key,T("Session se do minuty neukončila. Podívej se do jejího terminálu."));
+            else if(step=="chyba" && t.Stage=="pise") {
+                TransitFail(key,T("Předávka se do 15 minut nenapsala. Zkus Předat znovu."));
+                // Konektor se o předávce vůbec nedozvěděl: nečekat na ni, ať jde Předat zkusit znovu.
+                if(sessions.TryGetValue(key,out live) && live.Handoff.Length==0) handoffRequested.Remove(key);
+            }
             else if(step=="chyba") TransitFail(key,T("Nová session se neozvala. Podívej se do svitků a terminálů, jestli neběží; když ne, zkus to znovu."));
             else if(step=="zapomenout") transits.Remove(key);
         }
         HatWaitFrame();
     }
     // Co s převodem. Samostatně kvůli testu (tests/prevod_check.py).
-    internal static string TransitStep(string stage,bool arrived,double seconds) {
+    internal static string TransitStep(string stage,bool arrived,double seconds,bool keep=false) {
         if(arrived) return "hotovo";
-        if(stage=="chyba") return seconds>600?"zapomenout":"";
+        if(stage=="chyba") return seconds>600 && !keep?"zapomenout":"";
         return seconds>(stage=="pise"?900:stage=="konci"?60:180)?"chyba":"";
     }
     // Od kdy říct, že to trvá déle než obvykle.
@@ -105,7 +124,7 @@ partial class Abyssa {
         if(t.Ending && t.Note.Length>0) return T("Ukončuje se")+" – "+t.Note;
         bool slow=TransitSlow(t.Stage,(DateTime.UtcNow-t.StageAt).TotalSeconds);
         string text=t.Ending?T("Ukončuje se"):t.Stage=="pise"?T("Píše se předávka"):t.Account.Length>0?T("Převádí se na účet {0}",t.Account):T("Otevírá se nová session");
-        return text+(slow?" – "+T("trvá to déle než obvykle"):"");
+        return text+(t.Note.Length>0?" – "+t.Note:slow?" – "+T("trvá to déle než obvykle"):"");
     }
     UIElement TransitView(string key,Brush ink) {
         Transit t;

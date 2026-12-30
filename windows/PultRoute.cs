@@ -265,7 +265,8 @@ partial class Abyssa {
             SessionInfo s;IntPtr host;
             if(!sessions.TryGetValue(t.Target,out s)) { RouteRemove(t);RouteNewSession(t.Folder,t.Title,t.Prompt);return; }
             if(s.State!="idle" || !sessionHosts.TryGetValue(s.Key,out host) || !IsWindow(host) || WrongTab(s,host)!=null) continue;
-            SendToSession(s.Key,t.Prompt,new PultRow());
+            // Jen přes terminál: tichou cestu už RouteDecide zkusil. Dřív se tu poslalo potichu, úkol v seznamu zůstal a odcházel pořád dokola.
+            SendToSession(s.Key,t.Prompt,new PultRow(),viaTerminal:true);
             if(continuing) RouteRemove(t);
             return;
         }
@@ -544,13 +545,35 @@ partial class Abyssa {
         if(action=="agent")
             prompt=T("{0} z pultu Abyssy: tohle patří k tvé práci – pusť na to subagenta (nástroj Agent), ať tvoje hlavní práce běží dál, "+
                    "a výsledek mu pak stručně shrň.\n\nÚkol „{1}“:\n{2}",UserName,t.Title,prompt);
-        RouteRemove(t);
-        var queued=new RouteTask { Title=t.Title,Target=key,Folder=RouteNewFolder(t),Prompt=prompt,Edit=new TextBox { Text=prompt } };
+        // Tichou cestou (PultQuiet.cs) zpráva dojde i session, která pracuje nebo nemá vlastní okno (vestavěný terminál). Do 30. 12. 2026
+        // se tu čekalo na její okno; session na stole žádné nemá, takže klik vypadal, že nic neudělal, a zadání neodešlo nikdy (quest:219).
         IntPtr host;
-        if(s.State=="idle" && !continuing && sessionHosts.TryGetValue(key,out host) && IsWindow(host) && WrongTab(s,host)==null) {
-            SendToSession(key,prompt,new PultRow());
+        bool window=sessionHosts.TryGetValue(key,out host) && IsWindow(host);
+        string way=RouteWay(QuietSendOn && !prompt.StartsWith("/"),window,s.State=="idle" && !continuing && window && WrongTab(s,host)==null);
+        if(way=="nejde") { PultSay(T("Do „{0}“ to odsud poslat nejde – vyber Nová session.",SessionName(s)));return; }
+        // Karta se dá vrátit i s tím, co jsi na ní upravil.
+        t.Prompt=RouteFullPrompt(t);t.Questions=new string[0];t.Folder=RouteNewFolder(t);t.Account=AccountPicked(t.AccountBox);
+        RouteRemove(t);
+        if(way=="zprava") {
+            Action<string> back=reason => {
+                t.Answers.Clear();routeTasks.Add(t);BuildRouteRow(t,0);
+                PultSay(T("„{0}“ se nedoručilo ({1}). Karta je zpátky, vyber znovu.",t.Title,reason));
+            };
+            if(!TrySendQuiet(key,prompt,new PultRow { Undelivered=reason => {
+                if(sessionHosts.TryGetValue(key,out host) && IsWindow(host)) RouteQueue(t,key,prompt);else back(reason);
+            } },null)) back(T("zprávu se nepodařilo zapsat"));
             return;
         }
+        if(way=="terminal") { SendToSession(key,prompt,new PultRow());return; }
+        RouteQueue(t,key,prompt);
+    }
+    // Kudy zadání do běžící session: zprava = tichou cestou hned, terminal = napsat do okna hned, ceka = do okna, až to půjde,
+    // nejde = nemá okno a tichá cesta je vypnutá. Samostatně kvůli testu (tests/prevod_check.py).
+    internal static string RouteWay(bool quiet,bool window,bool ready) { return quiet?"zprava":!window?"nejde":ready?"terminal":"ceka"; }
+    void RouteQueue(RouteTask t,string key,string prompt) {
+        SessionInfo s;
+        if(!sessions.TryGetValue(key,out s)) return;
+        var queued=new RouteTask { Title=t.Title,Target=key,Folder=RouteNewFolder(t),Prompt=prompt,Edit=new TextBox { Text=prompt } };
         routeTasks.Add(queued);BuildPendingRow(queued,s);
         PultSay(T("„{0}“ počká na „{1}“ a odejde, až bude volná.",t.Title,SessionName(s)));
     }

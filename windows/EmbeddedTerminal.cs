@@ -343,21 +343,25 @@ partial class Abyssa {
         public WslShell(string distro) { arguments=(distro.Length>0?"-d "+distro+" ":"")+"-e sh"; }
 
         // Vrátí návratový kód příkazu; -1 = WSL neodpovědělo (nevíme). Volat mimo vlákno okna.
-        public int Run(string script,int timeout) {
+        public int Run(string script,int timeout) { string ignored;return Run(script,timeout,false,out ignored); }
+        // read = vrátit i to, co příkaz vypsal (výstup i chyby).
+        public int Run(string script,int timeout,bool read,out string text) {
+            text="";
             lock(gate) {
                 if(disposed) return -1;
                 try {
                     if(process==null || process.HasExited) Open();
                     string mark="abyssa-"+(++number)+":";
                     // Závorky = vlastní podshell, aby „exit“ ve skriptu neukončil celé spojení.
-                    byte[] data=new UTF8Encoding(false).GetBytes("( "+script+" ) </dev/null >/dev/null 2>&1; echo "+mark+"$?\n");
+                    byte[] data=new UTF8Encoding(false).GetBytes("( "+script+(read?" ) </dev/null 2>&1; r=$?; echo; echo "+mark+"$r\n":" ) </dev/null >/dev/null 2>&1; echo "+mark+"$?\n"));
                     var pipe=process.StandardInput.BaseStream;
                     pipe.Write(data,0,data.Length);pipe.Flush();
-                    var until=DateTime.UtcNow.AddMilliseconds(timeout);
+                    var until=DateTime.UtcNow.AddMilliseconds(timeout);var said=new StringBuilder();
                     while(true) {
                         int left=(int)(until-DateTime.UtcNow).TotalMilliseconds;string line;int code;
                         if(left<=0 || !lines.TryTake(out line,left) || line==null) break;
-                        if(line.StartsWith(mark) && int.TryParse(line.Substring(mark.Length),out code)) return code;
+                        if(line.StartsWith(mark) && int.TryParse(line.Substring(mark.Length),out code)) { text=said.ToString().Trim();return code; }
+                        said.Append(line).Append('\n');
                     }
                 } catch(IOException) { } catch(InvalidOperationException) { } catch(System.ComponentModel.Win32Exception) { }
                 Drop();   // zavřít: opožděný příkaz by přepnul na starý cíl
@@ -368,7 +372,7 @@ partial class Abyssa {
             Drop();
             var fresh=new System.Collections.Concurrent.BlockingCollection<string>();
             var p=new System.Diagnostics.Process { StartInfo=new System.Diagnostics.ProcessStartInfo(Program,arguments) {
-                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true } };
+                UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,StandardOutputEncoding=new UTF8Encoding(false) } };
             p.OutputDataReceived+=delegate(object sender,System.Diagnostics.DataReceivedEventArgs e) { fresh.Add(e.Data??""); if(e.Data==null) fresh.CompleteAdding(); };
             p.Start();process=p;lines=fresh;Starts++;
             p.BeginOutputReadLine();

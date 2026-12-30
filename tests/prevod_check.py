@@ -20,6 +20,10 @@ try:
     exe.chmod(0o755)
     done = subprocess.run([str(exe), *sys.argv[1:]], capture_output=True, text=True)
     assert done.returncode == 0, "krok %d %s" % (done.returncode, done.stdout)
+    # Čekající úkol odchází jen přes terminál; tichou cestou by se poslal při každém průchodu znovu (quest:219).
+    route = (root / "windows" / "PultRoute.cs").read_text(encoding="utf-8")
+    retry = route[route.index("void RetryPending("):route.index("void BuildPendingRow(")]
+    assert "SendToSession(s.Key,t.Prompt,new PultRow(),viaTerminal:true)" in retry
     print("prevod_check: OK")
 finally:
     exe.unlink(missing_ok=True)

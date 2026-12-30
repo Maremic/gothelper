@@ -76,7 +76,6 @@ with tempfile.TemporaryDirectory() as tmp:
         check(not connect.translation_state(installed)[0], "doctor nepoznal překlad: " + name)
         done = run(launcher, "--help")
         check(done.returncode == 0 and "connect.py" in done.stdout, "konektor nejede, překlad: " + name + ": " + done.stderr[-300:])
-        run(launcher, "--help")
         check(connect.translation_state(installed)[0], "překlad se neobnovil: " + name)
     # Bez práva zápisu do složky překladů se jen překládá pokaždé znovu.
     compiled[0].unlink()

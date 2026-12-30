@@ -319,13 +319,36 @@ partial class Abyssa {
         name=(name.Length>0?name.Substring(0,Math.Min(name.Length,30)):"claude")+"-"+DateTime.Now.ToString("HHmmss")+"-"+(++tmuxStarts);
         string conf=WslPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"terminal","abyssa-tmux.conf"));
         if(!SafeArg(conf,"^/[^\"';&|`$]*$")) { done(false);return; }
-        string args="-d "+distro+" -e sh -c \""+TmuxStartScript("abyssa",conf,name,cwd,command).Replace("\"","\\\"")+"\"";
+        string script=TmuxStartScript("abyssa",conf,name,cwd,command);
+        // Stálé spojení do WSL (TmuxEnd.cs): nové wsl.exe se při plné paměti nespustí, už otevřené jede dál.
+        var shell=EndShell(distro);
         double clicked=Now;string desk=deskKey;   // co leželo na stole při kliknutí, ne až WSL odpoví
         var ui=Application.Current.Dispatcher;
         // Jedna po druhé: při obnově jich přijde řada najednou a server tmuxu má založit jen první.
-        tmuxQueue=tmuxQueue.ContinueWith(before => {
-            string error,pane=StartInTmux("wsl.exe",args,3,8000,2000,out error);
+        // Nástupce předané session se zkouší dál, dokud WSL mlčí, nejdéle 10 minut (quest:273): záložní okno by bez WSL taky nešlo.
+        // Mezi pokusy se fronta uvolní, ať na něj nečekají ostatní. Dva Claudy to neotevře: jméno v tmuxu je pořád stejné.
+        int tries=0;var until=DateTime.UtcNow.AddMinutes(EndRetryMinutes);
+        Action attempt=null;
+        attempt=() => tmuxQueue=tmuxQueue.ContinueWith(before => {
+            string error;int code;string pane=StartInTmux(shell,script,12000,out code,out error);
             ui.BeginInvoke(new Action(delegate {
+                SessionInfo old;
+                if(pane==null && StartTryAgain(from!=null,code,++tries,DateTime.UtcNow<until)) {
+                    if(from!=null && code==-1) {
+                        if(tries==1) ContinueLog("wsl-neodpovida",from,"nová session se zatím neotevřela, zkouším to dál");
+                        TransitNote(from,T("WSL neodpovídá, zkouším to dál"));
+                    }
+                    After(code==-1 && from!=null?5000:2000,delegate {
+                        // Mezitím navázal někdo jiný (značka handed-): druhá session by dělala totéž.
+                        if(from!=null && sessions.TryGetValue(from,out old) && old.Handed) { done(true);return; }
+                        attempt();
+                    });
+                    return;
+                }
+                if(pane==null && from!=null && code==-1) {
+                    string failed=T("WSL {0} minut neodpovídalo, nová session se neotevřela. Zkus to znovu.",EndRetryMinutes);
+                    TransitFail(from,failed);Say(failed);return;
+                }
                 if(pane==null) { Say("Session v tmuxu se nespustila"+(error.Length>0?": "+error:"")+" – otevírám okno.");done(false);return; }
                 TransitPane(from,pane);
                 if(pull) {
@@ -336,7 +359,10 @@ partial class Abyssa {
                 done(true);
             }));
         },System.Threading.CancellationToken.None,System.Threading.Tasks.TaskContinuationOptions.None,System.Threading.Tasks.TaskScheduler.Default);
+        attempt();
     }
+    // Zkusit spuštění ještě jednou? Každá session třikrát; nástupce (successor) i dál, dokud WSL neodpovídá (kód -1) a je čas.
+    internal static bool StartTryAgain(bool successor,int code,int tries,bool time) { return tries<3 || successor && code==-1 && time; }
     int tmuxStarts;
     System.Threading.Tasks.Task tmuxQueue=System.Threading.Tasks.Task.FromResult(0);
     // -d = na pozadí (bez okna), -P -F = vypiš panel, ve kterém Claude běží; bash -lc = PATH a účet jako v okně.
@@ -346,30 +372,16 @@ partial class Abyssa {
         return "tmux -u -L "+server+" -f '"+conf+"' new-session -d -P -F '#{pane_id}' -s '"+name+"' -c '"+cwd+"' \"bash -lc '"+command+
             "'\" || tmux -L "+server+" list-panes -t '="+name+":' -F '#{pane_id}'";
     }
-    // Spustí program a vrátí panel tmuxu (%12), nebo null. Každý pokus má limit (ms), po něm se ukončí a po pauze zkusí znovu.
+    // Jeden pokus: vrátí panel tmuxu (%12), nebo null; code -1 = WSL neodpovědělo, jinak tmux odmítl (error = proč).
     // Nikdy nevolat z vlákna okna. Samostatně kvůli testu (tests/tmux_start_check.py).
-    internal static string StartInTmux(string program,string args,int tries,int ms,int pause,out string error) {
-        error="";
-        for(int i=0;i<tries;i++) {
-            if(i>0) System.Threading.Thread.Sleep(pause);
-            try {
-                using(var p=Process.Start(new ProcessStartInfo(program,args) {
-                    UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true })) {
-                    var output=p.StandardOutput.ReadToEndAsync();var problem=p.StandardError.ReadToEndAsync();
-                    if(!p.WaitForExit(ms)) {
-                        try { p.Kill(); } catch(InvalidOperationException) {} catch(System.ComponentModel.Win32Exception) {}
-                        error=T("WSL neodpovídá");continue;
-                    }
-                    if(output.Wait(1000)) {
-                        string pane=output.Result.Trim();
-                        if(SafeArg(pane,"^%[0-9]+$")) { error="";return pane; }
-                    }
-                    error=problem.Wait(1000)?problem.Result.Trim():"";
-                }
-            } catch(System.ComponentModel.Win32Exception ex) { error=ex.Message;return null; }
-            catch(AggregateException ex) { error=ex.GetBaseException().Message; }
-        }
-        return null;
+    internal static string StartInTmux(WslShell shell,string script,int ms,out int code,out string error) {
+        string text;
+        code=shell.Run(script,ms,true,out text);
+        error=code==-1?T("WSL neodpovídá"):text;
+        // U opakovaného pokusu je před panelem ještě hláška tmuxu „duplicate session“, proto poslední řádek.
+        string pane=text.Split('\n').Last().Trim();
+        if(code!=0 || !SafeArg(pane,"^%[0-9]+$")) return null;
+        error="";return pane;
     }
     // Volá Sessions.cs u každé session: ta, kterou pult právě spustil v tmuxu (OpenClaudeInTmux), přijde sama na stůl.
     // Čeká se nejdéle 3 minuty (pak už session žije svým životem a na stůl ji dá klik na svitek).

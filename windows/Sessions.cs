@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -756,7 +757,7 @@ partial class Abyssa {
             try { File.Delete(file); } catch(IOException) {} catch(UnauthorizedAccessException) {}
         // Jinak by konektor svitek běžící session za chvíli doplnil sám (connect.py restore_live_scrolls); značka zmizí s její další zprávou.
         if(!sleeping) try { File.WriteAllText(Path.Combine(bridgeDir,"gone-"+key+".txt"),"gone"); } catch(IOException) {} catch(UnauthorizedAccessException) {}
-        sessions.Remove(key);sessionHosts.Remove(key);sessionPromptSeen.Remove(key);handoffWaiting.Remove(key);handoffRequested.Remove(key);
+        sessions.Remove(key);sessionHosts.Remove(key);sessionPromptSeen.Remove(key);handoffWaiting.Remove(key);handoffRequested.Remove(key);transits.Remove(key);
         reelSignature="";reelForce=true;nextReelCheck=0;
     }
     void RequestHandoff(string key) {
@@ -774,12 +775,43 @@ partial class Abyssa {
         // Předávku píše Claude na účtu zvoleném v Abysse (Accounts.cs) – po přepnutí účtu ne na starém, který už může být bez kreditů.
         // Session na limitu: konektor podle téhle předpony pozná, na kterém účtu se bude pokračovat (connect.py handoff).
         var rescue=LimitRescue(s);
-        try {
-            Process.Start(new ProcessStartInfo("wsl.exe","-d "+s.Distro+" -- bash -lc \""+(rescue!=null?AccountPrefix(rescue):AccountPrefix())+"python3 ~/.gothelper/connect.py handoff "+s.Key+"\"") {
-                UseShellExecute=false,CreateNoWindow=true });
-            handoffRequested.Add(s.Key);reelSignature="";NoteSuccessorDue(s.Key);TransitStart(s,"pise",rescue!=null?rescue.Folder:null);
-            Say(T("Píšu předávku na pozadí, pak otevřu novou session."));
-        } catch(System.ComponentModel.Win32Exception ex) { Say(T("Nepodařilo se spustit WSL: {0}",ex.Message)); }
+        string key=s.Key,script=HandoffScript(Guid.NewGuid().ToString("N").Substring(0,12),
+            (rescue!=null?AccountPrefix(rescue):AccountPrefix())+"python3 ~/.gothelper/connect.py handoff "+key);
+        handoffRequested.Add(key);reelSignature="";NoteSuccessorDue(key);TransitStart(s,"pise",rescue!=null?rescue.Folder:null);
+        Say(T("Píšu předávku na pozadí, pak otevřu novou session."));
+        // Do 30. 12. 2026 se tu spustilo nové wsl.exe a nikdo se nepodíval, jestli naběhlo: když WSL došla paměť, předání tiše
+        // skončilo (quest:273). Teď jde příkaz stálým spojením (TmuxEnd.cs) a zkouší se dál, dokud ho WSL nepřevezme.
+        var shell=EndShell(s.Distro);
+        var until=DateTime.UtcNow.AddMinutes(EndRetryMinutes);
+        bool noted=false;
+        Action attempt=null;
+        attempt=delegate {
+            Task.Factory.StartNew(() => shell.Run(script,20000)).ContinueWith(task => witch.Dispatcher.BeginInvoke((Action)delegate {
+                int code=task.Result;
+                if(code==0) { if(noted) TransitNote(key,"");return; }   // píše se; výsledek přijde značkou handoff-
+                if(DateTime.UtcNow>=until) {
+                    handoffRequested.Remove(key);
+                    try { File.Delete(SuccessorFile(key)); } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                    string failed=T("WSL {0} minut neodpovídalo, předávka se nenapsala. Zkus Předat znovu.",EndRetryMinutes);
+                    TransitFail(key,failed);Say(failed);return;
+                }
+                if(!noted) { noted=true;ContinueLog("wsl-neodpovida",key,"předávka se zatím nespustila, zkouším to dál"); }
+                TransitNote(key,T("WSL neodpovídá, zkouším to dál"));
+                After(5000,delegate {
+                    SessionInfo now;
+                    if(!handoffRequested.Contains(key)) return;   // mezitím uklizeno nebo navázáno jinak
+                    // Mezitím dostala práci: předávku napíše, až kolo dokončí (EndSessions).
+                    if(sessions.TryGetValue(key,out now) && now.State!="idle") { handoffRequested.Remove(key);transits.Remove(key);handoffWaiting.Add(key);return; }
+                    attempt();
+                });
+            }));
+        };
+        attempt();
+    }
+    // Spustit na pozadí ve WSL a hned se vrátit. Složka id = už spuštěno: opakovaný pokus (odpověď se jen nevrátila) nespustí druhou předávku.
+    internal static string HandoffScript(string id,string command) {
+        string mark="/tmp/abyssa-predat-"+id;
+        return "mkdir "+mark+" 2>/dev/null || { [ -d "+mark+" ]; exit; }; setsid -f bash -lc '"+command+"' || { rmdir "+mark+"; exit 9; }";
     }
     // Převzít (uživatel 9. 12. 2026: „session po přepnutí účtu zůstávají na účtu, kde vznikly – nepraktické“): nové okno na
     // zvoleném účtu pokračuje v KOPII celé konverzace (claude --resume --fork-session, connect.py takeover). Na rozdíl od

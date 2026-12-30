@@ -4,12 +4,32 @@ using System.Diagnostics;
 // Pomocník pro tests/tmux_start_check.py: spouštění session v tmuxu (Terminals.cs) a slíbený nástupce (Sessions.cs), quest:238.
 static class TmuxStartCheckEntry {
     static int Main(string[] a) {
-        string error;
-        // „visi“: program, který neodpoví (jako wsl.exe bez paměti), se po limitu ukončí a zkusí znovu; nikdy se nečeká donekonečna.
+        string error;int code;
+        // „visi“ distribuce: příkaz, který neodpoví, se po limitu ukončí (kód -1) a další pokus otevře spojení nové.
         if(a[0]=="visi") {
-            var time=Stopwatch.StartNew();
-            string pane=Abyssa.StartInTmux("ping.exe","-n 60 127.0.0.1",2,1000,200,out error);
-            return pane==null && error.Length>0 && time.ElapsedMilliseconds>=2200 && time.ElapsedMilliseconds<8000?0:1;
+            using(var shell=new Abyssa.WslShell(a[1])) {
+                shell.Run("true",20000);   // první spojení se může otevírat déle
+                var time=Stopwatch.StartNew();
+                if(Abyssa.StartInTmux(shell,"sleep 30",1000,out code,out error)!=null || code!=-1 || error.Length==0) return 1;
+                if(time.ElapsedMilliseconds>6000) return 2;
+                if(Abyssa.StartInTmux(shell,"echo potíž >&2; exit 7",20000,out code,out error)!=null || code!=7 || error!="potíž") return 3;
+                Abyssa.WslShell.Program="hostname.exe";shell.Break();   // wsl.exe, které hned skončí
+                if(Abyssa.StartInTmux(shell,"echo %1",5000,out code,out error)!=null || code!=-1) return 4;
+                Abyssa.WslShell.Program="wsl.exe";
+                return Abyssa.StartInTmux(shell,"echo %1",20000,out code,out error)=="%1"?0:5;
+            }
+        }
+        // „predavka“ distribuce id soubor: dvakrát týž příkaz (první odpověď se „ztratila“) = jedna předávka, a nečeká se na ni.
+        if(a[0]=="predavka") {
+            using(var shell=new Abyssa.WslShell(a[1])) {
+                string script=Abyssa.HandoffScript(a[2],"echo x >> "+a[3]+"; sleep 5; echo konec >> "+a[3]);
+                shell.Run("true",20000);
+                var time=Stopwatch.StartNew();
+                if(shell.Run(script,20000)!=0 || shell.Run(script,20000)!=0) return 1;
+                if(time.ElapsedMilliseconds>4000) return 2;
+                shell.Break();   // předávka přežije i pád spojení
+                return 0;
+            }
         }
         // „nastupce“: known, handed, handoff, minuty, už po startu
         if(a[0]=="nastupce") {
@@ -22,8 +42,8 @@ static class TmuxStartCheckEntry {
             return 0;
         }
         // „start“ distribuce server jméno: spustí session přesně jako Abyssa a vypíše panel
-        string args="-d "+a[1]+" -e sh -c \""+Abyssa.TmuxStartScript(a[2],"/dev/null",a[3],"/tmp","sleep 120").Replace("\"","\\\"")+"\"";
-        Console.Write(Abyssa.StartInTmux("wsl.exe",args,3,8000,500,out error)??"chyba "+error);
+        using(var shell=new Abyssa.WslShell(a[1]))
+            Console.Write(Abyssa.StartInTmux(shell,Abyssa.TmuxStartScript(a[2],"/dev/null",a[3],"/tmp","sleep 120"),20000,out code,out error)??"chyba "+error);
         return 0;
     }
 }

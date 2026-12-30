@@ -176,3 +176,9 @@ Přečíst WhatsApp	Read WhatsApp
 ✓ přečteno	✓ read
 Nešlo přečíst	Could not read
 Přečte skupiny: {0}. Na chvíli převezme myš a zprávy označí jako přečtené. Nic nepíše.	Reads these groups: {0}. Takes over the mouse for a moment and marks the messages as read. Types nothing.
+Předávka se do 15 minut nenapsala. Zkus Předat znovu.	The handoff was not written within 15 minutes. Try Hand off again.
+WSL {0} minut neodpovídalo, nová session se neotevřela. Zkus to znovu.	WSL did not respond for {0} minutes, the new session did not open. Try again.
+WSL {0} minut neodpovídalo, předávka se nenapsala. Zkus Předat znovu.	WSL did not respond for {0} minutes, the handoff was not written. Try Hand off again.
+Do „{0}“ to odsud poslat nejde – vyber Nová session.	This cannot be sent to “{0}” from here – choose New session.
+„{0}“ se nedoručilo ({1}). Karta je zpátky, vyber znovu.	“{0}” was not delivered ({1}). The card is back, choose again.
+zprávu se nepodařilo zapsat	the message could not be written

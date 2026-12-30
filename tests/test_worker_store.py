@@ -53,6 +53,30 @@ class Storage(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.command("db-init")
 
+    def test_model_survives_import_and_save(self):
+        self.rows[1][8]="sonnet"
+        c.write_worker_lines(self.root,self.coord,self.rows,{"bb":"otestuj"})
+        self.command("db-init")
+        self.assertEqual(c.worker_lines(self.root,self.coord),self.rows)
+        with patch.object(c,"launch_worker",return_value=("second",{"sessionId":"two"})) as run:
+            c.schedule_workers(self.root,self.coord,{"first":{"state":"done"}})
+        self.assertEqual(run.call_args.kwargs["model"],"sonnet")
+        self.assertEqual(c.worker_lines(self.root,self.coord)[1][8],"sonnet")
+        self.assertEqual(next(c.worker_matches(self.root,ws.key("two")))[1][8],"sonnet")
+
+    def test_upgrade_v1_keeps_data(self):
+        self.command("db-init")
+        with sqlite3.connect(c.state_dir()/"workers.sqlite3") as db:   # databáze, jakou založila starší verze
+            db.execute("ALTER TABLE worker DROP COLUMN model")
+            db.execute("PRAGMA user_version=1")
+        db.close()
+        with ThreadPoolExecutor(4) as pool:
+            for lines in pool.map(lambda _: c.worker_lines(self.root,self.coord),range(4)):
+                self.assertEqual(lines,self.rows)
+        self.rows[1][8]="opus"
+        c.write_worker_lines(self.root,self.coord,self.rows)
+        self.assertEqual(c.worker_lines(self.root,self.coord),self.rows)
+
     def test_missing_prompt_aborts_import(self):
         self.prompt.unlink()
         with self.assertRaises(FileNotFoundError):
