@@ -43,7 +43,7 @@ Odškrtávat (`[ ]` → `[x]`) ve stejném commitu jako změnu. Pořadí = dopor
       Ve sdílené složce popisek „změny pracovní složky“. Pokud agent mezitím pokračuje, držet otevřený snímek a nabídnout obnovení.
       Načtený diff držet pohromadě mimo stav animací (ne další pole v `partial class Abyssa` vedle animací).
 - [ ] **Rozbalit celý soubor a najít použití** změněné metody z diffu, návrat na původní řádek.
-- [ ] **Připomínka k řádku:** klik na řádek diffu přidá k rozepsané zprávě odnímatelný odkaz (soubor, řádky, úryvek ze
+- [x] **Připomínka k řádku** – hotovo 30. 12. (`windows/PultNotes.cs`, test `tests/poznamky_diff_check.py`), víc poznámek najednou, viz níž; v běžící Abysse zatím nevyzkoušené: klik na řádek diffu přidá k rozepsané zprávě odnímatelný odkaz (soubor, řádky, úryvek ze
       zobrazeného snímku); nad polem je vidět příjemce a úryvek; Enter pošle existující cestou pultu session daného úkolu.
 - [ ] **Koncept podle session:** rozepsaný text i vybraný řádek patří session (pult už drží rozepsané odpovědi podle řádku,
       `pultDrafts` v `Pult.cs` – rozšířit, ne psát znovu); příchozí upozornění příjemce nepřepne; skončená session = text zůstane
@@ -63,6 +63,7 @@ Dosavadní fronta, pořadí položek, zkratky, koncepty a odesílání zůstáva
 
 - V rozbalených pomocnících otevři **Změny** u živé session. Je-li dostupné hlášení K2, nahoře je commit, stav odevzdání a výsledek testů hlášený workerem. Při rozdílu pracovní složky se ukáže varování. Přehled nic neschvaluje.
 - V běžné session klikni do textu řádku diffu a zvol **Do odpovědi**. Do viditelného pole stejné session se za rozepsaný text připojí repo, cesta, číslo a řádek ze snímku. U smazání je uvedené původní číslo a případně původní cesta. Připomínku lze upravit nebo smazat jako běžný text. Odesílá se až z pultu. Výběr více řádků použije začátek výběru.
+- **Poznámky k řádkům** (30. 12. 2026): klikni na řádek diffu, napiš poznámku do pole pod ním a dej Enter (Shift+Enter = nový řádek). Tak projdi všechny soubory; poznámka je vidět pod řádkem i v seznamu, × ji smaže. **Vložit do odpovědi (N)** je připojí za rozepsaný text téže session jako jednu očíslovanou zprávu, odešleš ji v pultu. Poznámky přežijí Obnovit i zavření okna, restart Abyssy ne. U pomocníka bez pole odpovědi je **Kopírovat poznámky**.
 - **Kopírovat řádek** funguje i u tichého workera bez vlastního pole. Nevkládat výběr automaticky do koordinátora, požadavku na povolení nebo jiné session. Ctrl+C dál kopíruje obyčejný výběr.
 - **Obnovit** označí tečkou nové a změněné náhledy oproti předchozímu neprázdnému seznamu v otevřeném okně. Porovnává zobrazený text a počty, takže změnu mimo zkrácený náhled se stejnými počty nemusí poznat. Úplná revize od uloženého bodu zbývá. Při chybě WSL zůstane starší snímek.
 
