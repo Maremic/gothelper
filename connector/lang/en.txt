@@ -55,12 +55,17 @@ Použít {0}	Use {0}
 Abyssa: tuhle session jsi převzal jinde, po obnově limitu proto sama nepokračuje. Chceš-li pokračovat tady, napiš jí.	Abyssa: you took this session over elsewhere, so it does not continue by itself after the limit reset. To continue here, send it a message.
 # -- instalace a odinstalace (connect.py install / uninstall)
 Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.	Done for {0}. Turn on the connector in Gothelper and open a new Claude Code session.
+Hotovo pro {0}. Otevři novou relaci Claude Code; běžící session vypíše connect.py stav.	Done for {0}. Open a new Claude Code session; connect.py stav lists the running ones.
+Žádná session Claude Code neběží.	No Claude Code session is running.
+hotovo	done
+čeká na tebe	waiting for you
+pracuje	working
 všechny složky	all folders
 Nenašel jsem příkaz claude – spusť odinstalaci tam, kde ho používáš.	The claude command was not found – run the uninstall where you use it.
 Hooky a stavový řádek Gothelperu jsou odebrané.	Gothelper's hooks and status line have been removed.
 MCP server gothelper je odebraný.	The gothelper MCP server has been removed.
 MCP server se odebrat nepodařilo (možná už tu nebyl): {0}	The MCP server could not be removed (it may already be gone): {0}
-Tvoje data zůstala: ~/.gothelper, %LOCALAPPDATA%\Gothelper a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít.	Your data is still there: ~/.gothelper, %LOCALAPPDATA%\Gothelper and the skills in ~/.claude/skills. Delete them by hand when you no longer want them.
+Tvoje data zůstala: ~/.gothelper, {0} a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít.	Your data is still there: ~/.gothelper, {0} and the skills in ~/.claude/skills. Delete them by hand when you no longer want them.
 Na tuhle session už navázala jiná, druhá se neotvírá.	Another session already continues this one; a second one will not open.
 Tahle session už běží, druhá se neotvírá.	This session is already running; a second one will not open.
  · a další: {0}	 · and more: {0}

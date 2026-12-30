@@ -64,6 +64,7 @@ Macu z vývojářských nástrojů Applu. Skutečný běh na 3.9 ověří až CI
 
 **Neznámá:** Claude Code si do seznamu session píše čas startu procesu (`procStart`). Na Linuxu je to číslo z `/proc`,
 podobu na macOS neznáme. Když údaj neumíme porovnat, session se bere jako živá, aby z pultu nezmizela běžící práce.
+Jediná výjimka: proces začal až po posledním zápisu do záznamu, takže jeho číslo už patří jinému programu.
 
 ## 4. Kde poběží server pultu
 
@@ -96,6 +97,8 @@ zdvojení tím zůstává, ale nemůže se potichu rozejít. Přepnout Windows n
 
 1. **Konektor na macOS a čtení stavu session.** Vazby z části 3 na jednom místě (`connector/system.py`), instalace,
    `connect.py stav` vypíše běžící session. Testy a macOS runner v GitHub Actions. Tester už může zkusit instalaci.
+   *Napsáno 30. 12. 2026, na macOS zatím neběželo:* `tests/test_system.py` a workflow `connector-macos.yml`. `pilot-report`
+   nově vypíše i podobu `procStart` bez hodnoty (`str:Aaa 99`), aby tester mohl neznámý tvar poslat.
 2. **Pult jen ke čtení.** Server, `status.txt`, výpočet stavu a společné příklady.
 3. **Akce.** Karty, povolení jednou, zpráva do session, questy, upozornění prohlížeče.
 4. **Podle ohlasu testera.** Start po přihlášení, náhled terminálu, mobil přes Tailscale.

@@ -1,0 +1,27 @@
+# Konektor na macOS (docs/plan-mac.md, quest:322). Vlastní Mac nemáme: tady se ukáže, jestli kód na macOS vůbec běží – výpis procesů,
+# start počítače, instalace a hooky. Zelený běh neznamená, že to funguje se skutečným Claude Code, to musí potvrdit tester.
+# Python 3.9 je verze, která bývá na Macu z vývojářských nástrojů Applu.
+name: Connector on macOS
+on:
+  pull_request:
+    paths: ['connector/**', 'tests/test_system.py', '.github/workflows/connector-macos.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connector:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+        python: ['3.9', '3.13']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python tests/test_system.py -v

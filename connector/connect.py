@@ -22,6 +22,9 @@ import uuid
 BASE = Path(__file__).resolve().parent
 # Čím se konektor pouští. V repu je to tenhle soubor, po instalaci malý spouštěč (LAUNCHER) a tenhle kód leží vedle jako connect_main.py.
 ENTRY = BASE / "connect.py"
+if str(BASE) not in sys.path:   # testy načítají konektor odjinud a moduly vedle něj by nenašly
+    sys.path.insert(0, str(BASE))
+import system   # procesy a start počítače: Linux/WSL a macOS (system.py)
 # Python si překlad pamatuje jen u modulů, hlavní soubor překládá při každém spuštění znovu. Hooky se pouštějí u každého
 # nástroje a každé zprávy, takže překlad 9 800 řádků stál pokaždé čtvrt vteřiny, na plném počítači víc (quest:241).
 # Poškozený překlad (výpadek počítače) spouštěč nejdřív smaže a pak uloží nový; opačně by si ho dva hooky naráz smazaly.
@@ -143,6 +146,8 @@ def shared():
         return Path((BASE / "bridge-path.txt").read_text(encoding="utf-8").strip())
     if os.name == "nt":
         return Path(os.environ["LOCALAPPDATA"]) / "Gothelper" / "bridge"
+    if system.MAC:
+        return system.bridge()
     # WSL bez Windows v PATH (appendWindowsPath=false) cmd.exe nenajde: vzít ho přímo ze System32.
     cmd = shutil.which("cmd.exe") or "/mnt/c/Windows/System32/cmd.exe"
     # stdin=DEVNULL: cmd.exe by jinak snědl vstup, který konektor čte (zadání workera, 7. 12. 2026).
@@ -247,17 +252,11 @@ def status(root):
 
 
 def process_identity(pid):
-    # /proc/PID/stat field 22 is the start time in ticks. The command can contain spaces and ')'.
-    fields = Path(f"/proc/{pid}/stat").read_bytes().rsplit(b") ", 1)[-1].split()
-    if len(fields) < 20:
-        raise ValueError("Chybí čas startu procesu.")
-    if fields[0] in (b"Z", b"X"):
-        raise ProcessLookupError(pid)
-    return int(fields[1]), int(fields[19])
+    return system.process_identity(pid)
 
 
 def boot_identity():
-    return Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    return system.boot_identity()
 
 
 def registered_session(account, pid):
@@ -364,7 +363,9 @@ def resumed_elsewhere(row, session):
             pid = int(info["pid"])
             if info.get("sessionId") != session or pid == row["pid"]:
                 continue
-            if str(process_identity(pid)[1]) == str(info.get("procStart")):
+            same = system.same_process(info, process_identity(pid)[1])
+            # None = na Macu neumíme čas porovnat; záznam bez času (starší Claude Code) se dál nepočítá
+            if same or (same is None and info.get("procStart")):
                 return True
         except (OSError, ValueError, KeyError, TypeError, ProcessLookupError):
             continue
@@ -797,8 +798,7 @@ def forget_dead_sessions(root):
     (computer restarted or `wsl --shutdown`), so Claude never got to send SessionEnd. Every Claude process
     lives inside this WSL, so nothing older than its start is still alive."""
     try:
-        with open("/proc/uptime", encoding="ascii") as handle:
-            started = time.time() - float(handle.read().split()[0]) - 5
+        started = system.boot_time() - 5
     except (OSError, ValueError, IndexError):
         return
     dead = []
@@ -853,12 +853,12 @@ def entry_alive(info):
     procesu dostane časem někdo jiný (27. 12. 2026 dvě mrtvé session „žily“ jako Chrome a cmd.exe). Claude Code proto píše
     i čas startu procesu (procStart), ten se u cizího procesu liší. Starší záznam bez něj = stačí, že číslo existuje."""
     pid = int(info["pid"])
-    if not Path("/proc/" + str(pid)).exists():
+    if not system.process_exists(pid):
         return False
-    if not info.get("procStart"):
+    if not system.MAC and not info.get("procStart"):
         return True
     try:
-        return str(process_identity(pid)[1]) == str(info["procStart"])
+        return system.same_process(info, process_identity(pid)[1]) is not False   # nejde porovnat = brát jako živou
     except (FileNotFoundError, ProcessLookupError):
         return False
     except (OSError, ValueError, IndexError):
@@ -889,11 +889,7 @@ def missing_scrolls_path():
 
 
 def process_words(pid, name):
-    """/proc/<pid>/cmdline nebo environ jako seznam textů (jen vlastní procesy; jinak prázdný)."""
-    try:
-        return Path("/proc/" + str(pid) + "/" + name).read_bytes().decode("utf-8", "replace").split("\0")
-    except OSError:
-        return []
+    return system.process_words(pid, name)
 
 
 def scroll_of_live(folder, info):
@@ -1185,6 +1181,30 @@ def live_entries():
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 continue
     return found
+
+
+LIVE_STATES = {"busy": "pracuje", "waiting": "čeká na tebe", "idle": "hotovo"}
+
+
+def live_table():
+    """`connect.py stav`: běžící session všech účtů, jedna na řádek. Čte jen záznamy Claude Code, funguje tedy i bez Abyssy a pultu."""
+    rows = [(info, folder) for info, folder in live_entries() if info.get("kind", "interactive") == "interactive"]
+    if not rows:
+        return t("Žádná session Claude Code neběží.")
+
+    def written(info):
+        value = info.get("statusUpdatedAt") or info.get("startedAt")
+        return value / 1000 if isinstance(value, (int, float)) else 0
+
+    lines = []
+    for info, folder in sorted(rows, key=lambda row: (row[0].get("status") != "waiting", -written(row[0]))):
+        state = LIVE_STATES.get(info.get("status"))
+        when = written(info)
+        lines.append(" · ".join([t(state) if state else str(info.get("status") or "?"),
+                                 " ".join(str(info.get("name") or info["sessionId"][:8]).split())[:60],
+                                 str(info.get("cwd") or "?"), folder.name,
+                                 time.strftime("%d. %m. %H:%M", time.localtime(when)) if when else "?"]))
+    return "\n".join(lines)
 
 
 def tmux_pane_of(pid):
@@ -2852,7 +2872,7 @@ def permission(root):
                 return  # session pokračuje jinak (odpověď v terminálu) – kartu smazal hook()
             if time.time() >= next_check:
                 next_check = time.time() + PERMISSION_ALIVE_EVERY
-                if os.getppid() != parent or (claude_pid and not Path("/proc/" + str(claude_pid)).exists()):
+                if os.getppid() != parent or (claude_pid and not system.process_exists(claude_pid)):
                     log_permission(root, data, "session skončila")
                     return
             time.sleep(0.3)
@@ -4145,9 +4165,9 @@ SUCCESSOR_BRANCH = "Přesto otevřít druhou větev"
 
 
 def process_start(pid):
-    """Kdy proces začal (/proc, 22. pole); "" = neběží. Samo číslo procesu nestačí, systém ho časem přidělí jinému programu."""
+    """Kdy proces začal (system.process_identity); "" = neběží. Samo číslo procesu nestačí, systém ho časem přidělí jinému programu."""
     try:
-        return Path("/proc/" + str(int(pid)) + "/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[19]
+        return str(process_identity(int(pid))[1])
     except (OSError, ValueError, IndexError):
         return ""
 
@@ -5107,7 +5127,7 @@ def peers(root):
             try:
                 info = json.loads(entry.read_text(encoding="utf-8"))
                 session = str(info["sessionId"])
-                if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", session) or not Path("/proc/" + str(int(info["pid"]))).exists():
+                if not re.fullmatch(r"[0-9a-fA-F-]{8,64}", session) or not system.process_exists(info["pid"]):
                     continue
             except (OSError, ValueError, KeyError, TypeError):
                 continue
@@ -5336,7 +5356,7 @@ def limit_candidates(folder):
         try:
             info = json.loads(entry.read_text(encoding="utf-8"))
             session = str(info["sessionId"])
-            if not SESSION_ID.fullmatch(session) or not Path("/proc/" + str(int(info["pid"]))).exists():
+            if not SESSION_ID.fullmatch(session) or not system.process_exists(info["pid"]):
                 continue
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -7277,7 +7297,7 @@ def claim_row(root, step, key, branch, title, take=False):
     return None
 
 
-USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
+USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | stav | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
          " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | aktualizace zkontrolovat | aktualizace pripravit VERZE | konektor-aktualizovat | konektor-vratit [VERZE] | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] [--modely] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
@@ -9224,6 +9244,15 @@ QUICK_TOOLS = {"quest_add", "quest_done", "quests", "propose_session", "note",
                "mail_search", "mail_read", "sessions", "session_read", "session_send"}
 
 
+# Nástroje, které se Claudovi nabídnou na Macu. Ostatní potřebují okna Windows nebo aplikaci Abyssa a tam by jen selhávaly.
+MAC_TOOLS = {"status", "quests", "quest_add", "quest_done", "ask", "sessions", "session_read", "session_send", "profile"}
+
+
+def offered_tools():
+    """Nástroje MCP pro tenhle počítač."""
+    return [tool for tool in TOOLS + [academy_module().TOOL] if not system.MAC or tool["name"] in MAC_TOOLS]
+
+
 def quick_request(message):
     """True = požadavek jde vyřídit hned i během čekající otázky (ping, seznam nástrojů, rychlý nástroj)."""
     method = message.get("method")
@@ -9265,7 +9294,7 @@ def own_session_key():
             break
         pids.append(pid)
         try:
-            pid = int(Path("/proc/" + str(pid) + "/stat").read_text().rsplit(")", 1)[1].split()[1])
+            pid = system.process_identity(pid)[0]
         except (OSError, ValueError, IndexError):
             break
     configs = [os.environ.get("CLAUDE_CONFIG_DIR", "")] + [str(p) for p in Path.home().glob(".claude*") if p.is_dir()]
@@ -10161,10 +10190,12 @@ def dispatch_request(request, root):
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": TOOLS + [academy_module().TOOL]}
+        return {"tools": offered_tools()}
     if method != "tools/call":
         raise KeyError(method)
     name = params.get("name")
+    if system.MAC and name not in MAC_TOOLS:
+        raise KeyError("nástroj na Macu není: " + str(name))
     state = status(root)
     if name == "status":
         text = json.dumps(state, ensure_ascii=False)
@@ -10919,7 +10950,7 @@ def add_secret_rules(data):
 
 # Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
 MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "hlidac_modelu.py", "samohlidani.py", "academy.py", "claims_check.py",
-           "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py")
+           "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py", "system.py")
 
 
 def connector_sources():
@@ -11017,8 +11048,11 @@ def install(root, everywhere=False, force=False, skills=True):
     if skills:
         install_skills()
     migrate_names(root, skills)  # quest:202: staré názvy nástrojů → nové v povoleních, skillu a pravidlech (se zálohou)
-    print(t("Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.",
-            t("všechny složky") if everywhere else str(Path.cwd())))
+    where = t("všechny složky") if everywhere else str(Path.cwd())
+    if system.MAC:   # aplikace pro Windows tu není, pult v prohlížeči teprve přijde (docs/plan-mac.md)
+        print(t("Hotovo pro {0}. Otevři novou relaci Claude Code; běžící session vypíše connect.py stav.", where))
+    else:
+        print(t("Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.", where))
 
 
 def install_skills():
@@ -11219,7 +11253,8 @@ def uninstall(everywhere=False):
     # Když záznam MCP neexistuje (druhé spuštění), claude skončí chybou – ukázat ji, ale odinstalaci kvůli ní neshodit.
     print(t("MCP server gothelper je odebraný.") if not result.returncode else
           t("MCP server se odebrat nepodařilo (možná už tu nebyl): {0}", (result.stderr or result.stdout).strip()))
-    print(t("Tvoje data zůstala: ~/.gothelper, %LOCALAPPDATA%\\Gothelper a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít."))
+    print(t("Tvoje data zůstala: ~/.gothelper, {0} a skilly v ~/.claude/skills. Smaž je ručně, až je nebudeš chtít.",
+            str(system.bridge().parent) if system.MAC else "%LOCALAPPDATA%\\Gothelper"))
 
 
 # ---- Povolení Clauda: přehled a odebrání pravidel (Abyssa → Povolení Clauda, windows/Permissions.cs, rozhodnutí 7. 12. 2026) ----
@@ -11469,10 +11504,11 @@ def doctor_versions(line, root):
     release = released(Path.home() / ".gothelper" / "verze.json")
     if release:
         line(True, "konektor: vydání " + str(release["branch"]) + " (" + str(release.get("commit"))[:7] + ", " + str(release.get("date")) + ")")
-        if not (root.parent / "app" / "verze.json").exists():
+        if system.MAC or not (root.parent / "app" / "verze.json").exists():
             return   # aplikace je rozbalená ze ZIPu jinde, její verzi drží BUILD.txt vedle ní
-    for name, stamp_path, exe in [("aplikace", root.parent / "app" / "verze.json", root.parent / "app" / "windows" / "Abyssa.exe"),
-                                  ("konektor", Path.home() / ".gothelper" / "verze.json", None)][:1 if release else 2]:
+    parts = [("aplikace", root.parent / "app" / "verze.json", root.parent / "app" / "windows" / "Abyssa.exe"),
+             ("konektor", Path.home() / ".gothelper" / "verze.json", None)][:1 if release else 2]
+    for name, stamp_path, exe in parts[1:] if system.MAC else parts:   # na Macu aplikace pro Windows není
         try:
             stamp = json.loads(stamp_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -11556,13 +11592,20 @@ def doctor_bridge(line, root, folders):
     line(writable, "most " + str(root) + (" zapisovatelný" if writable else " NEJDE zapsat"))
     problem = temp_problem()   # Claude by v ní po spuštění hned skončil (quest:284)
     line(not problem, problem or "dočasná složka " + str(task_outputs()) + " v pořádku")
-    line(status(root)["online"], "Abyssa " + ("běží" if status(root)["online"] else "neběží (nebo konektor vypnutý)"))
+    online = status(root)["online"]
+    if system.MAC and not online:
+        line(None, "pult neběží, konektor mlčí a nic neblokuje")
+    else:
+        line(online, "Abyssa " + ("běží" if online else "neběží (nebo konektor vypnutý)"))
 
 
 def doctor_logins(line, folders):
     """4. Platnost přihlášení: jen datum vypršení obnovovacího klíče z .credentials.json, žádné tokeny se nečtou dál.
     Neoficiální: pole claudeAiOauth.refreshTokenExpiresAt (ms), ověřeno 2.1.337."""
     for folder in folders:
+        if system.MAC and not (folder / ".credentials.json").exists():
+            line(None, "přihlášení " + folder.name + ": Claude Code ho má v Klíčence, odsud se nečte")
+            continue
         try:
             oauth = json.loads((folder / ".credentials.json").read_text(encoding="utf-8")).get("claudeAiOauth") or {}
         except (OSError, ValueError):
@@ -11778,7 +11821,7 @@ def doctor_check():
         for entry in (folder / "sessions").glob("*.json"):
             try:
                 info = json.loads(entry.read_text(encoding="utf-8"))
-                if not Path("/proc/" + str(int(info["pid"]))).exists():
+                if not system.process_exists(info["pid"]):
                     continue
             except (OSError, ValueError, KeyError, TypeError):
                 bad_keys.add("pid")
@@ -11843,7 +11886,11 @@ def pilot_report():
             return "sqlite" if db.execute("PRAGMA quick_check").fetchone()==("ok",) else "error"
 
     folder = Path.home() / ".gothelper"
-    result = {"platform": "windows" if os.name=="nt" else ("wsl" if os.getenv("WSL_DISTRO_NAME") else "posix"),
+    def record_shapes():
+        """Jak Claude Code zapisuje začátek procesu: jen podoba údaje, ne hodnota. Na Macu ji zatím neznáme."""
+        return sorted({system.shape(info.get("procStart")) for info, _ in live_entries()})
+
+    result = {"platform": "macos" if system.MAC else "windows" if os.name=="nt" else ("wsl" if os.getenv("WSL_DISTRO_NAME") else "posix"),
               "python": "%d.%d" % sys.version_info[:2]}
     checks = {
         "claude_cli": lambda: bool(shutil.which("claude")),
@@ -11851,6 +11898,10 @@ def pilot_report():
         "storage": database,
         "connector_files": lambda: all((folder/name).is_file() for name in
                                        ("connect.py", "connect_main.py") + MODULES),
+        "running_sessions": lambda: len(live_entries()),
+        "proc_start": record_shapes,
+        "process_list": lambda: process_start(os.getpid()) != "",
+        "boot_time": lambda: system.boot_time() > 0,
         "coordinator_skill": lambda: (Path.home()/".claude/skills/koordinator/SKILL.md").is_file(),
     }
     for key, check in checks.items():
@@ -12323,6 +12374,8 @@ if __name__ == "__main__":
         day_backfill(shared(), sys.argv[2])
     elif action == ["analytika"] and len(sys.argv) <= 3:
         otel_day(shared(), sys.argv[2] if len(sys.argv) == 3 else None)
+    elif action == ["stav"] and len(sys.argv) == 2:
+        print(live_table())
     elif action == ["pilot-report"]:
         pilot_report()
     elif action == ["tvrzeni"] and len(sys.argv) <= 3:
