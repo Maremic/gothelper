@@ -18,5 +18,6 @@ Obarví postavu, svitky i okna. Vlevo hned vidíš, jak to bude vypadat.	Colours
 Nabídka	Menu
 Pravý klik na postavu nebo na ikonu vedle hodin. Je v ní nápověda, nastavení i tenhle dotazník.	Right-click the character or the icon next to the clock. Help, settings and these questions are all in there.
 Teď zbývá připojit Claude Code, bez toho o sessions nevím. Zabere to pár minut a jde to udělat i později.	What's left is to connect Claude Code; without it I can't see your sessions. It takes a few minutes and can wait until later.
-Kvůli nové postavě nebo barvě se na konci na chvilku restartuju.	I'll restart for a moment at the end to put on the new look.
+Kvůli novému jazyku nebo vzhledu se na konci na chvilku restartuju.	I'll restart for a moment at the end to apply the new language or look.
 Vzhled se mi nepodařilo uložit. Zkus ho změnit v nabídce Vzhled.	I couldn't save the new look. Try changing it in the Appearance menu.
+Původní (podle postavy)	Original (as the character came)

@@ -493,7 +493,7 @@ partial class Abyssa {
         Action<string> click=text => { var b=button(text);need(b!=null,"chybí „"+text+"“");
             b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); };
         Action translated=delegate { if(Language!="cs") foreach(var t in inside(introWindow).OfType<System.Windows.Controls.TextBlock>())
-            need(!System.Text.RegularExpressions.Regex.IsMatch(t.Text.Replace("Hřbetník",""),"[ěščřžýáíéúůďťňĚŠČŘŽÝÁÍÉÚŮĎŤŇ]"),"nepřeložený text: "+t.Text); };
+            need(!System.Text.RegularExpressions.Regex.IsMatch(t.Text.Replace("Hřbetník","").Replace("Čeština",""),"[ěščřžýáíéúůďťňĚŠČŘŽÝÁÍÉÚŮĎŤŇ]"),"nepřeložený text: "+t.Text); };
         settle();
         need(introWindow!=null && introWindow.IsVisible,"nový člověk ho nedostal");
         need(!PultOpen,"pult se otevřel dřív");
@@ -513,8 +513,18 @@ partial class Abyssa {
             OpenIntro();click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
             need(restarts==0 && UserName=="Jana","přeskočení něco změnilo");need(setupWindow!=null,"průvodce připojením se neotevřel");
             setupWindow.Close();
+            // Jen změna jazyka: jeden restart a připojení počká na novou Abyssu.
+            OpenIntro();click("English");click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
+            need(restarts==1 && File.Exists(introNextPath) && setupWindow==null,"změna jazyka nerestartovala");
+            need(!vapeEnabled && fogEnabled,"vapík má být ve výchozím stavu vypnutý");
             return;
         }
+        // Jazyk platí hned a nic jiného nezmění; vrácený na původní nerestartuje (restarts se kontroluje na konci).
+        string before=Language,other=before=="cs"?"en":"cs";
+        click(other=="en"?"English":"Čeština");
+        need(File.ReadAllText(languagePath)==other && Language==other,"jazyk se neuložil");translated();
+        need(button("Další")!=null && introWindow.Title==T("Abyssa · Úvodní dotazník"),"dotazník se nepřeložil");
+        click(before=="en"?"English":"Čeština");need(Language==before && restarts==0,"návrat jazyka");
         need(introLooks.Count==2,"postav: "+string.Join(", ",introLooks.Select(l => l.Title)));
         translated();click("Další");translated();
         need(!introLooks.Any(l => l.Id=="aaa"),"nabízí zamčenou postavu");

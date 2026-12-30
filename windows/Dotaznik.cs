@@ -10,10 +10,11 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
-// Úvodní dotazník (quest:303, 30. 12. 2026): při prvním spuštění jméno → postava → barva → krátká nápověda s tlačítkem
+// Úvodní dotazník (quest:303, 30. 12. 2026): při prvním spuštění jazyk a jméno → postava → barva → krátká nápověda s tlačítkem
 // „Připojit Claude Code“. Dřív se Abyssa zeptala jen na jméno a postavu s barvou musel nový člověk hledat v nabídce.
 //  • Každý krok jde přeskočit (zůstane, co bylo) a okno kdykoli zavřít: uloží se jen kroky potvrzené tlačítkem Další.
 //  • Postavy, barvy i jejich ukládání jsou tytéž jako v nabídce Vzhled (Skins.cs, SkinTint.cs), tady se jen jinak ukazují.
+//  • Jazyk platí hned po kliknutí (dotazník se překreslí); nabídka a ostatní okna se přeloží až restartem na konci.
 //  • Postava a barva se načítají při startu, proto se Abyssa po dotazníku restartuje: jednou, na konci a jen když se něco změnilo.
 //    Kdo zvolil „Připojit Claude Code“, tomu se průvodce připojením otevře až po restartu (soubor po-dotazniku.txt).
 //  • Sám se ukáže jednou: kdo má jmeno.txt nebo dotaznik.txt, toho se už neptá. Znovu: Nastavení → Úvodní dotazník.
@@ -37,6 +38,7 @@ partial class Abyssa {
     string introName,introNameKept;
     SkinLook introWanted,introKept;
     string introTint,introTintKept;
+    string introLanguage;          // jazyk před otevřením dotazníku; jiný na konci = restart
 
     void AddIntroMenu(Forms.ContextMenuStrip menu,string appFolder) {
         introFolder=appFolder;
@@ -46,7 +48,7 @@ partial class Abyssa {
             if(FirstRun) { OpenIntro();return; }
             if(!File.Exists(introNextPath)) return;
             try { File.Delete(introNextPath); } catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
-            OpenSetup();
+            OpenSetup(-1,true);
         }));
     }
 
@@ -63,7 +65,7 @@ partial class Abyssa {
 
     void OpenIntro() {
         if(introWindow!=null) { ShowPaper(introWindow);return; }
-        introFirst=FirstRun;introStep=0;
+        introFirst=FirstRun;introStep=0;introLanguage=Language;
         introName=NameNow;introNameKept=null;
         introLooks=IntroLooks(introFolder);
         introWanted=introKept=introLooks.FirstOrDefault(IsCurrentLook) ?? CurrentLook;
@@ -93,8 +95,8 @@ partial class Abyssa {
         else IntroButton(row,"Přeskočit",false,delegate { IntroGo(false); });
         if(introStep>0) IntroButton(row,"Zpět",false,delegate { introStep--;DrawIntro(); });
         introPage.Children.Add(row);
-        bool restart=last && IntroChanged();
-        if(restart) IntroText("Kvůli nové postavě nebo barvě se na konci na chvilku restartuju.",12.5,PultDim);
+        bool restart=last && (IntroChanged() || Language!=introLanguage);
+        if(restart) IntroText("Kvůli novému jazyku nebo vzhledu se na konci na chvilku restartuju.",12.5,PultDim);
     }
     Button IntroButton(Panel row,string label,bool strong,Action act) {
         var b=HubButton(T(label),strong);
@@ -123,6 +125,17 @@ partial class Abyssa {
 
     // ---- kroky ----
     void IntroNameStep() {
+        // Název jazyka se nepřekládá, ať svůj pozná i ten, kdo tomu ostatnímu nerozumí.
+        var languages=new WrapPanel { Margin=new Thickness(0,0,0,8) };
+        System.Windows.Automation.AutomationProperties.SetName(languages,"Jazyk / Language");
+        foreach(var one in Languages()) {
+            string code=one.Key;
+            languages.Children.Add(IntroCard(new TextBlock { Text=one.Value,FontSize=14,Foreground=Brushes.Ivory,Margin=new Thickness(0,0,22,0) },one.Value,code==Language,delegate {
+                WriteSetting(languagePath,code);words=null;   // null = překlady se načtou znovu
+                introWindow.Title=T("Abyssa · Úvodní dotazník");
+            }));
+        }
+        introPage.Children.Add(languages);
         IntroText("Tohle jméno uvidí Claude ve zprávách z pultu a na kartách s otázkami.");
         var input=new TextBox { Text=introName,FontSize=18,Padding=new Thickness(8,6,8,6),MaxWidth=360,HorizontalAlignment=HorizontalAlignment.Left,Width=360,
             Background=PultCard,Foreground=Brushes.Ivory,CaretBrush=Brushes.Ivory,BorderBrush=PultRim };
@@ -225,17 +238,19 @@ partial class Abyssa {
         var window=introWindow;introWindow=null;window.Close();
         if(introNameKept!=null) SaveUserName(introNameKept);
         WriteSetting(introSeenPath,"1");
+        bool restart=Language!=introLanguage;
         if(IntroChanged()) {
             bool saved=IsCurrentLook(introKept) || SaveSmall(skinChoicePath,introKept.Id);
             if(!introTintKept.Equals(TintCurrent(introKept),StringComparison.OrdinalIgnoreCase)) saved&=SaveTint(introKept,introTintKept);
-            if(saved) {
-                if(connect) WriteSetting(introNextPath,"pripojit");
-                RestartForArt();return;
-            }
-            Say("Vzhled se mi nepodařilo uložit. Zkus ho změnit v nabídce Vzhled.");
+            if(saved) restart=true;
+            else Say("Vzhled se mi nepodařilo uložit. Zkus ho změnit v nabídce Vzhled.");
+        }
+        if(restart) {
+            if(connect) WriteSetting(introNextPath,"pripojit");
+            RestartForArt();return;
         }
         // Teprve teď začíná práce: pult, a připojení se otevře až nad ním.
         if(introFirst && PultAtStart && !PultOpen) ShowPult(true);
-        if(connect) OpenSetup();
+        if(connect) OpenSetup(-1,true);
     }
 }

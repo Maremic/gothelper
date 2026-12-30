@@ -16,7 +16,7 @@ You need Windows 10 or 11. For the Claude Code part you also need the Claude Cod
    ```
 
 3. Unpack the ZIP into `C:\Programs`, so that you get `C:\Programs\Abyssa\windows\Abyssa.exe`, and run that file. If you unpack elsewhere, adjust the paths below.
-4. Enter the name Gothelper should call you. The language follows Windows (Czech or English); change it from the icon next to the clock: *Settings and tools → Settings → Jazyk / Language*. The same menu has a technical look without a character.
+4. Pick a language (Windows decides which one is preselected) and enter the name Gothelper should call you. Change the language later from the icon next to the clock: *Settings and tools → Settings → Jazyk / Language*. The same menu has a technical look without a character.
 
 You can stop here if you do not use Claude Code.
 

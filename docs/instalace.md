@@ -25,7 +25,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 1. Na stránce **Releases** tohoto repa stáhni nejnovější `Gothelper-vX.Y.zip` (veřejné sestavení s volnými skiny; oficiální sestavení s Abyssou se prodává zvlášť [na itch.io](https://mortician.itch.io/gothelper)) a rozbal ho třeba do `C:\Programs\Abyssa`.
 2. Ověř zdroj a kontrolní součet podle [rychlého startu](../START-HERE.cs.md). Spusť `windows\Abyssa.exe`.
    Sestavení není podepsané. Při varování se obrať na správce.
-3. Otevře se **úvodní dotazník**: jak tě má Abyssa oslovovat (jméno uvidí Claude ve zprávách z pultu), postava, barva a krátká
+3. Otevře se **úvodní dotazník**: jazyk, jak tě má Abyssa oslovovat (jméno uvidí Claude ve zprávách z pultu), postava, barva a krátká
    nápověda s tlačítkem *Připojit Claude Code*. Každý krok jde přeskočit. Po změně postavy nebo barvy se Abyssa na konci jednou
    restartuje. Znovu ho otevřeš v menu → *Nastavení a nástroje → Nastavení → Úvodní dotazník…*
 4. V okně *První nastavení a připojení* (otevře ho tlačítko *Připojit Claude Code*, později menu Abyssy → pravý klik na ikonu v oznamovací
@@ -46,7 +46,7 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 Podrobnosti ke konektoru, questům a dvěma účtům najdeš v [connector/README.md](../connector/README.md).
 
 ### Jazyk
-Při prvním spuštění podle Windows (čeština, jinak angličtina), změníš v menu → *Nastavení a nástroje → Nastavení → Jazyk / Language*.
+Vybereš ho v prvním kroku úvodního dotazníku (předvybraný je podle Windows), později ho změníš v menu → *Nastavení a nástroje → Nastavení → Jazyk / Language*.
 Překlad je obyčejný textový soubor `windows/lang/<kód>.txt` (řádek „český text<TAB>překlad“, popis v `windows/Lang.cs`).
 Nový jazyk = zkopírovat `en.txt`, přepsat první řádek (`# Deutsch`) a překlady. Co chybí, zůstane česky.
 

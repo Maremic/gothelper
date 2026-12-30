@@ -95,7 +95,8 @@ partial class Abyssa {
         row.Children.Add(result);
     }
     static string SetupQuote(string path) { return "'"+path.Replace("'","'\"'\"'")+"'"; }
-    void OpenSetup(int topic=-1) {
+    // search = člověk právě klikl na „Připojit Claude Code“: hledání začne samo a jediný nález se rovnou vybere.
+    void OpenSetup(int topic=-1,bool search=false) {
         ClaudeDiscovery.Translate=T;
         if(setupWindow!=null) { setupWindow.WindowState=WindowState.Normal;setupWindow.Activate();return; }
         var body=new StackPanel { Margin=new Thickness(20,12,20,20) };
@@ -120,7 +121,7 @@ partial class Abyssa {
             timer.Stop();page.Children.Clear();scroll.ScrollToTop();
             int i=pages.SelectedIndex-1;
             if(i<0) {
-                SetupClaudePage(page,timer,win);
+                SetupClaudePage(page,timer,win,search);search=false;
                 return;
             }
             SetupText(page,T("Chceš {0}?",T(setupUses[i])),true);
@@ -133,7 +134,7 @@ partial class Abyssa {
         win.Show();win.Activate();
     }
 
-    void AddSetupScan(StackPanel page,ComboBox env,Window win) {
+    void AddSetupScan(StackPanel page,ComboBox env,Window win,bool auto) {
         var row=new WrapPanel();
         page.Children.Add(row);
         var scan=new Button { Content=T("Najít Clauda v počítači"),Padding=new Thickness(10,5,10,5),Margin=new Thickness(0,5,8,2) };
@@ -145,6 +146,7 @@ partial class Abyssa {
         page.Children.Add(fixes);
         scan.Click+=delegate {
             scan.IsEnabled=false;
+            int before=env.SelectedIndex;
             fixes.Children.Clear();
             report.Text=T("Kontroluji Windows, WSL a Docker…");
             var ui=win.Dispatcher;
@@ -177,21 +179,26 @@ partial class Abyssa {
                     scan.Content=T("Hledat znovu");
                     row.Children.Clear();row.Children.Add(scan);
                     ShowScan(row,report,fixes,env,targets,notes);
+                    // Jen po samočinném hledání: ruční výběr ani zkopírovanou zkušební zprávu nesmí nic přepsat.
+                    if(auto && targets.Count==1 && env.SelectedIndex==before) PickTarget(env,targets[0]);
+                    auto=false;
                 }));
             });
         };
+        if(auto) scan.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
     }
 
+    void PickTarget(ComboBox env,ClaudeDiscovery.Target target) {
+        if(target.Kind==0) WriteSetting(SetupFile("claude-wsl"),target.Distro);
+        env.Tag=target;
+        if(env.SelectedIndex==target.Kind) env.SelectedIndex=-1;
+        env.SelectedIndex=target.Kind;
+    }
     // Výsledek hledání: tlačítko pro každé použitelné prostředí, pod nimi co kde chybí a příkazy k opravě.
     void ShowScan(Panel row,TextBlock report,Panel fixes,ComboBox env,List<ClaudeDiscovery.Target> targets,List<string> notes) {
         foreach(var item in targets) {
             var target=item;
-            SetupButton(row,target.Label,delegate {
-                if(target.Kind==0) WriteSetting(SetupFile("claude-wsl"),target.Distro);
-                env.Tag=target;
-                if(env.SelectedIndex==target.Kind) env.SelectedIndex=-1;
-                env.SelectedIndex=target.Kind;
-            });
+            SetupButton(row,target.Label,delegate { PickTarget(env,target); });
         }
         report.Text=(targets.Count>0?T("Vyber nalezené prostředí výše."):T("Claude se nepotvrdil. Vyber prostředí ručně, pokud ho spouštíš jiným způsobem."))+
             string.Concat(notes.Select(n => "\n• "+n.Split('\t')[0]));
@@ -201,14 +208,14 @@ partial class Abyssa {
         }
     }
 
-    void SetupClaudePage(StackPanel page,DispatcherTimer timer,Window win) {
+    void SetupClaudePage(StackPanel page,DispatcherTimer timer,Window win,bool search) {
         AddWslNotice(page,text => SetupText(page,text),SetupButton);
         SetupText(page,"Kde spouštíš příkaz claude?",true);
         var env=new ComboBox { FontSize=14,Padding=new Thickness(5) };
         env.Items.Add(T("Ve WSL přímo v Linuxu"));
         env.Items.Add(T("Uvnitř Docker kontejneru"));
         env.Items.Add(T("Přímo ve Windows (PowerShell)"));
-        AddSetupScan(page,env,win);
+        AddSetupScan(page,env,win,search);
         page.Children.Add(env);
         var enabled=new CheckBox { Content=T("Místní konektor pro Claude Code"),IsChecked=bridgeEnabled,
             Foreground=Brushes.White,Margin=new Thickness(0,10,0,2),FontSize=15 };
