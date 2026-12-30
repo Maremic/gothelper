@@ -163,6 +163,32 @@ class WorkerResults(unittest.TestCase):
         with patch("builtins.print"):
             c.verify_result(self.root, "aa", self.sha)
 
+    def test_submit_from_own_worktree_while_registry_has_main_checkout(self):
+        # Těsně po startu hlásí Claude Code hlavní checkout; worker ale běží ve .claude/worktrees/<jméno> (quest:199).
+        (self.repo / ".git" / "info" / "exclude").write_text(".claude/\n", encoding="utf-8")
+        tree = self.repo / ".claude" / "worktrees" / "aa"
+        self.git("worktree", "add", "-q", "-b", "aa", str(tree))
+        other = self.repo / ".claude" / "worktrees" / "cizi"
+        self.git("worktree", "add", "-q", "-b", "cizi", str(other))
+        os.chdir(other)
+        with self.assertRaises(SystemExit):   # cizí worktree pořád ne
+            self.submit()
+        os.chdir(tree)
+        self.submit()
+        row = c.worker_lines(self.root, "coord")[0]
+        self.assertEqual(row[3], str(tree))
+        self.assertEqual(c.read_result(self.root, "coord", row)["project"], str(tree))
+
+    def test_poll_corrects_place_from_agent(self):
+        tree = self.repo / ".claude" / "worktrees" / "aa"
+        (tree / "src").mkdir(parents=True)
+        (self.repo / "src").mkdir()
+        self.assertEqual(c.worker_tree(["aa", "", "", str(self.repo / "src")], str(tree)), str(tree / "src"))
+        self.assertIsNone(c.worker_tree(["aa", "", "", str(tree)], str(tree)))
+        self.assertIsNone(c.worker_tree(["aa", "", "", str(self.root)], str(tree)))
+        c.schedule_workers(self.root, "coord", {"id": {"state": "working", "cwd": str(tree)}})
+        self.assertEqual(c.worker_lines(self.root, "coord")[0][3], str(tree))
+
     def test_review_queue_no_execution_or_approval(self):
         self.submit(evidence="private test output")
         self.poll()

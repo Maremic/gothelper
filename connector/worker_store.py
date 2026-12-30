@@ -9,12 +9,12 @@ import sqlite3
 import tempfile
 
 SCHEMA = """
-PRAGMA user_version=1;
+PRAGMA user_version=2;
 CREATE TABLE config(bridge TEXT NOT NULL);
 CREATE TABLE worker(
  coordinator TEXT, name TEXT, agent TEXT, session TEXT, cwd TEXT,
  started TEXT, dependencies TEXT, state TEXT, reason TEXT, position INTEGER,
- session_key TEXT, prompt TEXT, PRIMARY KEY(coordinator,name));
+ session_key TEXT, prompt TEXT, model TEXT NOT NULL DEFAULT '', PRIMARY KEY(coordinator,name));
 CREATE INDEX session_lookup ON worker(session_key);
 CREATE TABLE result(coordinator TEXT,name TEXT,session TEXT,payload TEXT NOT NULL,
  PRIMARY KEY(coordinator,name,session));
@@ -32,7 +32,7 @@ def key(session):
 
 def rows(db, coord):
     return [list(r) for r in db.execute(
-        "SELECT name,agent,session,cwd,started,dependencies,state,reason FROM worker WHERE coordinator=? ORDER BY position",
+        "SELECT name,agent,session,cwd,started,dependencies,state,reason,model FROM worker WHERE coordinator=? ORDER BY position",
         (coord,))]
 
 
@@ -54,20 +54,29 @@ def save(db, coord, items, prompts=None):
         "SELECT name,session,state,prompt FROM worker WHERE coordinator=?", (coord,))}
     db.execute("DELETE FROM worker WHERE coordinator=?", (coord,))
     for position, row in enumerate(items):
-        # Řádek může mít 9. sloupec model (U2, connect.py worker_model); schéma v1 ho zatím neukládá.
-        row = row[:8]
+        # 9. sloupec = model workera (connect.py worker_model); starší řádek ho mít nemusí.
+        row, model = row[:8], row[8] if len(row)>8 else ""
         name, _, sid, _, _, _, state, _ = row
         old_sid, old_state, old_prompt = prior.get(name, (None,None,None))
         prompt = (prompts or {}).get(name, old_prompt) if state=="čeká" else None
         if state=="čeká" and not (prompt or "").strip():
             raise ValueError("Chybí zadání pro " + name)
-        db.execute("INSERT INTO worker VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-                   (coord, *row, position, key(sid), prompt))
+        db.execute("INSERT INTO worker VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   (coord, *row, position, key(sid), prompt, model))
         if (old_sid,old_state)!=(sid,state):
             db.execute("INSERT INTO history(coordinator,name,session,state) VALUES (?,?,?,?)",
                        (coord,name,sid,state))
         if state!="čeká":
             db.execute("DELETE FROM launch WHERE coordinator=? AND name=?", (coord,name))
+
+
+def upgrade(db):
+    """v1 → v2: sloupec model. Bez něj se volba Sonnet/Opus u čekajícího workera ztratila a nešel přepnout na Opus (quest:164)."""
+    db.execute("BEGIN IMMEDIATE")
+    if db.execute("PRAGMA user_version").fetchone()==(1,):   # mezitím to mohl udělat jiný proces
+        db.execute("ALTER TABLE worker ADD COLUMN model TEXT NOT NULL DEFAULT ''")
+        db.execute("PRAGMA user_version=2")
+    db.commit()
 
 
 class Store:
@@ -80,7 +89,9 @@ class Store:
         # mode=rw prevents silent re-creation when the active database is missing.
         with closing(sqlite3.connect(self.path.as_uri()+"?mode=rw", uri=True, timeout=timeout)) as db:
             with db:
-                if db.execute("PRAGMA user_version").fetchone()!=(1,) or db.execute(
+                if db.execute("PRAGMA user_version").fetchone()==(1,):
+                    upgrade(db)
+                if db.execute("PRAGMA user_version").fetchone()!=(2,) or db.execute(
                         "SELECT bridge FROM config").fetchone()!=(str(self.root),):
                     raise RuntimeError("Nesouhlasí verze SQLite nebo složka mostu.")
                 yield db
@@ -88,7 +99,7 @@ class Store:
     def lookup(self, session_key):
         with self.open() as db:
             return [(r[0],list(r[1:])) for r in db.execute(
-                "SELECT coordinator,name,agent,session,cwd,started,dependencies,state,reason FROM worker WHERE session_key=?",
+                "SELECT coordinator,name,agent,session,cwd,started,dependencies,state,reason,model FROM worker WHERE session_key=?",
                 (session_key,))]
 
     def reserve(self, coord, name):
@@ -144,10 +155,9 @@ def migrate(directory, root, claims_path, brief_path, result_path):
                     if not line:
                         continue
                     fields = line.split("\t")
-                    # 9. sloupec = model workera (U2); schéma v1 ho neukládá, při převodu se zahodí.
                     if not 5<=len(fields)<=9 or not re.fullmatch("[a-z0-9-]+",fields[0]):
                         raise ValueError("Poškozený registr " + path.name)
-                    row = (fields + [""]*(8-len(fields)))[:8]
+                    row = fields + [""]*(9-len(fields))
                     items.append(row)
                     if row[6]=="čeká":
                         prompts[row[0]]=brief_path(root,coord,row[0]).read_text(encoding="utf-8-sig")

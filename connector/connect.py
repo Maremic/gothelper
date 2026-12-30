@@ -6453,8 +6453,7 @@ def db_command(root, action):
 
 
 def worker_lines(root, coordinator):
-    """Řádky workers-<klíč>.txt doplněné na WORKER_COLUMNS sloupců (starší 5sloupcové = stav prázdný, tj. běží;
-    SQLite schéma v1 nemá sloupec model, ten pak zůstane prázdný = výchozí model)."""
+    """Řádky workers-<klíč>.txt doplněné na WORKER_COLUMNS sloupců (starší 5sloupcové = stav prázdný, tj. běží)."""
     store = worker_db(root)
     if store:
         with store.open() as db:
@@ -6647,6 +6646,20 @@ def seen_run(root, key, folder, head):
     return {"ok": run["ok"], "counts": run["counts"], "same": tested_same(root, key, run["id"], folder, head)} if run else None
 
 
+def worker_tree(line, folder):
+    """Pracovní složka workera v jeho vlastní worktree, když registr drží ještě hlavní checkout; jinak None.
+
+    `claude --bg --worktree <jméno>` hlásí těsně po startu složku, odkud se spouštěl, a do <repo>/.claude/worktrees/<jméno> se
+    přesune až potom. Do registru se tak dostal hlavní checkout a worker pak nemohl odevzdat výsledek (quest:199)."""
+    mark = "/.claude/worktrees/" + line[0]
+    head, found, _ = (os.path.realpath(folder) + "/").partition(mark + "/")
+    place = os.path.realpath(line[3])
+    if not found or not (place + "/").startswith(head + "/") or (place + "/").startswith(head + mark + "/"):
+        return None
+    inside = Path(head + mark) / os.path.relpath(place, head)   # projekt v podsložce repa zůstane v téže podsložce
+    return str(inside) if inside.is_dir() else head + mark
+
+
 def submit_result(root):
     key = own_session_key()
     owner = worker_of(root, key) if key else None
@@ -6667,12 +6680,18 @@ def submit_result(root):
         sys.exit("Vyplň summary, tests (passed/failed/not_run), evidence a volitelně scope (full/partial), counts a pole questions, artifacts.")
     scope, counts = result_scope(data)
     with workers_lock(coordinator):
-        row = next((r for r in worker_lines(root, coordinator) if r[0] == name and r[6] in ("", "běží")
+        lines = worker_lines(root, coordinator)
+        row = next((r for r in lines if r[0] == name and r[6] in ("", "běží")
                     and hashlib.sha256(r[2].encode()).hexdigest()[:32] == key), None)
         if not row:
             sys.exit("Worker mezitím skončil nebo předal práci.")
         try:
-            if git_text(".", "rev-parse", "--show-toplevel") != git_text(row[3], "rev-parse", "--show-toplevel"):
+            here = git_text(".", "rev-parse", "--show-toplevel")
+            moved = worker_tree(row, here.strip()) if here else None
+            if moved and git_text(moved, "rev-parse", "--show-toplevel") == here:
+                row[3] = moved
+                write_worker_lines(root, coordinator, lines)
+            if here != git_text(row[3], "rev-parse", "--show-toplevel"):
                 sys.exit("Výsledek odevzdej ze své registrované worktree.")
         except (OSError, subprocess.SubprocessError):
             sys.exit("Nelze ověřit pracovní složku.")
@@ -7964,6 +7983,9 @@ def schedule_workers(root, coordinator, agents, suggested=None, held=None):
                 if not agents:   # prázdný výpis = `claude agents` selhal, ne „všichni skončili“
                     continue
                 agent = agents.get(line[1], {})
+                moved = worker_tree(line, agent["cwd"]) if agent.get("cwd") else None
+                if moved:
+                    line[3], changed = moved, True
                 finished = worker_finished(root, agent, line[2])
                 trouble = sonnet_trouble(root, coordinator, line, agent, finished, models["zaseknuty_min"])
                 if trouble and models["rezim"] == "provadet" and "Opus nešel" not in line[7]:
