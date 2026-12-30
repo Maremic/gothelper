@@ -36,7 +36,7 @@ Jsou to hooky, místní server MCP a obyčejné soubory vedle tvého Claude Code
 
 ## Co dělá
 
-Popis odpovídá verzi v0.6.0-alpha. Větev `main` může být o něco napřed před posledním [vydáním](https://github.com/Maremic/gothelper/releases).
+Popis odpovídá verzi v0.6.1-alpha. Větev `main` může být o něco napřed před posledním [vydáním](https://github.com/Maremic/gothelper/releases).
 
 - **Pult:** všechny běžící session se stavem (pracuje, čeká na tebe, hotovo), odpovědi bez přepínání oken, žádosti o povolení a otázky na jednom panelu, vestavěný terminál ([docs/vestaveny-terminal.md](docs/vestaveny-terminal.md)). Pruh nahoře ukazuje jednu věc, která tě potřebuje nejvíc, a pracující session svítí. Jedna barva znamená všude jeden stav: žlutá čeká na tebe, zelená je hotovo, oranžová potíž. Pult se otevře po startu Gothelperu (jde to vypnout).
 - **Koordinace:** vše [výše](#koordinace-session), k tomu zprávy mezi session, více účtů Claude a pokračování session na jiném tvém účtu. Přesýpací hodiny ukazují, že převod běží a jak dlouho; agenti a workeři, kteří 20 minut stojí, se ohlásí sami.
@@ -45,7 +45,8 @@ Popis odpovídá verzi v0.6.0-alpha. Větev `main` může být o něco napřed p
 - **Ranní přehled:** co čeká, co stojí, termíny a nesloučené větve. Pravidelné spouštění je ve výchozím stavu vypnuté. Jednou týdně umí ukázat i to, co různým session opravuješ pořád dokola, a krátký výběr z fór a repozitářů; obojí je ve výchozím stavu vypnuté a stojí tokeny.
 - **Úklid session:** navrhne zavřít session, které už nemají co dělat; když to povolíš, zavře je sama a nezodpovězená otázka zůstane v pultu.
 - **Samohlídání:** pozná, že Abyssa zamrzla nebo spadla nebo že WSL dochází paměť, a zapíše to do questu. `connect.py doctor` navíc hledá ztracené poznámky a mrtvé odkazy v paměti Clauda.
-- **Aktualizace:** ohlásí novější verzi a co přináší. Po tvém potvrzení stáhne vydání, ověří jeho podpis a vymění aplikaci i konektor, až budou session v klidu (nebo hned, když řekneš). Když se nová verze nerozběhne, vrátí se stará; vrátit se můžeš i ručně. Funguje od téhle verze, starší kopii je potřeba jednou stáhnout ručně ([docs/aktualizace.md](docs/aktualizace.md)).
+- **Aktualizace:** ohlásí novější verzi a co přináší. Po tvém potvrzení stáhne vydání, ověří jeho podpis a vymění aplikaci i konektor, až budou session v klidu (nebo hned, když řekneš). Když se nová verze nerozběhne, vrátí se stará; vrátit se můžeš i ručně. Funguje od verze v0.6.0-alpha, starší kopii je potřeba jednou stáhnout ručně ([docs/aktualizace.md](docs/aktualizace.md)).
+- **První spuštění:** krátký dotazník: jméno, postava, její barva s živým náhledem a kde hledat nápovědu. Každý krok jde přeskočit a z nabídky ho otevřeš znovu.
 - **Průvodce nastavením:** najde Claude Code ve Windows, WSL i Dockeru, dá ti instalační příkaz a potvrdí, že spojení funguje.
 - **Komunikace:** nové zprávy ze Slacku a pošta z Gmailu nebo jakékoli schránky IMAP v jednom okně; Claude navrhne odpověď, nic neodejde bez tvého potvrzení ([docs/komunikace.md](docs/komunikace.md)).
 - **Pult v mobilu:** volitelná webová stránka přes tvoji síť Tailscale, ve výchozím stavu vypnutá ([docs/webovy-pult.md](docs/webovy-pult.md)).
