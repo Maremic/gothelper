@@ -39,6 +39,10 @@ pracuje · Enter zařadí do fronty	working · Enter queues it
 Stav session: hotovo = doběhla a čeká na další zadání · ptá se = na konci se tě na něco ptá · chce povolení = stojí, dokud nepovolíš · čeká v terminálu = volba, kterou je nutné udělat v okně · pracuje = text z pole se zařadí do fronty · stojí? / točí se v kruhu = hlídač, mrkni do okna	Session status: done = finished and waiting for the next task · asking = asks you something at the end · wants permission = stopped until you allow it · waiting in terminal = a choice you have to make in the window · working = text from the box gets queued · stuck? / going in circles = watchdog, check the window
 Nezapsaný kontext po: {0} (tlačítko Ať zapíše kontext)	Context not saved after: {0} (button Save context)
 📝 Nezapsaný kontext po: {0}	📝 Context not saved after: {0}
+Stejné soubory mění i {0}. Při slučování se změny potkají.	The same files are also being changed by {0}. The changes will meet when merged.
+🔀 Stejné soubory mění i {0}	🔀 The same files are also being changed by {0}
+„{0}“ (větev {1}): {2}	“{0}” (branch {1}): {2}
+a další {0}	and {0} more
 # -- podrobnosti a otázka
 zadání: {0}	task: {0}
 kontext {0} %	context {0} %

@@ -834,7 +834,7 @@ def drop_session(root, path):
 
 def drop_leftovers(root, key):
     """Karty a značky skončené session (bez samotného svitku)."""
-    for leftover in list(root.glob("child-" + key + "-*.txt")) + [root / (n + key + ".txt") for n in ("handoff-", "handed-", "brief-", "context-", "collide-", "loop-", "unsaved-", "continue-", "retez-", "gone-", "spi-", "vzbudit-", "nazev-", "cena-", "pozadi-")]:
+    for leftover in list(root.glob("child-" + key + "-*.txt")) + [root / (n + key + ".txt") for n in ("handoff-", "handed-", "brief-", "context-", "collide-", "loop-", "unsaved-", "continue-", "retez-", "gone-", "spi-", "vzbudit-", "nazev-", "cena-", "pozadi-", "prekryv-")]:
         leftover.unlink(missing_ok=True)
     (FAILS_DIR / (key + ".json")).unlink(missing_ok=True)
     (MILESTONE_DIR / (key + ".json")).unlink(missing_ok=True)
@@ -1503,6 +1503,7 @@ def hook(root, event):
         # Background copy of a session writing its handoff: no scroll, no pose, no "done" card.
         return
     self_watch_spawn()
+    overlap_spawn()
     data = json.load(sys.stdin)
     session = data.get("session_id")
     if not isinstance(session, str) or not session:
@@ -1572,7 +1573,7 @@ def hook(root, event):
             retire_session(root, path)
             for child in root.glob("child-" + key + "-*.txt"):
                 child.unlink(missing_ok=True)
-            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-", "nazev-", "presun-", "cena-", "pozadi-"):
+            for name in ("handoff-", "handed-", "context-", "collide-", "brief-", "loop-", "unsaved-", "continue-", "retez-", "testrun-", "nazev-", "presun-", "cena-", "pozadi-", "prekryv-"):
                 (root / (name + key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".txt")).unlink(missing_ok=True)
             (CONTINUE_DIR / (key + ".predano")).unlink(missing_ok=True)
@@ -7910,6 +7911,106 @@ def file_warning(root, key, data, place):
             "zeptej se uživatele (mcp__gothelper__ask) a do té doby v souboru nepokračuj.")
 
 
+# ---- Překryv souborů v pultu (quest:332, 30. 12. 2026) ----
+# Proč: varování výš dostane jen Claude, a jen když upravuje přes Edit/Write. Změny skriptem v Bashi hook nevidí a uživatel se
+# o překryvu dozvěděl až při slučování. Tady se proto porovnávají skutečně změněné soubory živých session podle gitu a pult
+# u obou ukáže 🔀. Jen informace: nic se neblokuje a pořadí v pultu se nemění.
+# Co je „změna téhle session“: soubor ještě není v origin/main a změnil se až po jejím příchodu do worktree (base-<klíč>.txt,
+# výchozí stav repa). Rozdělaná práce, kterou tam našla, ani commity předchůdce se jí nepřičtou.
+# Nehlásí se: táž složka (to je „zamotaná“, collision_warning), díly téhož řetězu a session, kterou už převzala jiná.
+# Kdy: hook nejvýš jednou za OVERLAP_SECONDS pustí samostatný proces `connect.py prekryv` a na nic nečeká.
+# Most: prekryv-<klíč>.txt, řádek na druhou session, pole oddělená tabulátorem: její klíč, větev, počet souborů, soubory.
+OVERLAP_SECONDS = 60
+OVERLAP_FILES = 20
+
+
+def session_bases(root, key):
+    """Kde session pracovala a jak to tam vypadalo, když přišla: {worktree: (HEAD, {soubory, které už byly rozdělané})}."""
+    try:
+        rows = (root / ("base-" + key + ".txt")).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    parts = [row.split("\t") for row in rows]
+    return {os.path.realpath(p[0]): (p[2], set(p[5:])) for p in parts if len(p) >= 5 and os.path.isdir(p[0])}
+
+
+def session_changes(tree, head, before, pending):
+    """Které z nesloučených změn worktree (`pending`) udělala session, jež do ní přišla na commitu `head`."""
+    dirty = set()
+    for line in git_lines(tree, "-c", "core.quotepath=off", "status", "--porcelain", "--untracked-files=all"):
+        dirty.update(p.strip('"') for p in line[3:].split(" -> "))
+    # Nová složka je ve výchozím stavu jedním řádkem „složka/“, teď po souborech.
+    folders = tuple(p for p in before if p.endswith("/"))
+    mine = {p for p in dirty if p not in before and not (folders and p.startswith(folders))}
+    if head:
+        mine.update(git_lines(tree, "-c", "core.quotepath=off", "diff", "--name-only", head, "HEAD"))
+    return mine & pending
+
+
+def file_overlaps(root):
+    """{klíč session: [(klíč druhé, její větev, [společné soubory])]} pro živé session v různých worktree téhož repa."""
+    work = []      # (klíč, řetěz, repo, worktree, větev, změněné soubory)
+    trees = {}     # worktree -> (repo, větev, nesloučené soubory); git se na každou ptá jen jednou
+    for path in sorted(root.glob("session-*.txt")):
+        key = path.stem[len("session-"):]
+        bases = session_bases(root, key)
+        if not bases or (root / ("handed-" + key + ".txt")).exists() or not claim_alive(root, key[:8]):
+            continue
+        chain = (first_lines(root / ("retez-" + key + ".txt")) or [""])[0]
+        for tree, (head, before) in bases.items():
+            if tree not in trees:
+                common = git_lines(tree, "rev-parse", "--git-common-dir")
+                repo = os.path.realpath(os.path.join(tree, common[0])) if common else ""
+                branch = (git_lines(tree, "rev-parse", "--abbrev-ref", "HEAD") or ["?"])[0]
+                trees[tree] = (repo, branch, worktree_changes(tree) if repo else set())
+            repo, branch, pending = trees[tree]
+            mine = session_changes(tree, head, before, pending) if pending else set()
+            if mine:
+                work.append((key, chain, repo, tree, branch, mine))
+    found = {}
+    for key, chain, repo, tree, _, mine in work:
+        for other, other_chain, other_repo, other_tree, branch, theirs in work:
+            if other == key or other_repo != repo or other_tree == tree or chain and chain == other_chain:
+                continue
+            if mine & theirs:
+                found.setdefault(key, []).append((other, branch, sorted(mine & theirs)))
+    return found
+
+
+def write_overlaps(root):
+    """`connect.py prekryv`: přepíše značky prekryv-<klíč>.txt v mostu; co už neplatí, smaže. Vypnuté hlídání = žádné značky."""
+    found = {} if claim_mode(root) == "vypnuto" else file_overlaps(root)
+    for old in root.glob("prekryv-*.txt"):
+        if old.stem[len("prekryv-"):] not in found:
+            old.unlink(missing_ok=True)
+    for key, rows in found.items():
+        text = "\n".join("\t".join([other, branch, str(len(files))] + files[:OVERLAP_FILES]) for other, branch, files in rows)
+        mark = root / ("prekryv-" + key + ".txt")
+        if "\n".join(first_lines(mark)) != text:   # beze změny nepsat, pult by zbytečně překresloval
+            atomic(mark, text)
+    return found
+
+
+def overlap_spawn():
+    """Z hooku: nejvýš jednou za OVERLAP_SECONDS přepočítá překryvy na pozadí. Jen nainstalovaný konektor, ne testy a kopie repa."""
+    if BASE != Path.home() / ".gothelper" or os.environ.get("GOTHELPER_BRIDGE_DIR"):
+        return
+    mark = CLAIM_MARKS / "prekryv.cas"
+    try:
+        if 0 <= time.time() - mark.stat().st_mtime < OVERLAP_SECONDS:
+            return
+    except OSError:
+        pass
+    try:
+        CLAIM_MARKS.mkdir(parents=True, exist_ok=True)
+        mark.touch()   # před spuštěním, ať souběžné hooky nepustí totéž dvakrát
+        detach = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
+        subprocess.Popen([sys.executable, str(BASE / "connect.py"), "prekryv"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(BASE), **detach)
+    except OSError:   # překryv jen pomáhá, hook kvůli němu nesmí spadnout
+        pass
+
+
 def list_workers(root):
     """`connect.py workers`: stav workerů tohoto koordinátora a jejich poslední závěr (pro koordinátora, ne pro Abyssu).
     Zavolá-li ho worker (sám žádné workery nemá), vypíše workery svého koordinátora – sebe i sourozence (test 11. 12. 2026:
@@ -12493,6 +12594,8 @@ if __name__ == "__main__":
         print(skeptik_module().summary())
     elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-whatsapp", "rano-casovac", "rano-prehled"):
         rano_run(shared(), sys.argv[1:])
+    elif action == ["prekryv"]:
+        write_overlaps(shared())
     elif action == ["samohlidani"] and sys.argv[2:] in ([], ["--ted"]):
         for row in self_watch(shared(), "--ted" in sys.argv[2:]):
             print("\t".join([row["druh"], row["cas"], row["popis"], row.get("predtim", "")]))
