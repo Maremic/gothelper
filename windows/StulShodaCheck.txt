@@ -1,0 +1,6 @@
+# poznámka nove-session = x
+ostatni = monitor
+stul = 55
+nove-session = tmux
+sloupce = ano
+stul-terminal = vestaveny

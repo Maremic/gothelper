@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -198,11 +199,22 @@ static class ProdErrorPrint {
     };
     static readonly string[] scrubWith={"","Vydání <název> (ID #)","<url>","'?'","<email>","<uuid>","<cesta>","'?'","#"};
     static readonly Regex spaces=new Regex(@"\s+");
+    // Odpověď cizí služby v JSON uvnitř zprávy („OpenAI 404: { "error": … }“). Služba pokaždé pošle jiné pořadí polí a jiný text, takže
+    // tatáž chyba měla víc otisků a na svitku byla dvakrát (14. 12. 2026, quest:102). Z JSON zůstanou jen druh a kód chyby, seřazené.
+    // Závorka na konci může chybět: dlouhá odpověď bývá v logu useknutá.
+    static readonly Regex json=new Regex(@"\{\s*\\*""[\w.-]+\\*""\s*:(?:.*\}|.*)",RegexOptions.Singleline);
+    static readonly Regex jsonKind=new Regex(@"\\*""(?<key>code|type|status|reason)\\*""\s*:\s*(?:\\*""(?<value>[\w.-]{1,60})\\*""|(?<value>\d{1,9})\b)");
+    static string JsonKinds(Match m) {
+        var kinds=new SortedSet<string>(StringComparer.Ordinal);
+        foreach(Match k in jsonKind.Matches(m.Value)) kinds.Add(k.Groups["key"].Value+"="+k.Groups["value"].Value);
+        return "{json"+string.Concat(kinds.Select(k => " "+k))+"}";
+    }
 
     // Zpráva bez proměnlivých částí, aby se stejná chyba s jinými hodnotami sešla pod jedním otiskem.
     public static string Normalize(string msg) {
         if(msg==null) return "";
         string s=msg.Replace(@"\\",@"\").Replace("\\n"," ");
+        s=json.Replace(s,JsonKinds);
         for(int i=0;i<scrub.Length;i++) s=scrub[i].Replace(s,scrubWith[i]);
         s=spaces.Replace(s," ").Trim();
         return s.Length>200?s.Substring(0,200):s;

@@ -132,6 +132,17 @@ static class ProdErrorsCheckEntry {
               "popisek bez výjimky = začátek zprávy, ne jen „ERROR“: "+recs[0].Label());
         Check(ProdErrorPrint.Normalize("Release 5 selhal")=="Release # selhal","„Release“ bez (ID N) se nechá být");
 
+        // Chyba cizí služby v JSON: jiné pořadí polí a jiný text = stejný otisk, jiný kód chyby = jiný (quest:102).
+        Func<string,string> openai=body => "[2026-12-14 06:20:31] production.ERROR: OpenAI 404: {\n  \"error\": {"+body+"}\n} {\"exception\":\"[object] (RuntimeException(code: 0): OpenAI 404: {\n  \\\"error\\\": {"+
+            body.Replace("\"","\\\"")+"}\n} at /var/www/html/app/Services/Ai.php:189)\n[stacktrace]\n#0 {main}\n\"} \n";
+        var api=Parse(openai("\n \"message\": \"The model `a-1` is gone, see https://example.com/x\",\n \"type\": \"invalid_request_error\",\n \"param\": null,\n \"code\": \"model_not_found\"\n")+
+            openai("\n \"code\": \"model_not_found\",\n \"message\": \"Jiný text\",\n \"param\": null,\n \"type\": \"invalid_request_error\"\n")+
+            openai("\n \"code\": \"rate_limit\",\n \"message\": \"Jiný text\",\n \"type\": \"invalid_request_error\"\n"),new ProdLogParser());
+        Check(api.Count==3 && api[0].FingerprintId==api[1].FingerprintId,"JSON s jiným pořadím polí = stejný otisk:\n  "+api[0].Fingerprint+"\n  "+api[1].Fingerprint);
+        Check(api[2].FingerprintId!=api[0].FingerprintId,"jiný kód chyby = jiný otisk: "+api[2].Fingerprint);
+        Check(ProdErrorBook.Renormalize(api[0].Fingerprint)==api[0].Fingerprint,"přepočet knihy otisk nemění: "+ProdErrorBook.Renormalize(api[0].Fingerprint));
+        Check(ProdErrorPrint.Normalize("API 500: {\"code\":\"server_error\",\"message\":\"useknuto")=="API #: {json code=server_error}","useknutý JSON: "+ProdErrorPrint.Normalize("API 500: {\"code\":\"server_error\",\"message\":\"useknuto"));
+
         // Stará kniha s otisky spočítanými postaru: při načtení se přepočítají a duplicity sloučí (počty, výskyty, stav).
         string path=Path.Combine(Path.GetTempPath(),"ProdErrorsCheck-rekey.tsv");
         string old="ERROR||"+g.Trim()+" Vydání ";
