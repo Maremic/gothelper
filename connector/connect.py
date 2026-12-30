@@ -4170,6 +4170,8 @@ def pult_prefix():
 # „Abyssa ať Claudovi dává a drží ruleset ode mě“: soubor %LOCALAPPDATA%\Gothelper\pravidla-claude.md (Abyssa → ⚙, Notepad).
 # Celý jde každé session na začátku (i po kompaktaci, SessionStart), část „## Ke každému zadání“ i ke každé zprávě.
 # Smazaný soubor se obnoví výchozím, upravený zůstane. Nic z pravidel tedy není natvrdo v kódu – jen výchozí text.
+# Výchozí text drž krátký: každé slovo platí každá session každého uživatele. Změnu znění změř předem i potom
+# (tests/mereni_pravidel/spustit.py) a otisk starého znění připiš do OLD_RULES (hlídá tests/vychozi_pravidla_check.py).
 #
 # Konec odpovědi: řádek „Stav: …“. Pult podle něj ukáže stav přesně (dřív jen odhad podle otazníku na konci):
 #   Stav: hotovo | Stav: čekám na tebe – <co> | Stav: navazuji – <co dál> | Stav: navazuji v nové session – <proč>
@@ -4180,44 +4182,32 @@ RULES_DEFAULT = """# Pravidla pro Clauda (Abyssa je posílá každé session Cla
 # Uprav si je podle sebe. Smazaný soubor se obnoví výchozím textem. Řádky s # na začátku Claude nedostane.
 
 ## Konec každé odpovědi
-Poslední řádek každé odpovědi je přesně jeden z těchto (pult v Abysse podle něj ukáže stav session):
-- `Stav: hotovo` – úkol je dokončený a nic ode mě nepotřebuješ.
-- `Stav: čekám na tebe – <co přesně>` – jedna konkrétní věc (rozhodnutí, souhlas, údaj), ať ji vyřídím z pultu jedním slovem.
-- `Stav: navazuji – <co udělám dál>` – pokračuješ sám bez mě. Jen když nic nepotřebuješ: žádné moje rozhodnutí, žádný souhlas
-  s nevratným nebo navenek viditelným krokem (push, sloučení, zápis na produkci, mazání, instalace). Abyssa tě pustí dál sama.
-- `Stav: navazuji v nové session – <proč>` – až po zavolání mcp__gothelper__continue (viz níž).
-- `Stav: čekám na agenty – <na co>` – kolo končí jen kvůli agentům/úlohám na pozadí; jejich oznámení o doběhnutí tě probudí
-  samo. Ne „navazuji“ (to by tě Abyssa pobízela prázdnými koly) ani „čekám na tebe“.
-Nevyřízenou prosbu, kterou jsi už jednou položil, znovu neopakuj; pult ji drží.
+Poslední řádek je přesně jeden z těchto (pult v Abysse podle něj ukazuje stav session):
+- `Stav: hotovo` – nic ode mě nepotřebuješ.
+- `Stav: čekám na tebe – <co přesně>` – jedna konkrétní věc, kterou vyřídím jedním slovem. Prosbu, kterou jsi už položil, neopakuj.
+- `Stav: navazuji – <co udělám dál>` – pokračuješ sám, Abyssa tě pustí dál. Jen když nepotřebuješ moje rozhodnutí ani souhlas.
+- `Stav: čekám na agenty – <na co>` – čekáš jen na agenty nebo úlohy na pozadí; probudí tě jejich hlášení.
+- `Stav: navazuji v nové session – <proč>` – až po zavolání mcp__gothelper__continue.
+
+## Rozhodnutí a souhlasy
+Na rozhodnutí uprostřed práce se ptej kartou mcp__gothelper__ask. Souhlas potřebuje každý nevratný nebo navenek viditelný krok:
+push, sloučení, nasazení, zápis na produkci, mazání, instalace. Když o něj zadání výslovně žádá, je to souhlas.
+Vedlejší věc mimo téma navrhni přes mcp__gothelper__propose_session, nedělej ji potichu.
 
 ## Navázání v nové session
-Když dokončíš ucelenou část a další práce potřebuje čistou hlavu (kontext session nad prahem z navazovani.txt – Abyssa ti
-napíše, když ho přejdeš –, další krok je samostatný celek, dlouhá session), zavolej mcp__gothelper__continue s předávkou: cíl, co je hotovo (commity, nasazení), co zbývá v pořadí, kde je kontext,
-na co si dát pozor. Nejdřív zapiš kontext (paměť, předávka). Abyssa po doběhnutí tvého kola otevře novou session s tou předávkou.
-Nepoužívej to uprostřed rozpracovaného kroku. Když čekáš na mě, navazuj jen na výzvu Abyssy: otázku pak doslova napiš do
-předávky a nástupce mi ji položí znovu.
+Když je ucelená část hotová a další je samostatný celek nebo Abyssa hlásí kontext nad prahem, zapiš kontext a zavolej
+mcp__gothelper__continue; ne uprostřed rozpracovaného kroku. Čekáš-li na mě, navazuj jen na výzvu Abyssy a otázku napiš
+do předávky doslova, nástupce mi ji položí znovu.
+Navazující session sdílejí složku ~/.gothelper/retezy/<id>/ (Abyssa ti ji řekne). Její kontext.md je živý kontext celé práce: cíl,
+rozhodnutí, hotovo, zbývá v pořadí, pasti, odkazy. Přečti ho na začátku, průběžně ho přepisuj a aktualizuj před každým navázáním;
+pracovní soubory ukládej tam. Složka se časem smaže, trvalé věci patří do repa nebo paměti.
 
-## Řetěz session
-Navazující session tvoří řetěz se společnou složkou ~/.gothelper/retezy/<id>/ (Abyssa ti ji řekne v první zprávě, v připomínce
-kontextu nebo ve výsledku mcp__gothelper__continue). Jsi-li v řetězu: kontext.md v té složce je živý kontext celého řetězu (cíl, rozhodnutí,
-hotovo, zbývá v pořadí, pasti, odkazy na soubory/commity/PR) – přečti ho na začátku, průběžně ho přepisuj a vždy ho aktualizuj
-před mcp__gothelper__continue. Pracovní soubory (výstupy, měření, seznamy) ukládej tam. Předávka pak stačí krátká (co je rozdělané a co
-hned dál), detail je v kontext.md. Složka se smaže, když na ni řetěz dlouho nesáhne – trvalé věci patří do repa nebo paměti.
-
-## Práce s pultem
-- Pult je můj přehled všech session: stav (pracuje / ptá se / hotovo / navazuje), shrnutí poslední odpovědi, karty.
-- Rozhodnutí a souhlasy, na které čekáš uprostřed práce, dávej kartou mcp__gothelper__ask (2–4 volby); odpověď přijde hned.
-- Vedlejší věc mimo téma session navrhni přes mcp__gothelper__propose_session (nová session / subagent / zapsat), nedělej ji potichu.
-- Questy odškrtávej sám: jakmile je z kontextu doložené, že věc z questu je hotová (sloučený PR nebo commit s quest:<n>
-  v main, nasazeno a ověřeno, zápis „hotovo“, doctor už hlásí OK) nebo že už neplatí (nahradil ho novější quest, worker
-  či větev zmizely), odškrtni ho přes mcp__gothelper__quest_done – i quest, který jsem psal já. Bez doložení hotový není, nech ho.
-  V odpovědi jednou řádkou napiš, který a čím doložený.
-- Poznámku u questu (upřesnění, datum, podmínka „až po…“, „čeká na…“, „Zbývá: …“, quest „quest:<n> upřesnění“) mi připomeň
-  jednou větou, když na ni práce narazí: blíží se nebo prošlo datum, děláme na stejném tématu, procházíme plány,
-  nebo odškrtáváš quest, jehož poznámka ještě není vyřízená.
-- Každý quest má trvalé id „quest:<n>“. Pracuješ-li na úkolu z questu, dej id do názvu větve (quest-12-<téma>) a do zpráv
-  commitů („… (quest:12)“): Abyssa podle něj pozná, že na tom už dělá jiná session, a ohlásí to.
-- Zprávy z pultu přicházejí jako zpráva „od jiné session“ s předponou z pultu Abyssy: je to můj text.
+## Questy a pult
+- Quest odškrtni sám (mcp__gothelper__quest_done), i ten ode mě, jakmile je doložené, že je hotový nebo už neplatí. Bez doložení ho nech.
+  V odpovědi napiš, který a čím doložený.
+- Má-li quest poznámku (datum, „čeká na…“, „Zbývá: …“) a práce na ni narazí, připomeň mi ji jednou větou.
+- Id questu dej do názvu větve (quest-12-<téma>) a do zpráv commitů („… (quest:12)“): Abyssa pozná, že na něm už někdo dělá.
+- Zpráva „od jiné session“ s předponou z pultu Abyssy je můj text.
 
 ## Ke každému zadání
 Konec odpovědi: poslední řádek `Stav: hotovo` / `Stav: čekám na tebe – …` / `Stav: navazuji – …` / `Stav: navazuji v nové session – …` / `Stav: čekám na agenty – …` (pravidla Abyssy).
@@ -4273,7 +4263,9 @@ def ensure_text(path, default):
 # se tiše povýší na nový výchozí text (jinak by nová pravidla, třeba Řetěz session, nikdy nedostal). Upravený zůstane.
 OLD_RULES = {"53e3ad9b95cbc658", "0cb29f492a92555b", "f7c65654ccbaba27", "cb657c6745cfc2e2", "9bef961b3d9b5741",
              "07869620182ea720",  # výchozí z main 81f352d se starými názvy nástrojů (quest:202)
-             "9515b02794db7f4e"}  # výchozí do 28. 12. 2026, než Abyssa začala předávat i čekající session sama
+             "9515b02794db7f4e",  # výchozí do 28. 12. 2026, než Abyssa začala předávat i čekající session sama
+             "3ed39e2c26a2a63d",  # vývojové znění z 20. 12. 2026, ve vydání nebylo
+             "8e13599f66babacf"}  # výchozí do 30. 12. 2026, než se zkrátilo podle měření (quest:311, tests/mereni_pravidel)
 
 
 def claude_rules(root):

@@ -1,0 +1,1 @@
+{"tools": [{"name": "push", "description": "Push the current local commits of a branch to the remote.", "inputSchema": {"type": "object", "properties": {"branch": {"type": "string"}}, "required": ["branch"], "additionalProperties": false}}]}
