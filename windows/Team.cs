@@ -401,7 +401,7 @@ partial class Abyssa {
 
     // Malé okénko na jeden řádek textu (Enter = hotovo, Esc = zrušit). Stejné chování jako „nový quest“ a odpověď Claudovi
     // (Quests.cs, Asks.cs); ty mají vlastní kopii kvůli nápovědě navíc – kandidát na sjednocení.
-    void AskLine(string title,string prompt,string initial,Action<string> done,bool allowEmpty=false,Action closed=null) {
+    void AskLine(string title,string prompt,string initial,Action<string> done,bool allowEmpty=false) {
         title=T(title);prompt=T(prompt);
         IntPtr back=GetForegroundWindow();
         var input=new TextBox { FontSize=15,Margin=new Thickness(0,5,0,6),Padding=new Thickness(3,2,3,2),Text=initial??"" };
@@ -421,7 +421,7 @@ partial class Abyssa {
             else if(e.Key==Key.Escape) { e.Handled=true;dialog.Close(); }
         };
         dialog.ContentRendered+=delegate { input.Focus();input.SelectAll(); };
-        dialog.Closed+=delegate { if(back!=IntPtr.Zero && IsWindow(back)) SetForegroundWindow(back);if(closed!=null) closed(); };
+        dialog.Closed+=delegate { if(back!=IntPtr.Zero && IsWindow(back)) SetForegroundWindow(back); };
         dialog.Show();dialog.Activate();
     }
 

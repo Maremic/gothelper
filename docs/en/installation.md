@@ -20,8 +20,8 @@ A desktop helper for working with **Claude Code** on Windows. It watches what al
 ## Installation
 1. Download the latest `Gothelper-vX.Y.zip` from this repository's **Releases** page (the public build with free skins; the official build with Abyssa will be sold separately and is still in preparation) and unpack it, for example into `C:\Programs\Abyssa`.
 2. Verify the source and the checksum as described in [Start here](../../START-HERE.md). Run `windows\Abyssa.exe`. The build is not code-signed. If a warning appears on a managed computer, ask your administrator.
-3. You are asked **what you want to be called**. Claude sees this name in messages sent from the desk. Change it in the menu → *Settings and tools → Settings → What should I call you…*
-4. In the menu (right-click the icon in the notification area) → *Settings and tools → Settings → First setup and connections…*, turn on the **Local connector for Claude Code**.
+3. The **welcome questions** open: what you want to be called (Claude sees this name in messages sent from the desk), the character, the colour, and a short introduction with a *Connect Claude Code* button. Every step can be skipped. If you changed the character or the colour, the app restarts once at the end. Open them again in the menu → *Settings and tools → Settings → Welcome questions…*
+4. In the *First setup and connections* window (the *Connect Claude Code* button opens it; later: right-click the icon in the notification area → *Settings and tools → Settings → First setup and connections…*), turn on the **Local connector for Claude Code**.
 5. In a terminal inside **your project**, run the command below. Adjust the path to where you unpacked the ZIP:
    ```bash
    # WSL

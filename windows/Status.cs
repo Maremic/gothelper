@@ -14,11 +14,14 @@ partial class Abyssa {
 
     static BitmapSource Violet(BitmapSource original) {
         // Cizí postava (skin bez „prebarvovat = ano“) má svoje barvy – zelenou rampu Abyssy nemá.
-        if(SkinForeign) return original;
+        return SkinForeign?original:RecolorAbyssa(original,SkinTint);
+    }
+    // Přebarvení Abyssy bez ohledu na to, která postava je teď vybraná (náhled v úvodním dotazníku); tint null = černofialová.
+    static BitmapSource RecolorAbyssa(BitmapSource original,Color? tint) {
         // Zvolená barva (SkinTint.cs): Abyssina zelená (odstín 120–220°, nesytá) dostane zvolený odstín, sytější, ať je barva
         // vidět; kůže, černá a jantarové oko zůstanou. Bez volby ručně vyladěná černofialová níž.
-        if(SkinTint!=null) {
-            double th,ts,tl;ToHsl(SkinTint.Value,out th,out ts,out tl);
+        if(tint!=null) {
+            double th,ts,tl;ToHsl(tint.Value,out th,out ts,out tl);
             return RecolorHue(original,165,55,.06,th,ts<.15?ts/.15:1.8);
         }
         var src=new FormatConvertedBitmap(original,PixelFormats.Bgra32,null,0);

@@ -27,13 +27,17 @@ partial class Abyssa {
     // Póza ze skinu se navíc vloží do rámu Abyssiných póz (Skins.cs SkinPoseFrame), ať má stejnou velikost a místo.
     static BitmapSource LoadArt(string path) { return SkinPoseFrame(path,LoadArtRaw(path)); }
     static BitmapSource LoadArtRaw(string path) {
+        var clean=LoadArtPlain(path);
+        return File.Exists(path) && InSkinFolder(path)?TintArt(clean,path):clean;   // obrázek postavy v barvě postavy (SkinTint.cs)
+    }
+    // Obrázek v původních barvách; úvodní dotazník (Dotaznik.cs) z něj dělá náhled v barvě, která ještě není zvolená.
+    static BitmapSource LoadArtPlain(string path) {
         // Chybí-li obrázek (veřejné sestavení bez prémiové grafiky Abyssy, LICENSE-ART.md, nebo technická verze bez postavy),
         // vrátí se prázdný průhledný rám pózy: funkce se neukáže, ale program nespadne.
         if(!File.Exists(path)) return BlankArt(310,349);
         var image=new BitmapImage();
         image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;image.UriSource=new Uri(path);image.EndInit();
-        var clean=CleanArt(image);
-        return InSkinFolder(path)?TintArt(clean,path):clean;   // obrázek postavy v barvě postavy (SkinTint.cs)
+        return CleanArt(image);
     }
     // Prázdný průhledný obrázek (náhrada za chybějící soubor).
     static BitmapSource BlankArt(int w,int h) {

@@ -198,6 +198,7 @@ partial class Abyssa {
         menu.Items.Add("Vzhled · barva, krytí mlhy a zjevení…",null,delegate { dashboard.WindowState=WindowState.Normal;dashboard.Show();dashboard.Activate(); });
         menu.Items.Add(SkinMenu(Path.GetDirectoryName(path)));
         menu.Items.Add(TintMenu());
+        AddIntroMenu(menu,Path.GetDirectoryName(path));   // úvodní dotazník: jméno, postava, barva, nápověda (Dotaznik.cs)
         menu.Items.AddRange(WallpaperMenu());   // tapeta plochy a pozadí pultu podle postavy (Wallpaper.cs)
         StartWallpaper(Path.GetDirectoryName(path));
         menu.Items.Add("YouTube nad prací…",null,delegate { OpenMedia(); });

@@ -73,22 +73,41 @@ partial class Abyssa {
         // Bez Abyssy (veřejné sestavení) nesmí zůstat vybraná ona ani skin, který tu není (třeba prémiový z dřívějška).
         if(!AbyssaShipped(appFolder) && !SkinExists(appFolder,skinId)) skinId=FirstSkin(appFolder)??"";
         if(skinId.Length==0) return;
-        foreach(string root in SkinRoots(appFolder)) {
-            string dir=Path.Combine(root,skinId);
-            if(Directory.Exists(dir)) skinDirs.Add(dir);
-        }
-        // Popis: vlastní (obrazky) přepíše dodaný – čte se pozpátku, aby první složka vyhrála.
-        foreach(string dir in Enumerable.Reverse(skinDirs)) {
+        skinDirs=SkinFolders(appFolder,skinId);
+        skinInfo=ReadSkinInfo(skinDirs);
+    }
+    static List<string> SkinFolders(string appFolder,string id) {
+        return id.Length==0?new List<string>():SkinRoots(appFolder).Select(root => Path.Combine(root,id)).Where(Directory.Exists).ToList();
+    }
+    // Popis: vlastní (obrazky) přepíše dodaný – čte se pozpátku, aby první složka vyhrála.
+    static Dictionary<string,string> ReadSkinInfo(List<string> dirs) {
+        var info=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        foreach(string dir in Enumerable.Reverse(dirs)) {
             string file=Path.Combine(dir,"skin.txt");
             if(!File.Exists(file)) continue;
             try {
                 foreach(string raw in File.ReadAllLines(file)) {
                     string line=raw.Trim();int eq=line.IndexOf('=');
                     if(line.Length==0 || line.StartsWith("#") || eq<1) continue;
-                    skinInfo[line.Substring(0,eq).Trim()]=line.Substring(eq+1).Trim();
+                    info[line.Substring(0,eq).Trim()]=line.Substring(eq+1).Trim();
                 }
             } catch(IOException) {} catch(UnauthorizedAccessException) {}
         }
+        return info;
+    }
+    // Popis jedné postavy, ať jde ukázat i ta, která zrovna není vybraná (úvodní dotazník, Dotaznik.cs). Id "" = Abyssa.
+    internal sealed class SkinLook {
+        internal string Id="",Title="Abyssa";
+        internal List<string> Dirs=new List<string>();
+        internal Dictionary<string,string> Info=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        internal string Key { get { return Dirs.Count>0?Id:"abyssa"; } }   // klíč v barva-postavy.txt
+        internal bool Tech { get { return Dirs.Count>0 && SkinValue(Info,"bez-postavy","ne").StartsWith("a",StringComparison.OrdinalIgnoreCase); } }
+        internal bool Foreign { get { return Dirs.Count>0 && !SkinValue(Info,"prebarvovat","ne").StartsWith("a",StringComparison.OrdinalIgnoreCase); } }
+    }
+    static SkinLook CurrentLook { get { return new SkinLook { Id=skinId,Dirs=skinDirs,Info=skinInfo }; } }
+    static SkinLook LookOf(string appFolder,string id,string title) {
+        var dirs=SkinFolders(appFolder,id);
+        return new SkinLook { Id=id,Title=title,Dirs=dirs,Info=ReadSkinInfo(dirs) };
     }
     // Abyssa (výchozí postava) je prémiová grafika jen v oficiálním sestavení (LICENSE-ART.md, ASSETS.md). Ve veřejném
     // sestavení ze zdrojáků abyssa.png vedle programu chybí – pak se místo ní vezme první nabízený skin
@@ -127,9 +146,10 @@ partial class Abyssa {
         yield return Path.Combine(appFolder,"skins");
         yield return Path.GetFullPath(Path.Combine(appFolder,"..","skins"));
     }
-    static string SkinValue(string key,string fallback) {
+    static string SkinValue(string key,string fallback) { return SkinValue(skinInfo,key,fallback); }
+    static string SkinValue(Dictionary<string,string> info,string key,string fallback) {
         string v;
-        return skinInfo.TryGetValue(key,out v) && v.Length>0?v:fallback;
+        return info.TryGetValue(key,out v) && v.Length>0?v:fallback;
     }
     // Soubor ve složkách skinu (vlastní obrázky první).
     static string SkinFileNamed(string file) {
@@ -220,9 +240,8 @@ partial class Abyssa {
         return result;
     }
 
-    // Vzhled → Postava: Abyssa + všechny nalezené skiny; výběr se uloží a Abyssa se restartuje.
-    Forms.ToolStripMenuItem SkinMenu(string appFolder) {
-        var menu=new Forms.ToolStripMenuItem("Postava (skin)");
+    // Všechny nalezené skiny: id složky → název ze skin.txt (bez názvu zůstane id).
+    static SortedDictionary<string,string> SkinTitles(string appFolder) {
         var ids=new SortedDictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         foreach(string root in SkinRoots(appFolder)) {
             if(!Directory.Exists(root)) continue;
@@ -238,12 +257,17 @@ partial class Abyssa {
                 ids[id]=name;
             }
         }
+        return ids;
+    }
+    // Vzhled → Postava: Abyssa + všechny nalezené skiny; výběr se uloží a Abyssa se restartuje.
+    Forms.ToolStripMenuItem SkinMenu(string appFolder) {
+        var menu=new Forms.ToolStripMenuItem("Postava (skin)");
+        var ids=SkinTitles(appFolder);
         Action<string,string> add=delegate(string id,string title) {
             var item=new Forms.ToolStripMenuItem(title) { Checked=id.Equals(skinId,StringComparison.OrdinalIgnoreCase) };
             item.Click+=delegate {
                 if(item.Checked) return;
-                try { Directory.CreateDirectory(Path.GetDirectoryName(skinChoicePath));File.WriteAllText(skinChoicePath,id); }
-                catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
+                if(!SaveSmall(skinChoicePath,id)) return;
                 Say(id.Length==0?"Vracím se. Hned jsem zpátky.":"Převlékám se za: "+title+"…");
                 RestartForArt();
             };

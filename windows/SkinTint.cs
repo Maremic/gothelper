@@ -41,7 +41,7 @@ partial class Abyssa {
             return skinTint;
         }
     }
-    static string TintKey { get { return SkinActive?skinId:"abyssa"; } }
+    static string TintKey { get { return CurrentLook.Key; } }
     static readonly string palettePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Gothelper","palette.txt");
     static Dictionary<string,string> ReadTints() {
         var map=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -70,9 +70,9 @@ partial class Abyssa {
 
     // Oblast obrázku, která se barví (viz hlavička): střed odstínu ± rozsah, sytost od MinSat, světlost do MaxLight.
     internal struct TintArea { internal double Center,Range,MinSat,MaxLight; }
-    static double SkinNumber(string key,double fallback) {
+    static double SkinNumber(Dictionary<string,string> info,string key,double fallback) {
         double v;
-        return double.TryParse(SkinValue(key,""),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v)?v:fallback;
+        return double.TryParse(SkinValue(info,key,""),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out v)?v:fallback;
     }
     // „17 14 0.28 0.6; 80 32 0.2 0.9“ → oblasti; řádek s překlepem se přeskočí, obrázek se kvůli němu nesmí rozbít.
     static List<TintArea> ParseAreas(string text) {
@@ -87,22 +87,22 @@ partial class Abyssa {
         }
         return areas;
     }
-    static List<TintArea> TintAreas(string path) {
+    static List<TintArea> TintAreas(string path,Dictionary<string,string> info) {
         string stem=System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(path),@"-\d+$","");
-        var areas=ParseAreas(SkinValue("odstin-oblasti."+stem,SkinValue("odstin-oblasti","")));
-        double center=SkinNumber("odstin",double.NaN);
+        var areas=ParseAreas(SkinValue(info,"odstin-oblasti."+stem,SkinValue(info,"odstin-oblasti","")));
+        double center=SkinNumber(info,"odstin",double.NaN);
         if(areas.Count==0 && !double.IsNaN(center))
-            areas.Add(new TintArea { Center=center,Range=SkinNumber("odstin-rozsah",25),MinSat=SkinNumber("odstin-sytost",.3),MaxLight=.96 });
+            areas.Add(new TintArea { Center=center,Range=SkinNumber(info,"odstin-rozsah",25),MinSat=SkinNumber(info,"odstin-sytost",.3),MaxLight=.96 });
         return areas;
     }
     // Obrázek postavy: pixely kostýmu dostanou zvolený odstín (světlost zůstane). Volá LoadArtRaw jen pro obrázky ze složky skinu.
-    static BitmapSource TintArt(BitmapSource source,string path) {
-        var tint=SkinTint;
+    static BitmapSource TintArt(BitmapSource source,string path) { return TintArt(source,path,skinInfo,SkinTint); }
+    static BitmapSource TintArt(BitmapSource source,string path,Dictionary<string,string> info,Color? tint) {
         if(tint==null) return source;
-        var areas=TintAreas(path);
+        var areas=TintAreas(path,info);
         if(areas.Count==0) return source;
         double th,ts,tl;ToHsl(tint.Value,out th,out ts,out tl);
-        return RecolorAreas(source,areas,th,SkinNumber("odstin-posileni",1)*(ts<.15?ts/.15:1));
+        return RecolorAreas(source,areas,th,SkinNumber(info,"odstin-posileni",1)*(ts<.15?ts/.15:1));
     }
     // Jedna oblast; používá i Violet() pro Abyssu a tests/TintCheck.cs.
     static BitmapSource RecolorHue(BitmapSource source,double center,double range,double minSat,double target,double satScale) {
@@ -155,47 +155,60 @@ partial class Abyssa {
 
     // Volby barvy (název, hodnota): u Abyssy Černozelená a Černofialová (její ručně vyladěné palety), u jiné postavy Původní;
     // pak předvolby. Technická verze nemá co „původního“ ukázat, má jen předvolby.
-    static List<KeyValuePair<string,string>> TintChoices() {
+    static List<KeyValuePair<string,string>> TintChoices(SkinLook look) {
         var list=new List<KeyValuePair<string,string>>();
-        if(!SkinForeign) { list.Add(new KeyValuePair<string,string>("Černozelená (původní)","")); list.Add(new KeyValuePair<string,string>("Černofialová","violet")); }
-        else if(!TechMode) list.Add(new KeyValuePair<string,string>("Původní (podle postavy)",""));
+        if(!look.Foreign) { list.Add(new KeyValuePair<string,string>("Černozelená (původní)","")); list.Add(new KeyValuePair<string,string>("Černofialová","violet")); }
+        else if(!look.Tech) list.Add(new KeyValuePair<string,string>("Původní (podle postavy)",""));
         foreach(var pair in techAccents) list.Add(new KeyValuePair<string,string>(pair.Value.Title,pair.Value.Line));
         return list;
     }
     // Aktuální volba: "" původní, "violet" černofialová, "#RRGGBB" barva.
-    static string TintCurrent() {
-        if(TechMode) return TechColors.Line;
+    static string TintCurrent() { return TintCurrent(CurrentLook); }
+    static string TintCurrent(SkinLook look) {
+        if(look.Tech) {
+            if(TechMode) return TechColors.Line;
+            string saved=ReadSmall(techAccentPath) ?? SkinValue(look.Info,"akcent","krvava");
+            return techAccents.ContainsKey(saved)?techAccents[saved].Line:CustomAccent(saved)?saved:techAccents["krvava"].Line;
+        }
         string hex;
-        if(ReadTints().TryGetValue(TintKey,out hex)) return hex;
-        return !SkinForeign && ReadSmall(palettePath)=="violet"?"violet":"";
+        if(ReadTints().TryGetValue(look.Key,out hex)) return hex;
+        return !look.Foreign && ReadSmall(palettePath)=="violet"?"violet":"";
     }
     // Uloží volbu a restartuje Abyssu (barvy se zapékají do oken a obrázků). choice jako TintCurrent.
-    void ApplyTintChoice(string choice) {
-        if(TechMode) {
+    void ApplyTintChoice(string choice) { if(SaveTint(CurrentLook,choice)) RestartForArt(); }
+    // Jen uloží barvu dané postavy; false = nešlo zapsat.
+    static bool SaveTint(SkinLook look,string choice) {
+        if(look.Tech) {
             string id=techAccents.Where(p => p.Value.Line.Equals(choice,StringComparison.OrdinalIgnoreCase)).Select(p => p.Key).FirstOrDefault();
-            SaveTechChoice(techAccentPath,id ?? choice);return;
+            return SaveSmall(techAccentPath,id ?? choice);
         }
-        if(!SkinForeign) {
-            try { Directory.CreateDirectory(Path.GetDirectoryName(palettePath));File.WriteAllText(palettePath,choice=="violet"?"violet":"green"); }
-            catch(IOException) {} catch(UnauthorizedAccessException) {}
-        }
-        SaveTint(choice.StartsWith("#")?choice:null);
+        if(!look.Foreign) SaveSmall(palettePath,choice=="violet"?"violet":"green");
+        var map=ReadTints();
+        if(choice.StartsWith("#")) map[look.Key]=choice;else map.Remove(look.Key);
+        return SaveSmall(skinTintPath,string.Join(Environment.NewLine,
+            new[]{"# Barva postavy (Vzhled → Barva postavy a oken): <id skinu> = #RRGGBB"}.Concat(map.Select(p => p.Key+" = "+p.Value)))+Environment.NewLine);
     }
-    void PickCustomTint() {
+    static bool SaveSmall(string path,string text) {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,text);return true; }
+        catch(IOException) { return false; } catch(UnauthorizedAccessException) { return false; }
+    }
+    // Standardní výběr barvy Windows; null = zrušeno.
+    static string AskColor(string now) {
         using(var dialog=new Forms.ColorDialog { FullOpen=true,AnyColor=true }) {
-            var now=ParseTone(TintCurrent());   // „violet“ je i název barvy, výběr pak začne na fialové
-            if(now!=null) dialog.Color=System.Drawing.Color.FromArgb(now.Value.R,now.Value.G,now.Value.B);
-            if(dialog.ShowDialog()==Forms.DialogResult.OK)
-                ApplyTintChoice("#"+dialog.Color.R.ToString("X2")+dialog.Color.G.ToString("X2")+dialog.Color.B.ToString("X2"));
+            var start=ParseTone(now);   // „violet“ je i název barvy, výběr pak začne na fialové
+            if(start!=null) dialog.Color=System.Drawing.Color.FromArgb(start.Value.R,start.Value.G,start.Value.B);
+            return dialog.ShowDialog()!=Forms.DialogResult.OK?null:
+                "#"+dialog.Color.R.ToString("X2")+dialog.Color.G.ToString("X2")+dialog.Color.B.ToString("X2");
         }
     }
+    void PickCustomTint() { string picked=AskColor(TintCurrent());if(picked!=null) ApplyTintChoice(picked); }
 
     // Vzhled → Barva postavy a oken (i pro technickou verzi).
     Forms.ToolStripMenuItem TintMenu() {
         var menu=new Forms.ToolStripMenuItem("Barva postavy a oken") { ToolTipText="Obarví postavu, rámečky, svitky i pult. Každá postava si pamatuje svou barvu." };
         string current=TintCurrent();
         bool known=false;
-        foreach(var choice in TintChoices()) {
+        foreach(var choice in TintChoices(CurrentLook)) {
             string value=choice.Value;
             var item=new Forms.ToolStripMenuItem(choice.Key) { Checked=current.Equals(value,StringComparison.OrdinalIgnoreCase),
                 Image=value.StartsWith("#")?Swatch(value):null };
@@ -213,14 +226,5 @@ partial class Abyssa {
         var bmp=new System.Drawing.Bitmap(14,14);
         using(var g=System.Drawing.Graphics.FromImage(bmp)) g.Clear(System.Drawing.Color.FromArgb(c.R,c.G,c.B));
         return bmp;
-    }
-    void SaveTint(string hex) {
-        var map=ReadTints();
-        if(hex==null) map.Remove(TintKey);else map[TintKey]=hex;
-        try {
-            Directory.CreateDirectory(Path.GetDirectoryName(skinTintPath));
-            File.WriteAllLines(skinTintPath,new[]{"# Barva postavy (Vzhled → Barva postavy a oken): <id skinu> = #RRGGBB"}.Concat(map.Select(p => p.Key+" = "+p.Value)).ToArray());
-        } catch(IOException) { return; } catch(UnauthorizedAccessException) { return; }
-        RestartForArt();
     }
 }

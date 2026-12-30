@@ -22,7 +22,7 @@ partial class Abyssa {
         app.frames.Stop();
         Directory.CreateDirectory(app.bridgeDir);
         if(kind.StartsWith("karty")) { app.CardLanguageCheck();Environment.Exit(0); }
-        if(kind=="jmeno") { app.FirstNameCheck();Environment.Exit(0); }
+        if(kind.StartsWith("jmeno")) { app.IntroCheck(kind.Substring(5),output);Environment.Exit(0); }
         if(kind=="nastaveni") { app.HubCheck();app.OpenHub();Capture(app.hubWindow,output);Environment.Exit(0); }
         if(kind=="barvy") { app.ColorCheck(output);Environment.Exit(0); }
         if(kind=="ruka") { app.BoneCheck(output);Environment.Exit(0); }
@@ -294,19 +294,61 @@ partial class Abyssa {
         sessions.Clear();guideHints.Clear();
     }
     // Okno Nastavení a nástroje nad skutečnou nabídkou (tests/nastaveni_okno_check.py): výjimka = chyba.
-    // Nový člověk (bez jmeno.txt): nejdřív jen otázka na jméno, pult až po ní. Pult se dřív otevřel přes ni a okénko zakryl.
-    void FirstNameCheck() {
+    // Nový člověk (bez jmeno.txt): nejdřív jen úvodní dotazník, pult až po něm (dřív se pult otevřel přes otázku a zakryl ji).
+    // how = "" jen zavřít, "projit" projít celý se změnou postavy i barvy, číslo = obrázek kroku.
+    void IntroCheck(string how,string output) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException("dotazník: "+what); };
         Action settle=delegate {
             var frame=new System.Windows.Threading.DispatcherFrame();
             Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.SystemIdle,new Action(delegate { frame.Continue=false; }));
             System.Windows.Threading.Dispatcher.PushFrame(frame);
         };
+        Func<DependencyObject,IEnumerable<DependencyObject>> inside=null;
+        inside=o => LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>().SelectMany(c => new[]{c}.Concat(inside(c)));
+        Func<string,System.Windows.Controls.Button> button=text => inside(introWindow).OfType<System.Windows.Controls.Button>()
+            .FirstOrDefault(b => { var t=b.Content as System.Windows.Controls.TextBlock;
+                return t!=null && t.Text==T(text) || System.Windows.Automation.AutomationProperties.GetName(b)==T(text); });
+        Action<string> click=text => { var b=button(text);need(b!=null,"chybí „"+text+"“");
+            b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); };
+        Action translated=delegate { if(Language!="cs") foreach(var t in inside(introWindow).OfType<System.Windows.Controls.TextBlock>())
+            need(!System.Text.RegularExpressions.Regex.IsMatch(t.Text.Replace("Hřbetník",""),"[ěščřžýáíéúůďťňĚŠČŘŽÝÁÍÉÚŮĎŤŇ]"),"nepřeložený text: "+t.Text); };
         settle();
-        var ask=Application.Current.Windows.Cast<Window>().FirstOrDefault(w => w.Title==T("Abyssa · oslovení"));
-        if(ask==null || !ask.IsVisible) throw new Exception("jméno: nový člověk nedostal otázku na jméno");
-        if(PultOpen) throw new Exception("jméno: pult se otevřel dřív, než je jméno zadané");
-        ask.Close();settle();
-        if(!PultOpen) throw new Exception("jméno: po zavření otázky se pult neotevřel");
+        need(introWindow!=null && introWindow.IsVisible,"nový člověk ho nedostal");
+        need(!PultOpen,"pult se otevřel dřív");
+        int step;
+        if(int.TryParse(how,out step)) { for(int i=0;i<step;i++) click("Přeskočit");translated();Capture(introWindow,output);return; }
+        if(how=="") {
+            introWindow.Close();settle();
+            need(PultOpen,"po zavření se pult neotevřel");need(restarts==0,"zavření restartovalo");
+            need(!File.Exists(userNamePath) && !File.Exists(skinChoicePath),"zavření něco uložilo");
+            need(!FirstRun,"příště by se ptal znovu");
+            // Potvrzený krok platí i po zavření, nepotvrzený ne.
+            OpenIntro();introPage.Children.OfType<System.Windows.Controls.TextBox>().Single().Text=" Jana ";click("Další");
+            click("Technická – bez postavy");introWindow.Close();
+            need(UserName=="Jana" && File.ReadAllText(userNamePath)=="Jana","jméno: "+UserName);
+            need(restarts==0 && !File.Exists(skinChoicePath),"nepotvrzená postava se uložila");
+            // Přeskočení všeho nic nemění a „Připojit“ otevře průvodce hned, bez restartu.
+            OpenIntro();click("Přeskočit");click("Přeskočit");click("Přeskočit");click("Připojit Claude Code");
+            need(restarts==0 && UserName=="Jana","přeskočení něco změnilo");need(setupWindow!=null,"průvodce připojením se neotevřel");
+            setupWindow.Close();
+            return;
+        }
+        need(introLooks.Count==2,"postav: "+string.Join(", ",introLooks.Select(l => l.Title)));
+        translated();click("Další");translated();
+        need(!introLooks.Any(l => l.Id=="aaa"),"nabízí zamčenou postavu");
+        // Náhled barvy: kostlivec se obarví, aniž by se cokoli uložilo.
+        click("Další");
+        Func<byte[]> pixels=delegate { var art=new FormatConvertedBitmap(IntroArt(introKept,introTint),PixelFormats.Bgra32,null,0);
+            var px=new byte[art.PixelWidth*art.PixelHeight*4];art.CopyPixels(px,art.PixelWidth*4,0);return px; };
+        var plain=pixels();click("Ledová (modrá)");need(!plain.SequenceEqual(pixels()),"náhled nemění barvu");
+        need(!File.Exists(skinTintPath),"náhled uložil barvu");
+        click("Zpět");click("Technická – bez postavy");click("Další");translated();
+        need(introTint==techAccents["krvava"].Line,"barva jiné postavy: "+introTint);
+        click("Jantarová");click("Další");translated();
+        click("Připojit Claude Code");
+        need(restarts==1,"restartů: "+restarts);need(File.ReadAllText(skinChoicePath)=="technicka","postava");
+        need(File.ReadAllText(techAccentPath)=="jantarova" && !File.Exists(skinTintPath),"barva");
+        need(File.Exists(introNextPath) && setupWindow==null,"připojení nečeká na restart");need(!FirstRun,"po restartu by se ptal znovu");
     }
     void HubCheck() {
         Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
