@@ -24,6 +24,8 @@ Many file names, settings and commands are Czech words. They are given here exac
 * While Claude works, the character shows what it is doing (reading, writing code, running a command, pushing, searching the web, waiting for you) and in which project folder. Poses are loaded from `windows/claude-<activity>.png` if they exist (listed in `windows/ANIMACE.md`, Czech); otherwise a laptop with a label is shown. After updating the connector you also need the new `Abyssa.exe` of the same version.
 * After three minutes without keyboard or mouse input, the visible character falls asleep. A completion card stays until you confirm it. Records of abandoned runs expire after 12 hours without an event.
 
+**macOS (in progress, not yet tried on a real Mac):** use the same `install --global` command. There is no desktop app; `python3 ~/.gothelper/connect.py stav` lists the running sessions. The bridge is in `~/Library/Application Support/Gothelper/bridge`.
+
 To turn the connector off, use **Settings and tools → Settings → First setup and connections…**. To remove it from a project, run `python3 ~/.gothelper/connect.py uninstall` in its folder. By hand: `claude mcp remove --scope local gothelper`, and in `.claude/settings.local.json` delete only the hook entries whose command contains `.gothelper/connect.py`.
 
 ## Quests
