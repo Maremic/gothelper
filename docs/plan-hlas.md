@@ -1,6 +1,6 @@
 # Ovládání Abyssy hlasem (návrh, 30. 12. 2026, quest:304)
 
-Stav: návrh ke schválení, nic z toho není naprogramované.
+Stav: první krok (bod 1 v Postupu) je naprogramovaný, návod je v `docs/hlas.md`. Zbytek je návrh.
 Zásady ze zadání: vypínač, nahrávat jen po stisku, psaní zůstává hlavní.
 Značky: **(výrobce)** = tvrzení výrobce, **(blog)** = neoficiální zdroj, **(změřeno)** = vyzkoušeno u nás, **(neověřeno)** = nutno zkusit.
 
@@ -29,9 +29,8 @@ Naší zásadě „text je před odesláním vidět“ odpovídá `/voice hold`,
 - Stisk dá kurzor do pole a pošle Win+H. Text se píše rovnou do pole, jde opravit a odešle ho až Enter.
 - Abyssa se zvuku nedotkne: nenahrává, neukládá, nepotřebuje model.
 - **Past:** diktování Windows zná český povel „stisknout enter“ [1] a Enter v pultu odesílá. Hlasem by tak šlo odeslat
-  i odpověď na kartu. Po použití 🎤 proto pole na kartě přijme jen Enter ze skutečné klávesnice nebo klik. Rozpoznání
-  vloženého vstupu už používá `ScreenControl.cs`; jestli Windows posílá Enter touto cestou, je neověřené.
-  Když to nepůjde rozlišit, po diktování se bude karta odesílat jen klikem.
+  i odpověď na kartu. Po použití 🎤 se proto odesílá jen klikem na „Odeslat“. Rozlišovat skutečnou klávesnici od vložené
+  jsme zavrhli: není ověřené, jak Windows ten Enter posílají.
 
 ## 3. Čtení nahlas
 - **Hlas:** český hlas Windows (Jakub) přes `Windows.Media.SpeechSynthesis`. Běží místně, zdarma, nic se nestahuje.

@@ -67,7 +67,7 @@ partial class Abyssa {
             e.Handled=true;StartRoute();
         };
         AllowImagePaste(routeInput);
-        panel.Children.Add(WithPhoto(routeInput));
+        panel.Children.Add(WithPhoto(routeInput,StartRoute));
         routeButton=new Button { Content=T("Rozhodit"),ToolTip=T("Claude text rozdělí na samostatné úkoly a ke každému navrhne, kam patří (nová session, běžící session, jen zapsat). Nic neodejde bez karty."),HorizontalAlignment=HorizontalAlignment.Left,Padding=new Thickness(10,2,10,2),Cursor=Cursors.Hand,
             Foreground=Brushes.Ivory,BorderBrush=PultRim,FontWeight=FontWeights.SemiBold,Background=Tone("pult-tlacitko-silne") };
         routeButton.Click+=delegate { StartRoute(); };
@@ -610,13 +610,14 @@ partial class Abyssa {
     // 📷 vedle pole (uživatel 4. 12. 2026: „vyfotit u inputu, kam pro to jdu“): snímek toho, co chceš ukázat – výřez, okno, ve kterém
     // jsi byl před pultem (třeba chat), nebo celá obrazovka – se uloží mezi snímky a jeho cesta se vloží do tohohle pole,
     // stejně jako obrázek vložený přes Ctrl+V. Pak připíšeš komentář a odešleš jako obvykle.
-    UIElement WithPhoto(TextBox box) {
+    // send = co v tom poli dělá Enter; po diktování (🎤, Hlas.cs) ho nahradí tlačítko Odeslat.
+    UIElement WithPhoto(TextBox box,Action send=null) {
         var dock=new DockPanel();
         var camera=new Button { Content="📷",ToolTip=T("Vyfotit a vložit sem: výřez, okno před pultem nebo celá obrazovka"),Cursor=Cursors.Hand,
             Padding=new Thickness(6,0,6,0),Margin=new Thickness(4,box.Margin.Top,0,box.Margin.Bottom),VerticalAlignment=VerticalAlignment.Stretch,
             Foreground=Brushes.Ivory,BorderBrush=PultRim,Background=Tone("pult-tlacitko"),FontSize=14 };
         DockPanel.SetDock(camera,Dock.Right);
-        dock.Children.Add(camera);dock.Children.Add(box);
+        dock.Children.Add(camera);AddVoice(dock,box,send);dock.Children.Add(box);
         camera.Click+=delegate {
             var menu=new ContextMenu();
             Action<string,Action> item=(text,act) => { var m=new MenuItem { Header=text };m.Click+=delegate { act(); };menu.Items.Add(m); };

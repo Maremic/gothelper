@@ -1,0 +1,30 @@
+# Hlas v pultu (Hlas.cs): český text<TAB>anglický text
+Hlas	Voice
+Zapneš ho v ⚙ volbách pultu. 🔊 přečte otázku, 🎤 spustí diktování Windows do pole. Po diktování odešleš klikem na Odeslat.	Turn it on in ⚙ Desk options. 🔊 reads the question aloud, 🎤 starts Windows voice typing in the box. After dictating, you send by clicking Send.
+Hlas: 🔊 přečte otázku, 🎤 diktování do pole	Voice: 🔊 reads the question, 🎤 dictates into the box
+Čte hlas z Windows přímo v počítači. Diktování je z Windows (jako Win+H) a zvuk při něm jde do Microsoftu. Nic nečte ani neposlouchá samo, jen po stisku. Po diktování odešleš klikem na Odeslat.	Reading uses a Windows voice on this computer. Dictation is Windows voice typing (like Win+H) and its audio goes to Microsoft. Nothing reads or listens on its own, only when you press. After dictating, you send by clicking Send.
+Hlas zapnutý: 🔊 na kartě, 🎤 u pole.	Voice on: 🔊 on the card, 🎤 by the box.
+Hlas vypnutý.	Voice off.
+Diktovat do pole (diktování Windows, Win+H). Text si zkontroluj a odešli klikem na Odeslat.	Dictate into the box (Windows voice typing, Win+H). Check the text and send it by clicking Send.
+Kurzor se nedostal do pole, diktování jsem nespustila.	The cursor did not reach the box, so I did not start dictation.
+Odeslat	Send
+Po diktování se odesílá jen klikem, ne Enterem ani hlasem	After dictating, only a click sends – not Enter and not your voice
+Po diktování odešli klikem na Odeslat – hlas sám nic neodsouhlasí.	After dictating, click Send – voice alone never approves anything.
+Přečíst nahlas, na co se ptá (další stisk zastaví)	Read the question aloud (press again to stop)
+{0} chce povolení. Podívej se na obrazovku.	{0} wants permission. Look at the screen.
+{0} chce vidět obrazovku.	{0} wants to see the screen.
+{0} se ptá: {1} Volby: {2}.	{0} asks: {1} Options: {2}.
+{0} se ptá: {1}	{0} asks: {1}
+{0}: všichni pomocníci doběhli.	{0}: all helpers have finished.
+{0} stojí nebo se točí v kruhu.	{0} is stuck or going in circles.
+{0} čeká na volbu v terminálu.	{0} is waiting for a choice in the terminal.
+{0} skončila chybou. Podívej se na obrazovku.	{0} ended with an error. Look at the screen.
+{0}: hotovo. {1}	{0}: done. {1}
+odkaz	link
+adresa	address
+příkaz	command
+cesta	path
+soubor	file
+Zbytek je na obrazovce.	The rest is on the screen.
+Ve Windows chybí hlas pro tento jazyk. Přidá se v Nastavení Windows → Čas a jazyk → Řeč.	Windows has no voice for this language. Add one in Windows Settings → Time & language → Speech.
+Přečíst to nešlo: {0}	Could not read it aloud: {0}

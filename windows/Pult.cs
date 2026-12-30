@@ -198,11 +198,13 @@ partial class Abyssa {
             pultQueueBox=new Border { Child=pultQueue,Margin=new Thickness(12,4,12,8),Padding=new Thickness(10,6,10,7),CornerRadius=new CornerRadius(6),
                 BorderBrush=queueTone,BorderThickness=new Thickness(1.5),Visibility=Visibility.Collapsed,
                 Background=new SolidColorBrush(Color.FromArgb(0x38,queueTone.Color.R,queueTone.Color.G,queueTone.Color.B)) };
+            var voice=BuildVoiceBox();   // Hlas.cs
             var dock=new DockPanel();
             DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
             DockPanel.SetDock(hint,Dock.Top);dock.Children.Add(hint);
             DockPanel.SetDock(haiku,Dock.Top);dock.Children.Add(haiku);
             DockPanel.SetDock(oneByOne,Dock.Top);dock.Children.Add(oneByOne);
+            DockPanel.SetDock(voice,Dock.Top);dock.Children.Add(voice);
             var routeBox=BuildRouteBox();pultRouteBox=routeBox;   // ve velínu se přesouvají do pravého sloupce (Velin.cs)
             DockPanel.SetDock(routeBox,Dock.Top);dock.Children.Add(routeBox);
             var messagesBox=BuildPultMessagesButton();   // ✉ Komunikace · N nových (Messages.cs), jen když je zapnutá
@@ -219,6 +221,8 @@ partial class Abyssa {
             dock.Children.Add(new ScrollViewer { Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto });
             pult=new Window { Title=T("Abyssa · pult"),Width=480,MinWidth=340,MinHeight=260,Topmost=true,ShowInTaskbar=true,
                 WindowStyle=WindowStyle.ToolWindow,Background=PultPaper,Content=dock,WindowStartupLocation=WindowStartupLocation.Manual };
+            pult.PreviewKeyDown+=delegate(object sender,KeyEventArgs e) { if(deskTerm==null || !deskTerm.Owns(e.OriginalSource)) VoiceKey(e); };
+            pult.IsVisibleChanged+=delegate { if(!pult.IsVisible) VoiceStop(); };   // schovaný pult nemluví
             // Zavřít = schovat (znovu otevřít je rychlé a rozepsané odpovědi zůstanou).
             pult.Closing+=delegate(object sender,System.ComponentModel.CancelEventArgs e) { e.Cancel=true;pult.Hide(); };
             // Esc schová pult, ale ne když píšeš ve vestavěném terminálu na stole velínu: tam Esc patří session (EmbeddedTerminal.Owns).
@@ -505,6 +509,7 @@ partial class Abyssa {
         chip.ToolTip=T("Stav session: hotovo = doběhla a čeká na další zadání · ptá se = na konci se tě na něco ptá · chce povolení = stojí, dokud nepovolíš · "+
             "čeká v terminálu = volba, kterou je nutné udělat v okně · pracuje = text z pole se zařadí do fronty · stojí? / točí se v kruhu = hlídač, mrkni do okna");
         head.Children.Add(chip);
+        head.Children.Add(SpeakButton(item));   // 🔊 přečíst otázku (Hlas.cs), vidět jen se zapnutým hlasem
         if(s!=null && ask==null && s.Unsaved.Count>0)
             head.Children.Add(new TextBlock { Text="📝",FontSize=13,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,
                 ToolTip=T("Nezapsaný kontext po: {0} (tlačítko Ať zapíše kontext)",string.Join("; ",s.Unsaved)) });
@@ -655,20 +660,20 @@ partial class Abyssa {
             var input=new TextBox { FontSize=13.5,Padding=new Thickness(4,3,4,3),Margin=new Thickness(0,7,0,0),TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,
                 MaxHeight=140,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Tone("papir"),
                 ToolTip=perm?T("Připsat Claudovi: akce se neprovede a Claude dostane tvůj text jako pokyn (Enter odešle)"):ask!=null?T("Vlastní odpověď, Enter odešle"):T("Enter pošle session (okno může zůstat vzadu) · !příkaz = bash jako v terminálu · Shift+Enter = nový řádek") };
+            Action sendTyped=delegate { if(input.Text.Trim().Length>0) send(input.Text.Trim()); };
             input.PreviewKeyDown+=delegate(object sender,KeyEventArgs e) {
                 if(e.Key!=Key.Enter || (Keyboard.Modifiers&ModifierKeys.Shift)!=0) return;
-                e.Handled=true;
-                if(input.Text.Trim().Length>0) send(input.Text.Trim());
+                e.Handled=true;sendTyped();
             };
             AllowImagePaste(input);
             row.Input=input;
             // Povolení: Povolit / Zamítnout hned pod terminálem (náhled se vkládá před Anchor), pole na připsání pod nimi.
             if(perm || paper) {
-                var box=WithPhoto(input);
+                var box=WithPhoto(input,sendTyped);
                 FoldInput(input,box,button);   // pole až po „✎ připsat“
                 body.Children.Add(row.Anchor=buttons);body.Children.Add(box);
             }
-            else body.Children.Add(row.Anchor=WithPhoto(input));
+            else body.Children.Add(row.Anchor=WithPhoto(input,sendTyped));
         }
         if(row.Anchor==null) row.Anchor=buttons;
         if(!body.Children.Contains(buttons)) body.Children.Add(buttons);
