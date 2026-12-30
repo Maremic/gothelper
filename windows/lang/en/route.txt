@@ -59,7 +59,6 @@ jen zapsat	just note down
 vyber sám	choose yourself
  – klikni na to; samo se za {0} s otevře nová session.	 – click it; otherwise a new session opens in {0} s.
 Složka:	Folder:
-Kde se otevře nová session (koordinátor i jeho workeři). Vyber nebo napiš cestu v Linuxu (WSL).	Where the new session opens (the coordinator and its workers). Pick or type a Linux (WSL) path.
 jako koordinátor	as coordinator
 Nová session úkol rozdělí na části, rozpis ti ukáže ke schválení a pak pustí workery na pozadí (každý ve vlastní git worktree). Workeři se ukážou v pultu pod ní – stav, povolení, výsledek; okno otevřeš jen když chceš.	The new session splits the task into parts, shows you the plan for approval and then starts workers in the background (each in its own git worktree). Workers appear on the desk under it – status, permissions, result; open a window only if you want to.
 ⓘ rozdělí úkol na části a každou pustí jako pomocníka na pozadí	ⓘ splits the task into parts and runs each as a background helper
@@ -151,3 +150,29 @@ Zadání se nerozděluje na karty: rovnou se otevře nová session jako koordin�
 podle zadání (vybere Abyssa)	from the task (Abyssa picks)
 Kde se otevře koordinátor a jeho workeři. „Podle zadání“ = složku najde Abyssa podle textu a běžících session; jinak vyber nebo napiš cestu v Linuxu (WSL).	Where the coordinator and its workers open. “From the task” = Abyssa finds the folder from the text and running sessions; otherwise pick or type a Linux (WSL) path.
 Abyssa hledá složku pro koordinátora (pár sekund).	Abyssa is looking for the coordinator's folder (a few seconds).
+Vyber složku projektu (cesta v Linuxu, třeba /home/…).	Choose the project folder (a Linux path such as /home/…).
+Nevím, ve kterém Linuxu složku otevřít. Do pole Složka napiš: {0}	I don't know which Linux to open the folder in. In the Folder field enter: {0}
+ nebo 	 or 
+V počítači není Linux (WSL), bez něj session z pultu neotevřu. Nainstaluješ ho v prvním nastavení a připojení.	This computer has no Linux (WSL) and I can't open a session from the desk without it. You can install it in First setup and connection.
+V nastavení máš Clauda v Dockeru nebo přímo ve Windows. Odsud umím otevřít jen WSL: vyber projekt z Linuxu, nebo změň nastavení připojení.	Your settings say Claude runs in Docker or directly in Windows. From here I can only open WSL: choose a Linux project or change the connection settings.
+Složka {0} v Linuxu není. Zkontroluj cestu.	The folder {0} does not exist in Linux. Check the path.
+WSL ({0}) se nepodařilo otevřít. Ověř distribuci pomocí wsl -l -v.	WSL ({0}) could not be opened. Check the distribution with wsl -l -v.
+výchozí	default
+Neznám výchozí distribuci. Vyber projekt přímo přes Linux v Průzkumníku.	I don't know the default distribution. Choose the project through Linux in File Explorer.
+Kontrola WSL selhala. {0}	The WSL check failed. {0}
+Ověřuji složku {0}…	Checking the folder {0}…
+V Linuxu {0} není připojený konektor Abyssy. Připoj ho v prvním nastavení a připojení.	Abyssa's connector is not installed in the Linux {0}. Connect it in First setup and connection.
+zadání se nepodařilo zapsat.	the task could not be saved.
+účet teď nejde použít, vyber jiný.	the account can't be used right now, choose another.
+„{0}“ čeká na kartě: {1}	“{0}” is waiting on a card: {1}
+ – složka je jen návrh, zkontroluj ji a klikni na Nová session.	 – the folder is only a suggestion; check it and click New session.
+otevírá se nová session	a new session is opening
+terminál se neozval a zadání si nikdo nevzal. Můžeš ho vrátit na kartu a zkusit to znovu.	the terminal did not respond and nobody picked up the task. You can put it back on a card and try again.
+Claude se spustil, ale neohlásil se. Podívej se do jeho terminálu: nejspíš čeká na přihlášení nebo potvrzení složky, nebo skončil s chybou. V projektu bez připojeného konektoru se neohlásí nikdy.	Claude started but did not report in. Look at its terminal: it is probably waiting for sign-in or folder trust, or it ended with an error. In a project without the connector it never reports in.
+Vrátit zadání na kartu	Put the task back on a card
+Nejdřív zavři terminál, který se otevřel. Jinak by na úkolu dělaly dvě session.	Close the terminal that opened first. Otherwise two sessions would work on the task.
+zkontroluj složku a účet a zkus to znovu.	check the folder and the account and try again.
+Nastavení připojení	Connection settings
+Skrýt	Hide
+Přestane hlídat start. Terminál nechá být.	Stops watching the start. Leaves the terminal alone.
+Kde se otevře nová session (koordinátor i jeho workeři). Vyber nebo napiš cestu v Linuxu (WSL). Když je stejná složka ve dvou Linuxech, napiš před ni jméno: Debian:/home/…	Where the new session opens (the coordinator and its workers too). Choose or type a Linux (WSL) path. If the same folder exists in two Linuxes, put the name before it: Debian:/home/…

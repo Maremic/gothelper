@@ -39,6 +39,8 @@ Zavést společný výběr prostředí, distribuce či kontejneru, složky, úč
 - [ ] Stejná cesta ve dvou distribucích se nezamění. Windows ani Docker nepřejdou do WSL bez souhlasu.
 - [ ] Menu i pult použijí stejný cíl. Při chybě zůstane zadání dostupné včetně úloh z fronty.
 
+**Stav 30. 12. 2026:** výběr cíle je v [Launch.cs](../windows/Launch.cs), společný pro menu i pult, test `tests/spusteni_check.py`. Nejasná složka nebo distribuce úkol zastaví na kartě. Zbývá zkouška na počítači se dvěma distribucemi (D11).
+
 ### GH-02 · Potvrdit start session · 1–2 dny
 
 [OpenClaudeWindow](../windows/Terminals.cs#L258-L269) může úspěšně otevřít terminál, i když uvnitř Claude skončí. Propojit [stav předání](../windows/Transit.cs) a [konektor](../connector/connect.py) pomocí ID spuštění.
@@ -46,6 +48,8 @@ Zavést společný výběr prostředí, distribuce či kontejneru, složky, úč
 - [ ] Zobrazit průběh ihned, do 15 s vysvětlit prodlevu a po 60 s nabídnout diagnostiku, opakování a ruční postup.
 - [ ] Připravenost potvrdit pro konkrétní session. Bez konektoru přiznat, že lze potvrdit pouze otevření terminálu.
 - [ ] Rozlišit přihlášení, důvěru složce, chybějící wt.exe, tmux a konektor. Opakování nezaloží duplicitu.
+
+**Stav 30. 12. 2026:** start potvrzuje hook začátku session přes soubor `starting-<id>.txt` v mostu. Po 60 s bez ozvání jde zadání vrátit na kartu. Zbývá rozlišit přihlášení od pádu Clauda a zkouška naživo (D05, D09).
 
 ### GH-03 · Dokončit první připojení · 2–3 dny
 
@@ -55,6 +59,8 @@ Navázat na [dotazník](../windows/Dotaznik.cs) a [průvodce](../windows/Profile
 - [ ] Samostatně zobrazit CLI, Python, projekt, místní konektor, hook, MCP a odeslání zpět. Neověřený stav zůstane viditelný.
 - [ ] Ověření patří konkrétnímu prostředí a projektu. Po změně cíle se zneplatní.
 - [ ] Uživatel bez Clauda může používat postavu. Síťové sdílení a ovládání plochy jsou ve výchozím stavu vypnuté.
+
+**Stav 30. 12. 2026:** úvodní dotazník i stránka připojení poznají počítač bez WSL a nabídnou instalaci ([WslSetup.cs](../windows/WslSetup.cs)). Zbytek GH-03 čeká.
 
 ### GH-04 · Najít běžící session · 2–4 dny
 

@@ -56,6 +56,8 @@ partial class Abyssa {
         }
         File.WriteAllLines(Path.Combine(app.bridgeDir,"workers-"+lead.Key+".txt"),lines);
 
+        if(kind=="start") { app.LaunchCheck();Capture(app.pult,output,1);Environment.Exit(0); }
+        if(kind=="wsl") { app.OpenSetup();app.setupWindow.Left=-20000;Capture(app.setupWindow,output,1.3);Environment.Exit(0); }
         if(kind=="prehlednost") { app.ClarityCheck(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         if(kind=="poznamky") { app.NotesCheck(cs,docs,search);Capture(app.changesWindow,output,1.5);Environment.Exit(0); }
         if(kind=="velin") { app.ControlRoom(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
@@ -149,6 +151,46 @@ partial class Abyssa {
         say("pult-terminal-text",(cs?"● Návod je hotový kromě příkladů. Popisuje přihlášení, stránkování a chyby.\n\n  ":"● The guide is finished except for the examples. It covers sign-in, paging and errors.\n\n  ")+docs.BriefQuestion);
         deskSpot.Child=text;deskSpot.Background=Tone("pult-terminal");
         deskKey=docs.Key;DeskHeight();VelinBoardTick();settle();QueueRest();VelinBoardTick();
+    }
+    // Start nové session z pultu (tests/spusteni_check.py): nejasný cíl nic neotevře a zadání nikdy nezmizí. Terminál se tu nespouští.
+    void LaunchCheck() {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        ShowPult();
+        var web=Sample("b1","Web","web","idle",5);web.Distro="Ubuntu";web.Cwd="/home/user/web";sessions[web.Key]=web;
+        var twin=Sample("b2","Web 2","web","idle",5);twin.Distro="Debian";twin.Cwd="/home/user/web";sessions[twin.Key]=twin;
+        Func<string,RouteTask> card=title => routeTasks.FirstOrDefault(t => t.Title==title);
+        foreach(string folder in new[]{ "","/home/user/web","C:/web" }) {
+            string title="Úkol "+folder;
+            need(RouteNewSession(folder,title,"/koordinator Uprav ceník"),"zadání se odmítlo: "+folder);
+            need(launches.Count==0 && Directory.GetFiles(bridgeDir,"begin-*.txt").Length==0,"nejasný cíl se otevřel: "+folder);
+            var t=card(title);
+            need(t!=null && t.Edit.Text=="Uprav ceník" && t.Coordinator.IsChecked==true && t.Why.Length>0 && t.Countdown==null,"zadání není na kartě: "+folder);
+            if(folder=="/home/user/web") continue;   // tahle karta zůstane na snímku
+            RouteRemove(t);
+        }
+        var twins=card("Úkol /home/user/web");
+        RouteDecide(twins,"new",null);
+        need(routeTasks.Contains(twins) && launches.Count==0,"klik na kartě s nejasnou složkou kartu zahodil");
+        need(FolderChoices("").Contains("Debian:/home/user/web") && FolderChoices("").Contains("Ubuntu:/home/user/web"),"nabídka nerozlišuje distribuce");
+
+        // Potvrzení startu: zadání nikdo nevzal → chyba → zpět na kartu; soubor pryč, ať ho opožděný terminál nedostane.
+        var lost=new Launch { Id="aaaaaaaaaaaa",Title="Ceník",Folder="Ubuntu:/home/user/web",Prompt="Uprav ceník",Account="",Started=DateTime.UtcNow.AddSeconds(-61) };
+        File.WriteAllText(LaunchFile("begin",lost.Id),lost.Prompt);launches.Add(lost);LaunchTick();
+        need(lost.Shown=="terminal" && lost.View!=null,"mlčící terminál se neohlásil");
+        LaunchRemove(lost,true);RouteCardBack(lost.Folder,lost.Title,lost.Prompt,lost.Account,"x");
+        need(card("Ceník").Edit.Text=="Uprav ceník" && !File.Exists(LaunchFile("begin",lost.Id)),"zadání se nevrátilo");
+        RouteRemove(card("Ceník"));
+        var fine=new Launch { Id="bbbbbbbbbbbb",Title="Hotový",Folder="",Prompt="x",Account="" };
+        File.WriteAllText(LaunchFile("starting",fine.Id),"x");launches.Add(fine);LaunchTick();
+        need(fine.Shown=="otevira" && fine.View!=null,"čekání není vidět");
+        File.Delete(LaunchFile("starting",fine.Id));LaunchTick();
+        need(launches.Count==0 && !routeList.Children.Contains(fine.View),"potvrzený start z pultu nezmizel");
+        // Na snímek: čekání a session, která se neohlásila.
+        foreach(int ago in new[]{ 20,70 }) {
+            var l=new Launch { Id=ago+"cccccccccc",Title=ago==20?"Platba kartou":"Rychlejší hledání",Folder="",Prompt="x",Account="",Started=DateTime.UtcNow.AddSeconds(-ago) };
+            File.WriteAllText(LaunchFile("starting",l.Id),"x");launches.Add(l);
+        }
+        LaunchTick();
     }
     // Přehlednost pultu (tests/prehlednost_check.py): barvy stavů kostlivce, karta hotové session, pruh ve velínu jen pro to, co
     // vlevo není vidět, a klid při vypnutých animacích Windows.

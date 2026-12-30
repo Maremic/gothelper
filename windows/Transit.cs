@@ -74,6 +74,7 @@ partial class Abyssa {
     // Každou vteřinu z EndSessions: ozvala se nová session, nebo už je to moc dlouho?
     void TransitTick() {
         WarmEndShells();
+        LaunchTick();   // nové session z pultu a z menu: naběhly? (Launch.cs)
         DateTime now=DateTime.UtcNow;
         foreach(string gone in arrivals.Where(a => (now-a.Value).TotalSeconds>ArrivalSeconds).Select(a => a.Key).ToList()) arrivals.Remove(gone);
         foreach(string key in transits.Keys.ToList()) {

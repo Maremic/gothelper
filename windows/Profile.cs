@@ -186,6 +186,7 @@ partial class Abyssa {
     }
 
     void SetupClaudePage(StackPanel page,DispatcherTimer timer,Window win) {
+        AddWslNotice(page,text => SetupText(page,text),SetupButton);
         SetupText(page,"Kde spouštíš příkaz claude?",true);
         var env=new ComboBox { FontSize=14,Padding=new Thickness(5) };
         env.Items.Add(T("Ve WSL přímo v Linuxu"));
