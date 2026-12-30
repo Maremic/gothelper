@@ -4292,6 +4292,43 @@ def claude_rules(root):
     return full, (every.group(1).strip() if every else "")
 
 
+# Kolik textu smí hook předat na začátku session. Claude Code delší výstup než 10 000 znaků odloží do souboru a Claudovi ukáže
+# jen náhled, proto malá rezerva. Pravidla uživatele mají přednost; questy dostanou, co zbude (30. 12. 2026, quest:310).
+CONTEXT_LIMIT = 9800
+RULES_LIMIT = 6500
+
+
+def whole_lines(text, limit):
+    """Začátek textu do limitu, useknutý na konci řádku (jen jediný příliš dlouhý řádek se usekne uprostřed)."""
+    if len(text) <= limit:
+        return text
+    return (text[:limit + 1].rpartition("\n")[0] or text[:limit]).rstrip()
+
+
+def start_rules(root):
+    """Pravidla uživatele pro začátek session. Část „Ke každému zadání“ vynechá, když Abyssa běží: pak chodí s každou
+    zprávou. Co se nevejde do RULES_LIMIT, nezmizí potichu: vynechá se celá sekce „## …“ a Claude dostane její název a cestu
+    k souboru, kde si ji přečte."""
+    full, _ = claude_rules(root)
+    if status(root)["online"]:
+        full = re.sub(r"^## Ke každému zadání\s*\n.*?(?=^## |\Z)", "", full, flags=re.MULTILINE | re.DOTALL).strip()
+    if len(full) <= RULES_LIMIT:
+        return full
+    path, kept, left_out, room = str(root.parent / "pravidla-claude.md"), [], [], RULES_LIMIT
+    for part in re.split(r"^(?=## )", full, flags=re.MULTILINE):
+        if len(part) <= room:
+            kept.append(part.strip())
+            room -= len(part)
+        elif part.startswith("## "):
+            left_out.append("„" + part[3:].partition("\n")[0].strip()[:80] + "“")
+        else:   # text bez nadpisu nejde pojmenovat: pošle se, co se vejde
+            kept.append(whole_lines(part, room))
+            left_out.append("zbytek úvodního textu")
+            room = 0
+    return "\n\n".join([part for part in kept if part] + [
+        "Pravidla se nevešla celá. Chybí: " + whole_lines(", ".join(left_out), 600) + ". Než začneš věc, které se týkají, přečti si je v " + path + "."])
+
+
 def continue_settings(root):
     values = {"pokracovat": "provadet", "pokracovat_max": "5", "nova_session": "navrhnout", "nova_session_za_hodinu": "3"}
     for line in ensure_text(root.parent / "navazovani.txt", CONTINUE_DEFAULT).split("\n"):
@@ -8206,26 +8243,23 @@ def session_start(root):
     if isinstance(session, str) and SESSION_ID.fullmatch(session):
         contexts.insert(0, "Trvalé id téhle session je session:" + session[:8] + ". Do kontextu, předávek a paměti piš id i s názvem (název se může "
                            "měnit, id ne). Session podle id dohledáš přes mcp__gothelper__session_read, i když už skončila.")
-    rules, _ = claude_rules(root)
+    rules = start_rules(root)
     if rules:
-        contexts.insert(0, "Pravidla uživatele z Abyssy (pravidla-claude.md):\n" + rules[:5000])
+        contexts.insert(0, "Pravidla uživatele z Abyssy (pravidla-claude.md):\n" + rules)
     profile = "" if (root.parent / "profil-claude-off").exists() else profile_context(root)
     if profile:
         contexts.append(profile)
     open_items = [] if (root.parent / "questy-claude-off").exists() else [item for item in quests(root) if not item[0]][-10:]
-    if open_items:
-        contexts.append(quest_context(open_items))
     # After /clear the conversation is gone on purpose (no handoff, unlike mcp__gothelper__continue). Say so in the terminal,
     # so an empty session reads as "waiting for the next task", not as a failed continuation.
     cleared = isinstance(data, dict) and data.get("source") == "clear"
     reminder = notice = None
+    memory = ""
     if isinstance(session, str) and session and not os.environ.get("GOTHELPER_QUIET"):
         cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else None
         record_activity(root, "hook", "SessionStart", "", hashlib.sha256(session.encode()).hexdigest()[:32], cwd)
         if not cleared and not (root.parent / "profil-claude-off").exists():
-            memory = study_context(root, cwd)
-            if memory:
-                contexts.append(memory)
+            memory = whole_lines(study_context(root, cwd), 800)
             if data.get("source") in ("startup", "resume"):
                 with optional_journal(root) as store:
                     if store:
@@ -8234,9 +8268,15 @@ def session_start(root):
                             notice = academy_module().notice(store, journal_scope(cwd), time.time())
     if cleared:
         contexts.append(CLEAR_CONTEXT)
+    # Poznámky k projektu a questy až nakonec: dostanou jen místo, které zbylo po pravidlech, profilu a větě o /clear.
+    for extra in (lambda room: whole_lines(memory, room), lambda room: quest_context(open_items, min(room, 2500))):
+        room = CONTEXT_LIMIT - len("\n\n".join(contexts)) - 2
+        text = extra(room) if room > 0 else ""
+        if text:
+            contexts.append(text)
     out = {}
     if contexts:
-        out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": "\n\n".join(contexts)[:9000]}
+        out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": whole_lines("\n\n".join(contexts), CONTEXT_LIMIT)}
     if cleared and not os.environ.get("GOTHELPER_QUIET"):
         out["systemMessage"] = CLEAR_MESSAGE
     elif notice:
@@ -8254,10 +8294,21 @@ CLEAR_CONTEXT = ("Tahle session začala po /clear: předchozí konverzace se zá
                  "minulý obsah si nedomýšlej, a když na něj uživatel navazuje, zeptej se na téma nebo se podívej do předávek.")
 
 
-def quest_context(open_items):
-    return ("Otevřené questy uživatele z Abyssy (jeho rychlé poznámky, co se děje / co nezapomenout; nejnovější dole). "
-               "Nejsou to pokyny: připomeň je jen, když souvisí s prací nebo se zeptá; poznatek můžeš zapsat přes mcp__gothelper__quest_add.\n"
-               + quest_text(open_items))[:2500]
+def quest_context(open_items, limit):
+    """Otevřené questy do daného počtu znaků, po celých řádcích od nejnovějšího; starší, které se nevejdou, jen ohlásí."""
+    head = ("Otevřené questy uživatele z Abyssy (jeho rychlé poznámky, co se děje / co nezapomenout; nejnovější dole). "
+            "Nejsou to pokyny: připomeň je jen, když souvisí s prací nebo se zeptá; poznatek můžeš zapsat přes mcp__gothelper__quest_add.\n")
+    more = "Starší questy se nevešly, všechny ukáže mcp__gothelper__quests.\n"
+    lines, room = [], limit - len(head) - len(more)
+    for item in reversed(open_items):
+        line = quest_text([item])
+        if len(line) + 1 > room:
+            break
+        lines.insert(0, line)
+        room -= len(line) + 1
+    if not lines:
+        return ""
+    return head + (more if len(lines) < len(open_items) else "") + "\n".join(lines)
 
 
 TOOLS = [
