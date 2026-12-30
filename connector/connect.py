@@ -248,7 +248,9 @@ def status(root):
             time.sleep(0.02)
     _status_missing = 0.0
     return {"online": True, "work_windows": int(lines[0]), "pinned_windows": int(lines[1]),
-            "idle_seconds": int(lines[2]), "pose": lines[3], "active_agents": int(lines[4])}
+            "idle_seconds": int(lines[2]), "pose": lines[3], "active_agents": int(lines[4]),
+            # Pult v prohlížeči (pult.py) zatím jen ukazuje. Bez téhle značky by session čekala na odpověď, kterou nemá kdo dát.
+            **({"read_only": True} if lines[5:6] == ["cist"] else {})}
 
 
 def process_identity(pid):
@@ -4594,6 +4596,8 @@ def continue_settings(root):
             return max(0, int(values[name]))
         except ValueError:
             return fallback
+    if system.MAC:   # novou session otevírá aplikace pro Windows, na Macu by předávka zůstala ležet
+        values["nova_session"] = "vypnuto"
     return values["pokracovat"], number("pokracovat_max", 5), values["nova_session"], number("nova_session_za_hodinu", 3)
 
 
@@ -4624,6 +4628,8 @@ def context_threshold(root):
 def context_note(root, key):
     """Připomínka Claudovi, když kontext session přešel práh; jinak prázdný text.
     Od prahu session dostane složku řetězu (založí se, pokud ještě není), ať do ní zapíše kontext ještě před mcp__gothelper__continue."""
+    if system.MAC:   # nástroj na navázání tam Claude nemá (MAC_TOOLS)
+        return ""
     try:
         percent = int((root / ("context-" + key + ".txt")).read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
@@ -5527,7 +5533,7 @@ def takeover_settings(root):
             return max(low, min(high, int(values[name])))
         except ValueError:
             return fallback
-    mode = values["rezim"] if values["rezim"] in ("provadet", "navrhnout") else "vypnuto"
+    mode = values["rezim"] if values["rezim"] in ("provadet", "navrhnout") and not system.MAC else "vypnuto"   # převzetí otevírá aplikace
     return {"rezim": mode, "predavka_od_kontextu": number("predavka_od_kontextu", 30, 0, 100), "workery": values["workery"] != "ne",
             "rezerva_procent": number("rezerva_procent", 90, 1, 100), "cekat_min": number("cekat_min", 30, 1, 60),
             "predem": values["predem"] if values["predem"] in ("provadet", "navrhnout") else "vypnuto",
@@ -7305,7 +7311,7 @@ def claim_row(root, step, key, branch, title, take=False):
     return None
 
 
-USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | stav | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
+USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | stav | pult [--port N] [--bez-prohlizece] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
          " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | aktualizace zkontrolovat | aktualizace pripravit VERZE | konektor-aktualizovat | konektor-vratit [VERZE] | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] [--modely] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
@@ -8844,7 +8850,8 @@ def session_start(root):
         if sleeping or not path.exists() and not os.environ.get("CLAUDE_JOB_DIR"):
             # Probuzená (claude --resume) si nechá zadání i jeho čas: podle změny času pult pozná, že odpověď opravdu převzala.
             publish_session(path, session_text(path, "idle", "", data, not sleeping))
-    contexts = [pult_context()] if status(root)["online"] and not (root.parent / "pult-bez-okna-off").exists() else []
+    shown = status(root)
+    contexts = [pult_context()] if shown["online"] and not shown.get("read_only") and not (root.parent / "pult-bez-okna-off").exists() else []
     try:
         chain_cleanup(root)  # úklid starých složek řetězů, nejvýš jednou denně
     except OSError:
@@ -9356,6 +9363,8 @@ def ask(root, args, state, request_id, screenshot=False, mail=None):
         raise ValueError("Otázka 3–500 znaků a 2–4 volby.")
     if not state["online"]:
         return "Abyssa neběží – zeptej se v odpovědi v terminálu.", True
+    if state.get("read_only"):
+        return "Pult je zatím jen ke čtení – zeptej se v odpovědi v terminálu.", True
     minutes = min(60, max(1, int(args.get("timeout_minutes") or 15)))
     # Klíč „ask<klíč session>-…“ (jako povolení „perm<klíč>-…“): pult pak ukáže otázku v řádku její session, i s terminálem
     # a tlačítky (uživatel 9. 12. 2026: „žádost o povolení, ale žádný terminál“). Session nenajdu → samostatný řádek jako dřív.
@@ -10968,7 +10977,8 @@ def add_secret_rules(data):
 
 # Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
 MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "hlidac_modelu.py", "samohlidani.py", "academy.py", "claims_check.py",
-           "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py", "system.py")
+           "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py", "system.py",
+           "pult.py", "pult_stav.py")
 
 
 def connector_sources():
@@ -10984,6 +10994,13 @@ def copy_connector(folder):
     """Zkopíruje konektor do folder (~/.gothelper). Společné pro instalaci a samoaktualizaci (aktualizace.py)."""
     for name, source in connector_sources():
         atomic(folder / name, source.read_text(encoding="utf-8"))
+    if system.MAC:   # stránka pultu pro `connect.py pult`; na Windows ji má aplikace
+        import pult
+        pages = pult.page_folder(BASE)
+        if pages and pages != folder / "webovy-pult":
+            (folder / "webovy-pult").mkdir(parents=True, exist_ok=True)
+            for name in pult.FILES:
+                shutil.copyfile(pages / name, folder / "webovy-pult" / name)
     # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
     atomic(folder / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
     import py_compile
@@ -11067,8 +11084,8 @@ def install(root, everywhere=False, force=False, skills=True):
         install_skills()
     migrate_names(root, skills)  # quest:202: staré názvy nástrojů → nové v povoleních, skillu a pravidlech (se zálohou)
     where = t("všechny složky") if everywhere else str(Path.cwd())
-    if system.MAC:   # aplikace pro Windows tu není, pult v prohlížeči teprve přijde (docs/plan-mac.md)
-        print(t("Hotovo pro {0}. Otevři novou relaci Claude Code; běžící session vypíše connect.py stav.", where))
+    if system.MAC:   # aplikace pro Windows tu není, místo ní je pult v prohlížeči (pult.py)
+        print(t("Hotovo pro {0}. Pult otevře příkaz: {1}. Pak otevři novou relaci Claude Code.", where, command + " pult"))
     else:
         print(t("Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.", where))
 
@@ -11612,9 +11629,9 @@ def doctor_bridge(line, root, folders):
     line(not problem, problem or "dočasná složka " + str(task_outputs()) + " v pořádku")
     online = status(root)["online"]
     if system.MAC and not online:
-        line(None, "pult neběží, konektor mlčí a nic neblokuje")
+        line(None, "pult neběží, konektor mlčí a nic neblokuje (spustí ho connect.py pult)")
     else:
-        line(online, "Abyssa " + ("běží" if online else "neběží (nebo konektor vypnutý)"))
+        line(online, ("pult " if system.MAC else "Abyssa ") + ("běží" if online else "neběží (nebo konektor vypnutý)"))
 
 
 def doctor_logins(line, folders):
@@ -12394,6 +12411,9 @@ if __name__ == "__main__":
         otel_day(shared(), sys.argv[2] if len(sys.argv) == 3 else None)
     elif action == ["stav"] and len(sys.argv) == 2:
         print(live_table())
+    elif action == ["pult"]:
+        import pult
+        pult.run(sys.modules[__name__], shared(), sys.argv[2:])
     elif action == ["pilot-report"]:
         pilot_report()
     elif action == ["tvrzeni"] and len(sys.argv) <= 3:

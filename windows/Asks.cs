@@ -27,7 +27,8 @@ partial class Abyssa {
     string askShown;
     Window askInput;
 
-    void PollAsks() {
+    // Otevřené karty z mostu. Totéž čte pult na Macu (connector/pult_stav.py read_asks).
+    List<AskInfo> ReadAsks() {
         var open=new List<AskInfo>();
         foreach(string file in Directory.GetFiles(bridgeDir,"ask-*.txt")) {
             string key=Path.GetFileNameWithoutExtension(file).Substring(4);
@@ -49,6 +50,10 @@ partial class Abyssa {
                     Question=string.Join("\n",lines.Skip(3+count)).Trim(),Created=File.GetCreationTimeUtc(file) });
             } catch(FileNotFoundException) {}
         }
+        return open;
+    }
+    void PollAsks() {
+        var open=ReadAsks();
         answeredAsks.RemoveWhere(k => !File.Exists(Path.Combine(bridgeDir,"ask-"+k+".txt")));
         foreach(string gone in mailProposals.Keys.Where(k => !File.Exists(Path.Combine(bridgeDir,"ask-"+k+".txt"))).ToList()) mailProposals.Remove(gone);
         openAsks=open;

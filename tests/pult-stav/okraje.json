@@ -1,0 +1,78 @@
+{
+ "popis": "Méně obvyklé zápisy: zavřená session čekající na odpověď, shrnutí od Haiku, neznámý stav, dlouhé zadání.",
+ "pracuje": [],
+ "soubory": {
+  "session-spi.txt": {
+   "text": "idle\n\na\n\n0\n\n\n\n\nZavřená\n\n\n",
+   "cas": -200000
+  },
+  "spi-spi.txt": {
+   "text": "1",
+   "cas": -200000
+  },
+  "brief-spi.txt": {
+   "text": "question\nJak dál?",
+   "cas": -200000
+  },
+  "session-haiku.txt": {
+   "text": "idle\n\nb\n\n0\n\n\n\n\nHaiku\n\n\n",
+   "cas": -300
+  },
+  "brief-haiku.txt": {
+   "text": "question|ai\nTak co?",
+   "cas": -300
+  },
+  "session-divna.txt": {
+   "text": "child_done\n\nc\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n0\n\n\n\n\nDivná\n\n\n",
+   "cas": -200
+  },
+  "brief-divna.txt": {
+   "text": "done",
+   "cas": -200
+  },
+  "session-kratka.txt": {
+   "text": "working\nneznámé\nd",
+   "cas": -100
+  }
+ },
+ "ceka": [
+  {
+   "key": "spi",
+   "label": "ptá se · zavřená, odpověď ji otevře · {d-200000}",
+   "tone": "stav-otazka"
+  },
+  {
+   "key": "haiku",
+   "label": "ptá se · {-300}",
+   "kind": "question",
+   "question": "Tak co?"
+  },
+  {
+   "key": "divna",
+   "label": "hotovo · {-200}",
+   "state": "idle",
+   "question": "",
+   "context": ""
+  }
+ ],
+ "session": [
+  {
+   "key": "kratka",
+   "name": "d",
+   "where": "d",
+   "label": "přemýšlí"
+  },
+  {
+   "key": "spi",
+   "label": "ptá se"
+  },
+  {
+   "key": "haiku"
+  },
+  {
+   "key": "divna",
+   "state": "idle",
+   "prompt": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+  }
+ ]
+}

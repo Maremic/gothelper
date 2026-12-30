@@ -118,46 +118,8 @@ partial class Abyssa {
     // Bez „at“ uvnitř, ať se stejný stav neposílá znovu jen kvůli času; čas posílá stránka sama.
     string WebPultState() {
         LoadQuests(false);
-        var waiting=PultItems().Select(i => {
-            var s=i.Session;var ask=i.Ask;
-            return new Dictionary<string,object> {
-                {"key",i.Key},
-                {"name",s!=null?SessionName(s):ask.Folder},
-                {"where",s!=null?SessionWhere(s):""},
-                {"label",PultItemLabel(i)},{"tone",ItemToneKey(i)},
-                {"kind",ask!=null?(ask.Key.StartsWith("perm")?"perm":"ask"):s.BriefKind},
-                {"question",ask!=null?ask.Question:s.BriefQuestion},
-                {"context",ask==null && s!=null?s.BriefContext:""},
-                {"options",ask!=null && ask.Options!=null?ask.Options.Where(o => !(ask.Key.StartsWith("perm") && o=="Povolit vždy")).ToArray():new string[0]},
-                {"ask",ask!=null?ask.Key:""},
-                {"session",s!=null?s.Key:""},
-                {"state",s!=null?s.State:""},
-                {"shot",ask!=null && (ask.Options==null || ask.Options.Length==0)},
-                {"mail",ask!=null && mailProposals.ContainsKey(ask.Key)},
-                // Celý navržený mail, ať je na mobilu vidět, co přesně odejde (odeslání po druhém klepnutí).
-                {"mailDraft",ask!=null && mailProposals.ContainsKey(ask.Key)?WebPultMailDraft(mailProposals[ask.Key]):null},
-                {"badges",WebPultBadges(s)},
-                {"later",s!=null && ask==null},   // „Na později“ jako v pultu (PultCompact.cs) – jen u session bez karty
-                // Pro „Po jednom“ na mobilu (app.js drz()): akutní = povolení nebo otázka (Order 0) dostane ❗, čas jako ve frontě na PC.
-                {"urgent",i.Order==0},{"since",i.Since.ToLocalTime().ToString("HH:mm")},
-            };
-        }).ToList();
-        var all=ShownSessions().Select(s => new Dictionary<string,object> {
-            {"key",s.Key},{"name",SessionName(s)},{"where",SessionWhere(s)},{"state",s.State},
-            {"label",SessionStateText(s)},{"tone",StateToneKey(s)},
-            {"since",s.Changed.ToLocalTime().ToString("HH:mm")},
-            {"context",s.Context},{"stepPrice",StepPriceText(s)},
-            // „Vidět víc“ (uživatel 20. 12. 2026): po klepnutí na session zadání a shrnutí poslední odpovědi.
-            {"prompt",Shorten(s.Prompt,400)},
-            {"briefKind",s.BriefKind},{"briefQuestion",s.BriefQuestion},{"briefContext",s.BriefContext},
-            {"briefTime",s.BriefKind.Length>0?s.BriefTime.ToLocalTime().ToString("HH:mm"):""},
-            {"typing",WebPultCanType(s)},
-            {"badges",WebPultBadges(s)},{"folder",s.Cwd},
-            {"unsaved",s.Unsaved.ToArray()},   // nezapsaný kontext (📝, tlačítko Ať zapíše kontext)   // jde psát do terminálu z mobilu (tmux nebo okno, WebPultAkce.cs)
-            // Akce svitku (Sessions.cs SessionScrollActions) bez těch, které mají smysl jen u PC.
-            {"actions",SessionScrollActions(s).Where(a => !a.PcOnly).Select(a => new Dictionary<string,object> {
-                {"id",a.Id},{"label",a.Label},{"tip",a.Tip},{"confirm",a.Confirm} }).ToList()},
-        }).ToList();
+        var waiting=PultItems().Select(WebPultWaitingRow).ToList();
+        var all=ShownSessions().Select(WebPultSessionRow).ToList();
         // Questy jako svitek a karta připomínky na PC (Quests.cs): odkaz (Otevřít), právě připomínaný (Vyřízeno / Za 10 min)
         // a posledních 15 hotových s Vrátit mezi otevřené.
         Func<Quest,Dictionary<string,object>> questRow=q => new Dictionary<string,object> {
@@ -177,6 +139,50 @@ partial class Abyssa {
             {"messages",WebPultMessages()},
             {"prod",WebPultProd()},
             {"feed",webPultFeed.Select(f => f.Key.ToString("HH:mm:ss")+" · "+f.Value).ToList()} });
+    }
+
+    // Jeden řádek stránky. Stejné řádky skládá pro Mac connector/pult_stav.py; shodu hlídají příklady tests/pult-stav (WebPultCheck).
+    Dictionary<string,object> WebPultWaitingRow(PultItem i) {
+        var s=i.Session;var ask=i.Ask;
+        return new Dictionary<string,object> {
+            {"key",i.Key},
+            {"name",s!=null?SessionName(s):ask.Folder},
+            {"where",s!=null?SessionWhere(s):""},
+            {"label",PultItemLabel(i)},{"tone",ItemToneKey(i)},
+            {"kind",ask!=null?(ask.Key.StartsWith("perm")?"perm":"ask"):s.BriefKind},
+            {"question",ask!=null?ask.Question:s.BriefQuestion},
+            {"context",ask==null && s!=null?s.BriefContext:""},
+            {"options",ask!=null && ask.Options!=null?ask.Options.Where(o => !(ask.Key.StartsWith("perm") && o=="Povolit vždy")).ToArray():new string[0]},
+            {"ask",ask!=null?ask.Key:""},
+            {"session",s!=null?s.Key:""},
+            {"state",s!=null?s.State:""},
+            {"shot",ask!=null && (ask.Options==null || ask.Options.Length==0)},
+            {"mail",ask!=null && mailProposals.ContainsKey(ask.Key)},
+            // Celý navržený mail, ať je na mobilu vidět, co přesně odejde (odeslání po druhém klepnutí).
+            {"mailDraft",ask!=null && mailProposals.ContainsKey(ask.Key)?WebPultMailDraft(mailProposals[ask.Key]):null},
+            {"badges",WebPultBadges(s)},
+            {"later",s!=null && ask==null},   // „Na později“ jako v pultu (PultCompact.cs) – jen u session bez karty
+            // Pro „Po jednom“ na mobilu (app.js drz()): akutní = povolení nebo otázka (Order 0) dostane ❗, čas jako ve frontě na PC.
+            {"urgent",i.Order==0},{"since",i.Since.ToLocalTime().ToString("HH:mm")},
+        };
+    }
+    Dictionary<string,object> WebPultSessionRow(SessionInfo s) {
+        return new Dictionary<string,object> {
+            {"key",s.Key},{"name",SessionName(s)},{"where",SessionWhere(s)},{"state",s.State},
+            {"label",SessionStateText(s)},{"tone",StateToneKey(s)},
+            {"since",s.Changed.ToLocalTime().ToString("HH:mm")},
+            {"context",s.Context},{"stepPrice",StepPriceText(s)},
+            // „Vidět víc“ (uživatel 20. 12. 2026): po klepnutí na session zadání a shrnutí poslední odpovědi.
+            {"prompt",Shorten(s.Prompt,400)},
+            {"briefKind",s.BriefKind},{"briefQuestion",s.BriefQuestion},{"briefContext",s.BriefContext},
+            {"briefTime",s.BriefKind.Length>0?s.BriefTime.ToLocalTime().ToString("HH:mm"):""},
+            {"typing",WebPultCanType(s)},
+            {"badges",WebPultBadges(s)},{"folder",s.Cwd},
+            {"unsaved",s.Unsaved.ToArray()},   // nezapsaný kontext (📝, tlačítko Ať zapíše kontext)   // jde psát do terminálu z mobilu (tmux nebo okno, WebPultAkce.cs)
+            // Akce svitku (Sessions.cs SessionScrollActions) bez těch, které mají smysl jen u PC.
+            {"actions",SessionScrollActions(s).Where(a => !a.PcOnly).Select(a => new Dictionary<string,object> {
+                {"id",a.Id},{"label",a.Label},{"tip",a.Tip},{"confirm",a.Confirm} }).ToList()},
+        };
     }
 
     // Chyby z produkce pro stránku: řádek hlídače a stejné řádky jako konektor, ale bez otisku (ProdErrorRows).

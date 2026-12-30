@@ -1,0 +1,245 @@
+{
+ "popis": "Každý stav session: štítek, barva, pořadí čekajících (nejstarší první) a pořadí všech session.",
+ "pracuje": [
+  "stoji",
+  "testy"
+ ],
+ "soubory": {
+  "session-ptase.txt": {
+   "text": "idle\n\na\noprav to\n0\n/neni/a\n\n\n\nDotaz\n\n\n",
+   "cas": -2400
+  },
+  "brief-ptase.txt": {
+   "text": "question\nKterou barvu?\nMám dvě možnosti.\nObě jdou.",
+   "cas": -2400
+  },
+  "session-hotova.txt": {
+   "text": "idle\n\nb\n\n0\n\n\n\n\nHotová\n\n\n",
+   "cas": -180
+  },
+  "brief-hotova.txt": {
+   "text": "done\n\nVše prošlo.",
+   "cas": -180
+  },
+  "session-volba.txt": {
+   "text": "waiting\n\nc\n\n0\n\n\n\n\nVolba\n\n\n",
+   "cas": -300
+  },
+  "session-smycka.txt": {
+   "text": "working\nrun\nd\n\n0\n\n\n\n\nSmyčka\n\n\n",
+   "cas": -120
+  },
+  "loop-smycka.txt": {
+   "text": "stejne\n4\nnpm test\nchyba",
+   "cas": -120
+  },
+  "session-stoji.txt": {
+   "text": "working\nthink\ne\n\n0\n\n\n\n\nStojí\n\n\n",
+   "cas": -660
+  },
+  "session-testy.txt": {
+   "text": "working\nrun\nf\n\n0\n\n\n\n\nDlouhé testy\n\n\n",
+   "cas": -660
+  },
+  "session-limit.txt": {
+   "text": "idle\n\ng\n\n0\n\n\n\n\nLimit\n\n\n",
+   "cas": -5400
+  },
+  "brief-limit.txt": {
+   "text": "question|fail:rate_limit\nNarazila na limit.",
+   "cas": -5400
+  },
+  "session-pad.txt": {
+   "text": "idle\n\nh\n\n0\n\n\n\n\nPád\n\n\n",
+   "cas": -60
+  },
+  "brief-pad.txt": {
+   "text": "question|fail:server_error\nKolo skončilo chybou.",
+   "cas": -60
+  },
+  "session-porad.txt": {
+   "text": "idle\n\ni\n\n0\n\n\n\n\nPořád\n\n\n",
+   "cas": -240
+  },
+  "brief-porad.txt": {
+   "text": "repeat:{ts-18000}\nSloučit?",
+   "cas": -240
+  },
+  "session-agenti.txt": {
+   "text": "idle\n\nj\n\n0\n\n\n\n\nAgenti\n\n\n",
+   "cas": -30
+  },
+  "brief-agenti.txt": {
+   "text": "agents\n\nČekám.",
+   "cas": -30
+  },
+  "session-pomocnik.txt": {
+   "text": "idle\n\nk\n\n0\n\n\n\n\nPomocník\n\n\n",
+   "cas": -90
+  },
+  "brief-pomocnik.txt": {
+   "text": "done\n\nZatím.",
+   "cas": -90
+  },
+  "child-pomocnik-1.txt": {
+   "text": "working",
+   "cas": -40
+  },
+  "session-cte.txt": {
+   "text": "working\nread\nl\n\n0\n\n\n\n\nČte\n\n\n",
+   "cas": -20
+  },
+  "context-cte.txt": {
+   "text": "37",
+   "cas": -20
+  },
+  "unsaved-cte.txt": {
+   "text": "2\ncommit\npush",
+   "cas": -20
+  },
+  "session-nova.txt": {
+   "text": "idle\n\nm\n\n0\n\n\n\n\n\n\n\n",
+   "cas": -10
+  }
+ },
+ "ceka": [
+  {
+   "key": "porad",
+   "name": "Pořád",
+   "label": "pořád čeká · od {-18000}",
+   "tone": "pult-tlumene",
+   "kind": "question",
+   "question": "Sloučit?",
+   "since": "{-18000}",
+   "urgent": false
+  },
+  {
+   "key": "limit",
+   "label": "došel limit · {-5400}",
+   "tone": "riziko-nebezpeci"
+  },
+  {
+   "key": "ptase",
+   "name": "Dotaz",
+   "where": "a",
+   "label": "ptá se · {-2400}",
+   "tone": "stav-otazka",
+   "kind": "question",
+   "question": "Kterou barvu?",
+   "context": "Mám dvě možnosti.\nObě jdou.",
+   "options": [],
+   "ask": "",
+   "session": "ptase",
+   "state": "idle",
+   "shot": false
+  },
+  {
+   "key": "stoji",
+   "label": "stojí? · od {-660}",
+   "tone": "riziko-nebezpeci",
+   "state": "working"
+  },
+  {
+   "key": "volba",
+   "label": "čeká v terminálu · od {-300}",
+   "tone": "stav-ceka",
+   "state": "waiting"
+  },
+  {
+   "key": "hotova",
+   "label": "hotovo · {-180}",
+   "tone": "stav-hotovo",
+   "kind": "done",
+   "context": "Vše prošlo."
+  },
+  {
+   "key": "smycka",
+   "label": "točí se v kruhu · od {-120}",
+   "tone": "riziko-nebezpeci"
+  },
+  {
+   "key": "pad",
+   "label": "spadla · {-60}",
+   "tone": "riziko-nebezpeci"
+  }
+ ],
+ "session": [
+  {
+   "key": "volba",
+   "label": "čeká na tebe",
+   "tone": "stav-ceka"
+  },
+  {
+   "key": "smycka",
+   "label": "spouští příkaz",
+   "tone": "stav-pracuje"
+  },
+  {
+   "key": "stoji",
+   "label": "přemýšlí"
+  },
+  {
+   "key": "testy",
+   "label": "spouští příkaz"
+  },
+  {
+   "key": "agenti",
+   "state": "background",
+   "label": "čeká na agenty",
+   "tone": "pult-tlumene"
+  },
+  {
+   "key": "pomocnik",
+   "state": "background",
+   "label": "pomocník běží",
+   "tone": "pult-tlumene"
+  },
+  {
+   "key": "cte",
+   "label": "čte",
+   "context": 37,
+   "unsaved": [
+    "commit",
+    "push"
+   ],
+   "since": "{-20}"
+  },
+  {
+   "key": "ptase",
+   "label": "ptá se",
+   "tone": "stav-otazka",
+   "prompt": "oprav to",
+   "folder": "/neni/a",
+   "briefKind": "question",
+   "briefQuestion": "Kterou barvu?",
+   "briefTime": "{-2400}"
+  },
+  {
+   "key": "hotova",
+   "label": "hotovo",
+   "tone": "stav-hotovo"
+  },
+  {
+   "key": "limit",
+   "label": "došel limit",
+   "tone": "riziko-nebezpeci"
+  },
+  {
+   "key": "pad",
+   "label": "spadla"
+  },
+  {
+   "key": "porad",
+   "label": "pořád čeká",
+   "tone": "pult-tlumene"
+  },
+  {
+   "key": "nova",
+   "name": "m",
+   "label": "hotovo",
+   "context": -1,
+   "briefKind": "",
+   "briefTime": ""
+  }
+ ]
+}

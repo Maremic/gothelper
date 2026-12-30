@@ -13,6 +13,9 @@ const otevreno = new Set();    // klíče rozbalených session
 let psat = new Set();          // session, do jejichž terminálu jde psát (stav: typing)
 let potvrzuji = null;          // { id, do } – první klepnutí na Povolit, druhé do 5 s potvrdí
 let posledni = null, ovladat = false, odlozeno = false;
+// Pult přímo na tomhle počítači (Mac, connector/pult.py) nemá postavu, terminál, změny ani nastavení. Na Windows se otevírá jen
+// přes adresu Tailscale, takže místní adresa = Mac.
+const mistni = ["127.0.0.1", "localhost"].includes(location.hostname);
 const pise = () => document.activeElement && document.activeElement.tagName === "TEXTAREA";
 document.addEventListener("focusout", () => setTimeout(() => { if (odlozeno && !pise()) { odlozeno = false; kresli(); } }, 400));
 
@@ -284,7 +287,7 @@ setInterval(obnovTerminaly, 2000);
 // Živá postava z plochy PC v hlavičce: číslo verze se ptá každé 2 s, obrázek stáhne jen při změně. Je vidět = Abyssa běží a je spojeno.
 let postavaVerze = "";
 async function obnovPostavu() {
-  if (document.hidden) return;
+  if (document.hidden || mistni) return;
   try {
     const r = await fetch("/postava-verze", { credentials: "same-origin" });
     const v = r.ok ? (await r.text()).trim() : "0";
@@ -457,7 +460,7 @@ function karta(w) {
       el("p", "tlumene", "Komu: " + m.to + (m.cc ? " · Kopie: " + m.cc : "")), el("p", "otazka", m.subject), el("p", "kontext", m.text));
     k.append(c);
   }
-  if (w.session) k.append(terminal(w.session, "ceka"));
+  if (w.session && !mistni) k.append(terminal(w.session, "ceka"));
   if (ovladat) {
     k.append(...tlacitkaKarty(w));
     // Odložit / Na později jako v pultu na PC (schová řádek, dokud se v session něco nezmění).
@@ -497,11 +500,11 @@ function session(x) {
   if (x.unsaved && x.unsaved.length) telo.append(el("p", "tlumene", "📝 Nezapsaný kontext po: " + x.unsaved.join("; ")));
   const zm = el("div", "zmeny");
   const zt = el("div", "tlacitka");
-  zt.append(tlacitko("Zobrazit změny", "male", () => zmeny(x.key, zm)));
+  if (!mistni) zt.append(tlacitko("Zobrazit změny", "male", () => zmeny(x.key, zm)));
   if (ovladat && x.unsaved && x.unsaved.length && (x.state === "idle" || x.state === "working"))
     zt.append(tlacitko("Ať zapíše kontext", "male", () => akce({ co: "zapsat-kontext", klic: x.key })));
   telo.append(zt, zm);
-  telo.append(terminal(x.key, "vse"));
+  if (!mistni) telo.append(terminal(x.key, "vse"));
   if (ovladat) telo.append(...ovladaniSession(x));
   d.append(telo);
   li.append(d);
@@ -765,6 +768,7 @@ function kresli() {
   pomocnici(s.workers);
   $("ukoly").replaceChildren(...(ovladat ? (s.routes || []).map(kartaUkolu) : []));
   $("novy-quest").replaceChildren(...(ovladat ? [pole("quest", "Nový quest…", "Zapsat", text => akce({ co: "quest", text }))] : []));
+  $("nastaveni-box").hidden = mistni;
   nastaveni(s.settings || {});
   komunikace(s.messages);
   produkce(s.prod);
@@ -773,7 +777,8 @@ function kresli() {
   // Přenesená a nová těla terminálu: vrátit pozici (nebo dolů, když byl uživatel dole / terminál je nový).
   document.querySelectorAll("[data-term]").forEach(t => { if (t._pozice === undefined) return; if (t._pozice < 0) dolu(t); else t.scrollTop = t._pozice; delete t._pozice; });
   obnovTerminaly(false);
-  $("pata").textContent = ovladat ? "Ovládání zapnuté. Povolit jde jen jednou a po druhém klepnutí; „Povolit vždy“ a příkazy jen na PC."
+  $("pata").textContent = mistni && !ovladat ? "Zatím jen ke čtení: na otázky a povolení odpověz v terminálu."
+    : ovladat ? "Ovládání zapnuté. Povolit jde jen jednou a po druhém klepnutí; „Povolit vždy“ a příkazy jen na PC."
                                   : "Jen ke čtení (webovy-pult.txt: rezim=ovladat zapne odpovídání). Data z pracovního PC přes Tailscale.";
 }
 
@@ -792,7 +797,8 @@ function pripoj() {
   };
   zdroj.onerror = () => {
     const kdy = naposledy ? " Data jsou z " + naposledy.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }) + "." : "";
-    $("spojeni").textContent = (navigator.onLine === false ? "Mobil je bez internetu – zkouším znovu…"
+    $("spojeni").textContent = (mistni ? "Pult neběží. Spusť znovu connect.py pult a otevři novou adresu."
+      : navigator.onLine === false ? "Mobil je bez internetu – zkouším znovu…"
       : "PC nedostupné (vypnuté, bez sítě, nebo Abyssa neběží) – zkouším znovu…") + kdy;
     $("spojeni").className = "chyba";
     if (zdroj.readyState === EventSource.CLOSED) setTimeout(pripoj, 10000);

@@ -1,17 +1,80 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Web.Script.Serialization;
 
 // Kontrola webového pultu (windows/WebPult.cs) bez spuštění Abyssy: čtení nastavení, kdo smí dovnitř, a skutečný server
 // na volném portu 127.0.0.1 – odmítnutí bez Tailscale a cizího loginu, stránka s ochrannými hlavičkami, stav, SSE,
 // akce (krok 2: jen v režimu ovladat, ochrana proti podvrženému požadavku, pravidla odpovědí a zpráv), vypnutí za běhu a záznam.
 // Překládá se se všemi zdroji windows/*.cs a přepínačem /main:WebPultCheckEntry:
-//   WebPultCheck.exe <složka windows\webovy-pult>
+//   WebPultCheck.exe <složka windows\webovy-pult> <složka tests\pult-stav>
+// Pouští ji tests/webovy_pult_check.py. Příklady tests/pult-stav jsou společné s pultem na Macu (tests/test_pult_stav.py):
+// tytéž soubory mostu musí na obou stranách dát tytéž řádky.
 partial class Abyssa {
     static void WebExpect(bool ok,string what) { if(!ok) throw new Exception("WebPultCheck: "+what); }
+
+    // Časy v příkladu: {ts-300} = číslo, {-300} = 14:05, {d-300} = i s datem; sekundy proti „teď“.
+    static object ExampleValue(object value,DateTime now) {
+        var list=value as System.Collections.ArrayList;
+        if(list!=null) return list.Cast<object>().Select(v => ExampleValue(v,now)).ToArray();
+        return value is string?Regex.Replace((string)value,@"\{(ts|d|)(-?\d+)\}",m => {
+            DateTime at=now.AddSeconds(int.Parse(m.Groups[2].Value));
+            return m.Groups[1].Value=="ts"?new DateTimeOffset(at).ToUnixTimeSeconds().ToString():at.ToLocalTime().ToString(m.Groups[1].Value=="d"?"d. M. HH:mm":"HH:mm");
+        }):value;
+    }
+    public static int WebPultExamplesMain(string folder) {
+        var bad=new List<string>();var json=new JavaScriptSerializer();
+        words=new Dictionary<string,string>();wordPrefixes=new List<KeyValuePair<string,string>>();   // česky bez ohledu na nastavení počítače
+        var files=Directory.GetFiles(folder,"*.json");
+        if(files.Length<4) bad.Add("chybí příklady: "+folder);
+        foreach(string path in files) {
+            var example=json.Deserialize<Dictionary<string,object>>(File.ReadAllText(path,Encoding.UTF8));
+            // Konstruktor by spustil celou Abyssu; vezme se prázdný objekt a doplní se prázdné seznamy (jako PultAlarmCheck.cs).
+            var a=(Abyssa)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Abyssa));
+            foreach(var f in typeof(Abyssa).GetFields(BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public))
+                if(f.FieldType.IsGenericType && f.FieldType.GetConstructor(Type.EmptyTypes)!=null && f.GetValue(a)==null) f.SetValue(a,Activator.CreateInstance(f.FieldType));
+            typeof(Abyssa).GetField("clock",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(a,System.Diagnostics.Stopwatch.StartNew());
+            string bridge=Path.Combine(Path.GetTempPath(),"abyssa-webpultcheck-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(bridge);
+            typeof(Abyssa).GetField("bridgeDir",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(a,bridge);
+            try { a.WebPultExample(Path.GetFileName(path),example,bridge,bad); } finally { Directory.Delete(bridge,true); }
+        }
+        foreach(string b in bad) Console.WriteLine("CHYBA: "+b);
+        return bad.Count==0?0:1;
+    }
+    void WebPultExample(string title,Dictionary<string,object> example,string bridge,List<string> bad) {
+        projectsRead=1e9;pultLoadedAway=true;   // nečíst projekty ani odložené řádky tohoto počítače
+        healthStall=10;healthCommand=20;healthSettingsTime=File.GetLastWriteTimeUtc(healthPath);   // ani jeho nastavení hlídače
+        DateTime now=DateTime.UtcNow;now=now.AddTicks(-(now.Ticks%TimeSpan.TicksPerMinute));
+        foreach(var file in (Dictionary<string,object>)example["soubory"]) {
+            var data=(Dictionary<string,object>)file.Value;string path=Path.Combine(bridge,file.Key);
+            File.WriteAllText(path,(string)ExampleValue(data["text"],now),new UTF8Encoding(false));
+            DateTime at=now.AddSeconds(Convert.ToInt32(data["cas"]));File.SetCreationTimeUtc(path,at);File.SetLastWriteTimeUtc(path,at);
+        }
+        // Totéž pořadí jako PollBridge (ClaudeBridge.cs), jen bez oken, karet a ukládání nastavení.
+        var seen=new HashSet<string>();
+        foreach(string file in Directory.GetFiles(bridge,"session-*.txt")) NoteSession(file,File.ReadAllLines(file),File.GetLastWriteTimeUtc(file),seen);
+        foreach(string file in Directory.GetFiles(bridge,"child-*.txt")) NoteChild(file);
+        SettleStates();
+        foreach(string key in ((System.Collections.ArrayList)example["pracuje"]).Cast<string>()) claudeStatus[key]=new KeyValuePair<DateTime,string>(DateTime.UtcNow,"busy");
+        openAsks=ReadAsks();HealthFrame();
+        foreach(var part in new[]{"ceka","session"}) {
+            var rows=part=="ceka"?PultItems().Select(WebPultWaitingRow).ToList():ShownSessions().Select(WebPultSessionRow).ToList();
+            var wanted=((System.Collections.ArrayList)example[part]).Cast<Dictionary<string,object>>().ToList();
+            string order=string.Join(",",rows.Select(r => (string)r["key"])),expected=string.Join(",",wanted.Select(r => (string)r["key"]));
+            if(order!=expected) { bad.Add(title+" "+part+": pořadí "+order+", má být "+expected);continue; }
+            var json=new JavaScriptSerializer();
+            for(int i=0;i<rows.Count;i++) foreach(var field in wanted[i]) {
+                string got=json.Serialize(rows[i][field.Key]),want=json.Serialize(ExampleValue(field.Value,now));
+                if(got!=want) bad.Add(title+" "+part+" "+wanted[i]["key"]+" "+field.Key+": "+got+", má být "+want);
+            }
+        }
+    }
 
     public static int WebPultCheckMain(string pageDir) {
         // Nastavení: výchozí vypnuto, překlep v režimu = vypnuto, čeština s háčky, loginy bez ohledu na velikost písmen.
@@ -214,4 +277,4 @@ partial class Abyssa {
         }
     }
 }
-static class WebPultCheckEntry { [STAThread] static int Main(string[] a) { return Abyssa.WebPultCheckMain(a[0]); } }
+static class WebPultCheckEntry { [STAThread] static int Main(string[] a) { Console.OutputEncoding=Encoding.UTF8;int bad=Abyssa.WebPultExamplesMain(a[1]);return bad!=0?bad:Abyssa.WebPultCheckMain(a[0]); } }

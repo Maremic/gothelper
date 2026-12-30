@@ -1,0 +1,118 @@
+{
+ "popis": "Navazující session: společný název, číslo dílu, předaná session nečeká a nejnovější díl je první.",
+ "pracuje": [],
+ "soubory": {
+  "session-aaaa1.txt": {
+   "text": "idle\n\np\n\n0\n\n\n\n\nOprava, díl 1\n\n\n",
+   "cas": -900
+  },
+  "retez-aaaa1.txt": {
+   "text": "r1\n1\n/neni\n",
+   "cas": -900
+  },
+  "handed-aaaa1.txt": {
+   "text": "1",
+   "cas": -800
+  },
+  "brief-aaaa1.txt": {
+   "text": "continue-new\n\nPředávám.",
+   "cas": -900
+  },
+  "session-bbbb2.txt": {
+   "text": "working\nwrite\np\n\n0\n\n\n\n\nOprava, 2. díl\n\n\n",
+   "cas": -50
+  },
+  "retez-bbbb2.txt": {
+   "text": "r1\n2\n/neni\naaaa",
+   "cas": -50
+  },
+  "session-cccc3.txt": {
+   "text": "idle\n\nq\n\n0\n\n\n\n\nJiná\n\n\n",
+   "cas": -70
+  },
+  "retez-cccc3.txt": {
+   "text": "r2\n3\n/neni\nzzzz\nSpolečný název",
+   "cas": -70
+  },
+  "brief-cccc3.txt": {
+   "text": "continue\n\nJedu dál.",
+   "cas": -70
+  },
+  "session-dddd4.txt": {
+   "text": "idle\n\ns\n\n0\n\n\n\n\nSirotek\n\n\n",
+   "cas": -80
+  },
+  "handed-dddd4.txt": {
+   "text": "1",
+   "cas": -80
+  },
+  "brief-dddd4.txt": {
+   "text": "done\n\nKonec.",
+   "cas": -80
+  },
+  "session-eeee5.txt": {
+   "text": "idle\n\nt\n\n0\n\n\n\n\nZ terminálu\n\n\n",
+   "cas": -90
+  },
+  "nazev-eeee5.txt": {
+   "text": "Živý název",
+   "cas": -90
+  },
+  "brief-eeee5.txt": {
+   "text": "continue-new\nMám pokračovat?",
+   "cas": -90
+  },
+  "session-ffff6.txt": {
+   "text": "idle\n\nu\n\n0\n\n\n\n\nPředává\n\n\n",
+   "cas": -95
+  },
+  "brief-ffff6.txt": {
+   "text": "continue-new\n\nPřepínám.",
+   "cas": -95
+  }
+ },
+ "ceka": [
+  {
+   "key": "ffff6",
+   "label": "navazuje v nové session · {-95}",
+   "tone": "stav-hotovo",
+   "kind": "continue-new"
+  },
+  {
+   "key": "eeee5",
+   "name": "Živý název",
+   "label": "ptá se · {-90}",
+   "tone": "stav-otazka",
+   "kind": "question"
+  },
+  {
+   "key": "cccc3",
+   "name": "Společný název · díl 3",
+   "label": "pokračuje sám · {-70}"
+  }
+ ],
+ "session": [
+  {
+   "key": "bbbb2",
+   "name": "Oprava · díl 2",
+   "label": "píše kód"
+  },
+  {
+   "key": "aaaa1",
+   "name": "Oprava · předáno → díl 2",
+   "label": "hotovo"
+  },
+  {
+   "key": "cccc3",
+   "name": "Společný název · díl 3"
+  },
+  {
+   "key": "eeee5",
+   "name": "Živý název"
+  },
+  {
+   "key": "ffff6",
+   "name": "Předává"
+  }
+ ]
+}
