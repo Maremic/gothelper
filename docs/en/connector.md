@@ -24,7 +24,9 @@ Many file names, settings and commands are Czech words. They are given here exac
 * While Claude works, the character shows what it is doing (reading, writing code, running a command, pushing, searching the web, waiting for you) and in which project folder. Poses are loaded from `windows/claude-<activity>.png` if they exist (listed in `windows/ANIMACE.md`, Czech); otherwise a laptop with a label is shown. After updating the connector you also need the new `Abyssa.exe` of the same version.
 * After three minutes without keyboard or mouse input, the visible character falls asleep. A completion card stays until you confirm it. Records of abandoned runs expire after 12 hours without an event.
 
-**macOS (in progress, not yet tried on a real Mac):** use the same `install --global` command. There is no desktop app; `python3 ~/.gothelper/connect.py stav` lists the running sessions. The bridge is in `~/Library/Application Support/Gothelper/bridge`.
+**macOS (in progress, first tried by a tester on macOS 26 with Apple silicon):** use the same `install --global` command. There is no desktop app; `python3 ~/.gothelper/connect.py stav` lists the running sessions and `python3 ~/.gothelper/connect.py pult` opens the desk in a browser.
+
+What the installation changes: hooks, the status line (only if you have none) and rules for files with secrets in `~/.claude/settings.json`, the `gothelper` MCP server, and the connector in `~/.gothelper`. Data and settings are in `~/Library/Application Support/Gothelper`. Every session also gets the rules from `pravidla-claude.md` in that folder (for example the `Stav: …` line at the end of a reply); edit the file to change them.
 
 To turn the connector off, use **Settings and tools → Settings → First setup and connections…**. To remove it from a project, run `python3 ~/.gothelper/connect.py uninstall` in its folder. By hand: `claude mcp remove --scope local gothelper`, and in `.claude/settings.local.json` delete only the hook entries whose command contains `.gothelper/connect.py`.
 

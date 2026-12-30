@@ -29,6 +29,7 @@ import pult_stav
 PORT = 47390               # stejný jako u webového pultu na Windows (WebPult.cs)
 STATUS_SECONDS = 3         # konektor bere pult jako vypnutý po 12 s ticha
 CLEANUP_SECONDS = 1800     # jak často uklidit svitky session, které skončily bez rozloučení
+RESTORE_SECONDS = 15       # jak často hledat běžící session, o kterých most neví (začaly, když pult neběžel)
 KEY_SECONDS = 600          # jak dlouho platí jednorázový klíč z adresy
 MAX_STREAMS = 8
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8",
@@ -229,7 +230,7 @@ class Handler(BaseHTTPRequestHandler):
 class Watcher:
     """Čte most a drží, co se má pamatovat mezi koly. c = modul connect.py."""
     def __init__(self, c, root):
-        self.c, self.root, self.feed, self.known, self.cleaned = c, root, [], {}, 0
+        self.c, self.root, self.feed, self.known, self.cleaned, self.restored = c, root, [], {}, 0, 0
         self.away_path, self.away_lock, self.shown = root.parent / "pult-odlozeno.txt", threading.Lock(), {}
         self.away = dict(line.split("\t") for line in pult_stav.lines_of(self.away_path) if line.count("\t") == 1)
         try:
@@ -262,6 +263,11 @@ class Watcher:
         if time.time() - self.cleaned > CLEANUP_SECONDS:
             self.cleaned = time.time()
             self.c.forget_dead_sessions(self.root)
+        # Bez pultu hooky svitky nepíšou. Session, která už běžela, by se proto ukázala až po své další činnosti (ohlas z Macu 30. 12. 2026:
+        # tři minuty „0 session“). Napoprvé se doplní hned, pak po minutě: Claude, který zrovna končí, ještě chvíli běží.
+        if time.time() - self.restored > RESTORE_SECONDS:
+            first, self.restored = not self.restored, time.time()
+            self.c.restore_live_scrolls(self.root, **({"wait": 0} if first else {}))
 
     def state(self):
         limits = pult_stav.health_limits("\n".join(pult_stav.lines_of(self.root.parent / "hlidac.txt")))
@@ -338,12 +344,11 @@ def run(c, root, args):
         for name in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(name, lambda *_: stopping.set())
         root.mkdir(parents=True, exist_ok=True)
-        watcher, told, wrote = Watcher(c, root), "", 0
+        watcher, told, wrote, shown = Watcher(c, root), "", 0, False
         server.actions = pult_akce.Actions(c, root, watcher)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             write_status(c, root, {"sessions": []})   # nejdřív ohlásit, že pult běží: úklid svitků se na to ptá
-            show(server.port)
             while not stopping.is_set():
                 try:
                     watcher.cleanup()
@@ -358,6 +363,9 @@ def run(c, root, args):
                     if told != repr(error):
                         told = repr(error)
                         print("Stav nejde přečíst: " + told, file=sys.stderr, flush=True)
+                if not shown:   # stránka se otevře, až je co ukázat; dřív první vteřiny hlásila prázdný pult
+                    shown = True
+                    show(server.port)
                 stopping.wait(1)
         finally:
             for path in (root / "status.txt", key_path):
