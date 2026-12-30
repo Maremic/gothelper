@@ -8,6 +8,8 @@ root = pathlib.Path(__file__).resolve().parents[1]
 CSC = pathlib.Path("/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
 if not CSC.exists():
     raise SystemExit("přeskočeno: bez překladače Windows")
+import os
+KEEP = os.environ.get("HLAS_CHECK_NECHAT")   # nechá exe pro ruční zkoušku se skutečným modelem: HlasCheck.exe model <složka>
 exe = root / "windows" / "HlasCheck.exe"
 try:
     line = next(l for l in (root / "windows" / "Spustit.cmd").read_text(encoding="utf-8").splitlines() if 'csc.exe" /nologo' in l)
@@ -21,4 +23,5 @@ try:
     assert done.returncode == 0, "krok %d %s" % (done.returncode, done.stdout)
     print("hlas_check: OK")
 finally:
-    exe.unlink(missing_ok=True)
+    if not KEEP:
+        exe.unlink(missing_ok=True)

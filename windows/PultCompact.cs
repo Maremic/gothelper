@@ -137,7 +137,7 @@ partial class Abyssa {
     // Horní část pultu (nápověda, Haiku, Po jednom) schovaná pod ⚙ na liště – volá DressPult.
     void PultCompactTop(DockPanel dock,Panel bar) {
         var tucked=dock.Children.OfType<FrameworkElement>()
-            .Where(e => e is CheckBox || (e is TextBlock && Equals(e.Tag,"pult-napoveda"))).ToList();   // nápověda podle Tagu (Pult.cs), text se překládá
+            .Where(e => e is CheckBox || Equals(e.Tag,"pult-napoveda")).ToList();   // nápověda (Pult.cs) a volby hlasu (Hlas.cs) podle Tagu, text se překládá
         foreach(var e in tucked) e.Visibility=Visibility.Collapsed;
         if(tucked.Count==0) return;
         var gear=new Button { Content="⚙",ToolTip=T("Nastavení pultu (Haiku, Po jednom) a nápověda"),Width=34,Height=28,Cursor=System.Windows.Input.Cursors.Hand,

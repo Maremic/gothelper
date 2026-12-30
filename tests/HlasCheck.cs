@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
@@ -66,8 +67,93 @@ partial class Abyssa {
         if(wav==null) Console.WriteLine("český hlas není nainstalovaný, zvuk nezkoušen");
         else must(wav[0]=='R' && WavSeconds(wav)>.5 && WavSeconds(wav)<10,"zvuk: "+WavSeconds(wav)+" s");
 
+        // 5. Nastavení hlasu: překlep = výchozí, uložení jedné volby nesmaže ostatní.
+        must(VoiceName(null)=="F5" && VoiceName("hlas=f2")=="F2" && VoiceName("hlas=X9")=="F5" && VoiceName("rezim=na-stisk\nhlas = Windows\r")=="windows","výběr hlasu");
+        must(VoiceSteps(null)==4 && VoiceSteps("kvalita=lepsi")==8 && VoiceSteps("kvalita=cokoli")==4,"kvalita");
+        string kept=VoiceWith(VoiceWith("rezim=na-stisk\r\nhlas=F1\r\n","hlas","F3"),"rezim","vypnuto");
+        must(VoiceName(kept)=="F3" && VoiceMode(kept)=="vypnuto" && kept.Split('\n').Length==3,"uložení: "+kept);
+
+        // 6. Výslovnost: celá slova, delší výraz první, poznámky a prázdné řádky nic nedělají.
+        string words="# request = X\npull request = pul rikvest\r\npull = pul\nC# = sí šárp\nprázdné =\n";
+        must(VoiceFix("Pull Request a pull, pullover v C#.",words)=="pul rikvest a pul, pullover v sí šárp.","výslovnost: "+VoiceFix("Pull Request a pull, pullover v C#.",words));
+        must(VoiceFix("beze změny",null)=="beze změny","výslovnost bez seznamu");
+
+        // 7. Části: úvod sám, nic se neztratí, datum se nedělí, dlouhá věta se rozdělí.
+        string asked="Webouk se ptá: Nasadit 30. 12. večer? Volby: ano, ne.";
+        var parts=VoiceParts(asked);
+        must(parts[0]=="Webouk se ptá:" && parts.Count==2 && string.Join(" ",parts.ToArray())==asked,"části: "+string.Join(" | ",parts.ToArray()));
+        string longer="Web se ptá: "+string.Join(", ",Enumerable.Repeat("tohle je další kousek věty",12).ToArray())+".";
+        parts=VoiceParts(longer);
+        must(parts.All(p => p.Length<=VoicePart+30) && string.Join(" ",parts.ToArray())==longer,"dlouhá věta: "+string.Join(" | ",parts.ToArray()));
+
+        string dir=Path.Combine(Path.GetTempPath(),"abyssa-hlas-test-"+System.Diagnostics.Process.GetCurrentProcess().Id);
+        try { VoicePackCheck(dir,must); } finally { Mluvci.Ukonci();if(Directory.Exists(dir)) Directory.Delete(dir,true); }
+
         foreach(string b in bad) Console.WriteLine("CHYBA: "+b);
         return bad.Count==0?0:1;
     }
+    // 8. Stažení a hlasový proces. Místo internetu malé náhražky z disku, skutečný model tu není.
+    static void VoicePackCheck(string dir,Action<bool,string> must) {
+        string source=Path.Combine(dir,"zdroj"),target=Path.Combine(dir,"hlas"),licence=Path.Combine(dir,"licence.txt");
+        Directory.CreateDirectory(Path.Combine(source,"balik"));File.WriteAllText(licence,"licence");
+        Action<string,string[]> zip=(name,files) => {
+            using(var f=File.Create(Path.Combine(source,name))) using(var z=new ZipArchive(f,ZipArchiveMode.Create))
+                foreach(string file in files) using(var w=new StreamWriter(z.CreateEntry(file).Open())) w.Write(file);
+        };
+        zip("knihovna.zip",new[]{ "lib/net45/sherpa-onnx.dll","lib/net8.0/sherpa-onnx.dll" });
+        zip("jadro.zip",new[]{ "runtimes/win-x64/native/sherpa-onnx-c-api.dll","runtimes/win-x64/native/onnxruntime.dll" });
+        File.WriteAllText(Path.Combine(source,"balik","tts.json"),"{}");
+        using(var tar=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"tar.exe"),"-cjf model.tar.bz2 balik") { WorkingDirectory=source,UseShellExecute=false })) tar.WaitForExit();
+        Func<HlasBalik.Polozka[]> items=() => new[]{ "knihovna.zip","jadro.zip","model.tar.bz2" }.Select(n => {
+            string file=Path.Combine(source,n);
+            using(var sha=System.Security.Cryptography.SHA256.Create()) return new HlasBalik.Polozka { Soubor=n,Adresa=new Uri(file).AbsoluteUri,Otisk=BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(file))).Replace("-","").ToLowerInvariant() };
+        }).ToArray();
+        Action<int> quiet=mb => {};Func<bool> go=() => false;
+
+        var wrong=items();wrong[2].Otisk=wrong[0].Otisk;
+        string said=HlasBalik.Stahni(wrong,target,licence,quiet,go);
+        must(said!=null && said.Contains("otisk") && !HlasBalik.Hotovy(target) && !Directory.Exists(target+"-nova"),"podvržený soubor: "+said);
+        must(HlasBalik.Stahni(items(),target,Path.Combine(dir,"neni.txt"),quiet,go)!=null && !Directory.Exists(target),"stažení bez licence");
+        must(HlasBalik.Stahni(items(),target,licence,quiet,() => true)!=null && !HlasBalik.Hotovy(target),"zrušené stažení");
+        said=HlasBalik.Stahni(items(),target,licence,quiet,go);
+        must(said==null && HlasBalik.Hotovy(target) && File.Exists(Path.Combine(target,"model","tts.json")) && File.Exists(Path.Combine(target,"LICENCE-supertonic-3.txt"))
+            && File.ReadAllText(Path.Combine(target,"sherpa-onnx.dll"))=="lib/net45/sherpa-onnx.dll" && !File.Exists(Path.Combine(target,"model.tar.bz2")),"stažení: "+said);
+
+        // Neúplný model: proces odpoví chybou a žije dál, Abyssa dostane null (přečte to hlas z Windows).
+        must(Mluvci.Rekni(target,"x","cs","F5",4,20000)==null && Mluvci.Bezi && Mluvci.Potiz.Contains("duration_predictor"),"neúplný model má vrátit nic a nespadnout");
+        // Spadlý proces se příště spustí znovu.
+        foreach(var p in System.Diagnostics.Process.GetProcessesByName("AbyssaHlas")) if(p.MainModule.FileName.StartsWith(target,StringComparison.OrdinalIgnoreCase)) { p.Kill();p.WaitForExit(); }
+        must(!Mluvci.Bezi && Mluvci.Rekni(target,"x","cs","F5",4,20000)==null && Mluvci.Bezi,"po pádu se má spustit znovu");
+        Mluvci.KlidMs=100;
+        var wait=System.Diagnostics.Stopwatch.StartNew();while(Mluvci.Bezi && wait.ElapsedMilliseconds<8000) System.Threading.Thread.Sleep(100);
+        must(!Mluvci.Bezi,"po tichu má proces skončit");
+        must(HlasBalik.Smaz(target)==null && !Directory.Exists(target),"smazání");
+        must(Mluvci.Rekni(target,"x","cs","F5",4,2000)==null,"bez staženého hlasu");
+        var wav=Mluvci.Wav(new float[]{ 0,1,-1,2 },44100);
+        must(wav.Length==52 && BitConverter.ToInt16(wav,46)==32767 && BitConverter.ToInt16(wav,50)==32767 && Math.Abs(WavSeconds(wav)-4/44100.0)<1e-9,"zvuk WAV");
+    }
+    // Ruční zkouška se skutečným modelem: HlasCheck.exe model <složka staženého balíku>. Uloží zkouska.wav vedle.
+    // Když v ní balík není, nejdřív ho opravdu stáhne (138 MB).
+    internal static int HlasCheckModel(string dir) {
+        if(!HlasBalik.Hotovy(dir)) {
+            string root=Path.GetDirectoryName(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location));
+            var t=System.Diagnostics.Stopwatch.StartNew();int top=0;
+            string trouble=HlasBalik.Stahni(HlasBalik.Zdroje,dir,Path.Combine(root,"windows","licence","supertonic-3-OpenRAIL-M.txt"),mb => top=Math.Max(top,mb),() => false);
+            Console.WriteLine("stažení: {0}, {1} MB, {2:0} s",trouble??"v pořádku",top,t.Elapsed.TotalSeconds);
+            if(trouble!=null) return 1;
+        }
+        for(int i=0;i<4;i++) {
+            var w=System.Diagnostics.Stopwatch.StartNew();
+            var wav=Mluvci.Rekni(dir,i%2==0?"Webouk se ptá:":"Mám otevřít pull request? Volby: ano, nebo ne.","cs","F5",4,20000);
+            Console.WriteLine(wav==null?"NIC "+Mluvci.Potiz:string.Format("{0:0.00} s, řeč {1:0.0} s",w.Elapsed.TotalSeconds,WavSeconds(wav)));
+            if(wav==null) return 1;
+            File.WriteAllBytes(Path.Combine(dir,"zkouska"+i+".wav"),wav);
+        }
+        Mluvci.Ukonci();return 0;
+    }
 }
-static class HlasCheckEntry { [STAThread] static int Main() { Console.OutputEncoding=System.Text.Encoding.UTF8;return Abyssa.HlasCheckMain(); } }
+static class HlasCheckEntry { [STAThread] static int Main(string[] args) {
+    if(args.Length==1 && args[0]=="--hlas") return Mluvci.Spust();   // test je i hlasovým procesem, jako Abyssa.exe
+    Console.OutputEncoding=System.Text.Encoding.UTF8;
+    return args.Length==2 && args[0]=="model"?Abyssa.HlasCheckModel(args[1]):Abyssa.HlasCheckMain();
+} }

@@ -205,6 +205,7 @@ partial class Abyssa {
             DockPanel.SetDock(haiku,Dock.Top);dock.Children.Add(haiku);
             DockPanel.SetDock(oneByOne,Dock.Top);dock.Children.Add(oneByOne);
             DockPanel.SetDock(voice,Dock.Top);dock.Children.Add(voice);
+            var voiceChoice=BuildVoiceChoice();DockPanel.SetDock(voiceChoice,Dock.Top);dock.Children.Add(voiceChoice);
             var routeBox=BuildRouteBox();pultRouteBox=routeBox;   // ve velínu se přesouvají do pravého sloupce (Velin.cs)
             DockPanel.SetDock(routeBox,Dock.Top);dock.Children.Add(routeBox);
             var messagesBox=BuildPultMessagesButton();   // ✉ Komunikace · N nových (Messages.cs), jen když je zapnutá

@@ -1,6 +1,6 @@
 # Ovládání Abyssy hlasem (návrh, 30. 12. 2026, quest:304)
 
-Stav: první krok (bod 1 v Postupu) je naprogramovaný, návod je v `docs/hlas.md`. Zbytek je návrh.
+Stav: první krok (bod 1 v Postupu) a ženský hlas (bod 7) jsou naprogramované, návod je v `docs/hlas.md`. Zbytek je návrh.
 Zásady ze zadání: vypínač, nahrávat jen po stisku, psaní zůstává hlavní.
 Značky: **(výrobce)** = tvrzení výrobce, **(blog)** = neoficiální zdroj, **(změřeno)** = vyzkoušeno u nás, **(neověřeno)** = nutno zkusit.
 
@@ -90,7 +90,7 @@ hlasového agenta spolehlivě nezastavil (NVIDIA) [6].
 zkontrolovat text před odesláním), automatické odeslání po domluvení, souhlas hlasem, klonování hlasu, vlastní model hned
 na začátku. Piper zatím ne: Jakub už je v systému a jádro Piperu má licenci GPL-3.0 [14].
 
-## 7. Ženský hlas (návrh zapojení, 30. 12. 2026, čeká na schválení)
+## 7. Ženský hlas (schváleno a naprogramováno 30. 12. 2026)
 Vybraný je **Supertonic 3, hlas F5**. Běží v počítači, zdarma, text nikam neposílá. Jakub z Windows zůstává jako náhradní.
 
 **Čím ho pustit:** `sherpa-onnx` (Apache 2.0) [12]. Supertonic 3 i češtinu podporuje [15] a má knihovnu pro .NET Framework 4.5.
@@ -109,7 +109,7 @@ K tomu knihovna: stažení 9 MB, na disku 24 MB. Osm kroků trvá asi dvakrát d
 poslech nenajde rozdíl.
 
 **Jak to poběží**
-- **Samostatný proces**, ne uvnitř Abyssy: `Abyssa.exe --hlas` (stejný způsob jako `--vymenit` u aktualizace). Knihovna při chybě,
+- **Samostatný proces**, ne uvnitř Abyssy: kopie programu `AbyssaHlas.exe --hlas` (stejný způsob jako `Vymena.exe` u aktualizace). Knihovna při chybě,
   třeba když chybí soubor modelu, shodí celý proces a v C# to nejde zachytit (změřeno). Takhle spadne jen hlas a přečte to Jakub.
 - **Paměť:** proces se spustí prvním 🔊 a po 5 minutách ticha skončí, tím se uvolní všechno. Při běžné práci nezabírá nic.
 - **Po částech:** nejdřív „Session X se ptá:“, otázka a volby se připravují, zatímco úvod zní. Knihovna sama krátký text nedělí
@@ -142,7 +142,7 @@ Skutečný model jen v ruční zkoušce, ne v každém běhu testů.
 0. **Bez kódu:** zkusit Win+H v poli pultu.
 1. **První krok:** 🔊 u karty (přečte otázku a volby, druhý stisk zastaví), 🎤 u pole a pojistka z bodu 2.
    Nastavení `hlas.txt`: `rezim=vypnuto` (výchozí) nebo `na-stisk`. Testy: co se čte a co ne, vypínač, Enter z diktování kartu neodešle.
-   Navazuje ženský hlas z bodu 7 (po schválení).
+   Navazuje ženský hlas z bodu 7 (hotovo).
 2. Automatické čtení nových otázek s pravidly, kdy mlčet, a soubor náhrad výslovnosti.
 3. Měření přepisu; vlastní přepis jen podle výsledku.
 4. Povely ze skupin „dívat se“ a „připravit“.
