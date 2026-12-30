@@ -20,13 +20,18 @@ def check(ok, what):
         raise SystemExit("guard_check: " + what)
 
 
-def bash(command):
-    return {"tool_name": "Bash", "tool_input": {"command": command}}
+def bash(command, cwd=None):
+    return {"tool_name": "Bash", "tool_input": {"command": command}, **({"cwd": str(cwd)} if cwd else {})}
+
+
+def git(folder, *args):
+    subprocess.run(["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                   check=True, capture_output=True)
 
 
 # Musí se zeptat: díry z rozboru 2.1 a 2.2 (docs/atlas-plan-guard.md) i dřívější vzory.
 ASK = [
-    "git push --force origin main", "git push -f", "git push origin +main", "git push --force-with-lease",
+    "git push --force origin main", "git push -f", "git push origin +main", "git push origin main", "git push origin HEAD:master", "git push -u origin 'main'", "git push --force-with-lease",
     "git push origin --delete stara", "git push origin :stara",
     "git reset --hard HEAD~1", "git clean -fd", "git stash", "git pull --autostash",
     "git checkout -- .", "git checkout .", "git restore .", "git branch -D vetev", "git branch --delete --force vetev",
@@ -40,7 +45,7 @@ ASK = [
 ]
 # Nesmí se ptát: běžná práce a heredoc jako data (commit zpráva, soubor přes cat).
 PASS = [
-    "git push origin main", "git push -u origin vetev", "git status", "git stash list", "git branch -d hotova",
+    "git push -u origin vetev", "git status", "git stash list", "git branch -d hotova",
     "git branch -a --format='%(refname)'", "git restore --staged .", "git checkout -b nova", "git checkout main",
     "rm soubor.txt", "rm -r prazdna", "rm -f soubor", "find . -name '*.log'", "git worktree remove ../wt",
     "git commit -F - <<'EOF'\nrm -rf a git push --force\nEOF", "cat > a.sh <<'EOF'\nrm -rf build\nEOF",
@@ -77,6 +82,67 @@ with tempfile.TemporaryDirectory() as tmp:
     # Vypnuto = nic se neptá.
     rules.write_text("# vzory verze 2\nrežim = vypnuto\n", encoding="utf-8")
     check(not connect.ask_guard(root, bash("rm -rf x")), "vypnutý hlídač se ptá")
+    rules.unlink()
+
+    # Soubor verze 3 s ručně dopsaným vzorem (jiný popis): nezdvojí se. Smazaný starší výchozí vzor se zvednutím verze nevrátí.
+    main_rule = next(l for l in connect.ASK_DEFAULT.splitlines() if l.startswith("push do hlavní větve"))
+    pattern = main_rule.partition(" = ")[2]
+    three = "\n".join(l for l in connect.ASK_DEFAULT.replace("# vzory verze 4", "# vzory verze 3").splitlines()
+                      if not l.startswith(("push do hlavní větve", "find -delete"))) + "\n"
+    migrated = connect.ask_migrate(three)
+    check(migrated.count(pattern) == 1 and main_rule in migrated, "migrace z verze 3 nedoplnila push do hlavní větve")
+    check("find -delete" not in migrated, "migrace z verze 3 vrátila smazaný vzor")
+    migrated = connect.ask_migrate(three + "můj push = " + pattern + "\n")
+    check(migrated.count(pattern) == 1 and "můj push = " in migrated, "migrace zdvojila ručně dopsaný vzor")
+
+    # Push bez názvu větve (quest:329): rozhoduje větev, na které složka opravdu je.
+    on_main, on_work, detached = tmp / "hlavni", tmp / "prac ovni", tmp / "oddeleny"
+    for folder, branch in ((on_main, "main"), (on_work, "prace"), (detached, "main")):
+        folder.mkdir()
+        git(folder, "init", "-q", "-b", branch)
+        git(folder, "commit", "-q", "--allow-empty", "-m", "a")
+    git(on_work, "branch", "main")
+    git(detached, "checkout", "-q", "--detach")
+    (on_main / "soubor").write_text("x", encoding="utf-8")
+    helper = "git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push"
+    bare = ["git push", "git push origin", "git push origin HEAD", "git push -u origin HEAD", "git push -u origin @", "git push 2>&1 | tail -3",
+            "git status && git push", "(git push)", "GIT_TRACE=1 git push", "bash -lc \"git push\"", "git push # hotovo", helper,
+            helper + " origin HEAD", "git push \\\n  origin HEAD", "git push -o ci.skip", "git push --follow-tags",
+            "git push -u origin \"$(git branch --show-current)\"", "git push > /tmp/log"]
+    for command in bare:
+        check(connect.ask_guard(root, bash(command, on_main)), "na main se nezeptal u: " + command)
+        got = connect.ask_guard(root, bash(command, on_work))
+        check(not got, "na pracovní větvi se zbytečně ptá u: " + command + " (" + got + ")")
+    for command, cwd in [
+        ("git -C " + str(on_main) + " push", on_work), ("cd " + str(on_main) + " && git push", on_work),
+        ("ls; cd " + str(on_main) + "; git add . ; git push", on_work), ("git checkout main && git merge prace && git push", on_work),
+        ("git switch main; git push", on_work),
+        ("git -C '" + str(on_work) + "' checkout main && git -C '" + str(on_work) + "' push", tmp), ("git checkout - && git push", on_work), ("git checkout soubor && git push", on_main),
+        ("git push --all", on_work), ("git push --mirror", on_work), ("git push origin :", on_work), ("git push origin prace:main", on_work),
+        ("git push origin \"$VETEV\"", on_work), ("cd $SLOZKA && git push", on_work), ("git push", tmp / "neni"), ("git push", tmp),
+    ]:
+        check(connect.ask_guard(root, bash(command, cwd)), "nezeptal se u: " + command + " v " + cwd.name)
+    for command, cwd in [
+        ("cd '" + str(on_work) + "' && git push", on_main), ("git -C \"" + str(on_work) + "\" push", on_main),
+        ("git checkout -b nova && git push -u origin HEAD", on_main), ("git switch -c nova && git push", on_main),
+        ("git fetch origin", on_main), ("git log --oneline -3", on_main), ("git pull", on_main), ("grep -rn 'git push' docs", on_main),
+        ("git push --dry-run", on_main), ("git push --tags", on_main), ("git push origin v1.0", on_main), ("git push origin prace", on_main),
+        ("git push", detached), ("npm run push", on_main),
+    ]:
+        got = connect.ask_guard(root, bash(command, cwd))
+        check(not got, "zbytečně se ptá u: " + command + " v " + cwd.name + " (" + got + ")")
+    # Větev, která podle nastavení gitu posílá do main, i když se jmenuje jinak.
+    git(on_work, "config", "branch.prace.merge", "refs/heads/main")
+    check(not connect.ask_guard(root, bash("git push", on_work)), "simple: git takový push sám odmítne, není se na co ptát")
+    git(on_work, "config", "push.default", "upstream")
+    check(connect.ask_guard(root, bash("git push", on_work)), "push.default=upstream do main prošel")
+    git(on_work, "config", "push.default", "simple")
+    git(on_work, "config", "remote.origin.push", "HEAD:refs/heads/main")
+    check(connect.ask_guard(root, bash("git push", on_work)), "remote.origin.push do main prošel")
+    # Kdo si vzor smaže, toho se hlídač na holý push neptá, ani když větev nejde zjistit.
+    rules.write_text(three.replace("# vzory verze 3", "# vzory verze 4"), encoding="utf-8")
+    check(not connect.ask_guard(root, bash("git push", on_main)) and not connect.ask_guard(root, bash("git push", tmp / "neni")),
+          "holý push se ptá i bez vzoru")
     rules.unlink()
 
     # Hook „guard“ jako proces: bez Abyssy (most bez online stavu), rozbitý vstup = zeptat se, běžný příkaz = nic.

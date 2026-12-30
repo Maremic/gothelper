@@ -128,6 +128,10 @@ kontroluje, když ho čte interpret (bash, sh, python, ssh, mysql…). Nové vzo
 `find -delete`. Starý `vzdy-se-ptat.txt` se doplní (značka `# vzory verze 2`), vlastní úpravy zůstanou. Doctor hlásí
 chybějící hlídač. Test `tests/guard_check.py`. Platí až po `connect.py install --global` (zápis do settings.json).
 
+**Push do hlavní větve (30. 12. 2026, quest:329):** nový výchozí vzor pro `main`/`master` (vzory verze 4). Push bez názvu větve
+(`git push`, `git push origin HEAD`, `--all`) hlídač doplní o větev, do které opravdu půjde (`push_targets`), a posoudí ho podle
+týchž vzorů; když větev nezjistí, zeptá se. Nevidí do skriptů, aliasů a příkazů spuštěných přes ssh na jiném stroji.
+
 **G3 hotovo (10. 12. 2026):** `install` i `install-app` před zápisem porovnají starý otisk `verze.json` s HEAD. Když starý
 commit není předkem nového (nebo ho repozitář nezná), vypíšou commity, které by se ztratily, a skončí; vědomě přepsat jde
 s `--prepsat`. Nanečisto na skutečné instalaci 10. 12.: větev `atlas-plan-guard` by ztratila 7 commitů combo instalace
