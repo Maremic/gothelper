@@ -4284,16 +4284,28 @@ def route(root, ident):
             model = "sonnet"
         guide = (root.parent / "pult-pruvodce").exists()
         cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
-        result = subprocess.run([cli, "-p", "--model", model, "--tools", "", "--no-session-persistence", "--strict-mcp-config",
-                                 "--setting-sources", "project", "--system-prompt", ROUTE_SYSTEM.replace("{name}", user_name()) + (ROUTE_GUIDE if guide else ""), "--",
-                                 "Běžící session:\n" + ("\n".join(listed) or "(žádná)") + "\n\nZnámé složky:\n" + ("\n".join(dict.fromkeys(known)) or "(žádné)")
-                                 + "\n\nText uživatele:\n" + text],
-                                capture_output=True, text=True, timeout=150, cwd=str(Path.home() / ".gothelper"), env=pult_env(root))
-        found = re.search(r"\{.*\}", result.stdout, re.DOTALL)
-        if result.returncode or not found:
-            raise ValueError((result.stderr or result.stdout or "prázdná odpověď").strip()[-300:])
+        # Model občas vrátí rozbitý JSON (29. 12. 2026: „Expecting ','“). Zkusí se to ještě jednou, teprve pak se hlásí chyba (quest:285).
+        # Obojí se musí vejít do tří minut, déle Abyssa na rozdělení nečeká (PultRoute.cs RouteFrame).
+        until = time.time() + 170
+        for attempt in (1, 2):
+            result = subprocess.run([cli, "-p", "--model", model, "--tools", "", "--no-session-persistence", "--strict-mcp-config",
+                                     "--setting-sources", "project", "--system-prompt", ROUTE_SYSTEM.replace("{name}", user_name()) + (ROUTE_GUIDE if guide else ""), "--",
+                                     "Běžící session:\n" + ("\n".join(listed) or "(žádná)") + "\n\nZnámé složky:\n" + ("\n".join(dict.fromkeys(known)) or "(žádné)")
+                                     + "\n\nText uživatele:\n" + text],
+                                    capture_output=True, text=True, timeout=max(5, min(150, until - time.time())), cwd=str(Path.home() / ".gothelper"), env=pult_env(root))
+            found = re.search(r"\{.*\}", result.stdout, re.DOTALL)
+            if result.returncode:   # limit nebo přihlášení: opakování nepomůže
+                raise ValueError((result.stderr or result.stdout or "prázdná odpověď").strip()[-300:])
+            try:
+                answer = json.loads(found.group(0)) if found else None
+                if isinstance(answer, dict) and all(isinstance(task, dict) for task in answer.get("tasks") or []):
+                    break
+            except ValueError:
+                pass
+            if attempt == 2:
+                raise ValueError("model dvakrát vrátil odpověď, která nejde přečíst; zkus to znovu")
         tasks = []
-        for task in json.loads(found.group(0)).get("tasks") or []:
+        for task in answer.get("tasks") or []:
             goal = str(task.get("target") or "new")
             if goal not in ("new", "note") and not (root / ("session-" + goal + ".txt")).exists():
                 goal = "new"  # model si klíč spletl: radši nová session než cizí okno
