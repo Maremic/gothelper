@@ -1,5 +1,5 @@
 {
- "popis": "Každý stav session: štítek, barva, pořadí čekajících (nejstarší první) a pořadí všech session.",
+ "popis": "Každý stav session: štítek, barva, pořadí čekajících (dotazy a chyby, pak známé prosby, pak hotové; ve skupině nejstarší první) a pořadí všech session.",
  "pracuje": [
   "stoji",
   "testy"
@@ -104,16 +104,6 @@
  },
  "ceka": [
   {
-   "key": "porad",
-   "name": "Pořád",
-   "label": "pořád čeká · od {-18000}",
-   "tone": "pult-tlumene",
-   "kind": "question",
-   "question": "Sloučit?",
-   "since": "{-18000}",
-   "urgent": false
-  },
-  {
    "key": "limit",
    "label": "došel limit · {-5400}",
    "tone": "riziko-nebezpeci"
@@ -146,13 +136,6 @@
    "state": "waiting"
   },
   {
-   "key": "hotova",
-   "label": "hotovo · {-180}",
-   "tone": "stav-hotovo",
-   "kind": "done",
-   "context": "Vše prošlo."
-  },
-  {
    "key": "smycka",
    "label": "točí se v kruhu · od {-120}",
    "tone": "riziko-nebezpeci"
@@ -161,6 +144,23 @@
    "key": "pad",
    "label": "spadla · {-60}",
    "tone": "riziko-nebezpeci"
+  },
+  {
+   "key": "porad",
+   "name": "Pořád",
+   "label": "pořád čeká · od {-18000}",
+   "tone": "pult-tlumene",
+   "kind": "question",
+   "question": "Sloučit?",
+   "since": "{-18000}",
+   "urgent": false
+  },
+  {
+   "key": "hotova",
+   "label": "hotovo · {-180}",
+   "tone": "stav-hotovo",
+   "kind": "done",
+   "context": "Vše prošlo."
   }
  ],
  "session": [

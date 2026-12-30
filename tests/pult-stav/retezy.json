@@ -73,17 +73,17 @@
  },
  "ceka": [
   {
-   "key": "ffff6",
-   "label": "navazuje v nové session · {-95}",
-   "tone": "stav-hotovo",
-   "kind": "continue-new"
-  },
-  {
    "key": "eeee5",
    "name": "Živý název",
    "label": "ptá se · {-90}",
    "tone": "stav-otazka",
    "kind": "question"
+  },
+  {
+   "key": "ffff6",
+   "label": "navazuje v nové session · {-95}",
+   "tone": "stav-hotovo",
+   "kind": "continue-new"
   },
   {
    "key": "cccc3",

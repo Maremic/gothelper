@@ -141,9 +141,11 @@ partial class Abyssa {
             items.Add(new PultItem { Key="ask:"+ask.Key,Ask=ask,Order=0,Since=ask.Created,Stable=ask.Key,Signature=ask.Key+"|"+violetVisit });
         LoadPutAway();
         items.RemoveAll(i => { string away;return pultPutAway.TryGetValue(i.Key,out away) && away==i.Stable; });
-        // Povolení první (bez nich session stojí), pak se session střídají: nejdřív ta, kterou jsi nejdéle neobsloužil, při shodě nejstarší.
+        // Povolení první (bez nich session stojí), pak dotazy, volby a chyby, potom prosby, které už znáš, a až nakonec hotové: dotaz
+        // ani pád nesmí zapadnout mezi hotovými (quest:332). Uvnitř skupiny se session střídají: nejdřív ta, kterou jsi nejdéle
+        // neobsloužil, při shodě nejstarší. Stejně řadí connector/pult_stav.py (urgency), shodu hlídají příklady tests/pult-stav.
         DateTime never=DateTime.MinValue;
-        return items.OrderBy(i => i.Order==0?0:1)
+        return items.OrderBy(i => i.Order==0?0:i.Order<3?1:i.Stable.StartsWith("repeat|")?2:3)
             .ThenBy(i => { DateTime d;return pultServed.TryGetValue(i.Key,out d)?d:never; })
             .ThenBy(i => i.Since).ToList();
     }
