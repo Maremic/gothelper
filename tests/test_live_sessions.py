@@ -149,6 +149,25 @@ class Recovery(unittest.TestCase):
         self.assertTrue(self.path.exists())
         self.assertFalse(self.rows())
 
+    def test_entry_without_start_time(self):
+        # Starší záznam bez procStart: číslo procesu mohl dostat cizí program, ten nesmí platit za živou session.
+        other = subprocess.Popen(["sleep","30"])
+        claude = subprocess.Popen(["claude","-c","read x"],executable="/bin/sh",stdin=subprocess.PIPE)
+        ended = subprocess.Popen(["true"])
+        for child in (other,claude):
+            self.addCleanup(child.wait)
+            self.addCleanup(child.kill)
+        ended.wait()
+        self.assertFalse(c.entry_alive(dict(pid=other.pid)))
+        self.assertTrue(c.entry_alive(dict(pid=claude.pid)))
+        self.assertFalse(c.entry_alive(dict(pid=ended.pid)))
+        start = str(c.process_identity(other.pid)[1])
+        self.assertTrue(c.entry_alive(dict(pid=other.pid,procStart=start)))   # čas startu sedí, na jménu nezáleží
+        with patch.object(c,"process_words",return_value=["node","/x/@anthropic-ai/claude-code/cli.js"]):
+            self.assertTrue(c.entry_alive(dict(pid=other.pid)))
+        with patch.object(c,"process_words",return_value=[]):   # příkaz nejde přečíst: nevíme, tedy živá
+            self.assertTrue(c.entry_alive(dict(pid=other.pid)))
+
     def test_crash_drops_leftovers(self):
         (self.root/("brief-"+self.key+".txt")).write_text("x")
         (self.root/("continue-"+self.key+".txt")).write_text("x")

@@ -53,7 +53,8 @@ with tempfile.TemporaryDirectory() as tmp:
         if pid is None:
             sleepers.append(subprocess.Popen(["sleep", "60"]))
             pid = sleepers[-1].pid
-        entry = {"pid": pid, "sessionId": ident, "name": name, "cwd": "/projekt", "status": "idle"}
+        entry = {"pid": pid, "sessionId": ident, "name": name, "cwd": "/projekt", "status": "idle",
+                 "procStart": str(connect.process_identity(pid)[1])}
         if sock:
             entry["messagingSocketPath"] = str(sock)
             (folder / "sessions" / (str(pid) + ".a.key")).write_text(json.dumps({"peerToken": "t"}))

@@ -71,6 +71,8 @@ Do [pultu](../windows/Sessions.cs) doplnit ruční vyhledání. Využít [kontro
 - [ ] Ověřit opakovaně přidělený PID i starší záznam bez procStart. Neověřený proces nesmí získat cizí zadání.
 - [ ] Po výpadku WSL lze pokračovat bez ztráty zadání nebo dvojího odeslání.
 
+**Stav 30. 12. 2026:** záznam bez `procStart` platí za živý, jen když pod jeho číslem procesu běží Claude. Zbytek GH-04 čeká.
+
 ### GH-05 · Diagnostika prostředí · 1–2 dny
 
 Rozšířit [sken](../windows/ClaudeDiscovery.cs). Zachovat časový rozpočet 25 s a dílčí nálezy. Umožnit ruční cestu k CLI. Kontrolovat pouze prostředí, která uživatel považuje za důvěryhodná.
@@ -88,6 +90,8 @@ Rozšířit [sken](../windows/ClaudeDiscovery.cs). Zachovat časový rozpočet 2
 - [ ] Aktualizovat obě jazykové verze, obrázky, navigaci a význam přepínače `--bez-skills`.
 - [ ] Na čistých Windows projít čtyři kroky s připojením i bez něj. Při chybějícím okně test selže.
 - [ ] Zapojit [test dotazníku](../tests/prvni_jmeno_check.py) a [test detekce](../tests/test_claude_discovery.py) s dostupným SDK. Povinné testy nesmějí projít přeskočením.
+
+**Stav 30. 12. 2026:** test dotazníku, stavu připojení a detekce běží v CI na Windows a přeskočením neprojdou. Obrázky a průchod čtyřmi kroky v hotovém ZIPu čekají.
 
 ## P1 – před veřejnou betou
 

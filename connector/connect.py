@@ -848,15 +848,23 @@ def drop_leftovers(root, key):
 CLOSED_IDLE_SECONDS = 600
 
 
+def maybe_claude(pid):
+    """Může být proces Claude Code? Ne jen tehdy, když jeho příkaz vidíme a „claude“ v něm není (ani program, ani skript pro node).
+    Nečitelný příkaz není důkaz: radši ji brát jako živou než smazat svitek běžící session."""
+    words = [w for w in process_words(pid, "cmdline")[:2] if w]
+    return not words or any("claude" in w.lower() for w in words)
+
+
 def entry_alive(info):
     """Běží proces ze záznamu <účet>/sessions/<pid>.json? Záznamy po ukončených session v té složce zůstávají a jejich číslo
     procesu dostane časem někdo jiný (27. 12. 2026 dvě mrtvé session „žily“ jako Chrome a cmd.exe). Claude Code proto píše
-    i čas startu procesu (procStart), ten se u cizího procesu liší. Starší záznam bez něj = stačí, že číslo existuje."""
+    i čas startu procesu (procStart), ten se u cizího procesu liší. U záznamu bez něj (starší Claude Code) rozhodne, jestli pod tím
+    číslem běží Claude; jinak by cizí program dostal svitek mrtvé session a pult by mu posílal zadání."""
     pid = int(info["pid"])
     if not system.process_exists(pid):
         return False
     if not system.MAC and not info.get("procStart"):
-        return True
+        return maybe_claude(pid)
     try:
         return system.same_process(info, process_identity(pid)[1]) is not False   # nejde porovnat = brát jako živou
     except (FileNotFoundError, ProcessLookupError):

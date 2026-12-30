@@ -103,6 +103,8 @@ class Discovery(unittest.TestCase):
         # Překladač Windows neumí psát do /tmp ve WSL bez cesty \\wsl$; relativní názvy ve složce mu stačí.
         cls.work = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         cls.command = build(Path(cls.work.name))
+        if cls.command is None and os.environ.get("CI"):
+            raise AssertionError("V CI se test nesmí přeskočit: chybí csc.exe i .NET SDK")
         if cls.command is None:
             raise unittest.SkipTest("Requires csc.exe or a .NET SDK")
 

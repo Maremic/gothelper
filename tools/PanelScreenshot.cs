@@ -58,7 +58,7 @@ partial class Abyssa {
         File.WriteAllLines(Path.Combine(app.bridgeDir,"workers-"+lead.Key+".txt"),lines);
 
         if(kind=="start") { app.LaunchCheck();Capture(app.pult,output,1);Environment.Exit(0); }
-        if(kind=="wsl") { app.OpenSetup();app.setupWindow.Left=-20000;Capture(app.setupWindow,output,1.3);Environment.Exit(0); }
+        if(kind=="wsl") { app.OpenSetup();Capture(app.setupWindow,output,1.3);Environment.Exit(0); }
         if(kind=="hledani") { app.ScanCheck(output);Environment.Exit(0); }
         if(kind=="pripojeni") { app.SetupCheck(cs,output);Environment.Exit(0); }
         if(kind=="prehlednost") { app.ClarityCheck(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
@@ -107,7 +107,7 @@ partial class Abyssa {
         need(states(ReadSetupFacts(0,"nova",DateTime.UtcNow,null))=="0,0,1,0,0,0","po změně distribuce ověření neplatí");
         WriteSetting(SetupFile("claude-wsl"),"");
         // Okno a první úkol na kartě.
-        OpenSetup();setupWindow.Left=-20000;setupWindow.Height=1250;setupWindow.MaxHeight=1300;setupWindow.UpdateLayout();
+        OpenSetup();setupWindow.Height=1250;setupWindow.MaxHeight=1300;setupWindow.UpdateLayout();
         Capture(setupWindow,output,1.2);
         int before=routeTasks.Count;
         OfferFirstTask(kept.Distro,kept.Cwd);
@@ -118,7 +118,7 @@ partial class Abyssa {
     // pustit znovu. Obrázek = připravené nálezy, ať nezávisí na počítači.
     void ScanCheck(string output) {
         Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
-        OpenSetup();setupWindow.Left=-20000;
+        OpenSetup();
         var page=(Panel)((Panel)((ScrollViewer)setupWindow.Content).Content).Children[1];
         var scan=page.Children.OfType<WrapPanel>().SelectMany(p => p.Children.OfType<Button>()).First(b => (string)b.Content==T("Najít Clauda v počítači"));
         int ticks=0;var frame=new DispatcherFrame();var clock=System.Diagnostics.Stopwatch.StartNew();long last=0,gap=0;
@@ -141,7 +141,7 @@ partial class Abyssa {
             ClaudeDiscovery.Problem("Docker · app (Ubuntu)",new ClaudeDiscovery.Probe { Cli="rozbity",Path="/usr/local/bin/claude" }) };
         ShowScan(row,report,fixes,new ComboBox(),new List<ClaudeDiscovery.Target> { new ClaudeDiscovery.Target { Distro="Ubuntu",Label="WSL · Ubuntu" } },notes);
         need(row.Children.Count==1 && fixes.Children.Count>=2 && !report.Text.Contains("mkdir"),"příkaz k opravě patří do pole ke zkopírování");
-        var win=new Window { Content=new ScrollViewer { Content=body },Width=610,Height=400,Left=-20000,Background=setupWindow.Background };
+        var win=new Window { Content=new ScrollViewer { Content=body },Width=610,Height=400,Left=-20000,WindowStartupLocation=WindowStartupLocation.Manual,ShowActivated=false,ShowInTaskbar=false,Background=setupWindow.Background };
         win.Show();win.UpdateLayout();Capture(win,output,1.3);
     }
     // Poznámky k řádkům změn (tests/poznamky_diff_check.py): poznámky ze dvou souborů jdou do odpovědi jako jedna zpráva,
