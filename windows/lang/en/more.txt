@@ -126,6 +126,19 @@ Schránka je obsazená. Zkus to znovu.	The clipboard is busy. Try again.
 Odpověď této session není dostupná. Použij Kopírovat řádek.	Replying to this session is not available. Use Copy line.
 V poli je příkaz. Použij Kopírovat řádek.	The field contains a command. Use Copy line.
 Session už skončila – zůstává poslední snímek.	The session has ended – the last snapshot stays.
+Přidat poznámku	Add note
+Enter v poli udělá totéž, Shift+Enter je nový řádek. Nic neodešle.	Enter in the field does the same, Shift+Enter adds a line. Sends nothing.
+Kopírovat poznámky	Copy notes
+Zkopíruje všechny poznámky jako jednu zprávu.	Copies all notes as one message.
+Vloží všechny poznámky do odpovědi této session jako jednu zprávu. Odešleš ji až v pultu.	Puts all notes into this session's reply as one message. You send it from the desk.
+Vložit do odpovědi ({0})	Put into reply ({0})
+Poznámka: klikni na řádek v rozdílu.	Note: click a line in the diff.
+Poznámka k: {0}	Note on: {0}
+Napiš poznámku k vybranému řádku.	Write a note for the selected line.
+Smazat poznámku	Delete note
+Soubor téhle poznámky už mezi změnami není.	This note's file is no longer among the changes.
+Poznámky jsou ve schránce.	The notes are on the clipboard.
+Odpověď této session není dostupná. Použij Kopírovat poznámky.	Replying to this session is not available. Use Copy notes.
 # -- questy
 Svitek s questy u *	Quest scroll at *
 Questy se nepodařilo uložit: *	Could not save the quests: *

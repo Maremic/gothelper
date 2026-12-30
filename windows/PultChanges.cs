@@ -48,7 +48,7 @@ partial class Abyssa {
         PultRow row;
         changesReply.Visibility=pultRows.TryGetValue(s.Key,out row) && row.SessionReply && row.Input!=null &&
             row.Input.IsVisible?Visibility.Visible:Visibility.Collapsed;
-        changesInfo.Text=T("Načítám změny…");changesList.Items.Clear();ShowDiff(null);
+        changesInfo.Text=T("Načítám změny…");changesList.Items.Clear();ShowDiff(null);ShowNotes();
         changesWindow.Owner=pult!=null && pult.IsVisible?pult:null;
         changesWindow.Show();changesWindow.Activate();
         LoadChanges(distro,s.Key,null);
@@ -178,10 +178,12 @@ partial class Abyssa {
                 else if(l.StartsWith("diff ") || l.StartsWith("index ") || l.StartsWith("+++") || l.StartsWith("---") || l.StartsWith("new file") ||
                     l.StartsWith("deleted file") || l.StartsWith("similarity") || l.StartsWith("rename ") || l.StartsWith("Binary")) run.Foreground=Tone("pult-tlumene");
                 para.Inlines.Add(run);
+                foreach(var note in NotesAt(file,i)) para.Inlines.Add(new Run("  ✎ "+note.Text.Replace("\r\n","\n    ")+"\n") { Foreground=Tone("zmeny-varovani") });
             }
         }
         changesDiff.Document=new FlowDocument(para) { PageWidth=4000,Background=Tone("pult-terminal"),Foreground=Tone("pult-terminal-text") };
         changesDiff.ScrollToHome();
+        noteTarget=null;ShowNoteTarget();
     }
 
     // Odkaz vzniká ze snímku, který člověk vidí. U smazaného řádku platí stará cesta i číslo.
@@ -211,11 +213,8 @@ partial class Abyssa {
 
     void UseReviewLine(bool copy,bool academy=false) {
         var item=changesList.SelectedItem as ListBoxItem;
-        var para=changesDiff.Document.Blocks.FirstBlock as Paragraph;
-        if(item==null || para==null) return;
-        var pos=changesDiff.Selection.Start;
-        var run=para.Inlines.OfType<Run>().FirstOrDefault(r => r.Tag is int &&
-            r.ContentStart.CompareTo(pos)<=0 && r.ContentEnd.CompareTo(pos)>0);
+        if(item==null) return;
+        var run=DiffRunAtCaret();
         string quote=run==null?null:ReviewLine((ChangedFile)item.Tag,(int)run.Tag);
         if(quote==null) { changesStatus.Text=T("Klikni přímo do textu řádku v rozdílu.");return; }
         if(academy) {
@@ -228,20 +227,47 @@ partial class Abyssa {
             catch(System.Runtime.InteropServices.ExternalException) { changesStatus.Text=T("Schránka je obsazená. Zkus to znovu."); }
             return;
         }
+        string why;
+        var input=ReplyInput(out why);
+        if(input==null) {
+            changesStatus.Text=why.Length>0?why:academy?T("Odpověď není dostupná. Otevři Academy v Toolboxu."):T("Odpověď této session není dostupná. Použij Kopírovat řádek.");return;
+        }
+        PutInReply(input,quote);
+    }
+
+    // Řádek diffu pod kurzorem (u výběru jeho začátek); Tag = pořadí v ChangedFile.Diff.
+    Run DiffRunAtCaret() {
+        var para=changesDiff.Document.Blocks.FirstBlock as Paragraph;
+        if(para==null) return null;
+        var pos=changesDiff.Selection.Start;
+        // Kurzor na začátku řádku může stát mezi dvěma úseky textu, proto první úsek, který končí až za ním.
+        var run=para.Inlines.OfType<Run>().FirstOrDefault(r => r.ContentEnd.CompareTo(pos)>0);
+        return run!=null && run.Tag is int?run:null;
+    }
+
+    // Pole odpovědi session, jejíž změny jsou otevřené. null = teď do něj psát nejde; why = důvod, prázdné = pole není dostupné.
+    TextBox ReplyInput(out string why) {
+        why="";
         PultRow row;SessionInfo session;
         if(pult==null || changesKey==null || !sessions.TryGetValue(changesKey,out session) || session.Handed ||
            (session.State!="idle" && session.State!="working") || openAsks.Any(a => AskOfSession(a,changesKey)) ||
            !pultRows.TryGetValue(changesKey,out row) || !row.SessionReply || row.Input==null ||
-           !row.Input.IsVisible || !row.Input.IsEnabled || row.Input.IsReadOnly) {
-            changesStatus.Text=academy?T("Odpověď není dostupná. Otevři Academy v Toolboxu."):T("Odpověď této session není dostupná. Použij Kopírovat řádek.");return;
-        }
+           !row.Input.IsVisible || !row.Input.IsEnabled || row.Input.IsReadOnly) return null;
         string draft=row.Input.Text.TrimStart();
-        if(draft.StartsWith("!") || draft.StartsWith("/")) {
-            changesStatus.Text=T("V poli je příkaz. Použij Kopírovat řádek.");return;
-        }
-        row.Input.AppendText((row.Input.Text.Length>0?"\r\n\r\n":"")+quote);
-        changesWindow.Hide();pult.Activate();row.Input.Focus();
-        row.Input.CaretIndex=row.Input.Text.Length;row.Input.ScrollToEnd();row.Input.BringIntoView();
+        if(draft.StartsWith("!") || draft.StartsWith("/")) { why=T("V poli je příkaz. Použij Kopírovat řádek.");return null; }
+        return row.Input;
+    }
+
+    // Připojí text za rozepsanou odpověď a vrátí člověka do pultu. Neodesílá.
+    void PutInReply(TextBox input,string text) {
+        input.AppendText((input.Text.Length>0?"\r\n\r\n":"")+text);
+        changesWindow.Hide();pult.Activate();input.Focus();
+        input.CaretIndex=input.Text.Length;input.ScrollToEnd();input.BringIntoView();
+    }
+
+    Button ChangesButton(string text,string tip) {
+        return new Button { Content=text,ToolTip=tip,Padding=new Thickness(10,3,10,3),Margin=new Thickness(6,0,0,0),
+            Foreground=Brushes.Ivory,BorderBrush=PultRim,Background=Tone("pult-tlacitko"),Cursor=Cursors.Hand };
     }
 
     void BuildChangesWindow() {
@@ -252,8 +278,7 @@ partial class Abyssa {
         changesInfo=new TextBlock { Foreground=Tone("pult-kontext"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,8),FontSize=13 };
         DockPanel.SetDock(changesInfo,Dock.Top);dock.Children.Add(changesInfo);
         var bottom=new DockPanel { Margin=new Thickness(0,8,0,0) };
-        Func<string,string,Button> make=(text,tip) => new Button { Content=text,ToolTip=tip,Padding=new Thickness(10,3,10,3),Margin=new Thickness(6,0,0,0),
-            Foreground=Brushes.Ivory,BorderBrush=PultRim,Background=Tone("pult-tlacitko"),Cursor=Cursors.Hand };
+        Func<string,string,Button> make=ChangesButton;
         var close=make("Zavřít","Esc");close.Click+=delegate { changesWindow.Hide(); };
         var reload=make("Obnovit","Načte změny znovu (session mezitím mohla pracovat dál); vybraný soubor zůstane.");
         reload.Click+=delegate {
@@ -286,6 +311,8 @@ partial class Abyssa {
             BorderBrush=PultRim,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto };
         Grid.SetColumn(split,1);Grid.SetColumn(changesDiff,2);
         grid.Children.Add(changesList);grid.Children.Add(split);grid.Children.Add(changesDiff);
+        var notes=BuildNotes();   // poznámky k řádkům (PultNotes.cs)
+        DockPanel.SetDock(notes,Dock.Bottom);dock.Children.Add(notes);
         dock.Children.Add(grid);
         changesWindow.Content=dock;
     }

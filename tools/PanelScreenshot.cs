@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -55,12 +57,73 @@ partial class Abyssa {
         File.WriteAllLines(Path.Combine(app.bridgeDir,"workers-"+lead.Key+".txt"),lines);
 
         if(kind=="prehlednost") { app.ClarityCheck(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
+        if(kind=="poznamky") { app.NotesCheck(cs,docs,search);Capture(app.changesWindow,output,1.5);Environment.Exit(0); }
         if(kind=="velin") { app.ControlRoom(cs,pay,docs,search);Capture(app.pult,output,1);Environment.Exit(0); }
         app.ShowPult();
         app.pult.Width=700;app.pult.Height=810;
         app.PultFrame();
         Capture(app.pult,output);
         Environment.Exit(0);
+    }
+    // Poznámky k řádkům změn (tests/poznamky_diff_check.py): poznámky ze dvou souborů jdou do odpovědi jako jedna zpráva,
+    // za rozepsaný text a té správné session; nic se samo neodešle a nic se neztratí. Obrázek = okno se dvěma poznámkami.
+    void NotesCheck(bool cs,SessionInfo docs,SessionInfo search) {
+        Action<bool,string> need=(ok,what) => { if(!ok) throw new InvalidOperationException(what); };
+        ShowPult();pult.Width=700;pult.Height=810;PultFrame();pult.UpdateLayout();
+        TextBox docsReply=pultRows[docs.Key].Input,searchReply=pultRows[search.Key].Input;
+        need(docsReply!=null && docsReply.IsVisible && searchReply!=null,"zkouška má mít dvě session s polem odpovědi");
+        docsReply.Text="Rozepsáno.";
+        BuildChangesWindow();
+        changesWindow.WindowStartupLocation=WindowStartupLocation.Manual;changesWindow.Left=-20000;changesWindow.ShowActivated=false;changesWindow.ShowInTaskbar=false;
+        changesKey=docs.Key;changesReply.Visibility=Visibility.Visible;
+        string snapshot="@repo\t/home/user/docs\tmain\tabc1234\t1767000000\t\tmain\tabc1234\n"+
+            "@file\tM\tsrc/cart.ts\t\t0\t2\t1\n|@@ -4,3 +8,4 @@\n| export function total(cart) {\n|-  return sum(cart.items);\n|+  const items = cart.items;\n|+  return sum(items) + shipping(cart.address);\n| }\n"+
+            "@file\tM\tsrc/mail.ts\t\t0\t1\t0\n|@@ -1 +1,2 @@\n| import { send } from './smtp';\n|+send(order);\n";
+        FillChanges(snapshot,null);
+        changesWindow.Show();changesWindow.UpdateLayout();
+        Action<int,int> click=(file,line) => {
+            changesList.SelectedIndex=file;
+            var run=((Paragraph)changesDiff.Document.Blocks.FirstBlock).Inlines.OfType<Run>().First(r => r.Tag is int && (int)r.Tag==line);
+            changesDiff.Selection.Select(run.ContentStart,run.ContentStart);
+        };
+        Func<string> diff=() => new TextRange(changesDiff.Document.ContentStart,changesDiff.Document.ContentEnd).Text;
+        need(noteSend.Visibility==Visibility.Collapsed && noteCopy.Visibility==Visibility.Collapsed,"bez poznámek není co vložit");
+        noteInput.Text="nikam";click(0,0);AddNote();
+        need(NotesOf(docs.Key).Count==0 && noteInput.Text=="nikam","řádek @@ není kód: poznámka nesmí vzniknout ani zmizet");
+        click(0,4);noteInput.Text=cs?"Co když objednávka nemá adresu?":"What if the order has no address?";AddNote();
+        need(NotesOf(docs.Key).Count==1 && noteInput.Text=="","první poznámka");
+        need(diff().Contains("✎ "+NotesOf(docs.Key)[0].Text),"poznámka není vidět pod řádkem");
+        noteInput.Text="druhá ke stejnému řádku";AddNote();
+        need(NotesOf(docs.Key).Count==2,"řádek má po přidání zůstat vybraný");
+        NotesOf(docs.Key).RemoveAt(1);NotesChanged();
+        click(1,2);need(!diff().Contains("✎"),"poznámka patří jinému souboru");
+        noteInput.Text=cs?"Posílej až po zaplacení.":"Send only after the payment.";AddNote();
+        FillChanges(snapshot,null);
+        need(NotesOf(docs.Key).Count==2 && diff().Contains("✎"),"Obnovit nesmí poznámky ztratit");
+
+        // Jiná session má vlastní poznámky.
+        changesKey=search.Key;ShowNotes();
+        need(noteList.Children.Count==0,"poznámky jiné session");
+        changesKey=docs.Key;ShowNotes();
+        need(noteList.Children.Count==2 && noteSend.Visibility==Visibility.Visible,"poznámky se mají vrátit");
+
+        // Session se mezitím zeptala / v poli je příkaz: nic se nevloží a poznámky zůstanou.
+        docs.State="waiting";UseNotes(false);docs.State="idle";
+        need(NotesOf(docs.Key).Count==2 && docsReply.Text=="Rozepsáno.","čekající session: poznámky mají zůstat");
+        docsReply.Text="/exit";UseNotes(false);
+        need(NotesOf(docs.Key).Count==2 && docsReply.Text=="/exit","k příkazu se poznámky nepřidávají");
+        docsReply.Text="Rozepsáno.";
+        var kept=NotesOf(docs.Key).ToList();
+        UseNotes(false);
+        string sent=docsReply.Text;
+        need(sent.StartsWith("Rozepsáno.\r\n\r\n") && sent.Contains("(2)"),"rozepsaný text má zůstat první: "+sent);
+        need(sent.Contains("1. /home/user/docs · src/cart.ts · řádek 10\r\n> +  return sum(items) + shipping(cart.address);\r\n"+kept[0].Text),"první poznámka: "+sent);
+        need(sent.Contains("2. /home/user/docs · src/mail.ts · řádek 2\r\n> +send(order);\r\n"+kept[1].Text),"druhá poznámka: "+sent);
+        need(NotesOf(docs.Key).Count==0 && searchReply.Text=="" && !changesWindow.IsVisible,"po vložení prázdný seznam, jiná session beze změny");
+        need(Directory.GetFiles(bridgeDir,"send-*").Length==0,"nic se nesmí samo odeslat");
+
+        NotesOf(docs.Key).AddRange(kept);
+        changesWindow.Show();click(0,4);NotesChanged();changesStatus.Text="";
     }
     // Velín: svitky a karty vlevo, terminál uprostřed, trasa a pomocníci vpravo. Terminál na stole je jen vymyšlený text;
     // „stul-terminal = okno“ zaručí, že se snímek nepřipojí ke skutečnému tmuxu.
