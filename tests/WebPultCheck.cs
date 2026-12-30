@@ -160,6 +160,7 @@ partial class Abyssa {
         File.Delete(log);
         // Složka nové session z mobilu (Nový úkol jako koordinátor, karta úkolu): jen cesta v Linuxu, nic do příkazu.
         WebExpect(WebPultFolderRefusal("")==null && WebPultFolderRefusal("/home/user/projekt")==null,"prázdná složka a běžná cesta projdou");
+        WebExpect(WebPultFolderRefusal("Debian:/home/user/projekt")==null && WebPultFolderRefusal("C:/Users")!=null,"distribuce před cestou projde, disk ne");
         WebExpect(WebPultFolderRefusal("C:\\Users")!=null && WebPultFolderRefusal("a/b")!=null,"jen cesta od /");
         WebExpect(WebPultFolderRefusal("/home/x\"; rm -rf /")!=null && WebPultFolderRefusal("/home/$(id)")!=null &&
             WebPultFolderRefusal("/srv/a`b`")!=null && WebPultFolderRefusal("/srv/a\nb")!=null,"uvozovky, $, `, nový řádek se odmítnou");

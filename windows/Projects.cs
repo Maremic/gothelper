@@ -31,7 +31,8 @@ partial class Abyssa {
     string projectRowShown;
 
     static string ProjectKey(string path) {
-        var parts=(path??"").Split(new[]{'/'},StringSplitOptions.RemoveEmptyEntries);
+        path=System.Text.RegularExpressions.Regex.Replace(path??"","^[A-Za-z0-9._-]{2,}:/","/");   // „Debian:/home/x“ z karty úkolu (Launch.cs)
+        var parts=path.Split(new[]{'/'},StringSplitOptions.RemoveEmptyEntries);
         if(parts.Length<3 || parts[0]!="home") return "";
         var tree=System.Text.RegularExpressions.Regex.Match(parts[2],"^wt-([A-Za-z0-9]+)");
         return tree.Success?tree.Groups[1].Value:parts[2];

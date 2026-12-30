@@ -240,10 +240,10 @@ partial class Abyssa {
         } catch(IOException) { return null; } catch(UnauthorizedAccessException) { return null; }
     }
 
-    // Složka nové session zadaná z webu: jen cesta v Linuxu bez znaků, které by šly do příkazu (stejně hlídá RouteNewSession).
+    // Složka nové session zadaná z webu: jen cesta v Linuxu bez znaků, které by šly do příkazu (stejně hlídá PickTarget v Launch.cs); před ní smí být jméno distribuce (Debian:/home/…).
     internal static string WebPultFolderRefusal(string folder) {
         if(string.IsNullOrEmpty(folder)) return null;
-        if(!folder.StartsWith("/") || folder.Length>300 || System.Text.RegularExpressions.Regex.IsMatch(folder,@"[""'`$;&|<>\\\r\n]")) return "Složka musí být cesta v Linuxu (/home/…).";
+        if(!System.Text.RegularExpressions.Regex.IsMatch(folder,"\\A([A-Za-z0-9._-]{2,}:)?/") || folder.Length>300 || System.Text.RegularExpressions.Regex.IsMatch(folder,@"[""'`$;&|<>\\\r\n]")) return "Složka musí být cesta v Linuxu (/home/…).";
         return null;
     }
 
@@ -403,7 +403,7 @@ partial class Abyssa {
                 routeInput.Text=t;
                 int cards=routeTasks.Count;
                 StartRoute();
-                if(routeTasks.Count>cards) return "ok\tÚčet teď nejde použít – úkol čeká na kartě, vyber jiný účet.";
+                if(routeTasks.Count>cards) return "ok\tÚkol čeká na kartě: "+routeTasks[routeTasks.Count-1].Why;
                 if(routeWaiting!=null) return "ok\t"+(coordinator?"Abyssa hledá složku pro koordinátora (pár sekund).":"Claude úkol rozděluje (pár sekund); nová session se otevře sama – sleduj hlášky.");
                 return routeInput.Text.Length==0?"ok\tOtevírám koordinátora ve složce "+folder+".":"chyba\tÚkol se nepodařilo předat – viz hlášky.";
             }

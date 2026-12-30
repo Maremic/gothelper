@@ -61,3 +61,9 @@ Bash ve WSL nenašel claude. Ověř PATH pro bash -lc. Pokud běží jen v Docke
 Cestu neumím bezpečně předat terminálu. Otevři projekt ručně.	I can't pass this path to the terminal safely. Open the project by hand.
 Přidat účet slouží pro další přihlášení. Nejdřív připoj první projekt ve WSL a pošli zprávu.	Add account is for further sign-ins. First connect a project in WSL and send a message.
 Místní konektor pro Claude Code	Local connector for Claude Code
+⚠ V počítači chybí WSL (Linux ve Windows). Abyssa ho potřebuje, aby mohla otevírat nové session Claude Code. Windows ho umí nainstalovat samy, je zdarma.	⚠ This computer does not have WSL (Linux on Windows). Abyssa needs it to open new Claude Code sessions. Windows can install it for you, free of charge.
+Nainstalovat WSL…	Install WSL…
+Návod od Microsoftu	Microsoft's guide
+Po instalaci restartuj počítač, otevři Ubuntu z nabídky Start a zvol si jméno a heslo. V Ubuntu pak nainstaluj Claude Code a vrať se sem: Nastavení → První nastavení a připojení.	After the installation restart the computer, open Ubuntu from the Start menu and choose a user name and password. Then install Claude Code in Ubuntu and come back here: Settings → First setup and connection.
+Spustí se instalace WSL s Ubuntu od Microsoftu (wsl --install). Stáhne se z internetu, Windows se zeptají na práva správce a na konci je potřeba restart počítače. Pokračovat?	This starts Microsoft's installation of WSL with Ubuntu (wsl --install). It downloads from the internet, Windows asks for administrator rights and a restart is needed at the end. Continue?
+Instalace WSL se nespustila: {0}	The WSL installation did not start: {0}

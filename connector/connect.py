@@ -4335,6 +4335,15 @@ def route(root, ident):
         source.unlink(missing_ok=True)
 
 
+def started(root):
+    """Hook začátku session: session z pultu nebo z menu naběhla, Abyssa přestane čekat (windows/Launch.cs). Číslo startu
+    dědí i Claude spuštěný uvnitř té session; ten už soubor nenajde, takže nic nezkazí."""
+    ident = os.environ.get("GOTHELPER_START", "")
+    if re.fullmatch(r"[0-9a-f]{6,32}", ident):
+        with contextlib.suppress(OSError):
+            (root / ("starting-" + ident + ".txt")).unlink()
+
+
 def begin(root, ident):
     """Nová session z pultu: běží v novém okně terminálu, zadání čte z begin-<id>.txt a nahradí se Claudem."""
     cli = shutil.which("claude") or str(Path.home() / ".local" / "bin" / "claude")
@@ -4343,7 +4352,9 @@ def begin(root, ident):
     if re.fullmatch(r"[0-9a-f]{6,32}", ident):
         try:
             prompt = path.read_text(encoding="utf-8-sig").strip()
-            path.unlink()
+            # Zadání zůstane v mostu, dokud se session neohlásí (started()): Abyssa podle toho pozná, že Claude opravdu naběhl.
+            path.replace(root / ("starting-" + ident + ".txt"))
+            os.environ["GOTHELPER_START"] = ident
         except OSError:
             pass
     start_account_dialog_watch(account=False)
@@ -8776,6 +8787,7 @@ def profile_context(root):
 
 def session_start(root):
     """Start of a session: Claude sees the open quests as context (switch off in Abyssa's menu)."""
+    started(root)
     forget_dead_sessions(root)
     try:
         restore_settings(root)   # obnova.txt s výchozím obsahem, ať ho jde otevřít z menu Abyssy dřív, než něco spadne

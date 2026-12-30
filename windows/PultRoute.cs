@@ -165,13 +165,13 @@ partial class Abyssa {
         routeCoordinator.IsChecked=false;routeFolder.Visibility=Visibility.Collapsed;routeButton.Content=T("Rozhodit");
     }
     // Koordinátor se složkou „podle zadání“: z odpovědi rozdělovače jen složka (první úkol, který ji má, nebo složka session,
-    // kam by úkol předal); nadpis z úkolu, je-li jediný. Nenajde-li nic, RouteNewSession vezme složku první běžící session.
+    // kam by úkol předal); nadpis z úkolu, je-li jediný. Nenajde-li nic, zadání počká na kartě a složku vybereš ty.
     void RouteCoordinatorStart(List<RouteTask> tasks) {
         string text=routeCoordinatorText,folder="";
         foreach(var t in tasks) {
             SessionInfo s;
             if(t.Folder.Length>0) { folder=t.Folder;break; }
-            if(sessions.TryGetValue(t.Target,out s) && !string.IsNullOrEmpty(s.Cwd)) { folder=s.Cwd;break; }
+            if(sessions.TryGetValue(t.Target,out s) && !string.IsNullOrEmpty(s.Cwd)) { folder=TargetLabel(s.Distro,s.Cwd,KnownFolders());break; }
         }
         string title=tasks.Count==1?tasks[0].Title:RouteShortTitle(text);
         if(RouteNewSession(folder,title,"/koordinator "+text,AccountPicked(routeAccount))) RouteCoordinatorReset();
@@ -281,7 +281,7 @@ partial class Abyssa {
                 BorderBrush=PultRim,Background=Tone("pult-tlacitko"),FontSize=11.5 };
             b.Click+=delegate { act(); };buttons.Children.Add(b);return b;
         };
-        button(T("Nová session"),delegate { RouteRemove(t);RouteNewSession(t.Folder.Length>0?t.Folder:s.Cwd,t.Title,t.Prompt); });
+        button(T("Nová session"),delegate { RouteRemove(t);RouteNewSession(t.Folder.Length>0?t.Folder:TargetLabel(s.Distro,s.Cwd,KnownFolders()),t.Title,t.Prompt); });
         button(T("Zrušit"),delegate { RouteRemove(t);PultSay(T("Úkol „{0}“ zrušen.",t.Title)); });
         body.Children.Add(new TextBlock { Text=T("⏳ „{0}“ → {1} (odejde, až bude volná a vpředu její záložka)",t.Title,PlainName(s)),
             Foreground=PultDim,FontSize=12,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center });
@@ -314,21 +314,27 @@ partial class Abyssa {
     }
     // Karta místo tichého otevření session na účtu, na kterém teď nejde začít. „/koordinator “ na začátku = zaškrtnout koordinátora.
     bool RouteAccountCard(string folder,string title,string prompt,string account) {
+        return RouteCardBack(folder,title,prompt,account,T("účet teď nejde použít, vyber jiný."));
+    }
+    // Zadání (zpátky) na kartu bez odpočtu, s důvodem. Tudy jde každý nepovedený start, aby se text nikdy neztratil.
+    bool RouteCardBack(string folder,string title,string prompt,string account,string why) {
         if(routeList==null) ShowPult();   // seznam karet vzniká s oknem pultu
         if(routeList==null) return false;
         const string lead="/koordinator ";
         bool coordinator=prompt.StartsWith(lead,StringComparison.Ordinal);
-        var t=new RouteTask { Title=title,Target="new",Folder=folder??"",Why="",Prompt=coordinator?prompt.Substring(lead.Length):prompt,Account=account,Recommend="new" };
+        var t=new RouteTask { Title=title,Target="new",Folder=folder??"",Why=why,Prompt=coordinator?prompt.Substring(lead.Length):prompt,Account=account,Recommend="new" };
         routeTasks.Add(t);BuildRouteRow(t,0);
         t.Coordinator.IsChecked=coordinator;
-        PultSay(T("„{0}“ čeká na kartě: účet teď nejde použít, vyber jiný.",title));
+        PultSay(T("„{0}“ čeká na kartě: {1}",title,why));
         return true;
     }
     string RouteNewFolder(RouteTask t) {
-        SessionInfo o;
+        SessionInfo o=null;
         if(t.FolderBox!=null && t.FolderBox.Text.Trim().Length>0) return t.FolderBox.Text.Trim();
-        if(t.Folder.Length>0) return t.Folder;
-        return t.Origin.Length>0 && sessions.TryGetValue(t.Origin,out o)?o.Cwd:"";
+        bool from=t.Origin.Length>0 && sessions.TryGetValue(t.Origin,out o);
+        // Návrh od session pro její vlastní složku míří do stejného Linuxu, ve kterém ta session běží.
+        if(t.Folder.Length>0) return from && t.Folder==o.Cwd?TargetLabel(o.Distro,o.Cwd,KnownFolders()):t.Folder;
+        return from?TargetLabel(o.Distro,o.Cwd,KnownFolders()):"";
     }
 
     // Karta úkolu – vždy stejná, tlačítka vždy na stejném místě (rozhodnutí 4. 12. 2026):
@@ -349,13 +355,15 @@ partial class Abyssa {
         body.Children.Add(head);
         var advice=new TextBlock { Foreground=Tone("stav-otazka"),FontSize=12.5,TextWrapping=TextWrapping.Wrap };
         body.Children.Add(advice);
-        if(t.Why.Length>0) body.Children.Add(new TextBlock { Text=t.Why,Foreground=PultDim,FontSize=11.5,TextWrapping=TextWrapping.Wrap });
+        // Nejasnou složku ukazuje červené varování níž (a zmizí, jakmile ji opravíš); podruhé ji nepsat.
+        if(t.Why.Length>0 && t.Why!=TargetProblem(TargetOf(RouteNewFolder(t)))) body.Children.Add(new TextBlock { Text=t.Why,Foreground=PultDim,FontSize=11.5,TextWrapping=TextWrapping.Wrap });
         t.Edit=new TextBox { Text=t.Prompt,FontSize=12.5,Padding=new Thickness(4,3,4,3),Margin=new Thickness(0,5,0,0),TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,
             MaxHeight=120,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Tone("papir"),
             ToolTip=T("Zadání, které se pošle – můžeš ho upravit") };
         AllowImagePaste(t.Edit);
         if(t.Questions.Length>0) body.Children.Add(BuildRouteQuestions(t));
         body.Children.Add(WithPhoto(t.Edit));
+        bool unsure=RouteNewFolder(t).Length==0 && FolderChoices("").Count>1;
         body.Children.Add(BuildRouteOptions(t));
         var trouble=new TextBlock { Foreground=Tone("riziko-nebezpeci"),FontSize=12,TextWrapping=TextWrapping.Wrap };
         // Jedno kliknutí místo hledání v seznamu účtů: otevře session rovnou na účtu s rezervou.
@@ -368,15 +376,18 @@ partial class Abyssa {
             if(AccountPicked(t.AccountBox).Length>0) RouteDecide(t,"new",null);
         };
         Action check=delegate {
-            string why=RouteAccountTrouble(t,RouteNewFolder(t));
-            trouble.Text=why.Length>0?T("⚠ {0} – vyber jiný účet, nebo počkej na obnovu.",why):"";
-            trouble.Visibility=why.Length>0?Visibility.Visible:Visibility.Collapsed;
+            string why=RouteAccountTrouble(t,RouteNewFolder(t)),where=TargetProblem(TargetOf(RouteNewFolder(t)));
+            trouble.Text=string.Join("\n",new[]{ where.Length>0?"⚠ "+where:"",why.Length>0?T("⚠ {0} – vyber jiný účet, nebo počkej na obnovu.",why):"" }.Where(x => x.Length>0));
+            trouble.Visibility=trouble.Text.Length>0?Visibility.Visible:Visibility.Collapsed;
             offer=why.Length>0?RouteOffer(t):null;
             if(offer!=null) offerButton.Content=new TextBlock { Text=RouteOfferText(t,offer),TextWrapping=TextWrapping.Wrap };
             offerButton.Visibility=offer!=null?Visibility.Visible:Visibility.Collapsed;
         };
         t.AccountBox.SelectionChanged+=delegate { if(t.AccountBox.SelectedItem!=null) check(); };
+        t.FolderBox.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent,new TextChangedEventHandler(delegate { check(); }));
         check();
+        // Složku nikdo neurčil a na výběr je jich víc: první z nabídky je jen návrh, sama se neotevře.
+        if(unsure) autoSeconds=0;
         // Složka se mohla doplnit až v poli na kartě (úkol bez složky), a s ní i účet projektu: rozhoduje to, co karta ukazuje.
         if(trouble.Text.Length>0) autoSeconds=0;
         body.Children.Add(trouble);body.Children.Add(offerButton);
@@ -419,7 +430,7 @@ partial class Abyssa {
         string hint=t.Origin.Length==0 && t.Target=="note"?T("jen zapsat"):
             t.Origin.Length==0 && sessions.TryGetValue(t.Target,out target)?T("předat „{0}“",SessionName(target))+(target.State=="idle"?"":T(" (teď pracuje, počká)")):"";
         if(t.Origin.Length==0) advice.Text=T("Výchozí: nová session")+(folder.Length>0?" · "+folder:"")+
-            (autoSeconds>0?T(" – otevře se sama za {0} s (klik do karty odpočet zastaví).",autoSeconds):".")+
+            (unsure?T(" – složka je jen návrh, zkontroluj ji a klikni na Nová session."):autoSeconds>0?T(" – otevře se sama za {0} s (klik do karty odpočet zastaví).",autoSeconds):".")+
             (hint.Length>0?T(" Claude radí: {0} – chceš-li, klikni na to.",hint):"");
         else advice.Text=T("Doporučuji: {0}",t.Recommend=="new"?T("nová session")+(folder.Length>0?" · "+folder:""):
             t.Recommend=="agent"?(agentKey!=null?T("agent v „{0}“",SessionName(sessions[agentKey])):T("agent")):
@@ -457,7 +468,7 @@ partial class Abyssa {
         var row=new WrapPanel { Margin=new Thickness(0,5,0,0) };
         row.Children.Add(new TextBlock { Text=T("Složka:"),Foreground=PultDim,FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0) });
         t.FolderBox=new ComboBox { IsEditable=true,MinWidth=220,MaxWidth=320,FontSize=12,Margin=new Thickness(0,0,10,0),
-            ToolTip=T("Kde se otevře nová session (koordinátor i jeho workeři). Vyber nebo napiš cestu v Linuxu (WSL).") };
+            ToolTip=T("Kde se otevře nová session (koordinátor i jeho workeři). Vyber nebo napiš cestu v Linuxu (WSL). Když je stejná složka ve dvou Linuxech, napiš před ni jméno: Debian:/home/…") };
         FillFolders(t.FolderBox,RouteNewFolder(t));
         row.Children.Add(t.FolderBox);
         row.Children.Add(new TextBlock { Text=T("Účet:"),Foreground=PultDim,FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,6,0) });
@@ -485,8 +496,8 @@ partial class Abyssa {
     }
     // Stejná nabídka pro webový pult (WebPult.cs) – běžící session a naposledy použité složky, initial nahoře.
     List<string> FolderChoices(string initial) {
-        var folders=sessions.Values.Select(i => i.Cwd).Concat(RecentFolders().Select(l => l.Split('\t')[1]))
-            .Where(f => !string.IsNullOrEmpty(f) && f.StartsWith("/")).Distinct().Take(12).ToList();
+        var known=KnownFolders();
+        var folders=known.Select(l => l.Split('\t')).Where(p => p[1].StartsWith("/")).Select(p => TargetLabel(p[0],p[1],known)).Distinct().Take(12).ToList();
         if(initial.Length>0 && !folders.Contains(initial)) folders.Insert(0,initial);
         return folders;
     }
@@ -581,27 +592,23 @@ partial class Abyssa {
     // Nová session s hotovým zadáním: zadání do begin-<id>.txt, nové okno terminálu spustí `connect.py begin <id>` → claude "zadání".
     // confirmed = klikl jsi na kartě, která na limit upozorňuje. Jinak se na účtu bez limitu nic neotevře a úkol dostane kartu.
     bool RouteNewSession(string folder,string title,string prompt,string account="",bool confirmed=false) {
-        string distro="",cwd=folder;
-        var match=sessions.Values.FirstOrDefault(i => i.Cwd==folder && !string.IsNullOrEmpty(i.Distro));
-        if(match!=null) distro=match.Distro;
-        else {
-            var recent=RecentFolders().FirstOrDefault(l => l.Split('\t')[1]==folder);
-            distro=recent!=null?recent.Split('\t')[0]:RouteDistro();
+        // Kam přesně: při nejasnosti se nic neotevře a zadání počká na kartě (Launch.cs PickTarget).
+        var target=TargetOf(folder);
+        if(target.Problem.Length>0) {
+            if(confirmed) { PultSay(TargetProblem(target));return false; }   // karta zůstává, vyber na ní
+            return RouteCardBack(folder,title,prompt,account,TargetProblem(target));
         }
-        if(string.IsNullOrEmpty(cwd) || !cwd.StartsWith("/")) {
-            var first=sessions.Values.Select(i => i.Cwd).Concat(RecentFolders().Select(l => l.Split('\t')[1])).FirstOrDefault(f => !string.IsNullOrEmpty(f));
-            if(first==null) { PultSay(T("Nevím, ve které složce session založit – vyber Jinam… → Nová session."));return false; }
-            cwd=first;
-        }
+        string cwd=target.Cwd,label=TargetLabel(target.Distro,cwd,KnownFolders());
         if(!confirmed && AccountTrouble(account.Length>0?ReadAccounts().FirstOrDefault(a => a.Folder==account):AutoAccount(cwd)).Length>0)
-            return RouteAccountCard(cwd,title,prompt,account);
-        string id=Guid.NewGuid().ToString("N").Substring(0,12);
-        try { File.WriteAllText(Path.Combine(bridgeDir,"begin-"+id+".txt"),prompt,new UTF8Encoding(false)); }
-        catch(IOException ex) { PultSay(T("Zadání se nepodařilo předat: {0}",ex.Message));return false; }
-        catch(UnauthorizedAccessException ex) { PultSay(T("Zadání se nepodařilo předat: {0}",ex.Message));return false; }
-        OpenClaude(distro,cwd,title,null,id,account:account);
-        var on=account.Length>0?ReadAccounts().FirstOrDefault(a => a.Folder==account):AutoAccount(cwd);
-        PultSay(on==null?T("Otevírám novou session ve složce {0}.",cwd):T("Otevírám novou session ve složce {0} na účtu {1}.",cwd,AccountName(on)));
+            return RouteAccountCard(label,title,prompt,account);
+        PultSay(T("Ověřuji složku {0}…",label));
+        CheckTarget(target.Distro,cwd,delegate(string problem,string distro,bool connector) {
+            if(problem==null && !connector) problem=T("V Linuxu {0} není připojený konektor Abyssy. Připoj ho v prvním nastavení a připojení.",distro);
+            if(problem!=null) { RouteCardBack(label,title,prompt,account,problem);return; }
+            if(!StartLaunch(distro,cwd,title,prompt,account)) { RouteCardBack(label,title,prompt,account,T("zadání se nepodařilo zapsat."));return; }
+            var on=account.Length>0?ReadAccounts().FirstOrDefault(a => a.Folder==account):AutoAccount(cwd);
+            PultSay(on==null?T("Otevírám novou session ve složce {0}.",label):T("Otevírám novou session ve složce {0} na účtu {1}.",label,AccountName(on)));
+        });
         return true;
     }
 

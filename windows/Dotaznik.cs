@@ -168,6 +168,7 @@ partial class Abyssa {
         PaperPoint(introPage,T("Otevřít a složit"),T("Klik na klobouk na spodním okraji obrazovky nebo {0}. Esc pult složí do lištičky.",pultHotkey));
         PaperPoint(introPage,T("Nabídka"),T("Pravý klik na postavu nebo na ikonu vedle hodin. Je v ní nápověda, nastavení i tenhle dotazník."));
         introPage.Children.Add(new Border { Height=10 });
+        AddWslNotice(introPage,text => IntroText(text),(row,label,act) => IntroButton(row,label,false,act));
         IntroText("Teď zbývá připojit Claude Code, bez toho o sessions nevím. Zabere to pár minut a jde to udělat i později.");
     }
 
