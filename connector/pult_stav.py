@@ -279,7 +279,18 @@ def waiting_items(sessions, asks):
             items.append({"key": s["key"], "session": s, "ask": None, "urgent": False, "since": since})
     # Otázka, u které se session nenašla, má vlastní řádek.
     items += [{"key": "ask:" + a["key"], "session": None, "ask": a, "urgent": True, "since": a["created"]} for a in asks if a["key"] not in attached]
-    return sorted(items, key=lambda i: (not i["urgent"], i["since"]))
+    return sorted(items, key=lambda i: (urgency(i), i["since"]))
+
+
+def urgency(item):
+    """Skupina v pořadí čekajících: 0 karta povolení nebo otázky, 1 dotaz, volba v terminálu nebo chyba, 2 prosba, kterou už
+    člověk zná, 3 hotovo. Dotaz ani pád nesmí zapadnout mezi hotovými. Stejně řadí Pult.cs (PultItems)."""
+    s = item["session"]
+    if item["urgent"]:
+        return 0
+    if s["health"] or s["state"] == "waiting":
+        return 1
+    return 2 if s["repeat"] else 1 if s["brief"] == "question" else 3
 
 
 def stable(item):
