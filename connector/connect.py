@@ -3052,8 +3052,8 @@ def rano_run(root, args):
     """Ranní přehled a týdenní novinky (connector/rano.py): `rano`, `rano-volba`, `rano-quest`, `rano-whatsapp`, `rano-casovac`, `rano-prehled`."""
     module, connect = rano_module(), sys.modules[__name__]
     try:
-        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky", "--opravy", "--komunita"}:
-            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args, "--opravy" in args, "--komunita" in args))
+        if args[0] == "rano" and set(args[1:]) <= {"--casovac", "--vypis", "--novinky", "--opravy", "--komunita", "--modely"}:
+            print(module.morning(connect, root, "--casovac" in args, "--vypis" in args, "--novinky" in args, "--opravy" in args, "--komunita" in args, "--modely" in args))
         elif args[0] == "rano-volba" and len(args) in (3, 4):
             # Důvod jde z okna v base64, ať v něm můžou být uvozovky a háčky.
             module.choose(connect, root, args[1], args[2], base64.b64decode(args[3]).decode("utf-8") if len(args) == 4 else "")
@@ -3067,7 +3067,7 @@ def rano_run(root, args):
         elif args == ["rano-prehled"]:
             print(module.summary())
         else:
-            sys.exit("Použití: rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-volba ID zkusit|zdroj|pravidlo|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
+            sys.exit("Použití: rano [--vypis] [--novinky] [--opravy] [--komunita] [--modely] | rano-whatsapp | rano-volba ID zkusit|zdroj|pravidlo|ne | rano-quest ČÍSLO hotovo|tyden|zahodit | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled")
     except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
         sys.exit(" ".join(str(error).split()))
 
@@ -7025,7 +7025,7 @@ def claim_row(root, step, key, branch, title, take=False):
 
 
 USAGE = ("Použití: python3 connect.py install [--global] [--prepsat] [--bez-skills] | pilot-report | install-app [SLOŽKA] [--prepsat] | serve | statusline | hook EVENT | guard | handoff KEY | start KEY | prompt KEY | changes KEY | worker JMÉNO SLOŽKA < zadání | workers | attach ID | stop ID"
-         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | aktualizace zkontrolovat | aktualizace pripravit VERZE | konektor-aktualizovat | konektor-vratit [VERZE] | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
+         " | zabrat KROK | uvolnit KROK [--hotovo] | zabrane | aktualizace zkontrolovat | aktualizace pripravit VERZE | konektor-aktualizovat | konektor-vratit [VERZE] | uspora [stav|zapnout|vypnout] | rano [--vypis] [--novinky] [--opravy] [--komunita] [--modely] | rano-whatsapp | rano-casovac stav|ukaz|zapnout|vypnout | rano-prehled | samohlidani [--ted] | pamet [PROJEKT] | tvrzeni [SESSION|DNÍ]")
 
 CLAIM_HELP = """Zabírání kroků (aby dvě session nedělaly totéž):
   connect.py zabrat KROK [--vetev X] [--prevzit]   zabere krok; kód 1 = má ho jiná session nebo je hotový
@@ -10660,7 +10660,7 @@ def add_secret_rules(data):
 
 
 # Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
-MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "samohlidani.py", "academy.py", "claims_check.py",
+MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "hlidac_modelu.py", "samohlidani.py", "academy.py", "claims_check.py",
            "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py")
 
 

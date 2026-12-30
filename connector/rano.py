@@ -13,6 +13,7 @@ jednou denně a mimo okno Abyssy (časovač systemd). Zobrazuje ho okno Přehled
   sebere, co člověk do session napsal, a jedno volání stejného modelu bez nástrojů v tom najde stejnou výtku ze dvou session.
   Citace konektor ověří. Nic se neopravuje samo: tlačítko jen zapíše quest. Výchozí je vypnuto (den_oprav = nikdy).
 • Komunity (fóra, seznamy repozitářů, skupiny na WhatsAppu): vlastní modul komunita.py, výchozí je taky vypnuto.
+• Hlídač nového modelu Clauda: vlastní modul hlidac_modelu.py, bez AI, výchozí je taky vypnuto.
 • Nastavení: %LOCALAPPDATA%\\Gothelper\\prehled-ranni.txt, výchozí je vypnuto. Záznam: ~/.gothelper/rano/zaznam.jsonl.
 """
 import datetime
@@ -83,6 +84,14 @@ prohlizec = auto
 # whatsapp = jméno skupiny přesně jako v seznamu chatů; na každém řádku jedna. Čte se jen po kliknutí v Přehledu dne, převezme na
 # chvíli myš a zprávy označí jako přečtené. posunu = o kolik obrazovek se vrátit nahoru
 posunu = 6
+
+# Hlídač nového modelu Clauda: jednou týdně bez AI zjistí, jestli Anthropic vydal nebo změnil doporučení, jak s modelem mluvit, a nabídne
+# založit quest na úpravu výchozích pravidel. Hodí se jen tomu, kdo Abyssu vyvíjí. den_modelu = pondeli … nedele, nebo nikdy (vypnuto).
+den_modelu = nikdy
+# sledovat = další stránka, u které hlásit větší změny; na každém řádku jedna. Návody k nejnovějším modelům se sledují samy.
+sledovat = https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices.md
+sledovat = https://code.claude.com/docs/en/best-practices.md
+sledovat = https://code.claude.com/docs/en/memory.md
 """
 DAYS = ["pondeli", "utery", "streda", "ctvrtek", "patek", "sobota", "nedele"]
 NUMBERS = ("dni_vetvi", "dni_terminu", "radku", "questu", "pokusu_tydne", "minut", "limit_uctu", "dni_oprav", "posunu")
@@ -170,6 +179,10 @@ def parse_settings(text):
         if name == "zdroj":
             if value.startswith("https://"):
                 found["zdroj"].append(value)
+        elif name == "sledovat":
+            # Klíč vznikne jen s řádkem v souboru: starší nastavení bez něj tak dostane výchozí stránky.
+            if value.startswith("https://"):
+                found.setdefault("sledovat", []).append(value)
         elif name == "stranka":
             address, _, prefix = (part.strip() for part in value.partition("|"))
             # Adresy s otazníkem (řazení, hledání) weby robotům zakazují.
@@ -188,7 +201,7 @@ def parse_settings(text):
         elif name == "rezim":
             # Neznámá hodnota (překlep) nesmí nic zapnout.
             found[name] = plain(value) if plain(value) in MODES else "vypnuto"
-        elif name in ("den_novinek", "den_oprav", "den_komunity"):
+        elif name in ("den_novinek", "den_oprav", "den_komunity", "den_modelu"):
             if plain(value) in DAYS + ["nikdy"]:
                 found[name] = plain(value)
         elif name == "cas":
@@ -618,7 +631,7 @@ def recommendations(everything=None):
     everything = rows() if everything is None else everything
     decided = {row["id"]: row for row in everything if row.get("druh") == "volba"}
     return [dict(rec, volba=decided.get(rec["id"], {}).get("volba", ""), duvod=decided.get(rec["id"], {}).get("duvod", ""))
-            for row in everything if row.get("druh") in ("novinky", "komunita") for rec in row["doporuceni"]]
+            for row in everything if row.get("druh") in ("novinky", "komunita", "modely") for rec in row["doporuceni"]]
 
 
 def week(stamp):
@@ -879,7 +892,7 @@ def choose(connect, root, ident, choice, reason=""):
     if (rec or fix)["volba"] == choice:
         return
     if choice == "zkusit":
-        quest = cut(TRY + rec["nazev"] + " – " + rec["prvni_krok"], 300) + " " + rec["odkaz"]
+        quest = cut(rec.get("ukol", TRY) + rec["nazev"] + " – " + rec["prvni_krok"], 300) + " " + rec["odkaz"]
     elif choice == "zdroj":
         quest = SOURCE + fix["nazev"] + " – " + fix["naprava"] + " Nejspíš vzniká: " + fix["zdroj"] + " (" + correction_head(fix) + ")"
     else:
@@ -928,7 +941,7 @@ def publish(connect, root, options=None):
 
 # ── příkazy ──
 
-def morning(connect, root, scheduled=False, only_print=False, with_news=False, with_corrections=False, with_community=False):
+def morning(connect, root, scheduled=False, only_print=False, with_news=False, with_corrections=False, with_community=False, with_models=False):
     """`connect.py rano`. Časovač ho pouští s --casovac a ten respektuje rezim; ručně se přehled udělá vždy."""
     options = settings(root)
     if scheduled and options["rezim"] == "vypnuto":
@@ -949,12 +962,17 @@ def morning(connect, root, scheduled=False, only_print=False, with_news=False, w
         except RuntimeError as error:
             fixes = "OPAKOVANÉ OPRAVY: " + str(error)
         note = (note + "\n" if note else "") + fixes
+    import hlidac_modelu
     import komunita
     try:
         found = komunita.morning_note(connect, sys.modules[__name__], root, options, scheduled, with_community, start)
     except OSError as error:
         found = "KOMUNITY: " + str(error)   # přehled má vyjít, i když se posbírané texty nepodaří uložit
-    note = "\n".join(part for part in (note, found) if part)
+    try:
+        models = hlidac_modelu.morning_note(connect, sys.modules[__name__], options, scheduled, with_models, start)
+    except OSError as error:
+        models = "MODELY: " + str(error)
+    note = "\n".join(part for part in (note, found, models) if part)
     text = overview(connect, root, options, note=note)
     if not only_print:
         folder = root.parent / "prehled"

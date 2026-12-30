@@ -64,6 +64,15 @@ whatsapp = Jméno skupiny
 | `rano --komunita` | posbírá a vybere hned (stojí tokeny, platí týdenní strop) |
 | `rano-whatsapp` | totéž co tlačítko |
 
+## Hlídač nového modelu Clauda
+Jednou týdně bez AI zjistí, jestli Anthropic vydal návod k novému modelu, nebo podstatně změnil ty dosavadní. Pak dá do Přehledu dne
+kartu; **Zkusit** založí quest projít výchozí pravidla Abyssy. Pravidla sám nikdy nemění. Hodí se jen tomu, kdo Abyssu vyvíjí: ostatní
+dostanou upravená výchozí pravidla s vydáním. **Výchozí je vypnuto**, zapneš řádkem `den_modelu = pondeli` v `prehled-ranni.txt`.
+
+- První běh si jen zapamatuje dnešní stav. Příkaz `rano --modely` ho pustí hned.
+- Změna se hlásí od 60 přidaných nebo ubraných slov; drobné úpravy se sčítají. Rozdíl k přečtení je v `~/.gothelper/rano/modely-….diff`.
+- Sleduje návody k nejnovějším modelům a stránky z řádků `sledovat`. Co se nestáhlo, to v přehledu přizná.
+
 ## Pojistky
 - Sběr je bez AI a v repech nic nemění. Hlavní větev porovnává s posledním staženým stavem, sám nic nestahuje.
 - Model, který novinky a věci z komunit vybírá, nemá žádné nástroje, tedy ani web. Vidí totiž questy a e-mail účtu a mohl by je poslat ven
@@ -73,4 +82,4 @@ whatsapp = Jméno skupiny
 
 Větev sloučenou squashem pozná jen podle PR na GitHubu. Bez `gh` ji bude hlásit dál a přehled na to upozorní.
 
-Kód: `connector/rano.py`, `connector/komunita.py`, `windows/DayOverview.cs`; testy `tests/rano_check.py`, `tests/komunita_check.py`.
+Kód: `connector/rano.py`, `connector/komunita.py`, `connector/hlidac_modelu.py`, `windows/DayOverview.cs`; testy `tests/rano_check.py`, `tests/komunita_check.py`, `tests/hlidac_modelu_check.py`.
