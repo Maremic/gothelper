@@ -3310,6 +3310,8 @@ def note_base(root, key, event, data):
 #   @repo <tab> složka <tab> větev při startu <tab> HEAD při startu <tab> čas <tab> stav <tab> větev teď <tab> HEAD teď
 #   @file <tab> druh (A M D R… / ? nový) <tab> cesta <tab> stará cesta <tab> 1 = rozpracovaný už předtím <tab> +řádků <tab> -řádků
 #   |řádek diffu (každý s předponou |, aby se nepletl s @)
+#   @tests <tab> ok / fail / unknown / none <tab> prošlo <tab> spadlo <tab> přeskočeno <tab> soubory upravené až po testech
+#          (poslední běh testů podle přepisu session; počty prázdné = nejdou poznat)
 #   @none <tab> proč (session nemá výchozí stav)   @gone <tab> složka (repo už neexistuje)
 CHANGES_FILES = 300
 CHANGES_LINES = 3000
@@ -3336,11 +3338,41 @@ def review_status(root, key):
     return ""
 
 
+def tests_line(root, key, touched):
+    """Řádek @tests: poslední běh testů v session, ať ho člověk vidí hned vedle změn. Prázdný = přepis nejde přečíst.
+    `touched` = [(čas změny na disku, soubor)]: co se změnilo až po testech, na to jejich výsledek neplatí. Bere se čas
+    z disku, ne úpravy z přepisu: soubory se často mění skriptem a z přepisu to nejde poznat."""
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    try:
+        import claims_check
+        transcript = session_lines(root / ("session-" + key + ".txt"))[8]
+        if not transcript:
+            return ""
+        found = claims_check.tests_state(claims_check.read(transcript))
+    except Exception:   # jen doplněk: kvůli němu nesmí zmizet samotné změny
+        return ""
+    counts, when = found["counts"] or {}, found["when"]
+    names = [" ".join(name.split()) for stamp, name in touched if when is not None and stamp > when + 1]
+    since = ", ".join(names[:5]) + (" +" + str(len(names) - 5) if len(names) > 5 else "")
+    return "\t".join(["@tests", found["state"]] + [str(counts.get(k, "")) for k in ("passed", "failed", "skipped")] + [since])
+
+
 def changes(root, key, out=None):
     out = out or sys.stdout.buffer   # jiný výstup = diff pro skeptika (skeptik_run)
     review = review_status(root, key)
     if review:
         out.write(("@result\t" + review + "\n").encode("utf-8"))
+    touched = []   # (čas změny na disku, soubor) pro řádek @tests, ten je proto až na konci
+    try:
+        changed_files(root, key, out, touched)
+    finally:
+        tests = tests_line(root, key, touched)
+        if tests:
+            out.write((tests + "\n").encode("utf-8"))
+
+
+def changed_files(root, key, out, touched):
     try:
         lines = [l for l in (root / ("base-" + key + ".txt")).read_text(encoding="utf-8").splitlines() if l]
     except OSError:
@@ -3376,6 +3408,10 @@ def changes(root, key, out=None):
         fresh = (git_text(top, "ls-files", "--others", "--exclude-standard", "-z", timeout=10) or "").split("\0")
         files += [("?", f, "") for f in fresh if f]
         for kind, path, old in files[:CHANGES_FILES]:
+            try:
+                touched.append((os.lstat(os.path.join(top, path)).st_mtime, path))
+            except OSError:   # smazaný soubor čas nemá
+                pass
             if kind == "?":
                 run = subprocess.run(["git", "--no-optional-locks", "-C", top, "diff", "--no-color", "--no-index", "--", "/dev/null", path],
                                      capture_output=True, timeout=10)

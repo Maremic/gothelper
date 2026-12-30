@@ -27,6 +27,14 @@ partial class Abyssa {
         check(ReviewLine(sample,5).Contains("new.cs · řádek 9"),"přidaný řádek");
         check(ReviewLine(sample,6).Contains("řádek 10"),"kontext");
         check(ReviewLine(sample,9).Contains("řádek 25") && ReviewLine(sample,9).Contains("> +new2"),"další úsek");
+        // Poslední běh testů (řádek @tests) → věta v okně Změny a na webovém pultu.
+        words=new Dictionary<string,string>();wordPrefixes=new List<KeyValuePair<string,string>>();   // česky bez ohledu na nastavení počítače
+        string state;
+        check(TestsText(File.ReadAllText(input),out state)=="✓ Poslední testy prošly · prošlo 8 · přeskočeno 1 · ⚠ po nich ještě upraveno: d.txt" && state=="stale","testy z konektoru");
+        check(TestsText("@tests\tok\t8\t0\t0\t\n",out state)=="✓ Poslední testy prošly · prošlo 8" && state=="ok","testy prošly");
+        check(TestsText("@tests\tfail\t7\t2\t\t\n",out state)=="✕ Poslední testy spadly · prošlo 7 · spadlo 2" && state=="fail","testy spadly");
+        check(TestsText("@tests\tnone\t\t\t\t\n",out state)!=null && state=="none","testy neběžely");
+        check(TestsText("|@tests\tok\t8\t0\t0\t\n@none\tx\n",out state)==null && TestsText(null,out state)==null,"řádek diffu ani starší konektor nejsou výsledek testů");
         ParseChanges("@result\tOvěřeno\n",notes);
         check(notes.Contains("Ověřeno"),"výsledek K2");
         var copy=new ChangedFile { Repo="/other",Path="new.cs",Old="old.cs" };

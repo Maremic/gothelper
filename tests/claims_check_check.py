@@ -108,6 +108,23 @@ check(c.last_run(session(GOOD))["counts"] == {"passed": 9, "failed": 0, "skipped
 check(c.last_run(session(BAD, ("Bash", "make test > log.txt", ""))) is None and c.last_run(session("Testy prošly.")) is None, "last_run neví")
 check(c.last_run(session(BAD, ("Bash", "git commit -qm x && make test > log.txt", ""))) is None, "test za commitem")
 
+# Karta hotové session (tests_state) je přísnější: zelená jen za skutečné testy
+state = lambda *steps: c.tests_state(session(*steps))
+check(state(GOOD) == {"state": "ok", "counts": {"passed": 9, "failed": 0, "skipped": 0}, "when": c.moment({"timestamp": "2099-01-01T10:00:00Z"})}, state(GOOD))
+for steps, expected in [
+    ((GOOD, BAD), "fail"), ((BAD, GOOD), "ok"),
+    ((("Bash", "curl -s https://example.com/ping", "OK"),), "none"),                       # „OK“ odjinud nejsou testy
+    (("Všechny testy prošly.",), "none"),
+    ((GOOD, ("Bash", "git checkout -q main", "")), "ok"),                                  # „check“ v checkout běh nezakryje
+    ((GOOD, COMMIT), "ok"),
+    ((GOOD, ("Bash", 'grep -n "a\\|test_x.py" tests/a.py', "test_x.py: 1 failed, 2 passed")), "ok"),   # hledání v kódu
+    ((GOOD, ("Bash", RUN + " > out.txt", "")), "unknown"),                                 # novější běh, výsledek není vidět
+    ((GOOD, ("Bash", RUN + " > out.txt", ""), ("Bash", "tail -3 out.txt", "Tests: 2 failed, 7 passed")), "fail"),
+    ((("Bash", "timeout 60 python3 tests/pin_check.py", "PIN-OK"),), "ok"),
+    ((("Agent", {"prompt": "pusť phpunit"}, "9 passed"),), "unknown"),                     # testy podagenta v přepisu celé nejsou
+]:
+    check(state(*steps)["state"] == expected, (steps, expected, state(*steps)))
+
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp) / ".claude" / "projects" / "p"
     folder.mkdir(parents=True)

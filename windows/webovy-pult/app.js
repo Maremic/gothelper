@@ -423,13 +423,14 @@ function stitky(b) {
   return out;
 }
 
-// „Zobrazit změny“ (GET /zmeny, connect.py changes jako okno Změny na PC): co session změnila v repu, jen ke čtení.
+// „Změny a testy“ (GET /zmeny, connect.py changes jako okno Změny na PC): co session změnila v repu, jen ke čtení.
 async function zmeny(key, box) {
   box.replaceChildren(el("p", "tlumene", "Načítám změny…"));
   let j;
   try { j = await (await fetch("/zmeny?klic=" + encodeURIComponent(key), { credentials: "same-origin" })).json(); }
   catch (_) { box.replaceChildren(el("p", "chyba", "Změny se nepodařilo načíst.")); return; }
   const out = [];
+  if (j.tests) out.push(el("p", "testy " + j.testsState, j.tests));   // poslední běh testů session (PultChanges.cs, TestsText)
   (j.notes || []).forEach(n => out.push(el("p", "tlumene", n)));
   (j.repos || []).forEach(r => {
     out.push(el("p", null, r.top + (r.branch ? " · " + r.branch : "") + (r.more ? " · +" + r.more + " dalších souborů" : "")));
@@ -459,6 +460,11 @@ function karta(w) {
     c.append(el("p", "otazka", "Návrh mailu · " + m.source),
       el("p", "tlumene", "Komu: " + m.to + (m.cc ? " · Kopie: " + m.cc : "")), el("p", "otazka", m.subject), el("p", "kontext", m.text));
     k.append(c);
+  }
+  if (w.session && !w.ask && !mistni) {   // kontrola hotové práce jedním klepnutím, bez hledání ve „Všech session“
+    const zm = el("div", "zmeny"), zt = el("div", "tlacitka");
+    zt.append(tlacitko("Změny a testy", "male", () => zmeny(w.session, zm)));
+    k.append(zt, zm);
   }
   if (w.session && !mistni) k.append(terminal(w.session, "ceka"));
   if (ovladat) {
@@ -500,7 +506,7 @@ function session(x) {
   if (x.unsaved && x.unsaved.length) telo.append(el("p", "tlumene", "📝 Nezapsaný kontext po: " + x.unsaved.join("; ")));
   const zm = el("div", "zmeny");
   const zt = el("div", "tlacitka");
-  if (!mistni) zt.append(tlacitko("Zobrazit změny", "male", () => zmeny(x.key, zm)));
+  if (!mistni) zt.append(tlacitko("Změny a testy", "male", () => zmeny(x.key, zm)));
   if (ovladat && !mistni && x.unsaved && x.unsaved.length && (x.state === "idle" || x.state === "working"))
     zt.append(tlacitko("Ať zapíše kontext", "male", () => akce({ co: "zapsat-kontext", klic: x.key })));
   telo.append(zt, zm);
