@@ -1,11 +1,12 @@
-"""Pult v prohlížeči bez aplikace pro Windows: příkaz `connect.py pult` (docs/plan-mac.md část 4, quest:322). Zatím jen ke čtení.
+"""Pult v prohlížeči bez aplikace pro Windows: příkaz `connect.py pult` (docs/plan-mac.md část 4, quest:322).
 
 Co dělá: každou chvíli přečte most (soubory, které píšou hooky), spočítá stav (pult_stav.py) a pošle ho stránce z windows/webovy-pult.
 Každé 3 s přepíše status.txt; podle něj konektor pozná, že pult běží, a začne svitky a karty zapisovat, stejně jako u aplikace.
 
 Kdo smí dovnitř: server poslouchá jen na 127.0.0.1, takže se k němu nedostane nikdo ze sítě. Zbývá cizí webová stránka otevřená ve
 stejném prohlížeči. Proto se kontroluje hlavička Host (stránka, která se jen vydává za místní adresu, neprojde) a stav dostane jen
-prohlížeč s cookie. Tu získá výměnou za jednorázový klíč z adresy, kterou příkaz otevře. Podobně to dělá Jupyter."""
+prohlížeč s cookie. Tu získá výměnou za jednorázový klíč z adresy, kterou příkaz otevře. Podobně to dělá Jupyter.
+Akce (odpověď, zpráva, quest) navíc musí nést hlavičku naší stránky a je jich nejvýš 30 za minutu; co smí, říká pult_akce.py."""
 import contextlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -22,6 +23,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
+import pult_akce
 import pult_stav
 
 PORT = 47390               # stejný jako u webového pultu na Windows (WebPult.cs)
@@ -29,7 +31,6 @@ STATUS_SECONDS = 3         # konektor bere pult jako vypnutý po 12 s ticha
 CLEANUP_SECONDS = 1800     # jak často uklidit svitky session, které skončily bez rozloučení
 KEY_SECONDS = 600          # jak dlouho platí jednorázový klíč z adresy
 MAX_STREAMS = 8
-READ_ONLY = "cist"         # šestý řádek status.txt: na karty se tu nedá odpovědět (connect.py status)
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8",
          "sw.js": "text/javascript; charset=utf-8", "manifest.webmanifest": "application/manifest+json; charset=utf-8",
          "ikona-192.png": "image/png", "ikona-512.png": "image/png"}
@@ -73,7 +74,7 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, port, pages, key_path):
-        self.pages, self.key_path = pages, key_path
+        self.pages, self.key_path, self.actions = pages, key_path, None   # actions = pult_akce.Actions, doplní run()
         self.token, self.key_lock = secrets.token_urlsafe(32), threading.Lock()
         self.news, self.state, self.version, self.streams, self.closing = threading.Condition(), "{}", 0, 0, False
         super().__init__(("127.0.0.1", port), Handler)
@@ -133,7 +134,33 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.known_host() or not self.signed_in():
             return self.text(403, CLOSED)
-        self.reply(403, "application/json; charset=utf-8", json.dumps({"ok": False, "zprava": "Pult je zatím jen ke čtení."}))
+        size = self.headers.get("Content-Length") or ""
+        size = int(size) if size.isdigit() and len(size) < 10 else 0
+        body = self.rfile.read(min(size, pult_akce.MAX_BODY + 1))   # přečíst i odmítnuté, jinak prohlížeč místo důvodu vidí spadlé spojení
+        code, good, said = self.act(body)
+        self.reply(code, "application/json; charset=utf-8", json.dumps({"ok": good, "zprava": said}))
+
+    def act(self, body):
+        """Akce ze stránky → (kód HTTP, povedlo se, hláška). Stejné pořadí kontrol jako WebPult.cs HandleAction."""
+        actions = self.server.actions
+        if self.path != "/akce" or not actions:
+            return 404, False, "Tahle akce tu není."
+        forged = pult_akce.forgery(self.headers)
+        if forged:
+            actions.log("akce", "odmítnuto: " + forged)
+            return 403, False, forged
+        if not actions.allowed():
+            return 429, False, "Moc akcí za minutu – chvilku počkej."
+        if len(body) > pult_akce.MAX_BODY:
+            return 413, False, "Moc dlouhé."
+        try:
+            data = json.loads(body.decode("utf-8"))
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            return 400, False, "Nečitelná akce."
+        good, said = actions.run(data)
+        return 200 if good else 409, good, said
 
     def do_GET(self):
         if not self.known_host():
@@ -203,6 +230,8 @@ class Watcher:
     """Čte most a drží, co se má pamatovat mezi koly. c = modul connect.py."""
     def __init__(self, c, root):
         self.c, self.root, self.feed, self.known, self.cleaned = c, root, [], {}, 0
+        self.away_path, self.away_lock, self.shown = root.parent / "pult-odlozeno.txt", threading.Lock(), {}
+        self.away = dict(line.split("\t") for line in pult_stav.lines_of(self.away_path) if line.count("\t") == 1)
         try:
             self.booted = c.system.boot_time() - 5
         except (OSError, ValueError):
@@ -236,8 +265,24 @@ class Watcher:
 
     def state(self):
         limits = pult_stav.health_limits("\n".join(pult_stav.lines_of(self.root.parent / "hlidac.txt")))
-        return pult_stav.page_state(self.root, time.time(), self.c.quests(self.root), self.feed, self.booted,
-                                    lambda key: self.claude(key) is not None, limits, self.busy)
+        with self.away_lock:
+            away = dict(self.away)
+        state = pult_stav.page_state(self.root, time.time(), self.c.quests(self.root), self.feed, self.booted,
+                                     lambda key: self.claude(key) is not None, limits, self.busy, away)
+        self.shown = {row["key"]: row["stable"] for row in state["waiting"]}
+        return state
+
+    def put_away(self, key):
+        """Odložit: řádek se schová, dokud se jeho podpis nezmění. Přežije i restart pultu. False = řádek na stránce není."""
+        mark = self.shown.get(key)
+        if mark is None:
+            return False
+        with self.away_lock:
+            self.away.pop(key, None)
+            self.away[key] = mark
+            self.away = dict(list(self.away.items())[-200:])   # starší jsou dávno skončené session
+            self.c.atomic(self.away_path, "\n".join(name + "\t" + mark for name, mark in self.away.items()) + "\n")
+        return True
 
 
 def write_status(c, root, state):
@@ -245,7 +290,7 @@ def write_status(c, root, state):
     states = [row["state"] for row in state["sessions"]]
     running = states.count("working")
     pose = "working" if running else "waiting" if "waiting" in states else "available"
-    c.atomic(root / "status.txt", "\n".join(["0", "0", "0", pose, str(running), READ_ONLY]))
+    c.atomic(root / "status.txt", "\n".join(["0", "0", "0", pose, str(running)]))
 
 
 def run(c, root, args):
@@ -294,6 +339,7 @@ def run(c, root, args):
             signal.signal(name, lambda *_: stopping.set())
         root.mkdir(parents=True, exist_ok=True)
         watcher, told, wrote = Watcher(c, root), "", 0
+        server.actions = pult_akce.Actions(c, root, watcher)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             write_status(c, root, {"sessions": []})   # nejdřív ohlásit, že pult běží: úklid svitků se na to ptá

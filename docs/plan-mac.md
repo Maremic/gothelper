@@ -101,10 +101,13 @@ zdvojení tím zůstává, ale nemůže se potichu rozejít. Přepnout Windows n
    nově vypíše i podobu `procStart` bez hodnoty (`str:Aaa 99`), aby tester mohl neznámý tvar poslat.
 2. **Pult jen ke čtení.** Server, `status.txt`, výpočet stavu a společné příklady.
    *Napsáno 30. 12. 2026, na skutečném Macu nevyzkoušeno:* `connector/pult.py` (server), `connector/pult_stav.py` (výpočet),
-   testy `tests/test_pult_stav.py` a `tests/webovy_pult_check.py`. Pult píše do `status.txt` šestý řádek `cist`. Konektor podle
-   něj nečeká na odpověď z karty a Claude se zeptá v terminálu. Navázání v nové session a převzetí po limitu jsou na Macu
+   testy `tests/test_pult_stav.py` a `tests/webovy_pult_check.py`. Navázání v nové session a převzetí po limitu jsou na Macu
    vypnuté, protože novou session otevírá aplikace pro Windows. Podokno terminálu, změny a nastavení stránka na Macu neukáže.
 3. **Akce.** Karty, povolení jednou, zpráva do session, questy, upozornění prohlížeče.
+   *Napsáno 30. 12. 2026, na skutečném Macu nevyzkoušeno:* `connector/pult_akce.py`. K tomu Přerušit a Odložit, bez kterého by
+   v režimu Po jednom zůstala stát první vyřízená session. Pravidla jsou stejná jako ve `WebPultAkce.cs`. Každá akce se zapíše do
+   `webovy-pult-log.tsv` vedle mostu, bez textu zprávy. Upozornění zapíná tlačítko 🔕 v hlavičce. Chodí, jen když je stránka
+   otevřená a není vpředu, a neobsahují text otázky. Nový úkol, fotky, terminál a změny stránka na Macu neukáže.
 4. **Podle ohlasu testera.** Start po přihlášení, náhled terminálu, mobil přes Tailscale.
 
 Každý krok je samostatný PR. Větev i sloučení jdou do veřejného repa jen se souhlasem.

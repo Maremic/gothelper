@@ -248,9 +248,7 @@ def status(root):
             time.sleep(0.02)
     _status_missing = 0.0
     return {"online": True, "work_windows": int(lines[0]), "pinned_windows": int(lines[1]),
-            "idle_seconds": int(lines[2]), "pose": lines[3], "active_agents": int(lines[4]),
-            # Pult v prohlížeči (pult.py) zatím jen ukazuje. Bez téhle značky by session čekala na odpověď, kterou nemá kdo dát.
-            **({"read_only": True} if lines[5:6] == ["cist"] else {})}
+            "idle_seconds": int(lines[2]), "pose": lines[3], "active_agents": int(lines[4])}
 
 
 def process_identity(pid):
@@ -8850,8 +8848,7 @@ def session_start(root):
         if sleeping or not path.exists() and not os.environ.get("CLAUDE_JOB_DIR"):
             # Probuzená (claude --resume) si nechá zadání i jeho čas: podle změny času pult pozná, že odpověď opravdu převzala.
             publish_session(path, session_text(path, "idle", "", data, not sleeping))
-    shown = status(root)
-    contexts = [pult_context()] if shown["online"] and not shown.get("read_only") and not (root.parent / "pult-bez-okna-off").exists() else []
+    contexts = [pult_context()] if status(root)["online"] and not (root.parent / "pult-bez-okna-off").exists() else []
     try:
         chain_cleanup(root)  # úklid starých složek řetězů, nejvýš jednou denně
     except OSError:
@@ -9363,8 +9360,6 @@ def ask(root, args, state, request_id, screenshot=False, mail=None):
         raise ValueError("Otázka 3–500 znaků a 2–4 volby.")
     if not state["online"]:
         return "Abyssa neběží – zeptej se v odpovědi v terminálu.", True
-    if state.get("read_only"):
-        return "Pult je zatím jen ke čtení – zeptej se v odpovědi v terminálu.", True
     minutes = min(60, max(1, int(args.get("timeout_minutes") or 15)))
     # Klíč „ask<klíč session>-…“ (jako povolení „perm<klíč>-…“): pult pak ukáže otázku v řádku její session, i s terminálem
     # a tlačítky (uživatel 9. 12. 2026: „žádost o povolení, ale žádný terminál“). Session nenajdu → samostatný řádek jako dřív.
@@ -10978,7 +10973,7 @@ def add_secret_rules(data):
 # Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
 MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "hlidac_modelu.py", "samohlidani.py", "academy.py", "claims_check.py",
            "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py", "system.py",
-           "pult.py", "pult_stav.py")
+           "pult.py", "pult_stav.py", "pult_akce.py")
 
 
 def connector_sources():
