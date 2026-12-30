@@ -57,6 +57,7 @@ Vrácení: volba „okna kolem“, nebo ručně `nove-session = okno`. Starší 
 |---|---|
 | Přepnout session na stole | klik na její svitek vlevo (svitky jsou seznam session) |
 | Otevřít session i v okně (druhý monitor) | **Odklopit** v hlavičce Terminál (session na stole) nebo pod rozvinutým svitkem – otevře tutéž session ve Windows Terminalu, obě místa jsou živá zároveň; zavřením okna session neskončí |
+| Přečíst celý název session | lišta nad terminálem: celý název (dlouhý se zalomí), stav a složka; vypnutí ve velin.txt `nazev-nad-terminalem = ne` |
 | Kopírovat | označit myší a Ctrl+C (s označeným textem kopíruje, bez něj přeruší jako obvykle) nebo Ctrl+Shift+C |
 | Posouvat historii | kolečko myši |
 | Zkušební terminál bez pultu | nabídka → Nastavení a nástroje → Nástroje → Vestavěný terminál (zkouška)… |

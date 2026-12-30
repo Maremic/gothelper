@@ -36,7 +36,8 @@ partial class Abyssa {
         "# Okno, které ze stolu odejde: monitor = zpátky na druhý monitor | slozit = složit na lištu\r\nostatni = monitor\r\n"+
         "# Kde visí ✉ Komunikace: pult = uprostřed pod terminálem | vpravo = pravý sloupec nad trasou | vlevo = levý sloupec nad svitky\r\nkomunikace = vlevo\r\n"+
         "# Nad oknem na stole: plaketa = plaketa nad rámem | puvodni = dřívější štítek přes záložky; výška plakety v bodech\r\nstitek = plaketa\r\nstitek-vyska = 30\r\n"+
-        "# Štítek/plaketa pod myší: neprůhlednost v procentech (0 = zmizí, 100 = nezprůhlední)\r\nstitek-pruhlednost = 25\r\n";
+        "# Štítek/plaketa pod myší: neprůhlednost v procentech (0 = zmizí, 100 = nezprůhlední)\r\nstitek-pruhlednost = 25\r\n"+
+        "# Lišta s celým názvem session nad terminálem v pultu; vypne ji řádek: nazev-nad-terminalem = ne\r\n";
 
     // Vypnutý velín pozná značka vedle nastavení. Do 28. 12. 2026 se vypínal smazáním velin.txt a zapnutí ho založilo z výchozího:
     // člověk tak o svoje nastavení přišel a terminály session zmizely z pultu (zbyl jen přepis).
@@ -99,6 +100,7 @@ partial class Abyssa {
         // Sloupce: nastavení se čte jen tady (zapnutí velínu, otevření pultu), ne v každém snímku.
         velinActive=true;velinLive=VelinSetting("nahled","zivy")!="prepis";
         ReadPlaqueSettings();
+        deskTitleOn=VelinSetting("nazev-nad-terminalem","ano")!="ne";
         velinScrollsWidth=VelinNumber("svitky",340);velinPanelsWidth=VelinNumber("panely",380);
         velinColumnsWanted=ColumnsFit(VelinSetting("sloupce","ano"),a.Width*scale.M11,velinScrollsWidth,velinPanelsWidth);
         // Jiné místo komunikace než při posledním rozložení: sloupce rozebrat, VelinDockCheck je hned složí s novým místem.
