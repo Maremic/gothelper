@@ -24,7 +24,7 @@ partial class Abyssa {
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
 
     class SessionInfo {
-        public string Key,State,Activity,Folder,Prompt,Cwd,Distro,Handoff,HandoffNote,Title,Place,Account="",TmuxPane=""; // Place = „pracovní adresář|větev“ (hlídač srážek)
+        public string Key,State,Activity,Folder,Prompt,Cwd,Distro,Handoff,HandoffNote,Title,Place,Account="",TmuxPane="",Job=""; // Place = „pracovní adresář|větev“ (hlídač srážek)
         // TmuxPane = panel tmuxu Abyssy (%12), běží-li session ve vestavěném terminálu (connect.py own_tmux_pane, VelinDesk.cs)
         public bool Handed;
         // Uspaná (spi-<klíč>.txt): Claude neběží, zavřela ho Abyssa, protože session dlouho čekala na odpověď. Otázka je dál v pultu
@@ -111,6 +111,8 @@ partial class Abyssa {
         info.State=state=="working" || state=="waiting"?state:"idle";info.Activity=line(1);info.Folder=line(2);info.Prompt=line(3);info.Changed=stamp;
         info.Cwd=line(5);info.Distro=line(7);info.Transcript=line(8);info.SessionId=line(6);info.Title=line(9);info.Place=line(10);info.Account=line(11);
         info.Asleep=Asleep(file);info.TmuxPane=info.Asleep?"":line(12);   // panel uspané už neexistuje a jeho číslo může dostat jiná
+        // Session na pozadí nebo okno, které po ní zbylo (connect.py sync_background): číslo úlohy. Ukončuje se příkazem, ne klávesami.
+        string[] job=ReadMarker("pozadi-"+key+".txt");info.Job=job.Length>0?job[0].Trim():"";
         string[] loop=ReadMarker("loop-"+key+".txt");int loops;
         info.LoopKind=loop.Length>0?loop[0].Trim():"";info.LoopCount=loop.Length>1 && int.TryParse(loop[1].Trim(),out loops)?loops:0;
         info.LoopLabel=loop.Length>2?loop[2].Trim():"";info.LoopError=loop.Length>3?loop[3].Trim():"";
@@ -627,7 +629,7 @@ partial class Abyssa {
             // Všechno doběhlo a nic na tebe nečeká: jedním tlačítkem ukončit všechny session (/exit).
             // Dřív „Nový úkol všem“ (/clear): okna pak visela prázdná a Abyssa je neumí znovu použít – nový úkol otevře
             // vždy nové okno (uživatel 7. 12.: „ukončit všechny by bylo lepší“). Jednotlivý „Nový úkol“ u svitku zůstává.
-            var clearable=every.Where(z => z.State=="idle" && (sessionHosts.ContainsKey(z.Key) || EndableInTmux(z))).Select(z => z.Key).ToArray();
+            var clearable=every.Where(z => z.State=="idle" && (sessionHosts.ContainsKey(z.Key) || EndableHere(z))).Select(z => z.Key).ToArray();
             bool allDone=every.All(z => z.State=="idle" && z.Handoff!="writing" && !handoffWaiting.Contains(z.Key) && !handoffRequested.Contains(z.Key));
             if(allDone && clearable.Length>=2) {
                 var all=new Button { Content=T("Ukončit všechny ({0}×)",clearable.Length),ToolTip=T("Všechny session mají hotovo: do každého okna napíše /exit. Okna otevřená {0} se zavřou, ručně spuštěný terminál zůstane. Konverzace zůstanou v /resume. Před ukončením se zeptá oknem na ploše.",Jmeno(7)),

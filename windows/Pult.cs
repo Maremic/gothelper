@@ -693,7 +693,7 @@ partial class Abyssa {
         SessionInfo s;IntPtr host;
         if(!sessions.TryGetValue(key,out s)) { PultSay(T("Session už neběží – není co ukončit."));return; }
         if(s.Asleep) { ForgetSession(key);PultSay(T("Otázka je pryč z pultu. Rozhovor zůstal v /resume."));return; }
-        if(EndableInTmux(s)) { EndInTmux(s);return; }   // vestavěný terminál: žádné okno není, klávesy jdou do tmuxu (TmuxEnd.cs)
+        if(EndableHere(s)) { EndInTmux(s);return; }   // vestavěný terminál: žádné okno není, klávesy jdou do tmuxu (TmuxEnd.cs)
         if(!sessionHosts.TryGetValue(key,out host) || !IsWindow(host)) { PultSay(T("Nevím, ve kterém okně session běží – nic jsem neukončila."));return; }
         TransitStart(s,"konci");   // přesýpací hodiny, dokud session nezmizí (Transit.cs)
         FocusSession(key);
