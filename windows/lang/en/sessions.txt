@@ -98,3 +98,6 @@ pomocník ještě běží na pozadí, pak bude pokračovat	a helper is still run
 čeká na agenty	waiting for agents
 úsporný režim	saving mode
 tempo kreditů {0}	credit pace {0}
+další krok {0}, po {1} {2}	next step {0}, after {1} {2}
+další krok {0} (cache vychladla)	next step {0} (cache expired)
+Ceníková cena vstupu pro jedno volání modelu, bez odpovědi. Druhé číslo platí, až rozhovor vypadne z cache a uloží se znovu. Na předplatném se neplatí, ale stejně rychle ubírá z limitu. Nastavení: ceny.txt.	List price of the input for one model call, without the reply. The second number applies once the conversation drops out of the cache and is stored again. You don't pay it on a subscription, but it uses up the limit just as fast. Settings: ceny.txt.

@@ -261,6 +261,7 @@ partial class Abyssa {
         menu.Items.Add("Projekty na svitcích (názvy, barvy)…",null,delegate { ProjectsEdit(); });
         menu.Items.Add("Navazování Clauda (samo / návrh / vypnuto)…",null,delegate { OpenBridgeSetting("navazovani.txt"); });
         menu.Items.Add("Živé názvy sessions (samo / návrh / vypnuto)…",null,delegate { OpenBridgeSetting("nazvy.txt"); });
+        menu.Items.Add("Cena dalšího kroku (zapnout, vlastní ceny)…",null,delegate { OpenBridgeSetting("ceny.txt"); });
         menu.Items.Add("Sessions napříč účty (kdo koho vidí, zprávy)…",null,delegate { OpenBridgeSetting("ucty-sessions.txt"); });
         AddCloseMenu(menu);
         AddWakeMenu(menu);

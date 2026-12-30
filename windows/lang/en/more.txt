@@ -318,6 +318,7 @@ Tahle postava je zatím zamčená	This character is locked for now
 Další možnosti: {0}	More options: {0}
 pořád čeká	still waiting
 Živé názvy sessions (samo / návrh / vypnuto)…	Live session names (auto / suggest / off)…
+Cena dalšího kroku (zapnout, vlastní ceny)…	Cost of the next step (turn on, own prices)…
 Trvalé id session do zápisů. Klik ho zkopíruje i s názvem.	Permanent session id for your notes. Click copies it with the name.
 # -- karta Hotovo, klobouk v rohu a dok technické verze (tests/karty_jazyk_check.py)
 Hotovo	Done

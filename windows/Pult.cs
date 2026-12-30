@@ -531,6 +531,12 @@ partial class Abyssa {
         if(s!=null && (s.Context>=0 || (ask==null && s.State=="idle" && s.BriefAi)))
             details.Children.Add(new TextBlock { Foreground=PultDim,FontSize=11.5,
                 Text=(s.Context>=0?T("kontext {0} %",s.Context):"")+(ask==null && s.State=="idle" && s.BriefAi?(s.Context>=0?" · ":"")+T("shrnutí ✦ Haiku"):"") });
+        if(s!=null) {
+            // Cena dalšího kroku se mění i u stojící session (cache vychladne), proto se text obnovuje za běhu (StepPrice.cs).
+            var cost=new TextBlock { Foreground=PultDim,FontSize=11.5,TextWrapping=TextWrapping.Wrap,ToolTip=StepPriceTip() };details.Children.Add(cost);
+            string costKey=s.Key;
+            row.Live+=delegate { SessionInfo now;string text=sessions.TryGetValue(costKey,out now)?StepPriceText(now):"";if(cost.Text!=text) cost.Text=text;cost.Visibility=text.Length>0?Visibility.Visible:Visibility.Collapsed; };
+        }
         // Řetěz session (navazující session sdílí složku s kontext.md a předávkami): klik otevře složku v Průzkumníku.
         if(s!=null && s.Chain.Length>0 && s.ChainFolder.StartsWith("/")) {
             string chainPath=@"\\wsl.localhost\"+s.Distro+s.ChainFolder.Replace('/','\\');

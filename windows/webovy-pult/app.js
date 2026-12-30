@@ -493,6 +493,7 @@ function session(x) {
   }
   if (x.folder) telo.append(el("p", "tlumene", "Složka: " + x.folder));
   if (x.context >= 0) telo.append(el("p", "tlumene", "Kontext session: " + x.context + " %"));
+  if (x.stepPrice) telo.append(el("p", "tlumene", "Cena podle ceníku: " + x.stepPrice));
   if (x.unsaved && x.unsaved.length) telo.append(el("p", "tlumene", "📝 Nezapsaný kontext po: " + x.unsaved.join("; ")));
   const zm = el("div", "zmeny");
   const zt = el("div", "tlacitka");
