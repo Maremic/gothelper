@@ -149,6 +149,15 @@ with tempfile.TemporaryDirectory() as tmp:
     key = fresh()
     check(stop(key) and not stop(key), "pokyn se opakuje v kruhu")
     check(connect.move_wanted(root, key) is None, "značka přesunu zůstala viset")
+    # Předávku uložil server nástrojů spuštěný před instalací: o přesunu neví a účet nepřepne (naživo 30. 12. 2026, 3 ze 3
+    # nástupců). Dokončí to hook Stop, ten běží vždy s novým kódem a dřív, než Abyssa nástupce otevře.
+    key = fresh()
+    check(stop(key), "pokyn k přesunu nepřišel")
+    (root / ("continue-" + key + ".txt")).write_text("navrhnout\nlimit účtu", encoding="utf-8")
+    check(not stop(key, "x\nStav: navazuji v nové session – limit"), "druhý pokyn po předávce")
+    check((root / "ucet.txt").exists() and Path((root / "ucet.txt").read_text()) == firma, "předávka ze starého serveru: nástupce by běžel na účtu před limitem")
+    check((root / ("continue-" + key + ".txt")).read_text(encoding="utf-8") == "provadet\nlimit účtu", "nástupce by čekal na kliknutí")
+    check(outcomes() == ["predem-vyzva", "predem-presun"] and connect.move_wanted(root, key) is None, outcomes())
 
     # 7. Otázka jde do předávky doslova a bez souhlasu; předání jinou cestou má přednost.
     key = fresh()

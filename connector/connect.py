@@ -5753,6 +5753,13 @@ def move_mark(root, key, target, resets):
 def early_move(root, key, data):
     """Hook Stop: účet je těsně před limitem a session má co dělat dál → napíše předávku a nástupce poběží na jiném účtu."""
     leftover = root / ("presun-" + key + ".txt")
+    wish, move = root / ("continue-" + key + ".txt"), move_wanted(root, key)
+    if move and wish.exists():
+        # Předávka je uložená, ale účet nepřepnutý: nástroje session běží v procesu z jejího začátku, takže po instalaci nové
+        # Abyssy mají dál starý kód, který o přesunu neví. Hook má kód nový a Abyssa nástupce otevře až po něm.
+        move_done(root, key, *move)
+        atomic(wish, "\n".join(["provadet"] + first_lines(wish)[1:]))
+        return False
     if leftover.exists():   # pokyn dostala, ale mcp__gothelper__continue nezavolala: pozdější navázání už účet přepínat nemá
         leftover.unlink(missing_ok=True)
         continue_log(root, "presun-nenapsala", key[:8])
