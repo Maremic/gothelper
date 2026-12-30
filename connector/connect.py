@@ -2377,13 +2377,14 @@ def handoff_reminder(root, key, data):
 # Teď běží vždy (i bez Abyssy) a v nastavení má „onFailure: block“ – Claude Code příkaz zastaví, když hlídač selže.
 ASK_FILE = "vzdy-se-ptat.txt"
 # Verze výchozích vzorů. Kdo má soubor ze starší verze, dostane nové vzory doplněné (ask_migrate), své úpravy si nechá.
-ASK_VERSION = 3
+ASK_VERSION = 4
 ASK_DEFAULT = """# Abyssa: příkazy, u kterých se Claude vždycky zeptá – i v auto mode a i když jsi dřív klikl „Povolit vždy“.
 # „režim = ptát“ zapnuto, „režim = vypnuto“ vypnuto. Další řádky: popis = regulární výraz (nezáleží na velikosti písmen).
 # Řádek začínající # je poznámka. Text v heredocu (<<EOF … EOF) se kontroluje jen tehdy, když ho čte bash, python, ssh apod.
-# vzory verze 3
+# vzory verze 4
 režim = ptát
 vynucený push (přepíše historii na GitHubu) = \\bgit\\b[^;&|\\n]*\\bpush\\b[^;&|\\n]*(--force|\\s-f\\b|\\s\\+[\\w/.-])
+push do hlavní větve (main/master) = \\bgit\\b[^;&|\\n]*\\bpush\\b[^;&|\\n]*\\s["']?\\+?([\\w/.-]+:)?(refs/heads/)?(master|main)(?=\\s|$|[;&|"')])
 mazání větve na GitHubu = \\bgit\\b[^;&|\\n]*\\bpush\\b[^;&|\\n]*(--delete\\b|\\s-d\\b|\\s:[\\w/.-])
 git reset --hard (zahodí neuložené změny) = \\bgit\\b[^;&|\\n]*\\breset\\s+--hard\\b
 git clean (smaže soubory, které git nesleduje) = \\bgit\\b[^;&|\\n]*\\bclean\\s+-\\w*f
@@ -2403,6 +2404,9 @@ ASK_REPLACED = {
     "vynucený push (přepíše historii na GitHubu)": "\\bgit\\b[^;&|\\n]*\\bpush\\b[^;&|\\n]*(--force|\\s-f\\b)",
     "rm -rf (smaže složku natrvalo)": "\\brm\\s+(-\\w*r\\w*f|-\\w*f\\w*r|-r\\s+-f|-f\\s+-r)",
 }
+# Vzory přidané až ve verzi 4 a novější. Kdo už má soubor verze 3, dostane jen je – výchozí vzor, který si mezitím smazal,
+# se mu zvednutím verze nevrátí.
+ASK_NEW = {"push do hlavní větve (main/master)": 4}
 
 
 def ask_parse(lines):
@@ -2425,22 +2429,27 @@ def ask_parse(lines):
 
 def ask_migrate(text):
     """Soubor ze starší verze → doplnit nové výchozí vzory a přepsat nahrazené. Vrátí nový text, nebo None (není co měnit).
-    Vzor, který si uživatel smazal, se po migraci nevrátí znovu: verze se zapíše a další migrace proběhne až u verze 3."""
+    Vzor, který si uživatel smazal, se po migraci nevrátí znovu: verze se zapíše a příště se doplní jen vzory novější (ASK_NEW).
+    Vzor, který už v souboru je pod jiným popisem (uživatel si ho dopsal sám), se nezdvojí."""
     found = re.search(r"^#\s*vzory verze (\d+)", text, re.MULTILINE)
     if found and int(found.group(1)) >= ASK_VERSION:
         return None
+    version = int(found.group(1)) if found else 1
     lines = text.splitlines()
-    names = {}
+    names, patterns = {}, set()
     for i, line in enumerate(lines):
         name, sep, pattern = line.partition(" = ")
         if sep and not line.lstrip().startswith("#"):
             names[name.strip()] = i
+            patterns.add(pattern.strip())
             if ASK_REPLACED.get(name.strip()) == pattern.strip():
                 new = next(l for l in ASK_DEFAULT.splitlines() if l.startswith(name.strip() + " = "))
                 lines[i] = new
     for line in ASK_DEFAULT.splitlines():
-        name, sep, _ = line.partition(" = ")
-        if sep and not line.startswith("#") and name.strip() not in names:
+        name, sep, pattern = line.partition(" = ")
+        if not sep or line.startswith("#") or name.strip() in names or pattern.strip() in patterns:
+            continue
+        if version < 3 or ASK_NEW.get(name.strip(), 0) > version:
             lines.append(line)
     marker = "# vzory verze " + str(ASK_VERSION)
     if found:
@@ -2485,15 +2494,161 @@ def guard_text(command):
     return HEREDOC.sub(keep_or_short, command)
 
 
+# „git push“ bez názvu větve (quest:329, 30. 12. 2026): vzor „push do hlavní větve“ vidí jen text příkazu, takže holý
+# „git push“ nebo „git push origin HEAD“ na větvi main prošel bez ptaní. Hlídač proto zjistí, kam push opravdu půjde, a na
+# vzory se zeptá znovu s doplněným názvem („git push origin main“). Rozhodují tedy pořád jen vzory v souboru: kdo si vzor
+# smaže nebo do něj přidá další větev, tomu platí i tady. Nevidí do skriptů, aliasů a příkazů spuštěných přes ssh na jiném stroji.
+SHELL_WORD = r"""(?:"[^"]*"|'[^']*'|[^\s"'])+"""
+# Co smí stát před příkazem, aby to byl pořád příkaz (a ne třeba grep "git push"): závorka, PROMENNA=x, sudo, bash -c "…
+COMMAND_LEAD = (r"^[\s({!]*(?:(?:\w+=(?:" + SHELL_WORD + r")?|sudo|env|time|command|nohup|exec|eval|if|then|else|do|while|"
+                r"timeout\s+\S+|(?:\S*/)?(?:ba|z|da)?sh(?:\s+-\w+)+)\s+)*[\"']?")
+PUSH_COMMAND = re.compile(COMMAND_LEAD + r"(?:\S*/)?git(?:\.exe)?((?:\s+-[Cc]\s+" + SHELL_WORD + r"|\s+--?[\w-]+(?:=" + SHELL_WORD +
+                          r")?)*)\s+(push|checkout|switch)(?=$|[\s)\"'])(.*)$", re.DOTALL)
+CD_COMMAND = re.compile(COMMAND_LEAD + r"(?:cd|pushd)\s+(?:--\s+)?(" + SHELL_WORD + ")")
+CURRENT_BRANCH = re.compile(r"(\$\(|`)\s*git\s+(branch\s+--show-current|rev-parse\s+--abbrev-ref\s+HEAD|symbolic-ref\s+--short\s+HEAD)\s*(\)|`)")
+PUSH_VALUE_OPTIONS = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")
+
+
+class UnknownBranch(Exception):
+    """Nejde zjistit, do které větve push půjde (složka není, git neodpověděl, název je v proměnné) → hlídač se zeptá."""
+
+
+def shell_words(text):
+    """Slova příkazu bez uvozovek; komentář (# …) a závorka zavírající podshell k nim nepatří."""
+    text = text.strip()
+    while text.endswith(")") and text.count(")") > text.count("("):
+        text = text[:-1].rstrip()
+    try:
+        return shlex.split(text, comments=True)
+    except ValueError:   # nespárovaná uvozovka: konec příkazu z bash -c "…"
+        return re.sub("[\"']", " ", text).split()
+
+
+def push_targets(command, cwd):
+    """Větve, do kterých míří „git push“ v příkazu. Sleduje i „cd …“ a přepnutí větve před pushem (git checkout main && git push)."""
+    if not re.search(r"\bpush\b", command):
+        return []
+    deadline = time.monotonic() + 1.5   # hlídač má 10 s a po něm ještě běží sken tajemství (až 8 s)
+
+    def git(*args):
+        """Výstup gitu ve složce, kde push poběží. Kód 1 = nic nenašel (oddělený HEAD, prázdné nastavení), jiný = nevíme."""
+        try:
+            out = subprocess.run(["git", "-C", str(place), *args], capture_output=True, text=True,
+                                 timeout=max(0.1, deadline - time.monotonic()))
+        except (OSError, subprocess.SubprocessError, ValueError):
+            raise UnknownBranch from None
+        if out.returncode not in (0, 1):
+            raise UnknownBranch
+        return out.stdout.split("\n")
+
+    def current():
+        """Větve, na kterých push může stát: přepnuté dřív v příkazu, jinak ta současná. Oddělený HEAD = žádná (push selže)."""
+        return switched[str(place)] if str(place) in switched else [b for b in git("symbolic-ref", "--short", "-q", "HEAD") if b]
+
+    def every():
+        return [b for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads") if b] + switched.get(str(place), [])
+
+    def default():
+        """Kam jde push bez názvu větve: podle nastavení gitu, většinou do stejnojmenné větve."""
+        found = list(current())
+        for line in git("config", "--get-regexp", r"^(push\.default|branch\..*\.merge|remote\..*\.push)$"):
+            key, _, value = line.partition(" ")
+            settings.setdefault(key, []).append(value)
+        mode = settings.get("push.default", ["simple"])[-1].lower()
+        if mode == "matching":
+            found += every()
+        if mode in ("upstream", "tracking"):
+            found += [v for b in current() for v in settings.get("branch." + b + ".merge", [])]
+        for key, values in settings.items():
+            if key.startswith("remote."):
+                found += [t for v in values for t in named(v)]
+        return found
+
+    def named(refspec):
+        """Cíl zápisu „zdroj:cíl“, „větev“, „HEAD“ nebo „:“ (všechny stejnojmenné)."""
+        source, colon, target = CURRENT_BRANCH.sub("HEAD", refspec).lstrip("+").partition(":")
+        if colon and not source and not target:
+            return every()
+        target = target if colon else source
+        if target in ("HEAD", "@"):
+            return current()
+        if "$" in target or "`" in target:
+            raise UnknownBranch
+        return every() if "*" in target and not target.startswith("refs/tags/") else [target]
+
+    folder, switched, targets = Path(cwd or "."), {}, []   # switched: složka → větev přepnutá dřív v příkazu
+    # Přesměrování výstupu pryč, ať „2>&1“ nevypadá jako konec příkazu; zpětné lomítko na konci řádku příkaz jen láme.
+    text = re.sub(r"\d*>&\d|(?:&|\d*)>>?\s*[^\s;&|)]+", " ", command.replace("\\\n", " "))
+    for part in re.split(r"[;&|\n]+", text):
+        moved = CD_COMMAND.match(part)
+        if moved:
+            folder = folder / os.path.expanduser(moved.group(1).strip("\"'"))
+            continue
+        found = PUSH_COMMAND.match(part)
+        if not found:
+            continue
+        options, action, words = found.group(1), found.group(2), shell_words(found.group(3))
+        place, settings = folder, {}
+        for option in re.finditer(r"\s-C\s+(" + SHELL_WORD + ")", options):
+            place = place / os.path.expanduser(option.group(1).strip("\"'"))
+        if action != "push":
+            names = [w for w in words if w == "-" or not w.startswith("-")]
+            if not names or "--" in words:
+                continue   # vrácení souborů, větev se tu nemění
+            created = any(w in ("-b", "-B", "-c", "-C", "--create", "--orphan") for w in words)
+            if not created and (names[0] == "-" or "$" in names[0]):
+                switched[str(place)] = ["$"]   # předchozí větev nebo proměnná: neznámá
+            elif action == "checkout" and not created and (place / names[0]).exists():
+                switched[str(place)] = current() + [names[0]]   # může to být soubor i větev, počítá se s obojím
+            else:
+                switched[str(place)] = [names[0]]
+            continue
+        flags, plain, skip = set(), [], False
+        for word in words:
+            if skip:
+                skip = False
+            elif word.startswith("-"):
+                flags.add(word)
+                skip = word in PUSH_VALUE_OPTIONS
+            else:
+                plain.append(word)
+        if flags & {"-n", "--dry-run"}:
+            continue
+        if "--git-dir" in options:
+            raise UnknownBranch
+        if flags & {"--all", "--branches", "--mirror"}:
+            targets += every()
+        elif len(plain) > 1:
+            targets += [t for i, spec in enumerate(plain[1:], 1) if plain[i - 1] != "tag" and spec != "tag" for t in named(spec)]
+        elif "--tags" not in flags:   # samotné --tags posílá jen značky, žádnou větev
+            targets += default()
+        if any("$" in t for t in targets):
+            raise UnknownBranch
+    return [re.sub("^refs/heads/", "", t) for t in targets]
+
+
+def push_guard(rules, command, cwd):
+    """Popis vzoru, kterému odpovídá push s doplněným názvem větve, jinak prázdný text."""
+    def rule_for(branches):
+        return next(((name, b) for b in branches for name, pattern in rules if pattern.search("git push origin " + b)), None)
+    main = rule_for(("main", "master"))
+    try:
+        hit = rule_for(push_targets(command, cwd))
+    except UnknownBranch:
+        return main[0] + " – nepoznám, do které větve tenhle push půjde" if main else ""
+    return hit[0] + " – push jde do větve " + hit[1] if hit else ""
+
+
 def ask_guard(root, data):
     """Popis vzoru, kterému příkaz odpovídá („vždy se ptát“), jinak prázdný text."""
     if data.get("tool_name") != "Bash":
         return ""
     command = guard_text(str((data.get("tool_input") or {}).get("command") or ""))
-    for name, pattern in ask_rules(root):
+    rules = ask_rules(root)
+    for name, pattern in rules:
         if pattern.search(command):
             return name
-    return ""
+    return push_guard(rules, command, data.get("cwd"))
 
 
 # G5 (docs/atlas-plan-guard.md, 14. 12. 2026): než Claude spustí git commit nebo git push, gitleaks projde, co by do gitu
