@@ -124,15 +124,15 @@ partial class Abyssa {
     bool CloseReady(CloseItem c) {
         SessionInfo s;
         // Uspat jde jen ve vestavěném terminálu a jen když pult umí odpovědět bez okna (jinak by se k ní odpověď nedostala).
-        if(c.Sleep) return sessions.TryGetValue(c.Key,out s) && s.State=="idle" && EndableInTmux(s) && QuietSendOn;
-        return sessions.TryGetValue(c.Key,out s) && s.State=="idle" && (sessionHosts.ContainsKey(c.Key) || EndableInTmux(s));
+        if(c.Sleep) return sessions.TryGetValue(c.Key,out s) && s.State=="idle" && EndableInTmux(s) && s.Job.Length==0 && QuietSendOn;
+        return sessions.TryGetValue(c.Key,out s) && s.State=="idle" && (sessionHosts.ContainsKey(c.Key) || EndableHere(s));
     }
     // Smí ji Abyssa zavřít sama, bez kliknutí? Session ve vestavěném terminálu ano (quest:239, 26. 12. 2026): /exit jde rovnou do
     // jejího panelu a okna se nepřepínají (TmuxEnd.cs). Jen ne, když má v témž panelu být i jiná session (zůstal po ní starý
     // záznam) – /exit by dostala ta, která v něm opravdu běží.
     bool CloseAlone(CloseItem c) {
         SessionInfo s;
-        return !sessions.TryGetValue(c.Key,out s) || !EndableInTmux(s) ||
+        return !sessions.TryGetValue(c.Key,out s) || !EndableInTmux(s) || s.Job.Length>0 ||
             !sessions.Values.Any(o => o.Key!=s.Key && o.TmuxPane==s.TmuxPane && o.Distro==s.Distro);
     }
     // Tu, na kterou se právě díváš (leží na stole nebo je její okno vpředu), Abyssa sama nezavře; počká, až z ní odejdeš.
@@ -218,7 +218,7 @@ partial class Abyssa {
                 }
                 After(800,next);return;
             }
-            if(!typed && host==IntPtr.Zero && sessions.TryGetValue(key,out now) && EndableInTmux(now) && now.State=="idle") {
+            if(!typed && host==IntPtr.Zero && sessions.TryGetValue(key,out now) && EndableHere(now) && now.State=="idle") {
                 CloseFailed(now,c,who,endCode);After(300,next);return;
             }
             if(!typed) { CloseLog(who,host==IntPtr.Zero?"nezavřeno – session mezitím ožila, okno zmizelo nebo v terminálu neskončila":"nezavřeno – okno se nedostalo dopředu",c);After(300,next);return; }

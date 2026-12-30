@@ -1,10 +1,11 @@
 """Private pilot: no real telemetry, account or model calls."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
 import io
 import json
 import os
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
 import time
@@ -50,11 +51,29 @@ class Observatory(unittest.TestCase):
         self.event("Stop")
 
     def test_once_under_concurrency(self):
+        # Hook čeká na zamčenou databázi jen 0,15 s a pak nabídku vynechá (test_locked_database_skips_offer). Na vytíženém
+        # disku to nestačí a místo výsledku přijde „database is locked“. Tady jde jen o to, že kartu dostane právě jeden ze
+        # dvou souběžných, proto se na zámek počká, dokud první neskončí (quest:307).
         self.turn()
-        with ThreadPoolExecutor(2) as pool:
+        whole = self.store.open
+        with patch.object(self.store,"open",lambda timeout=None: whole(timeout=30)), ThreadPoolExecutor(2) as pool:
             outcomes = list(pool.map(lambda _: o.offer(self.store,self.scope,self.key,self.now),range(2)))
         self.assertEqual(sum(outcomes),1)
         self.assertFalse(o.offer(self.store,self.scope,self.key,self.now+86401))
+
+    def test_locked_database_skips_offer(self):
+        # Databázi drží jiná session: hook nesmí spadnout ani čekat, jen kartu tentokrát nenabídne. Po uvolnění ji nabídne.
+        self.turn()
+        o.offer(self.store,("jiny-ucet",self.scope[1]),self.key,self.now)   # index a tabulky založit předem, ať se čeká jen na zápis
+        (self.root.parent/"academy-auto").touch()
+        card = self.root/("academy-"+self.key+".txt")
+        with closing(sqlite3.connect(self.store.path)) as other, redirect_stderr(io.StringIO()):
+            other.execute("BEGIN IMMEDIATE")
+            c.after_turn_offer(self.root,self.key,{"cwd":str(Path.cwd())})
+            self.assertFalse(card.exists())
+            other.rollback()
+        c.after_turn_offer(self.root,self.key,{"cwd":str(Path.cwd())})
+        self.assertTrue(card.exists())
 
     def test_turn_and_tool_boundaries(self):
         self.turn()

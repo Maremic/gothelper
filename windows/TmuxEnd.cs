@@ -14,6 +14,14 @@ using System.Windows;
 partial class Abyssa {
     bool EndableInTmux(SessionInfo s) { return s!=null && SafeArg(s.TmuxPane,"^%[0-9]+$") && SafeArg(s.Distro,"^[A-Za-z0-9._-]+$"); }
 
+    // Session přesunutá na pozadí (quest:317): její okno ukazuje i jiné session, takže /exit by dostala ta, na kterou se zrovna díváš.
+    // Ukončí ji konektor příkazem Claude Code a okno po ní zavře. Funguje i bez okna (třeba workery koordinátora).
+    bool InBackground(SessionInfo s) { return s!=null && SafeArg(s.Job,"^[0-9a-f]{6,40}$") && SafeArg(s.Key,"^[0-9a-f]{32}$") && SafeArg(s.Distro,"^[A-Za-z0-9._-]+$"); }
+    bool EndableHere(SessionInfo s) { return EndableInTmux(s) || InBackground(s); }
+    public static string BackgroundEndScript(string key,bool careful) {
+        return "python3 ~/.gothelper/connect.py ukoncit-pozadi "+key+(careful?" sama":"");
+    }
+
     // careful = zavírá Abyssa sama, bez kliknutí: nic nenapíše a skončí s 5, když je session otevřená v nějakém terminálu
     // (někdo se na ni dívá) nebo má v poli rozepsaný text. Prázdné pole Claude Code kreslí jako „❯“ a pevnou mezeru;
     // šedá nabídka textu (kód 2 = ztlumené, od konce prosince 2026 šedá 240 hned za „❯“) se za rozepsaný text nepočítá. Pole se nenašlo (nabídka, jiná obrazovka) = taky 5.
@@ -57,7 +65,7 @@ partial class Abyssa {
     }
     // Z TransitTick: spojení otevřít, jakmile je co ukončovat, ne až při kliknutí.
     void WarmEndShells() {
-        foreach(string distro in sessions.Values.Where(EndableInTmux).Select(s => s.Distro).Distinct().Where(d => !endShells.ContainsKey(d)).ToList()) {
+        foreach(string distro in sessions.Values.Where(EndableHere).Select(s => s.Distro).Distinct().Where(d => !endShells.ContainsKey(d)).ToList()) {
             var shell=EndShell(distro);
             Task.Factory.StartNew(() => shell.Run("true",20000));
         }
@@ -73,7 +81,8 @@ partial class Abyssa {
         string key=s.Key;
         string name=SessionName(s),pane=s.TmuxPane;
         bool idle=s.State=="idle",stopTasks=!careful && EndStopsTasks(key);
-        string script=TmuxEndScript("abyssa",pane,idle,careful,stopTasks);
+        bool background=InBackground(s);
+        string script=background?BackgroundEndScript(key,careful):TmuxEndScript("abyssa",pane,idle,careful,stopTasks);
         var shell=EndShell(s.Distro);
         var until=DateTime.UtcNow.AddMinutes(EndRetryMinutes);
         if(!careful) { TransitStart(s,"konci");PultSay(T("Ukončuji „{0}“…",name)); }
@@ -97,7 +106,7 @@ partial class Abyssa {
             if(then!=null) then(ended);
         };
         attempt=delegate {
-            Task.Factory.StartNew(() => shell.Run(script,20000)).ContinueWith(task => witch.Dispatcher.BeginInvoke((Action)delegate {
+            Task.Factory.StartNew(() => shell.Run(script,background?60000:20000)).ContinueWith(task => witch.Dispatcher.BeginInvoke((Action)delegate {
                 int code=task.Result;
                 if(!EndTryAgain(code,careful || then!=null,DateTime.UtcNow<until)) { finish(code);return; }
                 again=true;TransitNote(key,T("WSL neodpovídá, zkouším to dál"));

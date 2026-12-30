@@ -24,7 +24,9 @@ with tempfile.TemporaryDirectory() as tmp:
         folder.mkdir(parents=True)
     (tools / "claude").write_text("#!/bin/sh\nexit 0\n")
     (tools / "claude").chmod(0o755)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GOTHELPER", "TMUX"))}
+    # Nastavení Pythonu z okolí pryč: s PYTHONDONTWRITEBYTECODE=1 Python překlady vůbec neukládá, takže by se „neobnovil“
+    # žádný a kontrola by padala, i když je konektor v pořádku (quest:302). Jak překlad dopadne, má určit jen konektor.
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GOTHELPER", "TMUX", "PYTHON"))}
     env.update(HOME=str(home), GOTHELPER_BRIDGE_DIR=str(bridge), PATH=str(tools) + os.pathsep + env["PATH"])
     installed = home / ".gothelper"
 

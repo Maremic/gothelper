@@ -203,7 +203,7 @@ partial class Abyssa {
                 string key=queue.Dequeue();
                 SessionInfo s;IntPtr host;
                 // Vestavěný terminál nemá okno: /exit jde rovnou do jeho panelu (TmuxEnd.cs), nic se nepřepíná. /clear tudy nejde.
-                if(command=="/exit" && sessions.TryGetValue(key,out s) && s.State=="idle" && EndableInTmux(s)) {
+                if(command=="/exit" && sessions.TryGetValue(key,out s) && s.State=="idle" && EndableHere(s)) {
                     // beforeEnd: těsně před /exit; vrátí, jestli šetrně (careful), nebo null = tuhle nezavírat.
                     bool? gentle=beforeEnd==null?careful:beforeEnd(key);
                     if(gentle==null) { skipped++;if(afterEach!=null) { afterEach(key,IntPtr.Zero,false,next);return; } continue; }

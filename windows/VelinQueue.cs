@@ -148,7 +148,7 @@ partial class Abyssa {
     }
 
     // ---- Ukončit ze svitku ----
-    bool CanEnd(SessionInfo s) { IntPtr own;return EndableInTmux(s) || sessionHosts.TryGetValue(s.Key,out own) && IsWindow(own); }
+    bool CanEnd(SessionInfo s) { IntPtr own;return EndableHere(s) || sessionHosts.TryGetValue(s.Key,out own) && IsWindow(own); }
     Button EndButton(string key,Func<string,string,Action,Button> make) {
         Button end=null;DateTime armed=DateTime.MinValue;
         end=make(T("Ukončit"),T("Ukončí session (rozhovor zůstane v /resume). Když ještě pracuje, nejdřív ji přeruší. Druhé klepnutí do 4 s potvrdí."),delegate {
