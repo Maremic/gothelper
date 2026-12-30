@@ -164,10 +164,10 @@ partial class Abyssa {
         item.Click+=delegate { WriteSetting(pultStartPath,item.Checked?"ano":"ne"); };
         menu.Items.Add(item);
     }
-    // Nový člověk nejdřív řekne, jak mu Abyssa má říkat; pult mu otevře až AskUserName (Profile.cs). Otevřený zároveň by okénko
+    // Nový člověk nejdřív řekne, jak mu Abyssa má říkat; pult mu otevře až dotazník (Dotaznik.cs). Otevřený zároveň by okénko
     // s otázkou zakryl (na velkém monitoru celé, protože pult ve velínu zabírá celou plochu).
     void OpenPultAtStart() {
-        if(!PultAtStart || !File.Exists(userNamePath)) return;
+        if(!PultAtStart || FirstRun) return;
         Application.Current.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(delegate { if(!PultOpen) ShowPult(true); }));
     }
     // quiet = ukázat, ale nebrat klávesnici oknu, ve kterém se zrovna píše.

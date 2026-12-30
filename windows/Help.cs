@@ -118,9 +118,10 @@ partial class Abyssa {
     void HelpText(string text) {
         helpPage.Children.Add(new TextBlock { Text=text,FontSize=14.5,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,8) });
     }
-    void HelpPoint(string name,string text) {
-        helpPage.Children.Add(new TextBlock { Text=name,FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Tone("pult-titulek"),Margin=new Thickness(0,8,0,1) });
-        helpPage.Children.Add(new TextBlock { Text=text,FontSize=14,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap });
+    void HelpPoint(string name,string text) { PaperPoint(helpPage,name,text); }
+    void PaperPoint(Panel into,string name,string text) {
+        into.Children.Add(new TextBlock { Text=name,FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=Tone("pult-titulek"),Margin=new Thickness(0,8,0,1) });
+        into.Children.Add(new TextBlock { Text=text,FontSize=14,Foreground=Brushes.Ivory,TextWrapping=TextWrapping.Wrap });
     }
     // Ukázka vlevo, vysvětlení vpravo.
     void HelpRow(FrameworkElement sample,string text) {

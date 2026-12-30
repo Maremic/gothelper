@@ -1,0 +1,22 @@
+# Úvodní dotazník (Dotaznik.cs). Formát: windows/Lang.cs.
+Úvodní dotazník…	Welcome questions…
+Abyssa · Úvodní dotazník	Abyssa · Welcome
+Krok {0} ze {1}	Step {0} of {1}
+Jak ti mám říkat?	What should I call you?
+Kdo ti má dělat společnost?	Who should keep you company?
+Jaká barva se ti líbí?	Which colour do you like?
+Ještě pár věcí na začátek	A few things to get you started
+Další	Next
+Dokončit	Finish
+Zpět	Back
+Tohle jméno uvidí Claude ve zprávách z pultu a na kartách s otázkami.	Claude will see this name in messages from the desk and on question cards.
+Postava stojí na ploše a ukazuje, co Claude zrovna dělá. Technický vzhled je bez postavy, jen linky a barvy.	The character stands on your desktop and shows what Claude is doing. The technical look has no character, just lines and colours.
+Hřbetník (kostlivec)	Hřbetník (skeleton)
+Technická – bez postavy	Technical – no character
+Obarví postavu, svitky i okna. Vlevo hned vidíš, jak to bude vypadat.	Colours the character, scrolls and windows. The preview on the left changes right away.
+{0}, vybráno	{0}, selected
+Nabídka	Menu
+Pravý klik na postavu nebo na ikonu vedle hodin. Je v ní nápověda, nastavení i tenhle dotazník.	Right-click the character or the icon next to the clock. Help, settings and these questions are all in there.
+Teď zbývá připojit Claude Code, bez toho o sessions nevím. Zabere to pár minut a jde to udělat i později.	What's left is to connect Claude Code; without it I can't see your sessions. It takes a few minutes and can wait until later.
+Kvůli nové postavě nebo barvě se na konci na chvilku restartuju.	I'll restart for a moment at the end to put on the new look.
+Vzhled se mi nepodařilo uložit. Zkus ho změnit v nabídce Vzhled.	I couldn't save the new look. Try changing it in the Appearance menu.

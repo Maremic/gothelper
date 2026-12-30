@@ -25,9 +25,11 @@ z jednoho místa, aniž bys přepínal mezi terminály.
 1. Na stránce **Releases** tohoto repa stáhni nejnovější `Gothelper-vX.Y.zip` (veřejné sestavení s volnými skiny; oficiální sestavení s Abyssou se bude prodávat zvlášť, zatím ho připravujeme) a rozbal ho třeba do `C:\Programs\Abyssa`.
 2. Ověř zdroj a kontrolní součet podle [rychlého startu](../START-HERE.cs.md). Spusť `windows\Abyssa.exe`.
    Sestavení není podepsané. Při varování se obrať na správce.
-3. Abyssa se zeptá, **jak tě má oslovovat**. Tohle jméno uvidí Claude ve zprávách z pultu. Změníš ho v menu → *Nastavení
-   → Jak tě oslovuji…*
-4. V menu Abyssy (pravý klik na ikonu v oznamovací oblasti) → *Nastavení a nástroje → Nastavení → První nastavení a připojení…* zapni **Místní konektor pro Claude Code**.
+3. Otevře se **úvodní dotazník**: jak tě má Abyssa oslovovat (jméno uvidí Claude ve zprávách z pultu), postava, barva a krátká
+   nápověda s tlačítkem *Připojit Claude Code*. Každý krok jde přeskočit. Po změně postavy nebo barvy se Abyssa na konci jednou
+   restartuje. Znovu ho otevřeš v menu → *Nastavení a nástroje → Nastavení → Úvodní dotazník…*
+4. V okně *První nastavení a připojení* (otevře ho tlačítko *Připojit Claude Code*, později menu Abyssy → pravý klik na ikonu v oznamovací
+   oblasti → *Nastavení a nástroje → Nastavení → První nastavení a připojení…*) zapni **Místní konektor pro Claude Code**.
 5. V terminálu **svého projektu** spusť (cestu uprav podle toho, kam jsi ZIP rozbalil):
    ```bash
    # WSL

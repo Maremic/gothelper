@@ -21,7 +21,7 @@ partial class Abyssa {
             "S postavou měnit i tapetu","Pozadí pultu","Chapadla kolem monitoru","-","Easter eggy","Přehrát zjevení","Složka na nové obrázky"},
         new[]{"Zábava","YouTube nad prací","Náhodné video","Titulky vedle {2}","-","Kabinet kuriozit"},
         new[]{"Nástroje","Uklidit plochu","Vrátit poslední úklid","Úklid plochy sám","-","Questy v Notepadu","Tým v síti","-","Vestavěný terminál (zkouška)"},
-        new[]{"Nastavení","První nastavení","Jak tě oslovuji","Jazyk / Language","Otevřít pult po startu","Aktualizace Gothelperu","-","Svitek s questy","Claude vidí otevřené questy"},
+        new[]{"Nastavení","Úvodní dotazník","První nastavení","Jak tě oslovuji","Jazyk / Language","Otevřít pult po startu","Aktualizace Gothelperu","-","Svitek s questy","Claude vidí otevřené questy"},
         new[]{"","Nastavení a nástroje","Nápověda","-","Ukončit"}
     };
     // Nabídka, kterou jde připravit bez otevření: okno Nastavení a nástroje potřebuje totéž doplnění (zaškrtnutí, seznamy účtů,
