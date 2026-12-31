@@ -28,9 +28,9 @@ FIXED = {
     "docs/en/web-panel.md", "docs/en/built-in-terminal.md", "docs/en/desktop-benchmark.md",
     "docs/sqlite-koordinator.md",
     "connector/README.md", "connector/connect.py", "connector/worker_store.py", "connector/academy.py", "connector/observatory.py", "connector/skeptik.py", "connector/rano.py", "connector/komunita.py", "connector/hlidac_modelu.py", "connector/samohlidani.py", "connector/system.py", "connector/pult.py", "connector/pult_stav.py", "connector/pult_akce.py", "connector/aktualizace.py", "connector/claims_check.py", "connector/memory_check.py", "docs/technology-atlas-catalog.json",
-    "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md",
+    "connector/messages.py", "connector/mirror.py", "connector/konektory-katalog.md", "connector/konektory-katalog.en.md",
     "connector/skills/koordinator/SKILL.md", "connector/skills/rozhod/SKILL.md",
-    "connector/skills/gothelper-nastaveni/SKILL.md",
+    "connector/skills/gothelper-nastaveni/SKILL.md", "connector/skills/gothelper-nastaveni/SKILL.en.md",
     "windows/gothelper.ico",
     # Hlas si stáhne až uživatel; licence modelu vyžaduje, aby u toho měl její úplný text (windows/HlasMluvci.cs).
     "windows/licence/supertonic-3-OpenRAIL-M.txt", "docs/hlas.md", "docs/en/voice.md",
@@ -38,7 +38,7 @@ FIXED = {
 MEDIA = re.compile(
     r"windows/[\w-]+\.(?:png|ico|wav)|windows/player\.js|"
     r"windows/terminal/[\w-]+\.(?:html|js|css|conf|txt)|"
-    r"windows/webovy-pult/[\w-]+\.(?:html|js|css|png|webmanifest)|"
+    r"windows/webovy-pult/[\w-]+\.(?:html|js|css|png|webmanifest|txt)|"
     r"(?:windows|connector)/lang/(?:[\w-]+/)*[\w-]+\.txt|"
     r"skins/[\w-]+/(?:[\w-]+/)*(?:[\w-]+\.(?:png|jpg|webp|wav)|skin\.txt)|"
     r"wallpapers/[\w-]+/(?:single|dual)\.jpg|"

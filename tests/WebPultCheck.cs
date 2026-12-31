@@ -176,6 +176,10 @@ partial class Abyssa {
             WebExpect(Get(url+"/app.js","ja@example.com").Code==200 && Get(url+"/app.css","ja@example.com").Code==200,"skript a styl");
             // PWA (krok 3): každý vydávaný soubor ve složce je a jde stáhnout; manifest míří na existující ikony; stránka odkazuje na manifest.
             foreach(var f in WebPultServer.WebPultStaticFiles.Keys) WebExpect(Get(url+"/"+f,"ja@example.com").Code==200,"soubor stránky "+f);
+            // Stránka v jazyce Abyssy: překlad, když je; jinak základní český soubor. Jazyk je ze souboru nastavení, nesmí vyvést ze složky.
+            WebExpect(WebPultServer.WebPultPageFile(pageDir,"slova.txt","en")=="slova-en.txt" && WebPultServer.WebPultPageFile(pageDir,"manifest.webmanifest","en")=="manifest-en.webmanifest","anglický slovník a manifest");
+            foreach(string lang in new[]{"cs","de","","..\\x"}) WebExpect(WebPultServer.WebPultPageFile(pageDir,"slova.txt",lang)=="slova.txt","bez překladu česky: "+lang);
+            WebExpect(WebPultServer.WebPultPageFile(pageDir,"app.js","en")=="app.js","kód stránky je společný");
             string manifest=Get(url+"/manifest.webmanifest","ja@example.com").Body;
             var mf=(Dictionary<string,object>)new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(manifest);
             foreach(Dictionary<string,object> icon in (object[])mf["icons"]) WebExpect(WebPultServer.WebPultStaticFiles.ContainsKey(((string)icon["src"]).TrimStart('/')),"ikona v manifestu se vydává");

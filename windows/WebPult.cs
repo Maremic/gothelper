@@ -60,9 +60,9 @@ partial class Abyssa {
     // Tailscale Serve (nebo ze zařízení se štítkem místo člověka) – ten se nepouští ani z tohoto počítače, ať je jediná cesta.
     // Pozn.: místní program na tomto PC by hlavičku podvrhnout mohl; ten ale má i bez webu stejný přístup jako uživatel.
     internal static string WebPultRefusal(WebPultSettings set,string login) {
-        if(!set.On) return "Webový pult je vypnutý (webovy-pult.txt: rezim=cist).";
-        if(string.IsNullOrEmpty(login)) return "Pult se otevírá jen přes Tailscale (https://<počítač>.<tailnet>.ts.net), ne přímo.";
-        if(!set.Logins.Contains(login)) return "Login "+login+" nemá přístup. Přidej ho do webovy-pult.txt na řádek loginy=.";
+        if(!set.On) return T("Webový pult je vypnutý (webovy-pult.txt: rezim=cist).");
+        if(string.IsNullOrEmpty(login)) return T("Pult se otevírá jen přes Tailscale (https://<počítač>.<tailnet>.ts.net), ne přímo.");
+        if(!set.Logins.Contains(login)) return T("Login {0} nemá přístup. Přidej ho do webovy-pult.txt na řádek loginy=.",login);
         return null;
     }
 
@@ -458,11 +458,17 @@ partial class Abyssa {
         internal static readonly Dictionary<string,string> WebPultStaticFiles=new Dictionary<string,string> {
             {"app.js","text/javascript; charset=utf-8"},{"app.css","text/css; charset=utf-8"},
             {"sw.js","text/javascript; charset=utf-8"},{"manifest.webmanifest","application/manifest+json; charset=utf-8"},
-            {"ikona-192.png","image/png"},{"ikona-512.png","image/png"}
+            {"ikona-192.png","image/png"},{"ikona-512.png","image/png"},{"slova.txt","text/plain; charset=utf-8"}
         };
+        // Soubor stránky v jazyce Abyssy: slova.txt → slova-en.txt (slovník pro app.js), manifest.webmanifest → manifest-en.webmanifest.
+        // Bez překladu platí základní český soubor. Hlášky akcí překládá až stránka, záznam pultu tak zůstává česky. Stejně pult.py page_file.
+        internal static string WebPultPageFile(string pageDir,string name,string language) {
+            string other=Path.GetFileNameWithoutExtension(name)+"-"+language+Path.GetExtension(name);
+            return System.Text.RegularExpressions.Regex.IsMatch(language,"^[a-z_-]{2,12}$") && System.IO.File.Exists(Path.Combine(pageDir,other))?other:name;
+        }
 
         void SendFile(HttpListenerResponse response,string name,string type) {
-            string path=Path.Combine(pageDir,name);
+            string path=Path.Combine(pageDir,WebPultPageFile(pageDir,name,Language));
             if(!System.IO.File.Exists(path)) { Reply(response,500,"text/plain; charset=utf-8","Chybí soubor stránky "+name+" (windows\\webovy-pult).");return; }
             Reply(response,200,type,System.IO.File.ReadAllBytes(path));
         }

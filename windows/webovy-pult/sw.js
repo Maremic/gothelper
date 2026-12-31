@@ -4,8 +4,8 @@
 // Do mezipaměti jde JEN kostra stránky (HTML, skript, styl, ikony). Data (stav, terminál, zprávy, obrázky) nikdy –
 // v telefonu po pultu nezůstane nic z obsahu session.
 // Vždy nejdřív síť (nová verze stránky se projeví hned), mezipaměť jen když PC neodpoví.
-const KOSTRA = "pult-kostra-v1";
-const SOUBORY = ["/", "/app.js", "/app.css", "/manifest.webmanifest", "/ikona-192.png", "/ikona-512.png"];
+const KOSTRA = "pult-kostra-v2";
+const SOUBORY = ["/", "/app.js", "/app.css", "/manifest.webmanifest", "/ikona-192.png", "/ikona-512.png", "/slova.txt"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(KOSTRA).then(c => c.addAll(SOUBORY)).then(() => self.skipWaiting()));

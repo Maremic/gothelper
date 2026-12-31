@@ -65,7 +65,7 @@ Add `--global` if you installed it with `--global`. The command removes only Got
 
 ## Known limitations of the alpha
 
-- User guides are in English ([installation and use](docs/en/installation.md)), but the design notes, the guided setup and the instructions Claude receives are in Czech. Some less common texts in the application are too.
+- User guides are in English ([installation and use](docs/en/installation.md)), but the design notes, Academy and most of the instructions Claude receives are in Czech. Some less common texts in the application are too.
 - Part of the integration relies on unofficial behaviour of Claude Code, so an update of Claude Code can break it.
 - The built-in terminal, background workers and the web panel need WSL.
 - The program is not code-signed for Windows, so SmartScreen may warn you.

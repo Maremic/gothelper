@@ -348,3 +348,7 @@ nic se nepohnulo	nothing stirred
 něco volá z hlubin	the deep is calling
 šepot v terminálech	terminals whisper
 ticho po bouři	calm after the storm
+# -- webový pult: odmítnutí, které stránka nepřeloží, protože se neotevřela (WebPult.cs)
+Webový pult je vypnutý (webovy-pult.txt: rezim=cist).	The web panel is off (webovy-pult.txt: rezim=cist).
+Pult se otevírá jen přes Tailscale (https://<počítač>.<tailnet>.ts.net), ne přímo.	The desk opens only through Tailscale (https://<computer>.<tailnet>.ts.net), not directly.
+Login {0} nemá přístup. Přidej ho do webovy-pult.txt na řádek loginy=.	Login {0} has no access. Add it to webovy-pult.txt on the loginy= line.

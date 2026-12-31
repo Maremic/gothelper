@@ -1,0 +1,411 @@
+# English
+# Slovník stránky pultu (app.js T() a P(), index.html): český text<TAB>anglický text. {0} {1} = proměnné. Hlídá tests/webovy_pult_jazyk_check.py.
+cs	en
+cs-CZ	en-GB
+# -- index.html
+Pult Abyssy	Abyssa's desk
+Kdo na tebe čeká	Who is waiting for you
+Připojuji…	Connecting…
+✉ Komunikace	✉ Messages
+⚠ Chyby z produkce	⚠ Production errors
+Nikdo na tebe nečeká.	Nobody is waiting for you.
+Pomocníci na pozadí	Background helpers
+Všechny session	All sessions
+Questy	Quests
+Hotové (posledních 15)	Finished (last 15)
+⚙ Nastavení pultu	⚙ Desk settings
+Poslední hlášky pultu	Latest desk notices
+# -- spojení a pata
+Aktuální	Up to date
+Data jsou z {0}.	The data is from {0}.
+Chyba {0}	Error {0}
+Pult neodpovídá. Běží ještě connect.py pult?	The desk is not responding. Is connect.py pult still running?
+PC neodpovídá – zkus to znovu.	The PC is not responding – try again.
+Pult neběží. Spusť znovu connect.py pult a otevři novou adresu.	The desk is not running. Run connect.py pult again and open the new address.
+Mobil je bez internetu – zkouším znovu…	The phone is offline – retrying…
+PC nedostupné (vypnuté, bez sítě, nebo Abyssa neběží) – zkouším znovu…	PC unavailable (turned off, no network, or Abyssa is not running) – retrying…
+Povolit jde jen jednou a po druhém klepnutí. „Povolit vždy“ a příkazy „/…“ a „!…“ patří do terminálu.	You can only allow once, and after a second tap. “Always allow” and the “/…” and “!…” commands belong in the terminal.
+Ovládání zapnuté. Povolit jde jen jednou a po druhém klepnutí; „Povolit vždy“ a příkazy jen na PC.	Control is on. You can only allow once, and after a second tap; “Always allow” and commands only on the PC.
+Jen ke čtení (webovy-pult.txt: rezim=ovladat zapne odpovídání). Data z pracovního PC přes Tailscale.	Read only (webovy-pult.txt: rezim=ovladat turns replying on). Data from the work PC over Tailscale.
+🔔 Upozornění zapnutá	🔔 Notifications on
+🔕 Upozorňovat	🔕 Notify me
+Prohlížeč upozornění nepovolil. Změníš to v jeho nastavení pro tuhle stránku.	The browser did not allow notifications. You can change that in its settings for this page.
+# -- fronta čekajících
+Ukázat vše	Show all
+Po jednom	One at a time
+Vše · čeká {0}	All · {0} waiting
+Po jednom · čeká ještě {0}:	One at a time · {0} more waiting:
+Po jednom · nic dalšího nečeká	One at a time · nothing else is waiting
+otázka	question
+povolení	permission
+a další	and more
+# -- karta a session
+Povolit	Allow
+Zamítnout	Deny
+Převzít všechny	Take over all
+Jen přepnout účet	Just switch account
+Počkat na obnovu	Wait for the reset
+Odeslat	Send
+Odpovědět	Answer
+Napsat jinak…	Write my own…
+Nepovolit a napsat, co jinak…	Don't allow, write what to do instead…
+Opravdu povolit (jednou)?	Really allow (once)?
+Opravdu odeslat mail?	Really send the e-mail?
+Vyfotit okno	Capture window
+Celá obrazovka	Whole screen
+Nefotit	No screenshot
+Výřez jde jen na PC.	A region can be selected only on the PC.
+Odložit	Snooze
+Na později	For later
+Přerušit	Interrupt
+Přerušit session? Claude přestane a počká na tebe.	Interrupt the session? Claude will stop and wait for you.
+Zpráva (vezme ji po dokončení kola)…	Message (picked up after this turn)…
+Napsat session…	Write to the session…
+Poslat	Send
+Projekt: {0}	Project: {0}
+Zadání: {0}	Task: {0}
+Poslední odpověď	Last reply
+Složka: {0}	Folder: {0}
+Kontext session: {0} %	Session context: {0}%
+Cena podle ceníku: {0}	List price: {0}
+Nezapsaný kontext po: {0}	Unwritten context after: {0}
+Stejné soubory mění i {0}	The same files are also being changed by {0}
+„{0}“ (větev {1}): {2}	“{0}” (branch {1}): {2}
+„{0}“ (větev {1}): {2} a další {3}	“{0}” (branch {1}): {2} and {3} more
+Ať zapíše kontext	Save context
+{0} (bez větve)	{0} (no branch)
+díl {0}	part {0}
+předáno → díl {0}	handed over → part {0}
+# -- terminál a změny
+Terminál	Terminal
+Psát do terminálu (Enter se pošle sám)…	Type into the terminal (Enter is sent for you)…
+živě · terminál ve velínu	live · terminal in the control room
+živě · text z okna terminálu	live · text of the terminal window
+přepis rozhovoru (okno session teď nejde přečíst)	conversation transcript (the session window can't be read right now)
+Načítám…	Loading…
+Session neznám (běží ještě?).	I don't know this session (is it still running?).
+Přepis session neznám.	I don't have this session's transcript.
+Přepis nejde přečíst: {0}	The transcript can't be read: {0}
+Změny a testy	Changes and tests
+Změny	Changes
+Načítám změny…	Loading changes…
+Změny se nepodařilo načíst.	Could not load the changes.
+Změny se nepodařilo načíst (connect.py changes).	Could not load the changes (connect.py changes).
+Žádné změny.	No changes.
++{0} dalších souborů	+{0} more files
+… a {0} řádků dál (celé na PC)	… and {0} more lines (all of it on the PC)
+dřív	earlier
+nový	new
+nový, mimo git	new, not in git
+smazán	deleted
+přejmenován	renamed
+zkopírován	copied
+jiný typ	type changed
+upraven	modified
+Složka {0} už neexistuje (worktree smazaný?).	Folder {0} no longer exists (worktree deleted?).
+Session nemá zapsaný výchozí stav (začala dřív, než konektor uměl kontrolu změn, nebo ještě na nic nesáhla).	The session has no recorded starting state (it began before the connector could track changes, or it has not touched anything yet).
+# -- stavy (štítky)
+přemýšlí	thinking
+čte	reading
+píše kód	writing code
+spouští příkaz	running a command
+pushuje	pushing
+hledá na webu	searching the web
+pouští pomocníka	starting a helper
+používá nástroj	using a tool
+čeká na tebe	waiting for you
+čeká na agenty	waiting for agents
+čeká na pomocníka	waiting for a helper
+pomocník běží	helper running
+pořád čeká	still waiting
+došel limit	hit the limit
+spadla	crashed
+ptá se	asking
+hotovo	done
+chce povolení	needs permission
+točí se v kruhu	going in circles
+stojí?	stalled?
+čeká v terminálu	waiting in terminal
+od {0}	since {0}
+zavřená, odpověď ji otevře	closed, a reply opens it
+navazuje v nové session	continuing in a new session
+pokračuje sám	continuing on its own
+pracuje	working
+startuje	starting
+skončil	ended
+skončila	ended
+stojí {0} min	stalled for {0} min
+krok před {0} min	last step {0} min ago
+chce povolení (karta níž)	needs permission (card below)
+ptá se (karta níž)	asking (card below)
+# -- pomocníci na pozadí
+(session skončila)	(session ended)
+pro koordinátora „{0}“	for coordinator “{0}”
+spuštěn {0}	started {0}
+Zastavit	Stop
+Opravdu zastavit?	Really stop?
+# -- nový úkol
+Nový úkol…	New task…
+Zadat	Submit
+Koordinátor	Coordinator
+nový úkol	new task
+návrh od „{0}“	suggested by “{0}”
+priorita {0}	{0} priority
+vysoká	high
+běžná	normal
+nízká	low
+nepovinné	optional
+Zadání	Task
+jako koordinátor	as coordinator
+Nová session úkol rozdělí na části, rozpis ti ukáže ke schválení a pak pustí pomocníky na pozadí (každého ve vlastní git worktree).	A new session splits the task into parts, shows you the plan for approval and then starts background helpers (each in its own git worktree).
+Zadání se nerozděluje na karty: rovnou se otevře nová session jako koordinátor, rozpis ti ukáže ke schválení a pak pustí pomocníky na pozadí.	The task is not split into cards: a new session opens straight away as the coordinator, shows you the plan for approval and then starts background helpers.
+Složka	Folder
+Účet	Account
+Jiná složka…	Another folder…
+Cesta ke složce v Linuxu (WSL), např. /home/user/projekt:	Path to a folder in Linux (WSL), e.g. /home/user/project:
+podle zadání (vybere Abyssa)	from the task (Abyssa picks)
+⚠ {0} – vyber jiný účet, nebo počkej na obnovu.	⚠ {0} – choose another account or wait for the reset.
+Za chvilku se samo potvrdí: {0}	Confirms itself in a moment: {0}
+Nová session	New session
+Vypustit agenta	Release an agent
+Jen zapsat	Just note down
+Zahodit	Discard
+Předat session…	Hand over to session…
+Průvodce zadáním	Task guide
+Claude se při rozdělení doptá na to, co v zadání chybí (0–3 otázky na kartě).	While splitting the task, Claude asks about what is missing (0–3 questions on the card).
+Přiložit fotku (Claude dostane cestu k obrázku)	Attach a photo (Claude gets the path to the picture)
+Posílám fotku…	Sending the photo…
+Fotku se nepodařilo zpracovat.	Could not process the photo.
+# -- komunikace a mail
+Nic nového	Nothing new
+{0} nových	{0} new
+jen čtení	read only
+stahuji…	downloading…
+Stáhnout teď	Download now
+Nový mail…	New e-mail…
+Zavřít nový mail	Close new e-mail
+{0} zpráv	{0} messages
+Otevřít	Open
+Skrýt	Hide
+Odpověď – nebo jen o čem, a Navrhnout	Reply – or just what it should say, then Suggest
+Navrhnout	Suggest
+Píšu…	Writing…
+Odeslat…	Send…
+Odesílám…	Sending…
+Prázdnou odpověď neposílám.	I don't send an empty reply.
+Odeslat do {0}	Send to {0}
+{0} tento text?	{0} this text?
+Ano, odeslat	Yes, send
+Zpět	Back
+Nový mail	New e-mail
+Schránka	Mailbox
+Schránka: {0}	Mailbox: {0}
+Komu (adresy oddělené čárkou)	To (addresses separated by commas)
+Kopie (nepovinné)	Cc (optional)
+Předmět	Subject
+Text mailu	E-mail text
+Komu: {0}	To: {0}
+Kopie: {0}	Cc: {0}
+Vyplň Komu, Předmět a text.	Fill in To, Subject and the text.
+Odeslat tento mail?	Send this e-mail?
+Návrh mailu · {0}	Suggested e-mail · {0}
+# -- nastavení
+Lidské shrnutí od Haiku (stojí trochu kreditů)	Plain-language summary by Haiku (uses a few credits)
+Po každé hotové odpovědi napíše malý model Haiku lidsky, na co se Claude ptá a co navrhuje. Bez něj pult bere začátek a konec odpovědi.	After each finished answer, the small Haiku model writes in plain words what Claude is asking and suggesting. Without it the desk shows the start and end of the answer.
+Shrnutí od Haiku: {0}	Summary by Haiku: {0}
+zapnuté	on
+vypnuté	off
+# -- chyby z produkce
+Na produ teď nic nepadá.	Nothing is failing in production right now.
+{0} čeká	{0} waiting
+za týden	in a week
+za {0} dní	in {0} days
+jednou {0}	once {0}
+poprvé {0} · naposledy {1}	first {0} · last {1}
+{0}× za posledních 10 min	{0}× in the last 10 min
+Hlídat	Watch
+Řeší se…	Being fixed…
+Řeší se – odkaz (např. #1468), nepovinně:	Being fixed – link (e.g. #1468), optional:
+Opraveno…	Fixed…
+Revize opravy (commit, 7–40 znaků 0-9 a-f). Chyba zhasne a ozve se, jen když přijde po nasazení opravy:	Revision of the fix (commit, 7–40 characters 0-9 a-f). The error goes quiet and comes back only if it appears after the fix is deployed:
+Označit „{0}“ jako opravené v {1}?	Mark “{0}” as fixed in {1}?
+Ignorovat	Ignore
+Ignorovat „{0}“? Hlídač ji pak už nikdy neohlásí.	Ignore “{0}”? The watcher will never report it again.
+hlídat	watching
+na později	later
+ignorovat	ignored
+řeší se	being fixed
+řeší se {0}	being fixed {0}
+opraveno	fixed
+opraveno {0}	fixed {0}
+nová chyba	new error
+prudce přibývala	was rising sharply
+vrátila se	came back
+vrátila se po opravě	came back after a fix
+vrátila se po opravě {0}	came back after fix {0}
+{0}× za {1} min	{0}× in {1} min
+Sleduji {0}	Watching {0}
+{0} různých chyb od začátku sledování	{0} different errors since watching began
+Nemá zdroj. ⚙ → zdroj = ssh <server> <cesta k logu> nebo cesta k souboru.	No source. ⚙ → zdroj = ssh <server> <path to the log> or a path to a file.
+Zdroj nečtu: pro server napiš „ssh <server> <cesta k logu>“ (bez mezer a uvozovek v cestě).	I can't read the source: for a server write “ssh <server> <path to the log>” (no spaces or quotes in the path).
+Soubor {0} nenalezen.	File {0} not found.
+Log nejde číst: {0}	The log can't be read: {0}
+Připojuji se…	Connecting…
+Připojuji se k {0}…	Connecting to {0}…
+# -- questy
+Nový quest…	New quest…
+Zapsat	Add
+Připomínka	Reminder
+Vyřízeno	Done
+Za 10 min	In 10 min
+Vrátit	Restore
+# -- hlášky akcí: WebPult.cs, WebPultAkce.cs, pult_akce.py, pult.py
+Chybí hlavička X-Abyssa-Pult – akce posílá jen stránka pultu.	The X-Abyssa-Pult header is missing – only the desk page sends actions.
+Akce se posílají jako JSON.	Actions are sent as JSON.
+Požadavek přišel z cizí stránky.	The request came from another page.
+Požadavek přišel z cizí stránky ({0}).	The request came from another page ({0}).
+Požadavek přišel z cizí adresy.	The request came from another address.
+Požadavek přišel z cizí adresy ({0}).	The request came from another address ({0}).
+Pult je jen ke čtení (webovy-pult.txt: rezim=ovladat).	The desk is read only (webovy-pult.txt: rezim=ovladat).
+Moc akcí za minutu – chvilku počkej.	Too many actions in a minute – wait a moment.
+Moc dlouhé.	Too long.
+Nečitelná akce.	Unreadable action.
+Akce nejsou zapojené.	Actions are not connected.
+Neznámý výsledek.	Unknown result.
+Neznámá akce.	Unknown action.
+Neznámá volba.	Unknown option.
+Tahle akce tu není.	This action is not available here.
+Fotka je moc velká.	The photo is too large.
+Fotku se nepodařilo uložit na PC.	Could not save the photo on the PC.
+Fotka je na PC – připiš komentář a odešli.	The photo is on the PC – add a comment and send.
+Fotka nedorazila.	The photo did not arrive.
+Fotka je moc velká (nejvýš 6 MB).	The photo is too large (6 MB at most).
+Poslat jde jen fotka (JPEG nebo PNG).	Only a photo (JPEG or PNG) can be sent.
+Snímek obrazovky jde vyfotit jen na PC – z mobilu jen „Nefotit“.	A screenshot can be taken only on the PC – from the phone only “No screenshot”.
+Taková volba na kartě není (karta se mezitím změnila?).	There is no such option on the card (did the card change in the meantime?).
+„Povolit vždy“ zapisuje pravidlo natrvalo – to jen na PC. Z mobilu Povolit (jednou).	“Always allow” writes a permanent rule – only on the PC. From the phone use Allow (once).
+„Povolit vždy“ zapisuje pravidlo natrvalo – to jen v terminálu. Tady Povolit (jednou).	“Always allow” writes a permanent rule – only in the terminal. Here use Allow (once).
+Povolení potvrď druhým klepnutím.	Confirm the permission with a second tap.
+Odeslání mailu potvrď druhým klepnutím.	Confirm sending the e-mail with a second tap.
+Odeslání potvrď druhým klepnutím.	Confirm sending with a second tap.
+Zastavení potvrď druhým klepnutím.	Confirm stopping with a second tap.
+Potvrď druhým klepnutím.	Confirm with a second tap.
+Prázdná odpověď.	Empty reply.
+Odpověď je moc dlouhá (nejvýš 4000 znaků).	The reply is too long (4,000 characters at most).
+Odpověď je moc dlouhá (nejvýš 8000 znaků).	The reply is too long (8,000 characters at most).
+Neznámý druh odpovědi.	Unknown kind of reply.
+Prázdná zpráva.	Empty message.
+Zpráva je moc dlouhá (nejvýš 4000 znaků).	The message is too long (4,000 characters at most).
+Příkazy „!…“ se z webu nespouštějí – jen na PC.	“!…” commands do not run from the web – only on the PC.
+Příkazy „/…“ jdou jen přes terminál na PC.	“/…” commands work only through the terminal on the PC.
+Příkazy „{0}…“ se odsud nespouštějí, napiš je do terminálu.	“{0}…” commands do not run from here, type them into the terminal.
+Abyssa se zavírá.	Abyssa is closing.
+Abyssa do 10 s neodpověděla – zkus to znovu.	Abyssa did not respond within 10 s – try again.
+Karta už neplatí (vyřízená jinde nebo vypršela).	The card is no longer valid (answered elsewhere or expired).
+Bez snímku.	No screenshot.
+Odpověď předána.	Reply passed on.
+Předáno: {0}	Passed on: {0}
+Předáno: Povolit	Passed on: Allow
+Předáno: Zamítnout	Passed on: Deny
+Předáno: Odeslat	Passed on: Send
+Session už neběží.	The session is no longer running.
+Ta session už neběží.	That session is no longer running.
+Session čeká na volbu v terminálu – text by spadl do ní.	The session is waiting for a choice in the terminal – the text would land in it.
+Session čeká na volbu v terminálu.	The session is waiting for a choice in the terminal.
+Session čeká na volbu v terminálu nebo na pomocníky, zprávu teď neposílám.	The session is waiting for a choice in the terminal or for helpers, I'm not sending the message now.
+Bez okna to nejde (pult-bez-okna-off) – pošli to na PC.	It can't be done without a window (pult-bez-okna-off) – send it on the PC.
+Odesílám do „{0}“…	Sending to “{0}”…
+Odesláno do „{0}“.	Sent to “{0}”.
+Odesláno do „{0}“. Vezme to, až dokončí, na čem pracuje.	Sent to “{0}”. It will pick it up when it finishes what it is working on.
+Session nepracuje – není co přerušit.	The session is not working – nothing to interrupt.
+Přerušuji „{0}“…	Interrupting “{0}”…
+Přerušuji „{0}“. Pak jí napiš, co dál.	Interrupting “{0}”. Then tell it what to do next.
+Úkol musí mít 1–4000 znaků.	A task must have 1–4,000 characters.
+Pult na PC nejde otevřít.	The desk on the PC can't be opened.
+Claude ještě rozděluje předchozí úkol – zkus to za chvilku.	Claude is still splitting the previous task – try again in a moment.
+Ten účet teď vybrat nejde (odhlášený?).	That account can't be selected right now (signed out?).
+Úkol čeká na kartě: {0}	The task is waiting on a card: {0}
+Abyssa hledá složku pro koordinátora (pár sekund).	Abyssa is looking for the coordinator's folder (a few seconds).
+Claude úkol rozděluje (pár sekund); nová session se otevře sama – sleduj hlášky.	Claude is splitting the task (a few seconds); a new session opens by itself – watch the notices.
+Otevírám koordinátora ve složce {0}.	Opening the coordinator in folder {0}.
+Úkol se nepodařilo předat – viz hlášky.	The task could not be handed over – see the notices.
+Složka musí být cesta v Linuxu (/home/…).	The folder must be a Linux path (/home/…).
+Pošli buď text, nebo jednu klávesu.	Send either text or one key.
+Tuhle klávesu z webu poslat nejde.	This key can't be sent from the web.
+Text je moc dlouhý (nejvýš 4000 znaků).	The text is too long (4,000 characters at most).
+Nevím, ve kterém okně session běží – tady použij pole Napsat session.	I don't know which window the session runs in – use the Write to the session field here.
+Klávesa {0} → okno „{1}“.	Key {0} → window “{1}”.
+Klávesa {0} → „{1}“.	Key {0} → “{1}”.
+Píšu do okna „{0}“.	Typing into window “{0}”.
+Napsáno do terminálu „{0}“.	Typed into the terminal of “{0}”.
+Úkol už na pultu není (rozhodnutý nebo zahozený).	The task is no longer on the desk (decided or discarded).
+Odpočet zastaven – vyber, kam úkol poslat.	Countdown stopped – choose where to send the task.
+Koordinátor je vždy nová session – zvol Nová session.	A coordinator is always a new session – choose New session.
+Zahozeno.	Discarded.
+Otevírám novou session…	Opening a new session…
+Zapsáno do questů.	Written to quests.
+Není session, která by agenta pustila.	There is no session to release the agent.
+Předáno session na agenta.	Handed to a session for the agent.
+Předáno do session.	Handed over to the session.
+Řádek už na pultu není.	The row is no longer on the desk.
+Na později jde jen u session bez otevřené karty.	For later works only for a session without an open card.
+Zapsáno do questů a schováno.	Written to quests and hidden.
+Odloženo, dokud se v session něco nezmění.	Snoozed until something changes in the session.
+Prosba o zápis kontextu odeslána do „{0}“.	Request to save the context sent to “{0}”.
+Tahle akce teď u „{0}“ nejde (stav se mezitím změnil).	This action is not possible for “{0}” right now (its state has changed).
+Nevratná akce – potvrď ji.	This can't be undone – confirm it.
+{0}: „{1}“ – průběh v hláškách.	{0}: “{1}” – progress in the notices.
+Komunikace je vypnutá (komunikace.txt).	Messages are turned off (komunikace.txt).
+Komunikace je jen ke čtení (komunikace.txt: mode = send zapne odpovídání).	Messages are read only (komunikace.txt: mode = send turns replying on).
+Pokyn je moc dlouhý (nejvýš 4000 znaků).	The instruction is too long (4,000 characters at most).
+Neznámá akce se zprávou.	Unknown action for a message.
+Už stahuji…	Already downloading…
+Stahuji nové zprávy…	Downloading new messages…
+Zpráva už v Komunikaci není (skrytá nebo odeslaná).	The message is no longer in Messages (hidden or sent).
+Skryto.	Hidden.
+Návrh se už píše.	A draft is already being written.
+Návrh odpovědi hotový ({0}).	Draft reply ready ({0}).
+Návrh nevyšel: {0}	The draft failed: {0}
+Claude píše návrh odpovědi (nic neodešle)…	Claude is writing a draft reply (nothing is sent)…
+Odpověď se už odesílá.	The reply is already being sent.
+Odesláno ({0}).	Sent ({0}).
+Neodešlo se: {0}	Not sent: {0}
+Nový mail jde poslat jen v režimu odesílání (komunikace.txt: mode = send).	A new e-mail can only be sent in sending mode (komunikace.txt: mode = send).
+Taková schránka v Komunikaci není přihlášená.	No such mailbox is signed in under Messages.
+Mail je moc dlouhý.	The e-mail is too long.
+Odesílám mail…	Sending the e-mail…
+Mail odeslán ({0}).	E-mail sent ({0}).
+Mail neodešel: {0}	The e-mail was not sent: {0}
+Průvodce zadáním zapnutý – Claude se u Nového úkolu doptá.	Task guide on – Claude will ask follow-up questions on New task.
+Průvodce zadáním vypnutý.	Task guide off.
+Haiku shrnuje od příští hotové odpovědi (stojí trochu kreditů).	Haiku summarises from the next finished reply (uses a few credits).
+Shrnutí zase bez AI.	Summaries without AI again.
+Okno vyfotit nešlo (je minimalizované?) – zkus celou obrazovku.	Couldn't capture the window (is it minimised?) – try the whole screen.
+Snímek okna předán Claudovi.	The window capture was passed to Claude.
+Neznámý snímek.	Unknown capture.
+Snímek obrazovky předán Claudovi.	The screenshot was passed to Claude.
+Obrazovku vyfotit nešlo.	Couldn't capture the screen.
+Fotím obrazovku…	Capturing the screen…
+Pomocník už neběží.	The helper is no longer running.
+Zastavuji pomocníka {0} (jeho worktree s prací zůstává).	Stopping helper {0} (its worktree with the work stays).
+Quest musí mít 1–1000 znaků.	A quest must have 1–1,000 characters.
+Neznámý quest.	Unknown quest.
+Questy nejdou zapsat.	The quests can't be written.
+Questy nejdou přečíst.	The quests can't be read.
+Quest #{0} odškrtnut.	Quest #{0} ticked off.
+Quest #{0} vrácen mezi otevřené.	Quest #{0} is open again.
+Quest #{0} už je hotový nebo není.	Quest #{0} is already finished or doesn't exist.
+Quest #{0} už je otevřený nebo není.	Quest #{0} is already open or doesn't exist.
+Připomínka už je vyřízená.	The reminder has already been handled.
+Připomenu znovu za 10 minut.	I'll remind you again in 10 minutes.
+Vyřízeno, příště zase podle času.	Done, next time again on schedule.
+Chyby z produ jsou na webu jen ke čtení (webovy-pult.txt: chyby=oznacovat).	Production errors are read only on the web (webovy-pult.txt: chyby=oznacovat).
+Neznámý stav chyby.	Unknown error state.
+Opraveno potřebuje revizi opravy (7–40 znaků 0-9 a-f).	Fixed needs the revision of the fix (7–40 characters 0-9 a-f).
+Chybu už hlídač nezná.	The watcher no longer knows this error.
+{0}: hlídat.	{0}: watching.
+{0}: na později.	{0}: later.
+{0}: ignorovat.	{0}: ignored.
+{0}: řeší se.	{0}: being fixed.
+{0}: řeší se {1}.	{0}: being fixed {1}.
+{0}: opraveno {1}.	{0}: fixed {1}.

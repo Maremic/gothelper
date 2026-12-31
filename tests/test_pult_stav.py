@@ -135,7 +135,7 @@ class Bridge(unittest.TestCase):
         with patch.object(c.system, "MAC", True):
             self.assertEqual((c.continue_settings(root)[2], c.takeover_settings(root)["rezim"]), ("vypnuto", "vypnuto"))
             c.copy_connector(self.root / "cil")
-        self.assertEqual({p.name for p in (self.root / "cil" / "webovy-pult").iterdir()}, set(pult.FILES))
+        self.assertEqual({p.name for p in (self.root / "cil" / "webovy-pult").iterdir()}, {p.name for p in PAGES.iterdir()})   # i s překlady (slova-en.txt)
         self.assertEqual((self.root / "cil" / "webovy-pult" / "ikona-192.png").read_bytes(), (PAGES / "ikona-192.png").read_bytes())
         with patch.object(c.system, "MAC", False):
             self.assertEqual((c.continue_settings(root)[2], c.takeover_settings(root)["rezim"]), ("provadet", "provadet"))
@@ -187,6 +187,15 @@ class Door(unittest.TestCase):
         for name in pult.FILES:
             if name != "index.html":
                 self.assertEqual(self.get("/" + name).status, 200, name)
+
+    def test_page_in_the_language_of_abyssa(self):
+        self.assertEqual(self.get("/slova.txt").read(), (PAGES / "slova.txt").read_bytes())
+        self.server.language, self.server.translate = "en", lambda text: "EN " + text
+        self.assertEqual(self.get("/slova.txt").read(), (PAGES / "slova-en.txt").read_bytes())
+        self.assertEqual(json.loads(self.get("/manifest.webmanifest").read())["lang"], "en")
+        self.assertEqual(self.get("/app.js").read(), (PAGES / "app.js").read_bytes())
+        self.assertEqual(self.get("/slova-en.txt").status, 403)   # vydávají se jen soubory ze seznamu
+        self.assertTrue(self.get("/stav").read().decode().startswith("EN "))
 
     def test_foreign_host(self):
         cookie = self.sign_in()
