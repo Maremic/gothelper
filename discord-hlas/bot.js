@@ -43,8 +43,8 @@ class Rozhovor {
   // Mozek vzniká až tady, protože nástroje hovoru potřebují chvilku na rozběh.
   async pripoj() {
     let mcp;
-    if (this.sPodklady && (this.set.session || this.set.hledani)) {
-      this.dispecerka = new Dispecerka(this.set, this.set.model, (dotaz, nalez) => this.nalez(dotaz, nalez));
+    if (this.sPodklady) {
+      this.dispecerka = new Dispecerka({ ...this.set, odejdi: () => { this.loucim = true; } }, this.set.model, (dotaz, nalez) => this.nalez(dotaz, nalez));
       mcp = await this.dispecerka.otevri();
     }
     this.mozek = this.sPodklady ? new Mozek(this.set.model, this.text, this.set.cteni, this.set.net, mcp) : new Mozek(this.set.model);
@@ -105,7 +105,8 @@ class Rozhovor {
     } catch (e) { log('Claude:', e.message); }
     if (receno.length) { log('Abyssa:', receno.join(' ')); this.zapis.push('Abyssa: ' + receno.join(' ')); }
     if (kolo === this.kolo) this.mluvim = false;
-    this.pracuje = false; this.odpovez(Date.now());
+    this.pracuje = false; if (this.loucim && !this.konci) return this.odesla?.();
+    this.odpovez(Date.now());
   }
   async prehraj(a) {
     this.prehravac.play(V.createAudioResource(Readable.from([proDiscord(a.samples, a.sampleRate)], { objectMode: false }), { inputType: V.StreamType.Raw }));
@@ -132,16 +133,17 @@ class Rozhovor {
 async function main() {
   const set = nastaveni(); log('načítám řeč…'); const rec = await nacti();
   const klient = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
-  let rozhovor = null, odchod = null, meni = false;
+  let rozhovor = null, odchod = null, meni = false, spi = false; // spi = rozloučila se; vrátí se, až člověk z místnosti odejde a zase přijde
   const zkontroluj = async guild => {
     const kanal = guild.channels.cache.find(c => c.type === ChannelType.GuildVoice && c.name === set.mistnost);
     if (!kanal) return log('místnost neexistuje:', set.mistnost);
     const povoleni = new Set(set.povoleni.length ? set.povoleni : [guild.ownerId]);
     const nekdo = kanal.members.some(m => povoleni.has(m.id));
-    if (nekdo) { clearTimeout(odchod); odchod = null; }
+    if (nekdo) { clearTimeout(odchod); odchod = null; } else spi = false;
     if (rozhovor && jeCizi(kanal, povoleni)) rozhovor.zapomen();
-    if (nekdo && !rozhovor && !meni) {
+    if (nekdo && !rozhovor && !meni && !spi) {
       meni = true; const r = new Rozhovor(kanal, set, rec, povoleni);
+      r.odesla = () => { log('rozloučila jsem se'); spi = true; rozhovor = null; r.skonci(); };
       try { await r.pripoj(); rozhovor = r; if (jeCizi(kanal, povoleni)) r.zapomen(); } catch (e) { log('nepřipojila jsem se:', e.message); await r.skonci(); }
       meni = false;
     }

@@ -91,3 +91,10 @@ test('nález počká, dokud člověk mluví', async () => {
   r.nalez('dotaz', 'text'); assert.equal(r.ceka.length, 0); c.mluvi = 0;
   await new Promise(x => setTimeout(x, 1100)); assert.ok(r.odpovidam); assert.match(r.ceka[0], /VÝSLEDEK HLEDÁNÍ/);
 });
+test('rozloučení: odejde až po dořečení, bez rozloučení zůstane', async () => {
+  const { Rozhovor } = require('./bot');
+  const hovor = louci => { const r = Object.assign(Object.create(Rozhovor.prototype), { set: {}, ceka: ['x'], zapis: [], kolo: 0, kroky: [],
+    mozek: { zeptej: async () => { if (louci) r.loucim = true; r.kroky.push('dořekla'); } }, odesla: () => r.kroky.push('odešla') }); return r; };
+  const a = hovor(true), b = hovor(false); await a.odpovez(0); await b.odpovez(0);
+  assert.deepEqual(a.kroky, ['dořekla', 'odešla']); assert.deepEqual(b.kroky, ['dořekla']);
+});
