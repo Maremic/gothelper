@@ -39,11 +39,11 @@ function podklady(cesty, hlas = console.log) {
   }
   return vse;
 }
-// Shrnutí posledních tří hovorů (bez doslovného přepisu), aby Abyssa navázala tam, kde se skončilo.
+// Shrnutí posledních tří hovorů (bez doslovného přepisu; ten zastoupí jen shrnutí, které se nepovedlo), aby Abyssa navázala tam, kde se skončilo.
 function minule(dir = path.join(SLOZKA, 'zapisky')) {
   if (!fs.existsSync(dir)) return '';
   return fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort().slice(-3)
-    .map(f => `\n### Minulý hovor ${f.slice(0, -3)} (UTC)\n${fs.readFileSync(path.join(dir, f), 'utf8').split('\n## Přepis')[0].trim()}\n`).join('');
+    .map(f => `\n### Minulý hovor ${f.slice(0, -3)} (UTC)\n${fs.readFileSync(path.join(dir, f), 'utf8').split('\n## Přepis').map(x => x.trim()).reduce((souhrn, prepis) => souhrn || prepis.slice(-4000))}\n`).join('');
 }
 const token = () => fs.readFileSync(path.join(SLOZKA, 'token'), 'utf8').trim();
 module.exports = { SLOZKA, nastaveni, token, podklady, minule, domu };

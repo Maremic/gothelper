@@ -1,6 +1,7 @@
 // ABYSSA V HLASOVÉ MÍSTNOSTI (quest:304). Když povolený člověk vejde do místnosti, Abyssa přijde za ním, poslouchá, přemýšlí a odpovídá hlasem.
 // Když odejdou všichni povolení, napíše shrnutí do kanálu a odejde. Slyší jen povolené lidi, zvuk ostatních vůbec neodebírá. Nahrávky se neukládají.
 // Cesta: Discord → konec věty (Silero) → text (Parakeet) → Claude (mozek.js) → hlas F5 → Discord. Spuštění: node bot.js
+// Pod systemd nutně KillMode=mixed: jinak zastavení ukončí i Clauda a hovor zůstane bez shrnutí.
 const fs = require('node:fs'), path = require('node:path');
 const { Readable } = require('node:stream');
 const { Client, GatewayIntentBits, ChannelType } = require('discord.js');

@@ -36,6 +36,7 @@ test('minulé hovory: jen poslední tři a bez doslovného přepisu', () => {
   try {
     for (const i of [1, 2, 3, 4]) fs.writeFileSync(path.join(d, `2026-01-0${i}.md`), `souhrn${i}\n\n## Přepis\n\ndoslova${i}`);
     const t = minule(d); assert.ok(!t.includes('souhrn1') && t.includes('souhrn2') && t.includes('souhrn4') && !t.includes('doslova'));
+    fs.writeFileSync(path.join(d, '2026-01-05.md'), '\n\n## Přepis\n\ndoslova5'); assert.ok(minule(d).includes('doslova5'));
     assert.equal(minule(d + '/neni'), '');
   } finally { fs.rmSync(d, { recursive: true }); }
 });
