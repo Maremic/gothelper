@@ -7,6 +7,9 @@ const VYCHOZI = {
   mistnost: 'U Abyssy',     // hlasová místnost, kam Abyssa přijde
   zapisky: 'zápisky',       // textový kanál na shrnutí ('' = neposílat)
   povoleni: [],             // id lidí, které Abyssa slyší; prázdné = jen majitel serveru
+  podklady: [],             // soubory a složky s .md, které Abyssa před hovorem přečte (paměť projektů); jen když v místnosti není nikdo cizí
+  cteni: [],                // složky, ve kterých si smí během hovoru dohledat podrobnosti (jen číst); platí pro ně totéž co pro podklady
+  net: false,               // smí hledat na webu (jen vyhledávač, stránky neotevírá); jen když v místnosti není nikdo cizí
   model: 'sonnet',          // který Claude přemýšlí
   hlas: 4,                  // pořadí hlasu v modelu: 0–4 = F1–F5, 5–9 = M1–M5
   kroky: 4,                 // 4 = rychlý hlas, 8 = lepší a pomalejší
@@ -17,5 +20,30 @@ function nastaveni() {
   const f = path.join(SLOZKA, 'nastaveni.json');
   return { ...VYCHOZI, ...(fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}) };
 }
+// Podklady jako jeden text. Chybějící cesta hovor nezastaví, jen se ohlásí; strop drží odpovědi rychlé.
+const STROP = 110000;
+const domu = c => c.replace(/^~(?=\/)/, os.homedir());
+const bezHotovych = t => t.replace(/^- \[x\].*\n?/gm, ''); // hotové questy jen zdržují
+function podklady(cesty, hlas = console.log) {
+  let vse = '';
+  for (const c of cesty) {
+    const cesta = domu(c);
+    try {
+      const soubory = fs.statSync(cesta).isDirectory() ? fs.readdirSync(cesta).filter(f => f.endsWith('.md')).sort().map(f => path.join(cesta, f)) : [cesta];
+      for (const f of soubory) {
+        const kus = `\n### ${path.basename(f)}\n${bezHotovych(fs.readFileSync(f, 'utf8')).trim()}\n`;
+        if (vse.length + kus.length > STROP) { hlas('podklady: nevešlo se', f); continue; }
+        vse += kus;
+      }
+    } catch (e) { hlas('podklady:', e.message); }
+  }
+  return vse;
+}
+// Shrnutí posledních tří hovorů (bez doslovného přepisu), aby Abyssa navázala tam, kde se skončilo.
+function minule(dir = path.join(SLOZKA, 'zapisky')) {
+  if (!fs.existsSync(dir)) return '';
+  return fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort().slice(-3)
+    .map(f => `\n### Minulý hovor ${f.slice(0, -3)} (UTC)\n${fs.readFileSync(path.join(dir, f), 'utf8').split('\n## Přepis')[0].trim()}\n`).join('');
+}
 const token = () => fs.readFileSync(path.join(SLOZKA, 'token'), 'utf8').trim();
-module.exports = { SLOZKA, nastaveni, token };
+module.exports = { SLOZKA, nastaveni, token, podklady, minule, domu };

@@ -1,23 +1,27 @@
 // ABYSSA V HLASOVÉ MÍSTNOSTI (quest:304). Když povolený člověk vejde do místnosti, Abyssa přijde za ním, poslouchá, přemýšlí a odpovídá hlasem.
 // Když odejdou všichni povolení, napíše shrnutí do kanálu a odejde. Slyší jen povolené lidi, zvuk ostatních vůbec neodebírá. Nahrávky se neukládají.
-// Cesta: Discord → konec věty (Silero) → text (Parakeet) → Claude bez nástrojů (mozek.js) → hlas F5 → Discord. Spuštění: node bot.js
+// Cesta: Discord → konec věty (Silero) → text (Parakeet) → Claude (mozek.js) → hlas F5 → Discord. Spuštění: node bot.js
 const fs = require('node:fs'), path = require('node:path');
 const { Readable } = require('node:stream');
 const { Client, GatewayIntentBits, ChannelType } = require('discord.js');
 const V = require('@discordjs/voice');
 const OpusScript = require('opusscript');
-const { SLOZKA, nastaveni, token } = require('./spolecne');
+const { SLOZKA, nastaveni, token, podklady, minule } = require('./spolecne');
 const { nacti, usi, na16k, proDiscord } = require('./rec');
 const { Mozek } = require('./mozek');
 
 const cas = () => new Date().toLocaleTimeString('cs-CZ');
 const log = (...x) => console.log(cas(), ...x);
+// Je v místnosti někdo, kdo není na seznamu povolených (jiní boti se nepočítají)? Abyssu by slyšel, takže nesmí znát soukromé podklady.
+const jeCizi = (kanal, povoleni) => kanal.members.some(m => !m.user.bot && !povoleni.has(m.id));
 
 class Rozhovor {
   constructor(kanal, set, rec, povoleni) {
     Object.assign(this, { kanal, set, rec, povoleni });
     this.lide = new Map(); this.ceka = []; this.zapis = []; this.kolo = 0; this.hraje = Promise.resolve(); this.zacatek = new Date();
-    this.mozek = new Mozek(set.model);
+    this.sPodklady = set.podklady.length > 0 && !jeCizi(kanal, povoleni);
+    const text = this.sPodklady ? podklady(set.podklady, log) + minule() : ''; log('podklady:', text.length, 'znaků');
+    this.mozek = new Mozek(set.model, text, this.sPodklady ? set.cteni : [], this.sPodklady && set.net);
     this.prehravac = V.createAudioPlayer({ behaviors: { noSubscriber: V.NoSubscriberBehavior.Play } });
     this.prehravac.on('error', e => log('přehrávání:', e.message));
     this.spojeni = V.joinVoiceChannel({ channelId: kanal.id, guildId: kanal.guild.id, adapterCreator: kanal.guild.voiceAdapterCreator, selfDeaf: false });
@@ -26,6 +30,12 @@ class Rozhovor {
     this.spojeni.receiver.speaking.on('start', id => this.poslouchej(id));
     // Discord v tichu nic neposílá, takže by se konec věty nikdy nepoznal: ticho doplňujeme sami.
     this.hodiny = setInterval(() => { for (const c of this.lide.values()) if (Date.now() - c.naposled > 100 && c.doplneno < 1.5) { c.doplneno += 0.064; this.zvuk(c, new Float32Array(1024)); } }, 64);
+  }
+  // Přišel někdo cizí: začne s čistou hlavou bez podkladů. Zpátky je dostane až v dalším hovoru.
+  zapomen() {
+    if (!this.sPodklady) return; this.sPodklady = false; log('přišel někdo cizí, zapomínám podklady');
+    this.kolo++; this.mluvim = false; this.prehravac.stop(true);
+    const stary = this.mozek; stary.prerus(); this.mozek = new Mozek(this.set.model); stary.zavri();
   }
   async pripoj() { await V.entersState(this.spojeni, V.VoiceConnectionStatus.Ready, 20000); log('jsem v místnosti', this.kanal.name); }
   poslouchej(id) {
@@ -60,14 +70,15 @@ class Rozhovor {
   async odpovez(odKdy) {
     if (this.pracuje || !this.ceka.length || this.konci) return;
     this.pracuje = true; const kolo = ++this.kolo; const text = this.ceka.splice(0).join('\n');
-    this.mluvim = true; let prvni = true; const receno = []; this.hraje = Promise.resolve();
+    this.mluvim = true; let prvni = true, myslela = 0; const receno = []; this.hraje = Promise.resolve();
     try {
       await this.mozek.zeptej((this.skoceno ? '[Skočili ti do řeči, předchozí odpověď nedozněla.]\n' : '') + (this.skoceno = false, text), veta => {
         if (kolo !== this.kolo) return;
+        if (!myslela) myslela = Date.now() - odKdy;
         const zvuk = this.rec.rekni(veta, this.set.hlas, this.set.kroky); zvuk.catch(() => {});
         this.hraje = this.hraje.then(async () => {
           const a = await zvuk; if (kolo !== this.kolo) return;
-          if (prvni) { log(`první slovo za ${Date.now() - odKdy} ms od konce věty (+ ${this.set.ticho} s ticha)`); prvni = false; }
+          if (prvni) { log(`první slovo za ${Date.now() - odKdy} ms od konce věty (+ ${this.set.ticho} s ticha; z toho přepis a Claude ${myslela} ms)`); prvni = false; }
           receno.push(veta); await this.prehraj(a);
         }).catch(e => log('hlas:', e.message));
       });
@@ -109,9 +120,10 @@ async function main() {
     const povoleni = new Set(set.povoleni.length ? set.povoleni : [guild.ownerId]);
     const nekdo = kanal.members.some(m => povoleni.has(m.id));
     if (nekdo) { clearTimeout(odchod); odchod = null; }
+    if (rozhovor && jeCizi(kanal, povoleni)) rozhovor.zapomen();
     if (nekdo && !rozhovor && !meni) {
       meni = true; const r = new Rozhovor(kanal, set, rec, povoleni);
-      try { await r.pripoj(); rozhovor = r; } catch (e) { log('nepřipojila jsem se:', e.message); await r.skonci(); }
+      try { await r.pripoj(); rozhovor = r; if (jeCizi(kanal, povoleni)) r.zapomen(); } catch (e) { log('nepřipojila jsem se:', e.message); await r.skonci(); }
       meni = false;
     }
     // Krátký výpadek není odchod: počká 20 s.
@@ -124,4 +136,4 @@ async function main() {
   await klient.login(token());
 }
 if (require.main === module) main().catch(e => { console.error(e.message); process.exit(1); });
-module.exports = { Rozhovor };
+module.exports = { Rozhovor, jeCizi };
