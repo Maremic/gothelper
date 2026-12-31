@@ -1,6 +1,8 @@
 // Postaví server podle rozvrzeni.json: role, kategorie, kanály a kdo kam vidí. Jde pouštět opakovaně: co už existuje pod stejným
 // názvem, jen srovná. Nikdy nic nemaže, kanály navíc jen vypíše. Spuštění: node postav-server.js
+// Ikonu serveru a podobu bota nastaví jen „node postav-server.js obrazky“ (Discord dovolí jen pár změn za hodinu).
 const { Client, GatewayIntentBits, ChannelType, PermissionFlagsBits: P } = require('discord.js');
+const path = require('node:path');
 const { nastaveni, token } = require('./spolecne');
 const plan = require('./rozvrzeni.json');
 
@@ -44,13 +46,18 @@ async function postav(guild) {
   }
   for (const c of guild.channels.cache.values()) if (!znam.has(c.id)) console.log('navíc (nemažu):', c.name);
 }
+async function obrazky(guild) {
+  const f = n => path.join(__dirname, 'obrazky', n);
+  await guild.client.user.setAvatar(f('bot.png')); console.log('bot: podoba nastavená');
+  await guild.setIcon(f('server.png')); console.log('server: ikona nastavená');
+}
 module.exports = { prava };
 
 if (require.main === module) {
   const klient = new Client({ intents: [GatewayIntentBits.Guilds] });
   klient.once('clientReady', async () => {
     let kod = 0;
-    try { await postav(await klient.guilds.fetch(nastaveni().server)); } catch (e) { console.error('Nepovedlo se:', e.message); kod = 1; }
+    try { await (process.argv[2] === 'obrazky' ? obrazky : postav)(await klient.guilds.fetch(nastaveni().server)); } catch (e) { console.error('Nepovedlo se:', e.message); kod = 1; }
     await klient.destroy(); process.exit(kod);
   });
   klient.login(token());
