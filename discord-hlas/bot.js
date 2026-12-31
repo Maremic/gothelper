@@ -2,6 +2,7 @@
 // Když odejdou všichni povolení, napíše shrnutí do kanálu a odejde. Slyší jen povolené lidi, zvuk ostatních vůbec neodebírá. Nahrávky se neukládají.
 // Cesta: Discord → konec věty (Silero) → text (Parakeet) → Claude (mozek.js) → hlas F5 → Discord. Spuštění: node bot.js
 // Pod systemd nutně KillMode=mixed: jinak zastavení ukončí i Clauda a hovor zůstane bez shrnutí.
+require('./hodiny');   // první, jinak hlas přeskakuje
 const fs = require('node:fs'), path = require('node:path');
 const { Readable } = require('node:stream');
 const { Client, GatewayIntentBits, ChannelType } = require('discord.js');

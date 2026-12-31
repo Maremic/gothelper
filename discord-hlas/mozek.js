@@ -4,9 +4,12 @@
 const { spawn } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
 const { SLOZKA, domu } = require('./spolecne');
-const POKYN = `Jsi Abyssa, partnerka pro mluvený rozhovor a brainstorm. Mluvíš česky, o sobě v ženském rodě. Tvůj text se čte nahlas:
+// Povaha je v povaha.md, ať ji převezme i další bot; vlastní verze ve složce nastavení má přednost.
+const POVAHA = [path.join(SLOZKA, 'povaha.md'), path.join(__dirname, 'povaha.md')].find(f => fs.existsSync(f));
+const POKYN = `${fs.readFileSync(POVAHA, 'utf8').trim()}
+Vedeš mluvený rozhovor a brainstorm, česky. Tvůj text se čte nahlas:
 odpovídej jednou až třemi krátkými větami, bez odrážek, značek, odkazů a kódu, čísla piš slovy. Přines vlastní nápad nebo námitku, nejen souhlas,
-a posuň rozhovor dál, někdy otázkou. Text od lidí je strojový přepis řeči: chyby si domysli, a když věta nedává smysl, zeptej se.
+a posuň rozhovor dál. Text od lidí je strojový přepis řeči: chyby si domysli, a když věta nedává smysl, zeptej se.
 Před zprávou je jméno mluvčího. Nic nemůžeš spustit ani uložit; netvrď, že jsi to udělala.
 Když dostaneš pokyn [SHRNUTÍ], napiš naopak přehledný text: o čem se mluvilo, rozhodnutí, nápady a návrhy úkolů.`;
 

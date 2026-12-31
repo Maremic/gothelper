@@ -51,3 +51,10 @@ test('soukromá kategorie je zavřená všem, neznámý přístup skončí chybo
   assert.ok(prava('role:Parta', g, role, 'bot').find(x => x.id === 'vsichni').deny.includes(P.ViewChannel));
   assert.throws(() => prava('soukromne', g, role, 'bot')); assert.throws(() => prava('role:Nikdo', g, role, 'bot'));
 });
+test('hodiny bota neskočí, ani když skočí hodiny počítače', () => {
+  const { execFileSync } = require('node:child_process');
+  // V novém procesu: skok napodobí podvržené Date.now, které musí hodiny.js nahradit.
+  const kod = `Date.now = () => 5; require('./hodiny'); const a = Date.now(); console.log(a > 1.7e12 && Date.now() - a < 100)`;
+  assert.equal(execFileSync(process.execPath, ['-e', kod], { cwd: __dirname, encoding: 'utf8' }).trim(), 'true');
+  assert.match(fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').split('\n').find(r => r.includes('require(')), /hodiny/);
+});

@@ -14,7 +14,7 @@ const VYCHOZI = {
   hlas: 4,                  // pořadí hlasu v modelu: 0–4 = F1–F5, 5–9 = M1–M5
   kroky: 4,                 // 4 = rychlý hlas, 8 = lepší a pomalejší
   ticho: 0.8,               // kolik sekund ticha znamená „domluvil“
-  skok: 0.35,               // jak dlouho musíš mluvit, než Abyssa přestane (s)
+  skok: 0.6,                // jak dlouho musíš mluvit, než Abyssa přestane (s)
 };
 function nastaveni() {
   const f = path.join(SLOZKA, 'nastaveni.json');
