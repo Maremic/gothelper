@@ -3,7 +3,7 @@ const test = require('node:test'), assert = require('node:assert');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { podklady, minule } = require('./spolecne'), { jeCizi } = require('./bot');
 const { PermissionFlagsBits: P } = require('discord.js');
-const { vety, zacatek, pokyn, nastroje } = require('./mozek'), { na16k, proDiscord } = require('./rec'), { prava } = require('./postav-server');
+const { vety, zacatek, pokyn, nastroje } = require('./mozek'), { na16k, proDiscord, odCasu } = require('./rec'), { prava } = require('./postav-server');
 
 test('věty: datum větu nekončí, rozepsaný zbytek čeká', () => {
   assert.deepEqual(vety('Sejdeme se 30. prosince. Co ty na to? Já bych'), [['Sejdeme se 30. prosince.', 'Co ty na to?'], 'Já bych']);
@@ -57,4 +57,8 @@ test('hodiny bota neskočí, ani když skočí hodiny počítače', () => {
   const kod = `Date.now = () => 5; require('./hodiny'); const a = Date.now(); console.log(a > 1.7e12 && Date.now() - a < 100)`;
   assert.equal(execFileSync(process.execPath, ['-e', kod], { cwd: __dirname, encoding: 'utf8' }).trim(), 'true');
   assert.match(fs.readFileSync(path.join(__dirname, 'bot.js'), 'utf8').split('\n').find(r => r.includes('require(')), /hodiny/);
+});
+test('přepis: česká předpona se do textu nedostane, první slovo věty zůstane', () => {
+  const r = { tokens: [' Dob', 'ře', '.', ' Tak', ' jo', '.'], timestamps: [0.1, 0.4, 4.5, 5.2, 5.5, 5.7] };
+  assert.equal(odCasu(r, 4.95), 'Tak jo.'); assert.equal(odCasu(r, 6), '');
 });
