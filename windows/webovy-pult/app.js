@@ -815,7 +815,7 @@ function upozorni(cekaji) {
     videno.add(id);
     if (prvniStav || !zvoni() || document.hasFocus() || w.kind === "continue" || w.kind === "continue-new") continue;
     const n = new Notification(jmeno(w.name) || "Claude", { body: P(w.label), tag: w.key });
-    n.onclick = () => { window.focus(); n.close(); if (!skok) skokOd = ukazano; skok = ukazano = w.key; kresli(); };
+    n.onclick = () => { window.focus(); n.close(); if (w.done) { $("hotove-box").open = true; return; } if (!skok) skokOd = ukazano; skok = ukazano = w.key; kresli(); };
   }
   prvniStav = false;
 }
@@ -830,10 +830,14 @@ function vykresli(s) {
 function kresli() {
   const s = posledni; ovladat = !!s.control;
   psat = new Set((s.sessions || []).filter(x => x.typing).map(x => x.key));
-  const cekaji = drz(s.waiting || []);
+  // Hotové session nic nechtějí: mají vlastní skupinu a do počtu čekajících nepatří (quest:335), jako ve velínu na PC.
+  const vsichni = s.waiting || [], hotove = vsichni.filter(w => w.done), cekaji = drz(vsichni.filter(w => !w.done));
   fronta(cekaji);
-  seznam($("ceka"), poJednom ? cekaji.slice(0, 1) : s.waiting || [], w => w.session || w.key || w.ask || w.name, karta);
-  $("nikdo").hidden = (s.waiting || []).length > 0;
+  seznam($("ceka"), poJednom ? cekaji.slice(0, 1) : cekaji, w => w.session || w.key || w.ask || w.name, karta);
+  $("nikdo").hidden = cekaji.length > 0;
+  $("hotove-box").hidden = !hotove.length;
+  $("hotove-pocet").textContent = "(" + hotove.length + ")";
+  seznam($("hotove"), hotove, w => w.session || w.key, karta);
   seznam($("vse"), s.sessions || [], x => x.key, session);
   $("vse-pocet").textContent = "(" + (s.sessions || []).length + ")";
   const qs = s.quests || [];

@@ -84,7 +84,7 @@ partial class Abyssa {
         if(pultAlarm.Visibility!=(seen?Visibility.Collapsed:Visibility.Visible)) pultAlarm.Visibility=seen?Visibility.Collapsed:Visibility.Visible;
         if(seen) { pultAlarmSignature=null;pultAlarmOpen=false;pultAlarm.Children.Clear();return; }
         int working=sessions.Values.Count(s => s.State=="working" || s.State=="background");
-        string calm=CalmText(working,items.Count(i => i.Order!=3 || i.Session!=null && i.Session.BriefRepeat));
+        string calm=CalmText(working,items.Count(i => !ItemDone(i)));
         var others=oneByOne?new List<Alarm>():alarms.Skip(1).ToList();
         bool jump=alarms.Count>0 && !(shown.Count==1 && shown[0].Key==alarms[0].Item.Key);   // jediná karta na očích: není kam skákat
         string signature=alarms.Count==0?calm:string.Join("\n",alarms.Take(1).Concat(others).Select(a => a.Rank+a.Item.Key+a.Title+a.Detail))+pultAlarmOpen+jump;

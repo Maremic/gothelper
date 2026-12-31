@@ -4015,7 +4015,7 @@ def write_brief(root, key, data, plain_only=False):
 def humanize_system():
     return ("Shrnuješ pro uživatele (jmenuje se " + user_name() + ", nemusí být programátor) poslední odpověď Clauda z jedné session, aby se nemusel "
                    "přepínat do terminálu. Piš česky, lidsky, bez odborných zkratek a bez formátování. Odpověz PŘESNĚ ve tvaru:\n"
-                   "OTÁZKA: <jedna věta, na co se Claude uživatele ptá nebo co od něj potřebuje; „-“ když nic>\n"
+                   "OTÁZKA: <jedna věta, na co se Claude uživatele ptá nebo co od něj potřebuje; když nic, jen pomlčka „-“, žádná věta>\n"
                    "SHRNUTÍ: <2–3 krátké věty: co je hotové a co Claude navrhuje dál>")
 
 
@@ -4027,6 +4027,24 @@ HUMANIZE_NAME = ("\nÚplně na konec přidej řádek NÁZEV: <-, nebo nový náz
                  "hlavního úkolu, i když by šel zpřesnit, a také při odbočce, dotazu nebo dílčím kroku. Nový název (3–6 slov, podle hlavního úkolu, na "
                  "kterém se teď pracuje) napiš, jen když je hlavní úkol jiný, nebo když dosavadní název žádný úkol nepopisuje. Je-li poslední zadání "
                  "jen krok (testy, push, sloučení), pojmenuj úkol, ke kterému patří.")
+
+
+# Slova, ze kterých malý model skládá větu „nic nechci“, když má napsat pomlčku („Nic, na co bys musel odpovědět.“; quest:335).
+# Za „nic“ se věta bere, jen když je celá z nich: jediné slovo navíc („Nic jsem neposlal…“, „…jen potvrď push“) a zůstane
+# otázkou. Radši jedna karta navíc než ztracená prosba.
+NOTHING_CORE = {"nic", "zadna", "zadne", "zadny", "zadnou", "nemusis", "nothing", "none"}
+NOTHING_WORDS = NOTHING_CORE | set(
+    "claude uzivatel uzivatele uzivateli se si te ti ty tebe tobe od po na k co ceho by bys byste mel mela musel musela musi musite je neni a ani "
+    "nepta nechce nepotrebuje nezada neceka potreba treba nutne otazka otazky otazku prosba prosby akce odpovedet odpovidat odpovedi "
+    "reagovat resit rozhodnout rozhodovat delat udelat dalsiho konkretniho noveho ted nyni zatim momentalne uz vse vsechno hotovo hotove "
+    "needed to do from you is".split())
+
+
+def says_nothing(question):
+    """Je to místo otázky jen slovy napsané „nic“? S otazníkem nikdy – to je skutečná otázka."""
+    words = re.findall(r"\w+", fold(question))
+    allowed = NOTHING_WORDS | set(re.findall(r"\w+", fold(user_name())))
+    return "?" not in question and (not words or bool(NOTHING_CORE & set(words)) and set(words) <= allowed)
 
 
 def humanize(root, key):
@@ -4061,7 +4079,13 @@ def humanize(root, key):
             raise OSError((result.stderr or result.stdout or "prázdná odpověď").strip()[-300:])
         label = re.compile(r"^[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ]{4,12}\s*:\s*")
         question = label.sub("", lines[0]).strip("„“\" ")
-        question = "" if question in ("-", "–", "—", "") else question[:300]
+        question = "" if says_nothing(question) else question[:300]
+        # Řádek „Stav: …“ napsal Claude sám a platí víc než dojem malého modelu (quest:335): u hotové session se žádná otázka
+        # nevytahuje, a když Claude výslovně čeká a Haiku otázku nenašel, zůstane ta jeho.
+        claimed = answer_status(given["answer"])[0]
+        if claimed == "done":
+            question = ""
+        kept = given["brief"].split("\n")[1] if claimed == "question" and not question else ""
         summary = label.sub("", " ".join(lines[1:]))[:700]
         target = root / ("brief-" + key + ".txt")
         # Mezitím přišlo nové zadání nebo další odpověď: staré shrnutí už nepatří nikam.
@@ -4074,7 +4098,9 @@ def humanize(root, key):
         # druhém řádku a pult ji ukazuje, dokud práci nepřevezme nástupce (Sessions.cs). „Čekám na agenty“ a „navazuji“ platí,
         # když Haiku žádnou otázku nenašel (dřív z nich bylo „hotovo“).
         stated = was == "continue-new" or (was in ("agents", "continue") and not question)
-        if stated or (was.startswith("repeat:") and question):
+        if kept:
+            kind, question = was, kept
+        elif stated or (was.startswith("repeat:") and question):
             kind = was
         else:
             kind = note_question(key, question, verdict, (int(given.get("asked_at") or 0), given.get("asked") or ""))
