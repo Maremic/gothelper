@@ -1,0 +1,19 @@
+{
+  "name": "abyssa-discord-hlas",
+  "private": true,
+  "description": "Abyssa v hlasové místnosti na Discordu",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "node bot.js",
+    "server": "node postav-server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@discordjs/voice": "^0.19.2",
+    "discord.js": "^14.29.0",
+    "opusscript": "^0.0.8",
+    "sherpa-onnx-node": "^2.0.4"
+  }
+}
