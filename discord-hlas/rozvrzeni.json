@@ -1,0 +1,47 @@
+{
+  "role": [
+    { "nazev": "Správce", "barva": "#B3202A", "zvlast": true },
+    { "nazev": "Tester", "barva": "#D9A441", "zvlast": true },
+    { "nazev": "Parta", "barva": "#6FA8DC", "zvlast": true }
+  ],
+  "kategorie": [
+    {
+      "nazev": "📜 Vítej",
+      "pristup": "cteni",
+      "kanaly": [
+        { "nazev": "pravidla", "popis": "Krátká pravidla serveru." },
+        { "nazev": "novinky", "popis": "Nové verze Abyssy a co se chystá." },
+        { "nazev": "začni-tady", "popis": "Co je Abyssa, jak ji nainstalovat a kde hledat pomoc." }
+      ]
+    },
+    {
+      "nazev": "🕯️ Abyssa",
+      "pristup": "vsichni",
+      "kanaly": [
+        { "nazev": "pokec", "popis": "Povídání o čemkoli kolem Abyssy." },
+        { "nazev": "english", "popis": "English-speaking corner." },
+        { "nazev": "pomoc", "popis": "Něco nejde? Napiš verzi Abyssy, co jsi dělal a co se stalo. Neposílej klíče ani hesla." },
+        { "nazev": "nápady", "popis": "Co by Abyssa měla umět." },
+        { "nazev": "ukaž-pult", "popis": "Obrázky tvého pultu a skinů. Před odesláním zakryj soukromé věci." }
+      ]
+    },
+    {
+      "nazev": "🎮 Hraní",
+      "pristup": "role:Parta",
+      "kanaly": [
+        { "nazev": "domluva", "popis": "Kdy a co se hraje." },
+        { "nazev": "klipy", "popis": "Záběry ze hry." },
+        { "nazev": "Herna 1", "hlas": true },
+        { "nazev": "Herna 2", "hlas": true, "limit": 5 }
+      ]
+    },
+    {
+      "nazev": "🔒 Krypta",
+      "pristup": "soukrome",
+      "kanaly": [
+        { "nazev": "zápisky", "popis": "Přepis a shrnutí rozhovorů s Abyssou." },
+        { "nazev": "U Abyssy", "hlas": true }
+      ]
+    }
+  ]
+}
