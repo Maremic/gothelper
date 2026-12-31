@@ -1,5 +1,6 @@
 // Co Abyssa v hovoru smí udělat (quest:304): podívat se, co dělají session, a pustit na pozadí jednu práci: hledání na webu,
-// nebo po hlasovém „ano“ session, která jen čte povolenou složku. Víc nástrojů tu záměrně není: práce, která něco mění, sloučení, mazání ani zprávy do session hlasem nejdou, protože přepis řeči se plete.
+// nebo po hlasovém „ano“ session, která jen čte povolenou složku. Z nástrojů konektoru Abyssy půjčuje jen ty vyjmenované níž: chyby z produkce (čtení),
+// YouTube v připnutém okně a zápis questu, a ten až po zopakování a „ano“. Sloučení, produkce, mazání a zprávy do session hlasem nejdou, protože přepis řeči se plete.
 // Claude nástroje volá přes MCP (domluvený způsob, jak modelu nabídnout funkce). Server je malý a vlastní: hotová knihovna by kvůli čtyřem
 // nástrojům přidala desítky balíčků. Poslouchá jen na tomhle počítači a pustí dovnitř jen toho, kdo zná náhodný klíč hovoru.
 const http = require('node:http'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -12,7 +13,7 @@ const STROP_MIN = 4, STROP_CTENI_MIN = 10, STROP_TEXT = 6000;
 function konektor(name, args) {
   return new Promise((hotovo, chyba) => {
     const p = spawn('python3', [KONEKTOR, 'serve'], { env: { ...process.env, GOTHELPER_QUIET: '1' }, stdio: ['pipe', 'pipe', 'ignore'] });
-    let ven = ''; const strop = setTimeout(() => p.kill(), 20000);
+    let ven = ''; const strop = setTimeout(() => p.kill(), 30000);   // na okno s YouTube čeká konektor sám až 20 s
     p.stdout.setEncoding('utf8').on('data', d => { ven += d; });
     p.on('error', chyba); p.stdin.on('error', () => {});
     p.on('close', () => {
@@ -33,6 +34,13 @@ const kdoCeka = () => new Promise((hotovo, chyba) => execFile('python3', [path.j
   (e, ven) => e ? chyba(new Error('přehled čekajících se nepovedl')) : hotovo(ven)));
 // Do hovoru a shrnutí nepatří adresy účtů ani vlastní pomocné běhy bota.
 const uklid = t => t.split('\n').filter(r => !r.endsWith(path.join(SLOZKA, 'prazdna'))).join('\n').replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '(účet)');
+
+// Z chyb produkce jen to, co se dá říct nahlas: text chyby a cesta k záznamu zůstanou v počítači, můžou v nich být údaje zákazníků a shrnutí hovoru jde na Discord.
+const chybyNahlas = json => {
+  const d = JSON.parse(json), ch = d.chyby || [], radek = c => `${c.popisek}: ${c.hlaseni}, celkem ${c.pocet}×, naposledy ${c.posledni}, stav ${c.stav_text}${c.odkaz ? `, poznámka: ${c.odkaz}` : ''}`;
+  const sviti = ch.filter(c => c.na_svitku), ostatni = ch.filter(c => !c.na_svitku);
+  return uklid(`Hlídač: ${d.hlidac}\nSvítí na svitku ${sviti.length}:\n${sviti.map(radek).join('\n')}\nNesvítí, za poslední týden ${ostatni.length}:\n${ostatni.slice(0, 15).map(radek).join('\n')}`);
+};
 
 // Hledání dělá jiný Claude, který nedostane poznámky ani náš kód: má přinést, jak se věc dělá dnes, ne obhájit to, co už máme.
 // Stránky otevírat smí, protože nic soukromého nezná, a tak z něj podvržená stránka nemá co vytáhnout.
@@ -67,7 +75,7 @@ const text = (nazev, popis) => ({ type: 'object', properties: { [nazev]: { type:
 const NIC = { type: 'object', properties: {}, additionalProperties: false };
 
 class Dispecerka {
-  // co = { session, hledani, prace } podle nastavení, co.slysel = věty lidí v hovoru, odejdi = co udělat, když se člověk rozloučí; vysledek(dotaz, text) = kam přijde nález, až bude
+  // co = { session, hledani, prace, chyby, questy, youtube } podle nastavení, co.slysel = věty lidí v hovoru, odejdi = co udělat, když se člověk rozloučí; vysledek(dotaz, text) = kam přijde nález, až bude
   constructor(co, model, vysledek, { spust = pustHledani, zeptej = konektor, ceka = kdoCeka, strop = STROP_MIN * 60000, cti = pustCteni, stropCteni = STROP_CTENI_MIN * 60000 } = {}) {
     const slozky = Object.fromEntries(Object.entries(co.prace || {}).map(([n, s]) => [n, domu(s)]).filter(([, s]) => fs.existsSync(s)).map(([n, s]) => [n, fs.realpathSync(s)]));
     Object.assign(this, { model, vysledek, spust, strop, cti, stropCteni, slozky, slysel: co.slysel || (() => []) }); this.klic = crypto.randomBytes(24).toString('hex'); this.bezi = null;
@@ -87,6 +95,14 @@ class Dispecerka {
           { type: 'object', properties: { projekt: { type: 'string', enum: Object.keys(slozky) }, zadani: { type: 'string', description: 'úplné zadání; ten, kdo čte, nezná hovor' } }, required: ['projekt', 'zadani'], additionalProperties: false },
           async a => this.priprav(String(a.projekt), String(a.zadani))],
         spust_session: ['Spustí připravenou session. Jen když člověk na zopakované zadání právě řekl ano.', NIC, async () => this.spustSession()] }),
+      ...(co.chyby && {
+        chyby_z_produkce: ['Chyby z ostrého webu, jak je vidí hlídač Abyssy: co svítí na svitku a co bylo za poslední týden. Jen čtení.', NIC, async () => chybyNahlas(await zeptej('prod_errors', { dni: 7 }))] }),
+      ...(co.youtube && {
+        pust_youtube: ['Pustí YouTube v malém připnutém okně na počítači člověka. Jen když o to sám řekne.', text('co', 'odkaz na video; bez odkazu text k vyhledání, pak se ale otevřou jen výsledky hledání'),
+          async a => uklid(await zeptej('pin', { akce: 'youtube', youtube: String(a.co).slice(0, 300) }))] }),
+      ...(co.questy && {
+        priprav_quest: ['Připraví quest (krátkou poznámku, co nezapomenout) do svitku Abyssy. Nic nezapíše.', text('text', 'jedna věta, srozumitelná i bez hovoru; bez hesel a údajů cizích lidí'), async a => this.pripravQuest(String(a.text))],
+        zapis_quest: ['Zapíše připravený quest. Jen když člověk na zopakované znění právě řekl ano.', NIC, async () => this.zapisQuest(zeptej)] }),
       ...((co.hledani || Object.keys(slozky).length) && {
         prace_zrus: ['Zastaví hledání nebo session, která běží na pozadí.', NIC, async () => this.zrus() ? 'Zastaveno.' : 'Nic neběží.'] }),
     };
@@ -96,12 +112,25 @@ class Dispecerka {
   }
   priprav(projekt, zadani) {
     if (!Object.hasOwn(this.slozky, projekt)) return 'Tenhle projekt povolený není.';
-    this.pripravena = { projekt, zadani, od: this.slysel().length };
+    this.pripravena = { druh: 'session', projekt, zadani, od: this.slysel().length };
     return 'Připraveno, neběží. Zopakuj projekt a zadání jednou větou, zeptej se, jestli to pustit, a počkej na odpověď. Spustit jde až v dalším kole.';
   }
+  pripravQuest(zneni) {
+    const t = zneni.replace(/\s+/g, ' ').trim(); if (!t || t.length > 280) return 'Quest musí mít 1 až 280 znaků, zkrať ho.';
+    this.pripravena = { druh: 'quest', text: t, od: this.slysel().length };
+    return 'Připraveno, nezapsáno. Zopakuj znění jednou větou, zeptej se, jestli ho zapsat, a počkej na odpověď. Zapsat jde až v dalším kole.';
+  }
+  // Připravené je vždy jen jedno: „ano“ tak nemůže omylem platit na něco staršího.
+  #odsouhlasene(druh) {
+    const s = this.pripravena; if (s?.druh !== druh) return { ne: `Nic není připravené, nejdřív priprav_${druh}.` };
+    return souhlas(this.slysel().slice(s.od)) ? { s } : { ne: 'Neprovedeno: jasné „ano“ po zopakování nezaznělo. Zeptej se znovu, případně to připrav znovu.' };
+  }
+  async zapisQuest(zeptej) {
+    const { s, ne } = this.#odsouhlasene('quest'); if (ne) return ne;
+    this.pripravena = null; return uklid(await zeptej('quest_add', { text: `${s.text} (z hovoru)` }));
+  }
   spustSession() {
-    const s = this.pripravena; if (!s) return 'Nic není připravené, nejdřív priprav_session.';
-    if (!souhlas(this.slysel().slice(s.od))) return 'Nespuštěno: jasné „ano“ po zopakování zadání nezaznělo. Zeptej se znovu, případně připrav zadání znovu.';
+    const { s, ne } = this.#odsouhlasene('session'); if (ne) return ne;
     if (!this.bezi) this.pripravena = null;
     return this.#pozadi(`${s.projekt}: ${s.zadani}`, 'Session', this.stropCteni, () => this.cti(this.model, this.slozky[s.projekt]), s.zadani);
   }
@@ -148,4 +177,4 @@ class Dispecerka {
   }
   zavri(nechSession = false) { if (nechSession) this.zaves(); else this.zrus(); this.server?.close(); this.server?.closeAllConnections(); if (this.soubor) fs.rmSync(this.soubor, { force: true }); }
 }
-module.exports = { Dispecerka, uklid, souhlas, argumentyCteni, mimoGit };
+module.exports = { Dispecerka, uklid, souhlas, chybyNahlas, argumentyCteni, mimoGit };

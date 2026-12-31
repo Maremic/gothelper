@@ -115,10 +115,27 @@ test('čtecí session: jen po „ano“, které zaznělo až po zopakování, a 
   const lide = ['ano'], p = hledac(), pusteno = [], nalezy = [], d = new Dispecerka({ prace: { Zkouška: os.tmpdir(), Nikde: '/neni/tu' }, slysel: () => lide }, 'm', (...x) => nalezy.push(x), { cti: (m, s) => (pusteno.push(s), p) });
   assert.deepEqual(Object.keys(d.nastroje), ['priprav_session', 'spust_session', 'prace_zrus']);
   assert.match(d.spustSession(), /Nic není/); assert.match(d.priprav('Nikde', 'x'), /povolený není/); assert.match(d.priprav('constructor', 'x'), /povolený není/);
-  d.priprav('Zkouška', 'Najdi vadu'); assert.match(d.spustSession(), /Nespuštěno/); assert.equal(pusteno.length, 0);
+  d.priprav('Zkouška', 'Najdi vadu'); assert.match(d.spustSession(), /Neprovedeno/); assert.equal(pusteno.length, 0);
   lide.push('Ano, spusť to.'); assert.match(d.spustSession(), /Session běží/); assert.deepEqual(pusteno, [fs.realpathSync(os.tmpdir())]);
   assert.match(d.hledej('něco'), /Už běží/);
   d.zavri(true); assert.ok(!p.zabit); p.stdout.write('závěr'); await dalsi(); p.emit('close', 0); assert.deepEqual(nalezy, [['Zkouška: Najdi vadu', 'závěr']]);
+});
+test('quest: zapíše se až po „ano“, jednou, a „ano“ na quest nespustí session', async () => {
+  const lide = [], volano = [], d = new Dispecerka({ questy: true, prace: { Z: os.tmpdir() }, slysel: () => lide }, 'm', () => {}, { zeptej: async (n, a) => (volano.push([n, a]), 'zapsán'), cti: () => { throw new Error('nemá se pustit'); } });
+  const zapis = () => d.nastroje.zapis_quest[2]({});
+  assert.match(await zapis(), /Nic není/); d.priprav('Z', 'x'); d.pripravQuest(' Koupit \n čaj '); assert.match(await zapis(), /Neprovedeno/);
+  lide.push('Ne, počkej.'); assert.match(await zapis(), /Neprovedeno/); assert.equal(volano.length, 0);
+  lide.push('Tak jo, zapiš to, ano.'); assert.match(d.spustSession(), /Nic není/); assert.equal(await zapis(), 'zapsán'); assert.match(await zapis(), /Nic není/);
+  assert.deepEqual(volano, [['quest_add', { text: 'Koupit čaj (z hovoru)' }]]); assert.match(d.pripravQuest('x'.repeat(281)), /zkrať/);
+});
+test('chyby z produkce: počet svítících sedí a text chyby ani cesta ven nejdou', () => {
+  const c = (popisek, na_svitku) => ({ popisek, na_svitku, hlaseni: 'nová', pocet: 2, posledni: 'dnes', stav_text: 'hlídat', odkaz: '', otisk: 'TAJNE', soubor: '/TAJNE' });
+  const t = require('./dispecerka').chybyNahlas(JSON.stringify({ hlidac: 'běží', chyby: [c('A', true), c('B', false), c('C', true)] }));
+  assert.match(t, /svitku 2:\nA.*\nC.*\nNesvítí, za poslední týden 1:\nB/); assert.ok(!t.includes('TAJNE'));
+});
+test('„ano“ platí jen od majitele serveru', async () => {
+  const { Rozhovor } = require('./bot'), r = Object.assign(Object.create(Rozhovor.prototype), { rec: { prepis: async () => 'ano' }, kanal: { guild: { ownerId: '1' } }, slysela: [], zapis: [], ceka: [], odpovez() {} });
+  await r.veta({ id: '2', jmeno: 'Host' }, []); assert.equal(r.slysela.length, 0); assert.equal(r.ceka.length, 1); await r.veta({ id: '1', jmeno: 'M' }, []); assert.deepEqual(r.slysela, ['ano']);
 });
 test('souhlas: odmítnutí, váhání a dávno zapomenuté zadání nic nespustí', () => {
   const { souhlas } = require('./dispecerka');

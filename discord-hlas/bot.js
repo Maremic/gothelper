@@ -88,7 +88,8 @@ class Rozhovor {
       const text = await this.rec.prepis(samples);
       if (!text) return;
       log(`${c.jmeno}: ${text}  (přepis ${Date.now() - t} ms)`);
-      this.slysela.push(text); this.zapis.push(`${c.jmeno}: ${text}`); this.ceka.push(`${c.jmeno}: ${text}`); this.odpovez(t);
+      if (c.id === this.kanal.guild.ownerId) this.slysela.push(text);   // „ano“ platí jen od majitele serveru, ne od každého povoleného
+      this.zapis.push(`${c.jmeno}: ${text}`); this.ceka.push(`${c.jmeno}: ${text}`); this.odpovez(t);
     } catch (e) { log('přepis:', e.message); }
   }
   // Co lidé řekli, zatímco přemýšlela, dostane najednou v dalším kole.
