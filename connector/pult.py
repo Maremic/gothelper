@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import signal
 import socketserver
@@ -34,7 +35,7 @@ KEY_SECONDS = 600          # jak dlouho platí jednorázový klíč z adresy
 MAX_STREAMS = 8
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "app.css": "text/css; charset=utf-8",
          "sw.js": "text/javascript; charset=utf-8", "manifest.webmanifest": "application/manifest+json; charset=utf-8",
-         "ikona-192.png": "image/png", "ikona-512.png": "image/png"}
+         "ikona-192.png": "image/png", "ikona-512.png": "image/png", "slova.txt": "text/plain; charset=utf-8"}
 HEADERS = {"Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; "
                                       "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
@@ -45,6 +46,18 @@ CLOSED = "Sem se vstupuje adresou, kterou otevře příkaz: python3 ~/.gothelper
 def page_folder(base):
     """Soubory stránky: vedle nainstalovaného konektoru, jinak v repozitáři."""
     return next((folder for folder in (base / "webovy-pult", base.parent / "windows" / "webovy-pult") if (folder / "index.html").is_file()), None)
+
+
+def page_file(folder, name, language):
+    """Soubor stránky v jazyce Abyssy: slova.txt → slova-en.txt, manifest.webmanifest → manifest-en.webmanifest; bez překladu základní
+    český. Stejně WebPult.cs WebPultPageFile."""
+    other = folder / (Path(name).stem + "-" + language + Path(name).suffix)
+    return other if other.is_file() else folder / name
+
+
+def page_sources(folder):
+    """Všechny soubory stránky i s překlady; tohle se instaluje vedle konektoru."""
+    return [path for path in sorted(folder.iterdir()) if path.name in FILES or re.sub(r"-[a-z_]{2,12}(?=\.)", "", path.name) in FILES]
 
 
 # ---- jednorázový klíč ----
@@ -74,8 +87,9 @@ def take_key(path, offered):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port, pages, key_path):
+    def __init__(self, port, pages, key_path, language="cs", translate=str):
         self.pages, self.key_path, self.actions = pages, key_path, None   # actions = pult_akce.Actions, doplní run()
+        self.language, self.translate = language, translate   # connect.py language() a t(): jen pro odmítnutí, hlášky akcí překládá stránka
         self.token, self.key_lock = secrets.token_urlsafe(32), threading.Lock()
         self.news, self.state, self.version, self.streams, self.closing = threading.Condition(), "{}", 0, 0, False
         super().__init__(("127.0.0.1", port), Handler)
@@ -134,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self.known_host() or not self.signed_in():
-            return self.text(403, CLOSED)
+            return self.text(403, self.server.translate(CLOSED))
         size = self.headers.get("Content-Length") or ""
         size = int(size) if size.isdigit() and len(size) < 10 else 0
         body = self.rfile.read(min(size, pult_akce.MAX_BODY + 1))   # přečíst i odmítnuté, jinak prohlížeč místo důvodu vidí spadlé spojení
@@ -176,11 +190,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(303, "text/plain; charset=utf-8", "", Location="/", **{"Set-Cookie": cookie})
             if self.signed_in():   # stará adresa otevřená podruhé
                 return self.reply(303, "text/plain; charset=utf-8", "", Location="/")
-            return self.text(403, "Klíč už byl použitý nebo vypršel. " + CLOSED)
+            return self.text(403, self.server.translate("Klíč už byl použitý nebo vypršel.") + " " + self.server.translate(CLOSED))
         if name in FILES and name != "index.html":
             return self.file(name)   # kód stránky a ikony nejsou tajné a prohlížeč si pro část z nich chodí bez cookie
         if not self.signed_in():
-            return self.text(403, CLOSED)
+            return self.text(403, self.server.translate(CLOSED))
         if url.path == "/":
             return self.file("index.html")
         if url.path == "/stav":
@@ -191,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def file(self, name):
         try:
-            data = (self.server.pages / name).read_bytes()
+            data = page_file(self.server.pages, name, self.server.language).read_bytes()
         except OSError:
             return self.text(500, "Chybí soubor stránky " + name + ".")
         self.reply(200, FILES[name], data)
@@ -302,24 +316,24 @@ def write_status(c, root, state):
 def run(c, root, args):
     """`connect.py pult [--port N] [--bez-prohlizece]`: spustí pult, nebo jen otevře stránku, když už běží. Skončí Ctrl+C."""
     if os.name == "nt" or not c.system.MAC and not os.environ.get("GOTHELPER_BRIDGE_DIR"):
-        sys.exit("Příkaz pult je pro Mac. Na Windows je pult součást Abyssy (webovy-pult.txt).")
+        sys.exit(c.t("Příkaz pult je pro Mac. Na Windows je pult součást Abyssy (webovy-pult.txt)."))
     import fcntl
     port, browser = PORT, "--bez-prohlizece" not in args
     rest = [arg for arg in args if arg != "--bez-prohlizece"]
     if rest:
         if len(rest) != 2 or rest[0] != "--port" or not rest[1].isdigit() or not 1024 < int(rest[1]) < 65536:
-            sys.exit("Použití: connect.py pult [--port 1025–65535] [--bez-prohlizece]")
+            sys.exit(c.t("Použití: connect.py pult [--port 1025–65535] [--bez-prohlizece]"))
         port = int(rest[1])
     pages = page_folder(c.BASE)
     if not pages:
-        sys.exit("Chybí soubory stránky (webovy-pult). Spusť znovu connect.py install --global z repozitáře.")
+        sys.exit(c.t("Chybí soubory stránky (webovy-pult). Spusť znovu connect.py install --global z repozitáře."))
     home = Path.home() / ".gothelper"
     home.mkdir(parents=True, exist_ok=True)
     key_path = home / "pult-klic"
 
     def show(at):
         address = "http://127.0.0.1:" + str(at) + "/?klic=" + new_key(key_path)
-        print("Pult: " + address + "\nAdresa platí jednou a 10 minut. Novou dá stejný příkaz.", flush=True)
+        print(c.t("Pult: {0}\nAdresa platí jednou a 10 minut. Novou dá stejný příkaz.", address), flush=True)
         if browser:
             webbrowser.open(address)
 
@@ -330,12 +344,12 @@ def run(c, root, args):
             lock.seek(0)
             running = lock.read().strip()
             if not running:
-                sys.exit("Pult se zrovna spouští, zkus to za chvilku.")
+                sys.exit(c.t("Pult se zrovna spouští, zkus to za chvilku."))
             return show(running)
         try:
-            server = Server(port, pages, key_path)
+            server = Server(port, pages, key_path, c.language(), c.t)
         except OSError as error:
-            sys.exit("Port " + str(port) + " nejde otevřít (" + str(error.strerror or error) + "). Zkus: connect.py pult --port " + str(port + 1))
+            sys.exit(c.t("Port {0} nejde otevřít ({1}). Zkus: connect.py pult --port {2}", port, error.strerror or error, port + 1))
         lock.seek(0)
         lock.truncate()
         lock.write(str(server.port))
@@ -374,4 +388,4 @@ def run(c, root, args):
             lock.seek(0)
             lock.truncate()
             server.stop()
-    print("Pult skončil.")
+    print(c.t("Pult skončil."))

@@ -24,7 +24,7 @@ After the test you can turn on gradual suggestions. The first comes after 20 min
 
 ## Optional guide inside Claude
 
-If you installed with `--bez-skills`, the following steps work only if you already have the command. To add it, run the same installation without that switch. This also changes the shared commands in `~/.claude/skills`. The guide currently speaks Czech.
+If you installed with `--bez-skills`, the following steps work only if you already have the command. To add it, run the same installation without that switch. This also changes the shared commands in `~/.claude/skills`. The guide speaks the language Gothelper was set to when you installed; after changing the language, run the installation again.
 
 1. Open a new Claude Code session in your project.
 2. Type `/gothelper-nastaveni`.
@@ -44,7 +44,7 @@ Everything personal stays on your computer in `%LOCALAPPDATA%\Gothelper`, not in
 
 | File | What it contains |
 |---|---|
-| `profil\prostredi.md` | your environment; every session gets its "Shrnutí pro Clauda" (summary for Claude) section at the start |
+| `profil\prostredi.md` | your environment; every session gets its "Summary for Claude" section at the start (in a Czech profile "Shrnutí pro Clauda") |
 | `profil\konektory.md` | which connectors you have, under which account, and when they were last verified |
 | `profil\zalohy\` | the last 10 versions of both files, so every change can be undone |
 | `pravidla-claude.md` | rules for Claude (menu → Settings and tools → Claude → Rules for Claude…) |
@@ -53,10 +53,10 @@ The files are plain text and you can edit them in Notepad. In `%LOCALAPPDATA%\Go
 - **Turn off** the profile summary: create a file named `profil-claude-off`.
 - **Delete** the profile: delete the `profil` folder.
 
-The list of all connectors Gothelper knows, with setup steps, is in [connector/konektory-katalog.md](../../connector/konektory-katalog.md) (Czech). It is shared by everyone. If something is missing or no longer true, correct it there.
+The list of all connectors Gothelper knows, with setup steps, is in [connector/konektory-katalog.en.md](../../connector/konektory-katalog.en.md). It is shared by everyone. If something is missing or no longer true, correct it there and in the Czech `konektory-katalog.md`.
 
 ## For maintainers: skeleton and profile
-- **Skeleton** (the repository, the same for everyone): the connector catalogue, the guide `connector/skills/gothelper-nastaveni/SKILL.md`, the default rules and the `profile` tool in `connect.py`.
+- **Skeleton** (the repository, the same for everyone): the connector catalogue, the guide `connector/skills/gothelper-nastaveni/SKILL.md` (Czech) and `SKILL.en.md` (English), the default rules and the `profile` tool in `connect.py`.
 - **Profile** (only on a person's computer): `%LOCALAPPDATA%\Gothelper\profil\`. Never copied between people or into the repository.
 - The guide deliberately assumes nothing about the environment. When you edit it, do not add examples from your own setup.
-- Check: `python3 tests/profile_check.py` (prints `PROFILE-OK`).
+- Check: `python3 tests/profile_check.py` (prints `PROFILE-OK`) and `python3 tests/pruvodce_jazyk_check.py`, which compares the two languages.

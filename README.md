@@ -126,7 +126,7 @@ Ideas under consideration (not finished features): visual verification after des
 
 ## Project status
 
-**Early alpha / developer preview.** Features are evolving and some are experimental. Part of the integration depends on unofficial behaviour of Claude Code, so an update of Claude Code can break it. The application is in English or Czech, following Windows. The user guides are in English too; the design notes, Academy and the instructions Claude receives are still in Czech. Known limitations: [START-HERE.md](START-HERE.md#known-limitations-of-the-alpha).
+**Early alpha / developer preview.** Features are evolving and some are experimental. Part of the integration depends on unofficial behaviour of Claude Code, so an update of Claude Code can break it. The application is in English or Czech, following Windows. The user guides are in English too; the design notes, Academy and most of the instructions Claude receives are still in Czech. Known limitations: [START-HERE.md](START-HERE.md#known-limitations-of-the-alpha).
 
 ## Repository layout
 

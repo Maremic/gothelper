@@ -77,3 +77,16 @@ týdenní	weekly
 Účet {0} je na {1} % ({2} limit, obnova {3}). Přesouvat jeho session po dokončení kola na {4}?	Account {0} is at {1}% ({2} limit, resets {3}). Move its sessions to {4} when they finish their turn?
 Účet {0} je těsně před limitem, session ale nepřesouvám: {1}	Account {0} is close to its limit, but I am not moving the session: {1}
 Účet je těsně před limitem, session „{0}“ pokračuje na {1}.	The account is close to its limit; session “{0}” continues on {1}.
+# -- příkazy pro Clauda (skill_text): popis v nabídce „/“; klíč = celý řádek description v SKILL.md
+Koordinátor s workery na pozadí – rozdělí úkol na části (i řetěz: část B začne, až A doběhne), po uživatelově schválení pustí každou jako samostatnou session Claude Code na pozadí ve vlastní git worktree (claude --bg --worktree), sleduje je a shrne jejich závěry. Uživatel je vidí v pultu Abyssy jako řádky pod koordinátorem, ne jako nová okna. Použij, když uživatel napíše /koordinator, „jako koordinátor“, „pusť na to workery“.	Coordinator with background workers – splits a task into parts (chains too: part B starts once A finishes), and after the user approves, runs each one as a separate Claude Code session in the background in its own git worktree (claude --bg --worktree), watches them and summarises their results. The user sees them on Abyssa's desk as rows under the coordinator, not as new windows. Use it when the user types /koordinator, “as a coordinator” or “put workers on it”.
+Koordinátor – rozdělí úkol a rozešle části do jiných otevřených session Claude Code na tomto počítači (ListAgents + SendMessage), počká na jejich závěry a shrne je. Použij, když uživatel napíše /rozhod, „rozhoď to“, „pošli to ostatním session“ nebo chce řídit víc terminálů z jednoho.	Coordinator – splits a task and sends the parts to other open Claude Code sessions on this computer (ListAgents + SendMessage), waits for their results and summarises them. Use it when the user types /rozhod, “hand it out”, “send it to the other sessions” or wants to run several terminals from one.
+# -- pult v prohlížeči (pult.py)
+Sem se vstupuje adresou, kterou otevře příkaz: python3 ~/.gothelper/connect.py pult	Come in through the address opened by this command: python3 ~/.gothelper/connect.py pult
+Klíč už byl použitý nebo vypršel.	The key has already been used or has expired.
+Příkaz pult je pro Mac. Na Windows je pult součást Abyssy (webovy-pult.txt).	The pult command is for the Mac. On Windows the desk is part of Abyssa (webovy-pult.txt).
+Použití: connect.py pult [--port 1025–65535] [--bez-prohlizece]	Usage: connect.py pult [--port 1025–65535] [--bez-prohlizece]
+Chybí soubory stránky (webovy-pult). Spusť znovu connect.py install --global z repozitáře.	The page files are missing (webovy-pult). Run connect.py install --global from the repository again.
+Pult: {0}\nAdresa platí jednou a 10 minut. Novou dá stejný příkaz.	Desk: {0}\nThe address works once and for 10 minutes. The same command gives a new one.
+Pult se zrovna spouští, zkus to za chvilku.	The desk is just starting, try again in a moment.
+Port {0} nejde otevřít ({1}). Zkus: connect.py pult --port {2}	Port {0} can't be opened ({1}). Try: connect.py pult --port {2}
+Pult skončil.	The desk has ended.

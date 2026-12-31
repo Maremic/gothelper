@@ -9095,8 +9095,9 @@ def profile_path(root, name):
     """Cesta k souboru profilu; nastavení ze SETTINGS_FILES zůstávají tam, kde byla (složka Gothelper, Abyssa je tam čte)."""
     if name in SETTINGS_FILES:
         return root.parent / SETTINGS_FILES[name]
-    if name == "katalog":
-        return BASE / "konektory-katalog.md"
+    if name == "katalog":   # v jazyce Abyssy, bez překladu česky
+        translated = BASE / ("konektory-katalog." + language() + ".md")
+        return translated if translated.is_file() else BASE / "konektory-katalog.md"
     if name not in PROFILE_FILES:
         raise ValueError("Soubor profilu: " + ", ".join(list(PROFILE_FILES) + list(SETTINGS_FILES) + ["katalog"]) + ".")
     return profile_dir(root) / PROFILE_FILES[name]
@@ -9145,14 +9146,14 @@ def profile_write(root, name, text):
 
 
 def connector_states(text):
-    """Z konektory.md: [(název, stav)] podle nadpisů „## název“ a řádku „- stav: …“ pod nimi."""
+    """Z konektory.md: [(název, stav)] podle nadpisů „## název“ a řádku „- stav: …“ (anglicky „- status: …“) pod nimi."""
     found, name = [], None
     for line in text.replace("\r\n", "\n").split("\n"):
         heading = re.match(r"^##\s+(.+?)\s*$", line)
         if heading:
             name = heading.group(1)
             continue
-        state = re.match(r"^\s*[-*]\s*stav\s*:\s*(.+?)\s*$", line, re.IGNORECASE)
+        state = re.match(r"^\s*[-*]\s*(?:stav|status)\s*:\s*(.+?)\s*$", line, re.IGNORECASE)
         if name and state:
             found.append((name, state.group(1).lower()))
             name = None
@@ -9171,7 +9172,7 @@ def profile_context(root):
     try:
         if env.exists():
             text = env.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
-            summary = re.search(r"^## Shrnutí pro Clauda\s*\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
+            summary = re.search(r"^## (?:Shrnutí pro Clauda|Summary for Claude)\s*\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL)
             if summary and summary.group(1).strip():
                 parts.append(summary.group(1).strip()[:1500])
         if conn.exists():
@@ -11364,7 +11365,7 @@ def connector_sources():
     """Co se z téhle kopie instaluje do ~/.gothelper: [(jméno v cíli, zdrojový soubor)]. Bez kódu samotného connect.py."""
     found = [(name, BASE / name) for name in MODULES]
     # Katalog technologií: co už bylo posouzené, ať to novinky nenabízejí znovu.
-    found += [(path.name, path) for path in (BASE.parent / "docs" / "technology-atlas-catalog.json", BASE / "konektory-katalog.md") if path.exists()]
+    found += [(path.name, path) for path in (BASE.parent / "docs" / "technology-atlas-catalog.json", *sorted(BASE.glob("konektory-katalog*.md"))) if path.exists()]
     # Překlady karet (t()) leží vedle konektoru: connector/lang → ~/.gothelper/lang.
     return found + [(path.relative_to(BASE).as_posix(), path) for path in sorted((BASE / "lang").rglob("*")) if path.is_file()]
 
@@ -11378,8 +11379,8 @@ def copy_connector(folder):
         pages = pult.page_folder(BASE)
         if pages and pages != folder / "webovy-pult":
             (folder / "webovy-pult").mkdir(parents=True, exist_ok=True)
-            for name in pult.FILES:
-                shutil.copyfile(pages / name, folder / "webovy-pult" / name)
+            for source in pult.page_sources(pages):
+                shutil.copyfile(source, folder / "webovy-pult" / source.name)
     # Nejdřív kód, pak spouštěč: hook, který se spustí uprostřed instalace, vždycky najde celý konektor.
     atomic(folder / "connect_main.py", Path(__file__).read_text(encoding="utf-8"))
     import py_compile
@@ -11469,6 +11470,25 @@ def install(root, everywhere=False, force=False, skills=True):
         print(t("Hotovo pro {0}. V Gothelperu zapni konektor a otevři novou relaci Claude Code.", where))
 
 
+SKILL_NOTE = ("\n**Language: English.** The user runs Gothelper in English. The instructions below are in Czech, but everything the user reads "
+              "(plans, questions, cards, summaries, file notes) must be in English. Translate the Czech sample texts and phrases.\n")
+
+
+def skill_text(folder):
+    """Text příkazu (SKILL.md) v jazyce Abyssy. Přeložený je celý jen průvodce, ten mluví s nováčkem a zapisuje mu profil (SKILL.en.md).
+    /koordinator a /rozhod jsou pokyny pro Clauda, který česky rozumí: dostanou přeložený popis (ten vidí člověk v nabídce „/“)
+    a pokyn mluvit anglicky, ať se dlouhý text neudržuje dvakrát."""
+    code, text = language(), (folder / "SKILL.md").read_text(encoding="utf-8")
+    if code == "cs":
+        return text
+    if (folder / ("SKILL." + code + ".md")).is_file():
+        return (folder / ("SKILL." + code + ".md")).read_text(encoding="utf-8")
+    head = re.match(r"---\n.*?^description: (.*?)\n---\n", text, re.MULTILINE | re.DOTALL)
+    if not head or t(head.group(1)) == head.group(1):
+        return text
+    return text[:head.start(1)] + t(head.group(1)) + "\n---\n" + (SKILL_NOTE if code == "en" else "") + text[head.end():]
+
+
 def install_skills():
     """Příkazy pro Clauda, které jdou s Abyssou (zatím /rozhod = koordinátor rozdává práci jiným session, rozhodnutí 4. 12. 2026).
     Standardní místo Claude Code ~/.claude/skills/<jméno>/SKILL.md; druhý účet (~/.claude-<jméno>) na ni má odkaz.
@@ -11482,7 +11502,7 @@ def install_skills():
         if page.is_file():
             target = Path.home() / ".claude" / "skills" / skill.name / "SKILL.md"
             target.parent.mkdir(parents=True, exist_ok=True)
-            content = page.read_text(encoding="utf-8")
+            content = skill_text(skill)
             if target.is_file() and target.read_text(encoding="utf-8") != content:
                 backup.mkdir(parents=True, mode=0o700, exist_ok=True)
                 saved = backup / (skill.name + ".md")

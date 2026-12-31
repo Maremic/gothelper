@@ -315,7 +315,7 @@ def connector_update():
     for page in sorted((c.BASE / "skills").glob("*/SKILL.md")):
         installed_page = Path.home() / ".claude" / "skills" / page.parent.name / "SKILL.md"
         if installed_page.is_file():
-            pages[installed_page] = page.read_text(encoding="utf-8")
+            pages[installed_page] = c.skill_text(page.parent)
     names = [name for name, _ in c.connector_sources()] + ["connect_main.py", "connect.py", "verze.json"]
     texts = {**pages, **({settings_file(): changed} if changed else {})}
     save_backup(stamp, [target / name for name in names], texts, command, hooks)

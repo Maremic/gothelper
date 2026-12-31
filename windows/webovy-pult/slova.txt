@@ -1,0 +1,2 @@
+# Slovník stránky pultu. Čeština je přímo v kódu (app.js, index.html), proto je tu prázdno.
+# Překlad: slova-<jazyk>.txt, řádek = český text<TAB>překlad. Popis u T() a P() v app.js.
