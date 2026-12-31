@@ -126,12 +126,20 @@ test('souhlas: odmítnutí, váhání a dávno zapomenuté zadání nic nespust�
   for (const v of [[], ['Ne, ne.'], ['Jo, ale počkej.'], ['Ano.', 'Vlastně ne.'], ['Anonymní.'], ['a', 'b', 'c', 'ano']]) assert.ok(!souhlas(v), v.join('|'));
 });
 test('čtecí session: žádný nástroj, který něco mění nebo posílá ven; když přijde někdo cizí, zabije se', () => {
-  const a = require('./dispecerka').argumentyCteni('m', '/x'); assert.equal(a[a.indexOf('--tools') + 1], 'Read,Grep,Glob');
-  assert.ok(a.includes('Read(//x/**)') && a.includes('Read(**/.env*)'));
+  const a = require('./dispecerka').argumentyCteni('m', '/x', ['//x/logy/**']); assert.equal(a[a.indexOf('--tools') + 1], 'Read,Grep,Glob');
+  assert.ok(a.includes('Read(//x/**)') && a.includes('Read(**/.env*)') && a.includes('Read(//x/logy/**)') && a.includes('Grep(//x/logy/**)'));
   const lide = [], p = hledac(), d = new Dispecerka({ prace: { Z: os.tmpdir() }, slysel: () => lide }, 'm', () => {}, { cti: () => p });
   d.priprav('Z', 'x'); lide.push('ano'); d.spustSession(); d.zavri(); assert.ok(p.zabit);
 });
 test('závěr session po hovoru jde do zápisků', () => {
   const { Rozhovor } = require('./bot'), poslano = [], r = Object.assign(Object.create(Rozhovor.prototype), { sPodklady: true, konci: true, posli: t => poslano.push(t) });
   r.nalez('Zkouška', 'závěr'); assert.match(poslano[0], /Doběhlo po hovoru[\s\S]*závěr/); r.sPodklady = false; r.nalez('a', 'b'); assert.equal(poslano.length, 1);
+});
+test('čtecí session: co není v gitu, je zakázané, a složka bez gitu se číst nedá', () => {
+  const { mimoGit } = require('./dispecerka'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'git-')), git = (...a) => require('node:child_process').execFileSync('git', ['-C', d, ...a], { stdio: 'ignore' });
+  try {
+    assert.throws(() => mimoGit(d));
+    git('init'); fs.mkdirSync(path.join(d, 'logy')); for (const f of ['kod.js', 'logy/den.log', 'export (1).csv', '.gitignore']) fs.writeFileSync(path.join(d, f), 'logy/'); git('add', 'kod.js', '.gitignore');
+    assert.deepEqual(mimoGit(d).sort(), [`/${d}/export??1?.csv`, `/${d}/logy/**`]);
+  } finally { fs.rmSync(d, { recursive: true }); }
 });
