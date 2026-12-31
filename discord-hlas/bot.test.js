@@ -111,3 +111,27 @@ test('kdo čeká: karta v pultu se počítá, rozepsaná nevadí', () => {
     assert.equal(ven.trim(), "['Práce: karta v pultu: Mám pushnout? Větev x']");
   } finally { fs.rmSync(d, { recursive: true }); }
 });
+test('čtecí session: jen po „ano“, které zaznělo až po zopakování, a jen v povolené složce', async () => {
+  const lide = ['ano'], p = hledac(), pusteno = [], nalezy = [], d = new Dispecerka({ prace: { Zkouška: os.tmpdir(), Nikde: '/neni/tu' }, slysel: () => lide }, 'm', (...x) => nalezy.push(x), { cti: (m, s) => (pusteno.push(s), p) });
+  assert.deepEqual(Object.keys(d.nastroje), ['priprav_session', 'spust_session', 'prace_zrus']);
+  assert.match(d.spustSession(), /Nic není/); assert.match(d.priprav('Nikde', 'x'), /povolený není/); assert.match(d.priprav('constructor', 'x'), /povolený není/);
+  d.priprav('Zkouška', 'Najdi vadu'); assert.match(d.spustSession(), /Nespuštěno/); assert.equal(pusteno.length, 0);
+  lide.push('Ano, spusť to.'); assert.match(d.spustSession(), /Session běží/); assert.deepEqual(pusteno, [fs.realpathSync(os.tmpdir())]);
+  assert.match(d.hledej('něco'), /Už běží/);
+  d.zavri(true); assert.ok(!p.zabit); p.stdout.write('závěr'); await dalsi(); p.emit('close', 0); assert.deepEqual(nalezy, [['Zkouška: Najdi vadu', 'závěr']]);
+});
+test('souhlas: odmítnutí, váhání a dávno zapomenuté zadání nic nespustí', () => {
+  const { souhlas } = require('./dispecerka');
+  assert.ok(souhlas(['Jo, pusť to.'])); assert.ok(souhlas(['Hm.', 'Jasně.'])); assert.ok(souhlas(['Ne, počkej ještě.', 'Tak jo, spusť to.']));
+  for (const v of [[], ['Ne, ne.'], ['Jo, ale počkej.'], ['Ano.', 'Vlastně ne.'], ['Anonymní.'], ['a', 'b', 'c', 'ano']]) assert.ok(!souhlas(v), v.join('|'));
+});
+test('čtecí session: žádný nástroj, který něco mění nebo posílá ven; když přijde někdo cizí, zabije se', () => {
+  const a = require('./dispecerka').argumentyCteni('m', '/x'); assert.equal(a[a.indexOf('--tools') + 1], 'Read,Grep,Glob');
+  assert.ok(a.includes('Read(//x/**)') && a.includes('Read(**/.env*)'));
+  const lide = [], p = hledac(), d = new Dispecerka({ prace: { Z: os.tmpdir() }, slysel: () => lide }, 'm', () => {}, { cti: () => p });
+  d.priprav('Z', 'x'); lide.push('ano'); d.spustSession(); d.zavri(); assert.ok(p.zabit);
+});
+test('závěr session po hovoru jde do zápisků', () => {
+  const { Rozhovor } = require('./bot'), poslano = [], r = Object.assign(Object.create(Rozhovor.prototype), { sPodklady: true, konci: true, posli: t => poslano.push(t) });
+  r.nalez('Zkouška', 'závěr'); assert.match(poslano[0], /Doběhlo po hovoru[\s\S]*závěr/); r.sPodklady = false; r.nalez('a', 'b'); assert.equal(poslano.length, 1);
+});

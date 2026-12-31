@@ -12,6 +12,7 @@ const VYCHOZI = {
   net: false,               // smí hledat na webu (jen vyhledávač, stránky neotevírá); jen když v místnosti není nikdo cizí
   session: false,           // smí se podívat, co dělají session na tomhle počítači (jen číst); jen když v místnosti není nikdo cizí
   hledani: false,           // smí pustit delší hledání na webu na pozadí; jen když v místnosti není nikdo cizí
+  prace: {},                // { "Název": "složka" }: nad čím smí po hlasovém „ano“ pustit session, která jen čte; výsledek řekne a zapíše na Discord
   model: 'sonnet',          // který Claude přemýšlí
   hlas: 4,                  // pořadí hlasu v modelu: 0–4 = F1–F5, 5–9 = M1–M5
   kroky: 4,                 // 4 = rychlý hlas, 8 = lepší a pomalejší

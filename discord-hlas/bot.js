@@ -21,7 +21,7 @@ const jeCizi = (kanal, povoleni) => kanal.members.some(m => !m.user.bot && !povo
 class Rozhovor {
   constructor(kanal, set, rec, povoleni) {
     Object.assign(this, { kanal, set, rec, povoleni });
-    this.lide = new Map(); this.ceka = []; this.zapis = []; this.kolo = 0; this.hraje = Promise.resolve(); this.zacatek = new Date();
+    this.lide = new Map(); this.ceka = []; this.zapis = []; this.slysela = []; this.kolo = 0; this.hraje = Promise.resolve(); this.zacatek = new Date();
     this.sPodklady = set.podklady.length > 0 && !jeCizi(kanal, povoleni);
     const text = this.sPodklady ? podklady(set.podklady, log) + minule() : ''; log('podklady:', text.length, 'znaků');
     this.text = text;
@@ -44,17 +44,23 @@ class Rozhovor {
   async pripoj() {
     let mcp;
     if (this.sPodklady) {
-      this.dispecerka = new Dispecerka({ ...this.set, odejdi: () => { this.loucim = true; } }, this.set.model, (dotaz, nalez) => this.nalez(dotaz, nalez));
+      this.dispecerka = new Dispecerka({ ...this.set, slysel: () => this.slysela, odejdi: () => { this.loucim = true; } }, this.set.model, (dotaz, nalez) => this.nalez(dotaz, nalez));
       mcp = await this.dispecerka.otevri();
     }
     this.mozek = this.sPodklady ? new Mozek(this.set.model, this.text, this.set.cteni, this.set.net, mcp) : new Mozek(this.set.model);
     await V.entersState(this.spojeni, V.VoiceConnectionStatus.Ready, 20000); log('jsem v místnosti', this.kanal.name);
   }
-  // Hledání na pozadí doběhlo: výsledek počká na pauzu, aby Abyssa nikomu neskočila do řeči.
+  // Dlouhý text do kanálu na zápisky; Discord bere nejvýš 2000 znaků na zprávu.
+  async posli(text) {
+    const kam = this.kanal.guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === this.set.zapisky);
+    if (text && kam) for (const cast of text.match(/[\s\S]{1,1900}(?:\n|$)|[\s\S]{1,1900}/g)) await kam.send({ content: cast, allowedMentions: { parse: [] } }).catch(e => log('zápisky:', e.message));
+  }
+  // Práce na pozadí doběhla: výsledek počká na pauzu, aby Abyssa nikomu neskočila do řeči.
   nalez(dotaz, text) {
-    if (this.konci || !this.sPodklady) return;
+    if (!this.sPodklady) return;
+    if (this.konci) { log('doběhlo po hovoru:', dotaz.slice(0, 100)); return void this.posli(`**Doběhlo po hovoru** · ${dotaz}\n${text}`); }
     if (this.pracuje || this.ceka.length || [...this.lide.values()].some(c => c.mluvi > 0)) return void setTimeout(() => this.nalez(dotaz, text), 1000);
-    log('hledání doběhlo:', dotaz.slice(0, 100)); this.zapis.push(`Hledání „${dotaz}“: ${text}`);
+    log('na pozadí doběhlo:', dotaz.slice(0, 100)); this.zapis.push(`Na pozadí „${dotaz}“: ${text}`);
     this.ceka.push(`[VÝSLEDEK HLEDÁNÍ na „${dotaz}“]\n${text}`); this.odpovez(Date.now());
   }
   poslouchej(id) {
@@ -82,7 +88,7 @@ class Rozhovor {
       const text = await this.rec.prepis(samples);
       if (!text) return;
       log(`${c.jmeno}: ${text}  (přepis ${Date.now() - t} ms)`);
-      this.zapis.push(`${c.jmeno}: ${text}`); this.ceka.push(`${c.jmeno}: ${text}`); this.odpovez(t);
+      this.slysela.push(text); this.zapis.push(`${c.jmeno}: ${text}`); this.ceka.push(`${c.jmeno}: ${text}`); this.odpovez(t);
     } catch (e) { log('přepis:', e.message); }
   }
   // Co lidé řekli, zatímco přemýšlela, dostane najednou v dalším kole.
@@ -116,17 +122,16 @@ class Rozhovor {
   zmlkni(kdo) { log(kdo, 'mi skočil do řeči'); this.kolo++; this.mluvim = false; this.skoceno = true; this.prehravac.stop(true); this.mozek.prerus(); }
   async skonci() {
     if (this.konci) return; this.konci = true; clearInterval(this.hodiny); this.kolo++;
-    this.prehravac.stop(true); this.mozek?.prerus(); this.spojeni.destroy(); this.dispecerka?.zrus();
+    this.prehravac.stop(true); this.mozek?.prerus(); this.spojeni.destroy(); this.dispecerka?.zaves();
     for (let i = 0; i < 40 && this.pracuje; i++) await new Promise(r => setTimeout(r, 250));
     if (this.zapis.length > 1) {
       let souhrn = ''; try { souhrn = await this.mozek.zeptej('[SHRNUTÍ]'); } catch (e) { log('shrnutí:', e.message); }
       const dir = path.join(SLOZKA, 'zapisky'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
       const f = path.join(dir, this.zacatek.toISOString().slice(0, 16).replace(/[T:]/g, '-') + '.md');
       fs.writeFileSync(f, `${souhrn}\n\n## Přepis\n\n${this.zapis.join('\n\n')}\n`, { mode: 0o600 }); log('zápis:', f);
-      const kam = this.kanal.guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === this.set.zapisky);
-      if (souhrn && kam) for (const cast of souhrn.match(/[\s\S]{1,1900}(?:\n|$)|[\s\S]{1,1900}/g)) await kam.send({ content: cast, allowedMentions: { parse: [] } }).catch(e => log('zápisky:', e.message));
+      await this.posli(souhrn);
     }
-    this.mozek?.zavri(); this.dispecerka?.zavri(); log('konec rozhovoru');
+    this.mozek?.zavri(); this.dispecerka?.zavri(true); log('konec rozhovoru');
   }
 }
 
