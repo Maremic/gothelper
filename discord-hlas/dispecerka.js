@@ -78,7 +78,7 @@ class Dispecerka {
   // co = { session, hledani, prace, chyby, questy, youtube } podle nastavení, co.slysel = věty lidí v hovoru, odejdi = co udělat, když se člověk rozloučí; vysledek(dotaz, text) = kam přijde nález, až bude
   constructor(co, model, vysledek, { spust = pustHledani, zeptej = konektor, ceka = kdoCeka, strop = STROP_MIN * 60000, cti = pustCteni, stropCteni = STROP_CTENI_MIN * 60000 } = {}) {
     const slozky = Object.fromEntries(Object.entries(co.prace || {}).map(([n, s]) => [n, domu(s)]).filter(([, s]) => fs.existsSync(s)).map(([n, s]) => [n, fs.realpathSync(s)]));
-    Object.assign(this, { model, vysledek, spust, strop, cti, stropCteni, slozky, slysel: co.slysel || (() => []) }); this.klic = crypto.randomBytes(24).toString('hex'); this.bezi = null;
+    Object.assign(this, { model, vysledek, spust, strop, cti, stropCteni, slozky, slysel: co.slysel || (() => []) }); this.klic = crypto.randomBytes(24).toString('hex'); this.bezi = null; this.pripravene = {};
     this.nastroje = {
       ...(co.odejdi && { rozluc_se: ['Odejdeš z hovoru, jakmile dořekneš rozloučení. Jen když tě člověk výslovně pošle pryč nebo se loučí na konci hovoru.', NIC,
         async () => { co.odejdi(); return 'Rozluč se jednou krátkou větou, pak se hovor ukončí.'; }] }),
@@ -112,26 +112,31 @@ class Dispecerka {
   }
   priprav(projekt, zadani) {
     if (!Object.hasOwn(this.slozky, projekt)) return 'Tenhle projekt povolený není.';
-    this.pripravena = { druh: 'session', projekt, zadani, od: this.slysel().length };
+    this.#uloz('session', { projekt, zadani });
     return 'Připraveno, neběží. Zopakuj projekt a zadání jednou větou, zeptej se, jestli to pustit, a počkej na odpověď. Spustit jde až v dalším kole.';
   }
   pripravQuest(zneni) {
     const t = zneni.replace(/\s+/g, ' ').trim(); if (!t || t.length > 280) return 'Quest musí mít 1 až 280 znaků, zkrať ho.';
-    this.pripravena = { druh: 'quest', text: t, od: this.slysel().length };
+    this.#uloz('quest', { text: t });
     return 'Připraveno, nezapsáno. Zopakuj znění jednou větou, zeptej se, jestli ho zapsat, a počkej na odpověď. Zapsat jde až v dalším kole.';
   }
-  // Připravené je vždy jen jedno: „ano“ tak nemůže omylem platit na něco staršího.
+  // Quest a session smí čekat spolu, jen když vznikly naráz (mezitím nikdo nepromluvil) a člověk na ně odpovídá jednou větou.
+  // Starší příprava padá: „ano“ tak nemůže omylem platit na něco, na co se teď nikdo neptal.
+  #uloz(druh, co) {
+    const od = this.slysel().length;
+    this.pripravene = { ...Object.fromEntries(Object.entries(this.pripravene).filter(([, s]) => s.od === od)), [druh]: { ...co, od } };
+  }
   #odsouhlasene(druh) {
-    const s = this.pripravena; if (s?.druh !== druh) return { ne: `Nic není připravené, nejdřív priprav_${druh}.` };
+    const s = this.pripravene[druh]; if (!s) return { ne: `Nic není připravené, nejdřív priprav_${druh}.` };
     return souhlas(this.slysel().slice(s.od)) ? { s } : { ne: 'Neprovedeno: jasné „ano“ po zopakování nezaznělo. Zeptej se znovu, případně to připrav znovu.' };
   }
   async zapisQuest(zeptej) {
     const { s, ne } = this.#odsouhlasene('quest'); if (ne) return ne;
-    this.pripravena = null; return uklid(await zeptej('quest_add', { text: `${s.text} (z hovoru)` }));
+    delete this.pripravene.quest; return uklid(await zeptej('quest_add', { text: `${s.text} (z hovoru)` }));
   }
   spustSession() {
     const { s, ne } = this.#odsouhlasene('session'); if (ne) return ne;
-    if (!this.bezi) this.pripravena = null;
+    if (!this.bezi) delete this.pripravene.session;
     return this.#pozadi(`${s.projekt}: ${s.zadani}`, 'Session', this.stropCteni, () => this.cti(this.model, this.slozky[s.projekt]), s.zadani);
   }
   // Práce na pozadí: naráz jedna, s časovým stropem, výsledek přijde sám.
@@ -148,7 +153,7 @@ class Dispecerka {
     return druh + ' běží. Řekni to jednou krátkou větou a pokračuj v hovoru, výsledek přijde sám.';
   }
   // Po zavěšení hledání nikdo nečeká, ale session doběhne a závěr přijde do zápisků.
-  zaves() { if (this.bezi?.druh !== 'Session') this.zrus(); this.pripravena = null; }
+  zaves() { if (this.bezi?.druh !== 'Session') this.zrus(); this.pripravene = {}; }
   zrus() { const h = this.bezi; this.bezi = null; h?.p.kill(); return !!h; }
   async #odpoved(z) {
     if (z.method === 'initialize') return { protocolVersion: z.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'hovor', version: '1' } };

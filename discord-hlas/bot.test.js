@@ -123,7 +123,7 @@ test('čtecí session: jen po „ano“, které zaznělo až po zopakování, a 
 test('quest: zapíše se až po „ano“, jednou, a „ano“ na quest nespustí session', async () => {
   const lide = [], volano = [], d = new Dispecerka({ questy: true, prace: { Z: os.tmpdir() }, slysel: () => lide }, 'm', () => {}, { zeptej: async (n, a) => (volano.push([n, a]), 'zapsán'), cti: () => { throw new Error('nemá se pustit'); } });
   const zapis = () => d.nastroje.zapis_quest[2]({});
-  assert.match(await zapis(), /Nic není/); d.priprav('Z', 'x'); d.pripravQuest(' Koupit \n čaj '); assert.match(await zapis(), /Neprovedeno/);
+  assert.match(await zapis(), /Nic není/); d.priprav('Z', 'x'); lide.push('A ještě quest.'); d.pripravQuest(' Koupit \n čaj '); assert.match(await zapis(), /Neprovedeno/);
   lide.push('Ne, počkej.'); assert.match(await zapis(), /Neprovedeno/); assert.equal(volano.length, 0);
   lide.push('Tak jo, zapiš to, ano.'); assert.match(d.spustSession(), /Nic není/); assert.equal(await zapis(), 'zapsán'); assert.match(await zapis(), /Nic není/);
   assert.deepEqual(volano, [['quest_add', { text: 'Koupit čaj (z hovoru)' }]]); assert.match(d.pripravQuest('x'.repeat(281)), /zkrať/);
@@ -136,6 +136,16 @@ test('chyby z produkce: počet svítících sedí a text chyby ani cesta ven nej
 test('„ano“ platí jen od majitele serveru', async () => {
   const { Rozhovor } = require('./bot'), r = Object.assign(Object.create(Rozhovor.prototype), { rec: { prepis: async () => 'ano' }, kanal: { guild: { ownerId: '1' } }, slysela: [], zapis: [], ceka: [], odpovez() {} });
   await r.veta({ id: '2', jmeno: 'Host' }, []); assert.equal(r.slysela.length, 0); assert.equal(r.ceka.length, 1); await r.veta({ id: '1', jmeno: 'M' }, []); assert.deepEqual(r.slysela, ['ano']);
+});
+test('quest a session připravené naráz platí na jedno „ano“, starší příprava padá', async () => {
+  const lide = [], volano = [], p = Object.assign(new (require('node:events'))(), { stdout: new (require('node:stream').PassThrough)(), stdin: new (require('node:stream').PassThrough)(), kill() {} });
+  const d = new Dispecerka({ prace: { Z: __dirname }, questy: true, slysel: () => lide }, 'x', () => {}, { cti: () => p, zeptej: async (...a) => { volano.push(a); return 'zapsáno'; } });
+  const zapis = () => d.nastroje.zapis_quest[2]({});
+  d.pripravQuest('Čaj'); d.priprav('Z', 'x'); assert.match(await zapis(), /Neprovedeno/); assert.match(d.spustSession(), /Neprovedeno/);
+  lide.push('Ano, ano.'); assert.match(d.spustSession(), /běží/); assert.equal(await zapis(), 'zapsáno'); assert.equal(volano.length, 1);
+  assert.match(await zapis(), /Nic není/);   // jedno „ano“ zapíše jen jednou
+  d.pripravQuest('Staré'); lide.push('Hm, a ještě něco.'); d.priprav('Z', 'y'); lide.push('Ano.');
+  assert.match(await zapis(), /Nic není/); assert.equal(volano.length, 1); d.zavri(); p.emit('close', 0);
 });
 test('souhlas: odmítnutí, váhání a dávno zapomenuté zadání nic nespustí', () => {
   const { souhlas } = require('./dispecerka');
