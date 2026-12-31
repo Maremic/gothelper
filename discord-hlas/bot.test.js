@@ -67,14 +67,15 @@ const { Dispecerka } = require('./dispecerka'), { EventEmitter } = require('node
 const hledac = () => { const p = new EventEmitter(); p.stdout = new PassThrough(); p.stdin = new PassThrough(); p.kill = () => { p.zabit = true; p.emit('close', null); }; return p; };
 const dalsi = () => new Promise(r => setTimeout(r, 20));
 test('dispečerka: přes síť jen s klíčem, jen povolené nástroje a bez adres účtů', async () => {
-  const d = new Dispecerka({ session: true, hledani: false }, 'm', () => {}, { zeptej: async n => `${n} · nekdo@example.com · idle` });
+  const d = new Dispecerka({ session: true, hledani: false }, 'm', () => {}, { ceka: async () => 'Čeká na člověka 2', zeptej: async n => `${n} · nekdo@example.com · idle` });
   const { soubor, jmena } = await d.otevri();
   try {
-    assert.deepEqual(jmena, ['mcp__hovor__session_seznam', 'mcp__hovor__session_stav']); assert.equal(fs.statSync(soubor).mode & 0o777, 0o600);
+    assert.deepEqual(jmena, ['mcp__hovor__session_cekaji', 'mcp__hovor__session_seznam', 'mcp__hovor__session_stav']); assert.equal(fs.statSync(soubor).mode & 0o777, 0o600);
     const { url, headers } = JSON.parse(fs.readFileSync(soubor, 'utf8')).mcpServers.hovor;
     const volej = (name, h = headers) => fetch(url, { method: 'POST', headers: h, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }) });
     assert.equal((await volej('session_seznam', {})).status, 401);
     assert.equal((await (await volej('session_seznam')).json()).result.content[0].text, 'sessions · (účet) · idle');
+    assert.equal((await (await volej('session_cekaji')).json()).result.content[0].text, 'Čeká na člověka 2');
     assert.ok((await (await volej('hledej_na_pozadi')).json()).error); assert.ok((await (await volej('constructor')).json()).error);
   } finally { d.zavri(); }
   assert.ok(!fs.existsSync(soubor));
@@ -97,4 +98,16 @@ test('rozloučení: odejde až po dořečení, bez rozloučení zůstane', async
     mozek: { zeptej: async () => { if (louci) r.loucim = true; r.kroky.push('dořekla'); } }, odesla: () => r.kroky.push('odešla') }); return r; };
   const a = hovor(true), b = hovor(false); await a.odpovez(0); await b.odpovez(0);
   assert.deepEqual(a.kroky, ['dořekla', 'odešla']); assert.deepEqual(b.kroky, ['dořekla']);
+});
+test('čas: Claude dostane den i hodinu, ať v noci nemluví o večeru', () => {
+  assert.match(require('./mozek').ted(new Date(2026, 11, 31, 2, 27)), /čtvrtek.*31.*12.*2026.*0?2:27/);
+});
+test('kdo čeká: karta v pultu se počítá, rozepsaná nevadí', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'karty-'));
+  try {
+    fs.writeFileSync(path.join(d, 'ask-ask1-a.txt'), '1\nPráce\n2\nAno\nNe\nMám pushnout?\nVětev x'); fs.writeFileSync(path.join(d, 'ask-ask2-b.txt'), '1');
+    const kod = 'import sys, pathlib; sys.path.insert(0, sys.argv[1]); import ceka; print(ceka.cards(pathlib.Path(sys.argv[2])))';
+    const ven = require('node:child_process').execFileSync('python3', ['-B', '-c', kod, __dirname, d], { encoding: 'utf8' });
+    assert.equal(ven.trim(), "['Práce: karta v pultu: Mám pushnout? Větev x']");
+  } finally { fs.rmSync(d, { recursive: true }); }
 });
