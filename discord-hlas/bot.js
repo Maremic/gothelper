@@ -11,6 +11,7 @@ const OpusScript = require('opusscript');
 const { SLOZKA, nastaveni, token, podklady, minule } = require('./spolecne');
 const { nacti, usi, na16k, proDiscord } = require('./rec');
 const { Mozek } = require('./mozek');
+const { Dispecerka } = require('./dispecerka');
 
 const cas = () => new Date().toLocaleTimeString('cs-CZ');
 const log = (...x) => console.log(cas(), ...x);
@@ -23,7 +24,7 @@ class Rozhovor {
     this.lide = new Map(); this.ceka = []; this.zapis = []; this.kolo = 0; this.hraje = Promise.resolve(); this.zacatek = new Date();
     this.sPodklady = set.podklady.length > 0 && !jeCizi(kanal, povoleni);
     const text = this.sPodklady ? podklady(set.podklady, log) + minule() : ''; log('podklady:', text.length, 'znaků');
-    this.mozek = new Mozek(set.model, text, this.sPodklady ? set.cteni : [], this.sPodklady && set.net);
+    this.text = text;
     this.prehravac = V.createAudioPlayer({ behaviors: { noSubscriber: V.NoSubscriberBehavior.Play } });
     this.prehravac.on('error', e => log('přehrávání:', e.message));
     this.spojeni = V.joinVoiceChannel({ channelId: kanal.id, guildId: kanal.guild.id, adapterCreator: kanal.guild.voiceAdapterCreator, selfDeaf: false });
@@ -35,11 +36,27 @@ class Rozhovor {
   }
   // Přišel někdo cizí: začne s čistou hlavou bez podkladů. Zpátky je dostane až v dalším hovoru.
   zapomen() {
-    if (!this.sPodklady) return; this.sPodklady = false; log('přišel někdo cizí, zapomínám podklady');
+    if (!this.sPodklady) return; this.sPodklady = false; log('přišel někdo cizí, zapomínám podklady'); this.dispecerka?.zavri();
     this.kolo++; this.mluvim = false; this.prehravac.stop(true);
     const stary = this.mozek; stary.prerus(); this.mozek = new Mozek(this.set.model); stary.zavri();
   }
-  async pripoj() { await V.entersState(this.spojeni, V.VoiceConnectionStatus.Ready, 20000); log('jsem v místnosti', this.kanal.name); }
+  // Mozek vzniká až tady, protože nástroje hovoru potřebují chvilku na rozběh.
+  async pripoj() {
+    let mcp;
+    if (this.sPodklady && (this.set.session || this.set.hledani)) {
+      this.dispecerka = new Dispecerka(this.set, this.set.model, (dotaz, nalez) => this.nalez(dotaz, nalez));
+      mcp = await this.dispecerka.otevri();
+    }
+    this.mozek = this.sPodklady ? new Mozek(this.set.model, this.text, this.set.cteni, this.set.net, mcp) : new Mozek(this.set.model);
+    await V.entersState(this.spojeni, V.VoiceConnectionStatus.Ready, 20000); log('jsem v místnosti', this.kanal.name);
+  }
+  // Hledání na pozadí doběhlo: výsledek počká na pauzu, aby Abyssa nikomu neskočila do řeči.
+  nalez(dotaz, text) {
+    if (this.konci || !this.sPodklady) return;
+    if (this.pracuje || this.ceka.length || [...this.lide.values()].some(c => c.mluvi > 0)) return void setTimeout(() => this.nalez(dotaz, text), 1000);
+    log('hledání doběhlo:', dotaz.slice(0, 100)); this.zapis.push(`Hledání „${dotaz}“: ${text}`);
+    this.ceka.push(`[VÝSLEDEK HLEDÁNÍ na „${dotaz}“]\n${text}`); this.odpovez(Date.now());
+  }
   poslouchej(id) {
     if (this.lide.has(id) || !this.povoleni.has(id)) return;
     const jmeno = this.kanal.guild.members.cache.get(id)?.displayName || 'Někdo';
@@ -98,7 +115,7 @@ class Rozhovor {
   zmlkni(kdo) { log(kdo, 'mi skočil do řeči'); this.kolo++; this.mluvim = false; this.skoceno = true; this.prehravac.stop(true); this.mozek.prerus(); }
   async skonci() {
     if (this.konci) return; this.konci = true; clearInterval(this.hodiny); this.kolo++;
-    this.prehravac.stop(true); this.mozek.prerus(); this.spojeni.destroy();
+    this.prehravac.stop(true); this.mozek?.prerus(); this.spojeni.destroy(); this.dispecerka?.zrus();
     for (let i = 0; i < 40 && this.pracuje; i++) await new Promise(r => setTimeout(r, 250));
     if (this.zapis.length > 1) {
       let souhrn = ''; try { souhrn = await this.mozek.zeptej('[SHRNUTÍ]'); } catch (e) { log('shrnutí:', e.message); }
@@ -108,7 +125,7 @@ class Rozhovor {
       const kam = this.kanal.guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === this.set.zapisky);
       if (souhrn && kam) for (const cast of souhrn.match(/[\s\S]{1,1900}(?:\n|$)|[\s\S]{1,1900}/g)) await kam.send({ content: cast, allowedMentions: { parse: [] } }).catch(e => log('zápisky:', e.message));
     }
-    this.mozek.zavri(); log('konec rozhovoru');
+    this.mozek?.zavri(); this.dispecerka?.zavri(); log('konec rozhovoru');
   }
 }
 

@@ -10,6 +10,8 @@ const VYCHOZI = {
   podklady: [],             // soubory a složky s .md, které Abyssa před hovorem přečte (paměť projektů); jen když v místnosti není nikdo cizí
   cteni: [],                // složky, ve kterých si smí během hovoru dohledat podrobnosti (jen číst); platí pro ně totéž co pro podklady
   net: false,               // smí hledat na webu (jen vyhledávač, stránky neotevírá); jen když v místnosti není nikdo cizí
+  session: false,           // smí se podívat, co dělají session na tomhle počítači (jen číst); jen když v místnosti není nikdo cizí
+  hledani: false,           // smí pustit delší hledání na webu na pozadí; jen když v místnosti není nikdo cizí
   model: 'sonnet',          // který Claude přemýšlí
   hlas: 4,                  // pořadí hlasu v modelu: 0–4 = F1–F5, 5–9 = M1–M5
   kroky: 4,                 // 4 = rychlý hlas, 8 = lepší a pomalejší

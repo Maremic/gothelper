@@ -62,3 +62,32 @@ test('přepis: česká předpona se do textu nedostane, první slovo věty zůst
   const r = { tokens: [' Dob', 'ře', '.', ' Tak', ' jo', '.'], timestamps: [0.1, 0.4, 4.5, 5.2, 5.5, 5.7] };
   assert.equal(odCasu(r, 4.95), 'Tak jo.'); assert.equal(odCasu(r, 6), '');
 });
+// Dispečerka se zkouší s podvrženým konektorem a hledáním, takže nic nestojí a nečte skutečné session.
+const { Dispecerka } = require('./dispecerka'), { EventEmitter } = require('node:events'), { PassThrough } = require('node:stream');
+const hledac = () => { const p = new EventEmitter(); p.stdout = new PassThrough(); p.stdin = new PassThrough(); p.kill = () => { p.zabit = true; p.emit('close', null); }; return p; };
+const dalsi = () => new Promise(r => setTimeout(r, 20));
+test('dispečerka: přes síť jen s klíčem, jen povolené nástroje a bez adres účtů', async () => {
+  const d = new Dispecerka({ session: true, hledani: false }, 'm', () => {}, { zeptej: async n => `${n} · nekdo@example.com · idle` });
+  const { soubor, jmena } = await d.otevri();
+  try {
+    assert.deepEqual(jmena, ['mcp__hovor__session_seznam', 'mcp__hovor__session_stav']); assert.equal(fs.statSync(soubor).mode & 0o777, 0o600);
+    const { url, headers } = JSON.parse(fs.readFileSync(soubor, 'utf8')).mcpServers.hovor;
+    const volej = (name, h = headers) => fetch(url, { method: 'POST', headers: h, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }) });
+    assert.equal((await volej('session_seznam', {})).status, 401);
+    assert.equal((await (await volej('session_seznam')).json()).result.content[0].text, 'sessions · (účet) · idle');
+    assert.ok((await (await volej('hledej_na_pozadi')).json()).error); assert.ok((await (await volej('constructor')).json()).error);
+  } finally { d.zavri(); }
+  assert.ok(!fs.existsSync(soubor));
+});
+test('hledání: naráz jedno, výsledek přijde sám, zrušené mlčí, dlouhé se ohlásí', async () => {
+  const p = [], nalezy = [], d = new Dispecerka({ hledani: true }, 'm', (...x) => nalezy.push(x), { spust: () => (p.push(hledac()), p.at(-1)), strop: 60 });
+  assert.match(d.hledej('první'), /běží/); assert.match(d.hledej('druhé'), /Už běží/); assert.equal(p.length, 1);
+  p[0].stdout.write('nález'); await dalsi(); p[0].emit('close', 0); assert.deepEqual(nalezy, [['první', 'nález']]);
+  d.hledej('zrušené'); assert.ok(d.zrus()); assert.ok(p[1].zabit); assert.equal(nalezy.length, 1); assert.equal(d.zrus(), false);
+  d.hledej('dlouhé'); await new Promise(r => setTimeout(r, 90)); assert.match(nalezy[1][1], /moc dlouho/);
+});
+test('nález počká, dokud člověk mluví', async () => {
+  const { Rozhovor } = require('./bot'), c = { mluvi: 1 }, r = Object.assign(Object.create(Rozhovor.prototype), { sPodklady: true, ceka: [], zapis: [], lide: new Map([['1', c]]), odpovez() { this.odpovidam = true; } });
+  r.nalez('dotaz', 'text'); assert.equal(r.ceka.length, 0); c.mluvi = 0;
+  await new Promise(x => setTimeout(x, 1100)); assert.ok(r.odpovidam); assert.match(r.ceka[0], /VÝSLEDEK HLEDÁNÍ/);
+});
