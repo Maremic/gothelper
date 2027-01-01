@@ -97,6 +97,27 @@ with tempfile.TemporaryDirectory() as tmp:
     sent = hook("PostToolUseFailure", tool_name="mcp__slack__slack_send_message", tool_input={"text": "x"}, error="Request timed out")
     check("Neopakuj" in sent, "nástroj konektoru, který odesílá: " + repr(sent))
     check(not hook("PostToolUseFailure", tool_name="mcp__slack__slack_read_channel", tool_input={}, error="Request timed out").strip(), "čtení nevaruje")
+    # Hodně různých chyb (quest:335): do „Čeká na tebe“ patří jen řada selhání bez jediného úspěchu. 1. 1. 2027 tam svítila
+    # session, které se během čtvrt hodiny nepovedlo sedm různých kroků, ale desítky dalších mezi nimi prošly.
+    def loop():
+        files = list(root.glob("loop-*.txt"))
+        return files[0].read_text(encoding="utf-8").splitlines()[:2] if files else None
+
+    hook("UserPromptSubmit", prompt="Další úkol")
+    for number in range(7):
+        told("PostToolUseFailure", "ls chybi-" + str(number), error="exit 2")
+        told("PostToolUse", "ls je-" + str(number), tool_response={})
+    check(loop() is None, "selhání proložená úspěchy nejsou smyčka: " + repr(loop()))
+    for number in range(6):
+        told("PostToolUseFailure", "ls zase-" + str(number), error="exit 2")
+    check(loop() == ["mnoho", "6"], "šest selhání za sebou má být smyčka: " + repr(loop()))
+    told("PostToolUse", "ls je", tool_response={})
+    check(loop() is None, "úspěšný krok má řadu selhání ukončit: " + repr(loop()))
+    for number in range(3):
+        told("PostToolUseFailure", "pytest tests", error="exit 1")
+        told("PostToolUse", "ls je", tool_response={})
+    check(loop() == ["stejne", "3"], "stejný příkaz selhávající dokola je smyčka i mezi úspěchy: " + repr(loop()))
+    hook("UserPromptSubmit", prompt="Oprav pult")
     limits = root.parent / "hlidac.txt"
     limits.write_text("meni = muj-skript\\.sh\n", encoding="utf-8")
     check("Neopakuj" in told("PostToolUseFailure", "./muj-skript.sh", error="timed out"), "vlastní vzor meni neplatí")

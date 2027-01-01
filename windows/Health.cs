@@ -11,7 +11,7 @@ using System.Text;
 // Abyssa to ukáže na svitku (⏳ / 🔁), v pultu jako řádek s Ukázat / Přerušit (Esc) a v kartě „Abyssa radí“.
 //  • zaseknutí: session je ve stavu „pracuje“ a ani její soubor u Abyssy (každý krok Clauda ho přepíše), ani přepis rozhovoru
 //    (transcript v Linuxu) se nezměnil déle než limit. Když zrovna běží příkaz v terminálu, platí delší limit (testy trvají).
-//  • smyčka: počítá konektor (connect.py note_failure, soubor loop-<klíč>.txt) – stejné selhání N× nebo hodně chyb za sebou.
+//  • smyčka: počítá konektor (connect.py note_failure, soubor loop-<klíč>.txt) – stejné selhání N× nebo hodně chyb za sebou (bez jediného úspěchu mezi nimi).
 //    Claudovi to konektor řekne sám („neopakuj naslepo“), tady to vidíš ty.
 // Nastavení %LOCALAPPDATA%\Gothelper\hlidac.txt (čte ho i konektor): řádky „klíč = číslo“, „vypnuto“ hlídač vypne.
 // Nic se samo nepřerušuje – jen ukáže; Přerušit je tvoje tlačítko.
@@ -26,7 +26,7 @@ partial class Abyssa {
 "prikaz = 20\r\n"+
 "# opakovani = kolikrát smí stejný příkaz selhat, než to Abyssa (a Claudovi konektor) ohlásí jako smyčku\r\n"+
 "opakovani = 3\r\n"+
-"# chyb = kolik jakýchkoli selhání za „okno“ minut už je podezřelé\r\n"+
+"# chyb = kolik jakýchkoli selhání za sebou (bez úspěšného kroku mezi nimi, nejvýš „okno“ minut stará) už je podezřelé\r\n"+
 "chyb = 6\r\n"+
 "okno = 20\r\n"+
 "# agenti = po kolika minutách bez pohybu Abyssa pobídne session, která čeká na agenty nebo úlohy na pozadí (0 = nepobízet)\r\n"+
