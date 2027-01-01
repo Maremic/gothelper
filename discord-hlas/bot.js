@@ -18,10 +18,17 @@ const log = (...x) => console.log(cas(), ...x);
 // Je v místnosti někdo, kdo není na seznamu povolených (jiní boti se nepočítají)? Abyssu by slyšel, takže nesmí znát soukromé podklady.
 const jeCizi = (kanal, povoleni) => kanal.members.some(m => !m.user.bot && !povoleni.has(m.id));
 
+// Na Discord jde jen krátká verze shrnutí: je to cizí server a hovory se týkají i práce pro jiné firmy. Celé shrnutí a přepis zůstávají v počítači.
+const pokynDiscord = jen => `[SHRNUTÍ NA DISCORD]\nTři až pět krátkých řádků, do 600 znaků: hlavní témata, rozhodnutí a co dál. Bez čísel a názvů PR, větví a úkolů, bez jmen lidí, chyb z produkce a čísel firem.${
+  jen.length ? ` O těchto projektech nepiš vůbec nic, ani že se o nich mluvilo: ${jen.join(', ')}.` : ''} Nezbude-li nic, napiš jen „Nic pro Discord.“`;
+// Pojistka za Claudem: řádek, kde je projekt přesto jmenovaný, vypadne celý.
+const holy = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const naDiscord = (text, jen) => text.split('\n').filter(r => !jen.some(n => holy(r).includes(holy(n)))).join('\n').trim().slice(0, 1000);
+
 class Rozhovor {
   constructor(kanal, set, rec, povoleni) {
     Object.assign(this, { kanal, set, rec, povoleni });
-    this.lide = new Map(); this.ceka = []; this.zapis = []; this.slysela = []; this.kolo = 0; this.hraje = Promise.resolve(); this.zacatek = new Date();
+    this.lide = new Map(); this.ceka = []; this.zapis = []; this.slysela = []; this.dobehlo = []; this.kolo = 0; this.hraje = Promise.resolve(); this.zacatek = new Date();
     this.sPodklady = set.podklady.length > 0 && !jeCizi(kanal, povoleni);
     const text = this.sPodklady ? podklady(set.podklady, log) + minule() : ''; log('podklady:', text.length, 'znaků');
     this.text = text;
@@ -58,7 +65,11 @@ class Rozhovor {
   // Práce na pozadí doběhla: výsledek počká na pauzu, aby Abyssa nikomu neskočila do řeči.
   nalez(dotaz, text) {
     if (!this.sPodklady) return;
-    if (this.konci) { log('doběhlo po hovoru:', dotaz.slice(0, 100)); return void this.posli(`**Doběhlo po hovoru** · ${dotaz}\n${text}`); }
+    if (this.konci) {
+      log('doběhlo po hovoru:', dotaz.slice(0, 100)); this.dobehlo.push(`### Doběhlo po hovoru: ${dotaz}\n\n${text}`);
+      if (this.soubor) this.ulozZapis();   // jinak ho zapíše skonci(), až bude shrnutí
+      return void this.posli('**Doběhlo po hovoru.** Závěr je v počítači u zápisu hovoru.');
+    }
     if (this.pracuje || this.ceka.length || [...this.lide.values()].some(c => c.mluvi > 0)) return void setTimeout(() => this.nalez(dotaz, text), 1000);
     log('na pozadí doběhlo:', dotaz.slice(0, 100)); this.zapis.push(`Na pozadí „${dotaz}“: ${text}`);
     this.ceka.push(`[VÝSLEDEK HLEDÁNÍ na „${dotaz}“]\n${text}`); this.odpovez(Date.now());
@@ -121,16 +132,21 @@ class Rozhovor {
     await V.entersState(this.prehravac, V.AudioPlayerStatus.Idle, 60000);
   }
   zmlkni(kdo) { log(kdo, 'mi skočil do řeči'); this.kolo++; this.mluvim = false; this.skoceno = true; this.prehravac.stop(true); this.mozek.prerus(); }
+  // Zápis hovoru v počítači. Závěr, který doběhl až po hovoru, patří nad přepis: z té části Abyssa příště čte, na čem se skončilo.
+  ulozZapis() {
+    fs.writeFileSync(this.soubor, `${[this.souhrn, ...this.dobehlo].filter(Boolean).join('\n\n')}\n\n## Přepis\n\n${this.zapis.join('\n\n')}\n`, { mode: 0o600 });
+  }
   async skonci() {
     if (this.konci) return; this.konci = true; clearInterval(this.hodiny); this.kolo++;
     this.prehravac.stop(true); this.mozek?.prerus(); this.spojeni.destroy(); this.dispecerka?.zaves();
     for (let i = 0; i < 40 && this.pracuje; i++) await new Promise(r => setTimeout(r, 250));
     if (this.zapis.length > 1) {
-      let souhrn = ''; try { souhrn = await this.mozek.zeptej('[SHRNUTÍ]'); } catch (e) { log('shrnutí:', e.message); }
+      try { this.souhrn = await this.mozek.zeptej('[SHRNUTÍ]'); } catch (e) { log('shrnutí:', e.message); }
       const dir = path.join(SLOZKA, 'zapisky'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-      const f = path.join(dir, this.zacatek.toISOString().slice(0, 16).replace(/[T:]/g, '-') + '.md');
-      fs.writeFileSync(f, `${souhrn}\n\n## Přepis\n\n${this.zapis.join('\n\n')}\n`, { mode: 0o600 }); log('zápis:', f);
-      await this.posli(souhrn);
+      this.soubor = path.join(dir, this.zacatek.toISOString().slice(0, 16).replace(/[T:]/g, '-') + '.md');
+      this.ulozZapis(); log('zápis:', this.soubor);
+      // Nepovede-li se krátká verze, na Discord nejde nic: celé shrnutí tam nepatří ani omylem.
+      if (this.souhrn) try { const jen = this.set.jenPocitac || []; await this.posli(naDiscord(await this.mozek.zeptej(pokynDiscord(jen)), jen)); } catch (e) { log('shrnutí na Discord:', e.message); }
     }
     this.mozek?.zavri(); this.dispecerka?.zavri(true); log('konec rozhovoru');
   }
@@ -163,4 +179,4 @@ async function main() {
   await klient.login(token());
 }
 if (require.main === module) main().catch(e => { console.error(e.message); process.exit(1); });
-module.exports = { Rozhovor, jeCizi };
+module.exports = { Rozhovor, jeCizi, naDiscord, pokynDiscord };
