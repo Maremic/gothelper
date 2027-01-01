@@ -90,3 +90,16 @@ ani neodesílá samo. Po doběhnutí se ozve okénko nad pultem a výsledek zůs
   méně než polovina → navrhovat kontrolu automaticky u rizikových změn. Jinak zahodit a zůstat u `/code-review`.
 - Skeptik kód nespouští a je to stejný model, takže nenahrazuje testy ani kontrolu člověkem. Ve sdílené složce může diff
   obsahovat i cizí změny.
+
+## Jinak – pohled zvenčí před stavbou (zkouška od 1. 1. 2027)
+
+Skeptik kontroluje hotovou práci, **/jinak** se dívá na větší úkol dřív, než se začne stavět. Kdo čte náš kód, ten z něj i vymýšlí,
+proto jsou kroky dva: slepá rešerše (jen web, prázdná složka, dostane jen popis problému) a porovnání (jen čtení repa, bez webu).
+Výsledek je návrh verdiktu: bereme / zkusit na malém / zatím ne / nesmysl pro naši velikost. Rozhoduje člověk; důvod se uloží
+a další porovnání v témže repu ho dostane. Kód: `connector/jinak.py`, `connector/skills/jinak/SKILL.md`; test `tests/jinak_check.py`.
+
+- Nastavení `%LOCALAPPDATA%\Gothelper\jinak.txt`: `rezim` (`provadet` = Claude ho u většího úkolu pustí sám, `navrhnout` = nabídne ho,
+  `vypnuto`), denní strop, čas, model a `zakazana` = slova, která nesmí do vyhledávače.
+- Co je větší úkol, posuzuje Claude podle věty, kterou dostane na začátku session. Není to tvrdá pojistka, může ho vynechat.
+- Popis problému odchází do vyhledávače. Tajemství se maskují, zakázaná slova běh zastaví, zbytek hlídá jen pokyn ve skillu.
+- Vyhodnocení: `python3 ~/.gothelper/connect.py jinak-prehled`. Po 3 rozhodnutých bězích aspoň 1 „bereme“ nebo „zkusit“, jinak vypnout.
