@@ -1700,11 +1700,12 @@ def hook(root, event):
 # ---- Hlídač smyček (rozhodnutí 7. 12. 2026, návrh „Hlídač zaseknutí a smyček“, vzor claudectl) ----
 # Claude se občas zacyklí: stejný příkaz (testy, build, ssh) selže, zkusí ho znovu, selže znovu… a pálí kredity, zatímco
 # Uživatel dělá v jiném okně. Konektor si pamatuje selhání nástrojů každé session (~/.gothelper/chyby/<klíč>.json, jen
-# posledních N minut) a když tentýž příkaz selže opakovaně nebo chyb přibývá rychle, zapíše loop-<klíč>.txt do mostu:
+# posledních N minut) a když tentýž příkaz selže opakovaně nebo selže hodně kroků za sebou, zapíše loop-<klíč>.txt do mostu:
 # Abyssa ukáže 🔁 na svitku a řádek v pultu, a Claude před dalším pokusem o tentýž příkaz dostane hlášku „zastav se“.
-# Po úspěchu téhož příkazu se počítání pro něj smaže, po uživatelově zprávě do session celé.
+# Po úspěchu téhož příkazu se počítání pro něj smaže, po uživatelově zprávě do session celé. Řadu různých chyb ukončí
+# jakýkoli úspěšný krok: kdo se mezi chybami posouvá dál, netočí se v kruhu a v pultu nemá svítit jako čekající (quest:335).
 # Nastavení: %LOCALAPPDATA%\Gothelper\hlidac.txt (řádky „klíč = číslo“, vytvoří Abyssa, windows/Health.cs);
-# klíče: opakovani (stejné selhání, výchozí 3), chyb (jakékoli selhání, výchozí 6), okno (minuty, výchozí 20), vypnuto;
+# klíče: opakovani (stejné selhání, výchozí 3), chyb (jakákoli selhání za sebou, výchozí 6), okno (minuty, výchozí 20), vypnuto;
 # agenti (po kolika minutách bez pohybu se pobídne session, která čeká na agenty, výchozí 20, 0 = nepobízet; quest:262);
 # nejiste (1 = po nejasném konci příkazu, který něco mění, hned říct „ověř stav“, 0 = ne; quest:288);
 # meni (regulární výraz: další příkazy, které něco mění, přidají se k CHANGING_COMMAND).
@@ -1939,7 +1940,8 @@ def count_failure(root, key, data, failed, settings, unclear):
         entries.append({"s": signature, "t": now, "l": tool_label(data), "e": (error[-1] if error else "")[:160],
                         **({"u": 1} if unclear else {})})
     else:
-        entries = [e for e in entries if e.get("s") != signature]
+        # „p“ = po tomhle selhání už něco prošlo: do řady „za sebou“ nepatří, pro opakování téhož příkazu se počítá dál.
+        entries = [dict(e, p=1) for e in entries if e.get("s") != signature]
     if entries:
         atomic(path, json.dumps(entries[-40:], ensure_ascii=False))
     else:
@@ -1950,11 +1952,12 @@ def count_failure(root, key, data, failed, settings, unclear):
         counts[e.get("s")] = counts.get(e.get("s"), 0) + 1
     worst = max(counts.items(), key=lambda pair: pair[1]) if counts else (None, 0)
     marker = root / ("loop-" + key + ".txt")
+    row = sum(1 for e in entries if not e.get("p"))
     if worst[1] >= settings["opakovani"]:
         last = [e for e in entries if e.get("s") == worst[0]][-1]
         atomic(marker, "\n".join(["stejne", str(worst[1]), last.get("l", ""), last.get("e", "")]))
-    elif len(entries) >= settings["chyb"]:
-        atomic(marker, "\n".join(["mnoho", str(len(entries)), entries[-1].get("l", ""), entries[-1].get("e", "")]))
+    elif row >= settings["chyb"]:
+        atomic(marker, "\n".join(["mnoho", str(row), entries[-1].get("l", ""), entries[-1].get("e", "")]))
     else:
         marker.unlink(missing_ok=True)
 
