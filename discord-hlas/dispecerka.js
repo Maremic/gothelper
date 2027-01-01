@@ -1,6 +1,7 @@
 // Co Abyssa v hovoru smí udělat (quest:304): podívat se, co dělají session, a pustit na pozadí jednu práci: hledání na webu,
 // nebo po hlasovém „ano“ session, která jen čte povolenou složku. Z nástrojů konektoru Abyssy půjčuje jen ty vyjmenované níž: chyby z produkce (čtení),
-// YouTube v připnutém okně a zápis questu, a ten až po zopakování a „ano“. Další zdroje jen ke čtení (ranní přehled, hlídka, PR, řetězy) má zdroje.js. Sloučení, produkce, mazání a zprávy do session hlasem nejdou, protože přepis řeči se plete.
+// YouTube v připnutém okně a po zopakování a „ano“ zápis a odškrtnutí questu, návrh práce na kartě v pultu (spustí ji až kliknutí) a zprávu běžící session (posli.py).
+// Další zdroje jen ke čtení (ranní přehled, hlídka, PR, řetězy) má zdroje.js. Sloučení, produkce a mazání hlasem nejdou, protože přepis řeči se plete.
 // Claude nástroje volá přes MCP (domluvený způsob, jak modelu nabídnout funkce). Server je malý a vlastní: hotová knihovna by kvůli čtyřem
 // nástrojům přidala desítky balíčků. Poslouchá jen na tomhle počítači a pustí dovnitř jen toho, kdo zná náhodný klíč hovoru.
 const http = require('node:http'), crypto = require('node:crypto'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
@@ -32,6 +33,12 @@ function konektor(name, args) {
 // Kdo čeká na člověka, počítá ceka.py stejně jako pult; z posledních odpovědí to Abyssa hádala špatně.
 const kdoCeka = () => new Promise((hotovo, chyba) => execFile('python3', [path.join(__dirname, 'ceka.py')], { timeout: 20000, env: { ...process.env, GOTHELPER_QUIET: '1' } },
   (e, ven) => e ? chyba(new Error('přehled čekajících se nepovedl')) : hotovo(ven)));
+// Zpráva běžící session; proč nejde přes konektor, je v posli.py. Důvod, proč neodešla, píše skript na výstup.
+const posliZpravu = (session, zprava, odkud) => new Promise((hotovo, chyba) => {
+  const p = execFile('python3', [path.join(__dirname, 'posli.py')], { timeout: 20000, env: { ...process.env, GOTHELPER_QUIET: '1' } },
+    (e, ven) => e ? chyba(new Error(ven.trim() || 'není jasné, jestli zpráva odešla; neposílej ji znovu')) : hotovo(ven.trim()));
+  p.stdin.on('error', () => {}); p.stdin.end(JSON.stringify({ session, text: zprava, odkud }));
+});
 // Do hovoru a shrnutí nepatří adresy účtů ani vlastní pomocné běhy bota.
 const uklid = t => t.split('\n').filter(r => !r.endsWith(path.join(SLOZKA, 'prazdna'))).join('\n').replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '(účet)');
 
@@ -67,10 +74,11 @@ const argumentyCteni = (model, slozka, mimo = mimoGit(slozka), pamet = zdroje.pa
 const pustCteni = (model, slozka) => spawn('claude', argumentyCteni(model, slozka), { cwd: slozka, env: { ...process.env, GOTHELPER_QUIET: '1' }, stdio: ['pipe', 'pipe', 'ignore'] });
 // Souhlas hlídá program, ne Claude: musí zaznít až po přípravě, od člověka, hned v nejbližších větách, a poslední odmítnutí („ne“, „počkej“) ruší všechno před ním.
 const slova = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/);
-const NE = ['ne', 'nechci', 'nespoustej', 'pockej', 'zrus', 'stop'], ANO = ['ano', 'jo', 'jasne', 'urcite', 'spust', 'pust', 'muzes'];
-// „Zapiš“ je souhlas jen se zápisem questu, session nespustí.
+const NE = ['ne', 'nechci', 'nespoustej', 'neposilej', 'nezapisuj', 'neodskrtavej', 'nenavrhuj', 'pockej', 'zrus', 'stop'], ANO = ['ano', 'jo', 'jasne', 'urcite', 'spust', 'pust', 'muzes'];
+// „Zapiš“ je souhlas jen se zápisem questu, „pošli“ jen se zprávou a podobně; nic jiného to nespustí.
+const SLOVESA = { quest: ['zapis'], odskrtnuti: ['odskrtni', 'skrtni', 'smaz'], kartu: ['navrhni'], zpravu: ['posli', 'odesli'] };
 const souhlas = (vety, druh) => {
-  const ano = druh === 'quest' ? [...ANO, 'zapis'] : ANO;
+  const ano = [...ANO, ...(SLOVESA[druh] || [])];
   const po = vety.slice(vety.findLastIndex(v => slova(v).some(x => NE.includes(x))) + 1);
   return vety.length <= 6 && po.length <= 3 && po.some(v => slova(v).some(x => ano.includes(x)));
 };
@@ -82,10 +90,10 @@ const NIC = { type: 'object', properties: {}, additionalProperties: false };
 const VYNECHANO = '(Část výpisu je vynechaná: patří k projektům, o kterých se sem nepíše. Netvrď, že tam nic není nebo nic nečeká; řekni, že zbytek je v počítači.)';
 
 class Dispecerka {
-  // co = { session, hledani, prace, chyby, questy, youtube, prehled, hlidka, pr, retezy } podle nastavení, co.slysel = věty lidí v hovoru, odejdi = co udělat, když se člověk rozloučí; vysledek(dotaz, text) = kam přijde nález, až bude
-  constructor(co, model, vysledek, { spust = pustHledani, zeptej = konektor, ceka = kdoCeka, strop = STROP_MIN * 60000, cti = pustCteni, stropCteni = STROP_CTENI_MIN * 60000, zdroj = zdroje } = {}) {
+  // co = { session, hledani, prace, chyby, questy, odskrtnout, karty, zpravy, youtube, prehled, hlidka, pr, retezy } podle nastavení, co.slysel = věty lidí v hovoru, odejdi = co udělat, když se člověk rozloučí; vysledek(dotaz, text) = kam přijde nález, až bude
+  constructor(co, model, vysledek, { spust = pustHledani, zeptej = konektor, ceka = kdoCeka, strop = STROP_MIN * 60000, cti = pustCteni, stropCteni = STROP_CTENI_MIN * 60000, zdroj = zdroje, posli = posliZpravu } = {}) {
     const slozky = Object.fromEntries(Object.entries(co.prace || {}).map(([n, s]) => [n, domu(s)]).filter(([, s]) => fs.existsSync(s)).map(([n, s]) => [n, fs.realpathSync(s)]));
-    Object.assign(this, { model, vysledek, spust, strop, cti, stropCteni, slozky, zdroj, slysel: co.slysel || (() => []), skryj: co.skryj || (t => t), skryva: !!co.skryj, odkud: co.odkud || 'z hovoru' }); this.klic = crypto.randomBytes(24).toString('hex'); this.bezi = null; this.pripravene = {};
+    Object.assign(this, { model, vysledek, spust, strop, cti, stropCteni, slozky, zdroj, zeptej, posli, slysel: co.slysel || (() => []), skryj: co.skryj || (t => t), skryva: !!co.skryj, odkud: co.odkud || 'z hovoru' }); this.klic = crypto.randomBytes(24).toString('hex'); this.bezi = null; this.pripravene = {};
     this.nastroje = {
       ...(co.odejdi && { rozluc_se: ['Odejdeš z hovoru, jakmile dořekneš rozloučení. Jen když tě člověk výslovně pošle pryč nebo se loučí na konci hovoru.', NIC,
         async () => { co.odejdi(); return 'Rozluč se jednou krátkou větou, pak se hovor ukončí.'; }] }),
@@ -121,6 +129,19 @@ class Dispecerka {
       ...(co.questy && {
         priprav_quest: ['Připraví quest (krátkou poznámku, co nezapomenout) do svitku Abyssy. Nic nezapíše.', text('text', 'jedna věta, srozumitelná i bez hovoru; bez hesel a údajů cizích lidí'), async a => this.pripravQuest(String(a.text))],
         zapis_quest: ['Zapíše připravený quest. Jen když člověk na zopakované znění právě řekl ano.', NIC, async () => this.zapisQuest(zeptej)] }),
+      ...(co.odskrtnout && {
+        priprav_odskrtnuti: ['Najde otevřený quest, který se má odškrtnout jako hotový. Nic nezmění. Quest se nemaže, zůstane ve svitku jako hotový.', text('quest', 'číslo questu, nebo kus jeho textu'), async a => this.pripravOdskrtnuti(String(a.quest))],
+        odskrtni_quest: ['Odškrtne připravený quest. Jen když člověk na jeho zopakované znění právě řekl ano.', NIC, async () => this.odskrtniQuest()] }),
+      ...(co.karty && Object.keys(slozky).length && {
+        priprav_kartu: [`Připraví návrh práce na kartu do pultu Abyssy. Hodí se na cokoli, co má něco měnit. Nic nezaloží. Projekty: ${Object.keys(slozky).join(', ')}.`,
+          { type: 'object', properties: { projekt: { type: 'string', enum: Object.keys(slozky) }, nadpis: { type: 'string', description: 'pár slov, nejvýš 80 znaků' }, zadani: { type: 'string', description: 'úplné zadání; kdo na tom bude dělat, nezná hovor: co je cíl, co už víme, na co pozor' } }, required: ['projekt', 'nadpis', 'zadani'], additionalProperties: false },
+          async a => this.pripravKartu(String(a.projekt), String(a.nadpis), String(a.zadani))],
+        navrhni_kartu: ['Dá připravenou kartu do pultu. Práci pustí až člověk kliknutím. Jen když na zopakovaný návrh právě řekl ano.', NIC, async () => this.navrhniKartu()] }),
+      ...(co.session && co.zpravy && {
+        priprav_zpravu: ['Připraví zprávu jedné běžící session. Nic neodešle.',
+          { type: 'object', properties: { session: { type: 'string', description: 'id ze session_seznam' }, zprava: { type: 'string', description: 'celý text zprávy, srozumitelný i bez hovoru; jen to, co člověk opravdu chce vzkázat' } }, required: ['session', 'zprava'], additionalProperties: false },
+          async a => this.pripravZpravu(String(a.session), String(a.zprava))],
+        posli_zpravu: ['Pošle připravenou zprávu. Jen když člověk na zopakované znění a název session právě řekl ano.', NIC, async () => this.posliZpravu()] }),
       ...((co.hledani || Object.keys(slozky).length) && {
         prace_zrus: ['Zastaví hledání nebo session, která běží na pozadí.', NIC, async () => this.zrus() ? 'Zastaveno.' : 'Nic neběží.'] }),
     };
@@ -160,6 +181,44 @@ class Dispecerka {
     const t = zneni.replace(/\s+/g, ' ').trim(); if (!t || t.length > 280) return 'Quest musí mít 1 až 280 znaků, zkrať ho.';
     this.#uloz('quest', { text: t });
     return 'Připraveno, nezapsáno. Zopakuj znění jednou větou, zeptej se, jestli ho zapsat, a počkej na odpověď. Zapsat jde až v dalším kole.';
+  }
+  // Odškrtává se přesně jeden quest podle čísla; podle kusu textu se jen hledá, ať se nezavře jiný.
+  async pripravOdskrtnuti(co) {
+    const hledam = slova(co).filter(Boolean).join(' '), cislo = hledam.match(/^(?:quest )?(\d{1,6})$/)?.[1]; if (!hledam) return 'Řekni číslo questu nebo kus jeho textu.';
+    const questy = this.skryj(await this.zeptej('quests', {})).split('\n').map(r => r.match(/^\[ \].*? · quest:(\d+) · (.*)$/)).filter(Boolean);
+    const shody = questy.filter(([, id, t]) => cislo ? id === cislo : slova(t).filter(Boolean).join(' ').includes(hledam));
+    if (!shody.length) return 'Takový otevřený quest tu není.';
+    if (shody.length > 1) return uklid(`Sedí víc questů (${shody.length}), zeptej se který:\n${shody.slice(0, 5).map(([, id, t]) => `quest:${id} · ${t.slice(0, 120)}`).join('\n')}`);
+    const [, id, t] = shody[0]; this.#uloz('odskrtnuti', { id });
+    return uklid(`Připraveno, neodškrtnuto: quest:${id} · ${t.slice(0, 400)}\nŘekni jednou větou, který to je, a zeptej se, jestli ho odškrtnout. Odškrtnout jde až v dalším kole. Je-li v něm něco, co ještě zbývá, řekni to.`);
+  }
+  async odskrtniQuest() {
+    const { s, ne } = this.#odsouhlasene('odskrtnuti'); if (ne) return ne;
+    delete this.pripravene.odskrtnuti; const ven = await this.zeptej('quest_done', { match: `quest:${s.id}` });
+    return ven.startsWith('Odškrtnuto') ? `Odškrtnuto: quest:${s.id}.` : 'Neodškrtnuto, quest už mezi otevřenými není.';
+  }
+  pripravKartu(projekt, nadpis, zadani) {
+    if (!Object.hasOwn(this.slozky, projekt)) return 'Tenhle projekt povolený není.';
+    const n = nadpis.replace(/\s+/g, ' ').trim(), z = zadani.trim();
+    if (n.length < 3 || n.length > 80 || z.length < 10 || z.length > 3500) return 'Nadpis musí mít 3 až 80 znaků a zadání 10 až 3500.';
+    this.#uloz('kartu', { projekt, nadpis: n, zadani: z });
+    return 'Připraveno, v pultu to ještě není. Zopakuj projekt a návrh jednou větou, zeptej se, jestli kartu do pultu dát, a počkej na odpověď. Jde to až v dalším kole.';
+  }
+  async navrhniKartu() {
+    const { s, ne } = this.#odsouhlasene('kartu'); if (ne) return ne;
+    delete this.pripravene.kartu; await this.zeptej('propose_session', { title: s.nadpis, prompt: s.zadani, recommend: 'new', folder: this.slozky[s.projekt], why: `Návrh ${this.odkud} s Abyssou` });
+    return `Karta „${s.nadpis}“ je v pultu. Nic neběží, práci pustí až člověk kliknutím.`;
+  }
+  async pripravZpravu(id, zprava) {
+    const t = zprava.trim(); if (t.length < 3 || t.length > 1500) return 'Zpráva musí mít 3 až 1500 znaků.';
+    const radky = this.skryj(await this.zeptej('sessions', {})).split('\n').filter(r => id.length >= 8 && / · /.test(r) && id.startsWith(r.split(' · ')[0]));
+    if (radky.length !== 1) return 'Taková session neběží, nebo se o ní sem nepíše. Id vezmi ze session_seznam.';
+    const [kratke, nazev] = radky[0].split(' · '); this.#uloz('zpravu', { session: kratke, nazev, text: t });
+    return uklid(`Připraveno, neodesláno. Komu: ${nazev}. Zopakuj název session a co jí vzkazuješ, zeptej se, jestli to poslat, a počkej na odpověď. Poslat jde až v dalším kole.`);
+  }
+  async posliZpravu() {
+    const { s, ne } = this.#odsouhlasene('zpravu'); if (ne) return ne;
+    delete this.pripravene.zpravu; return uklid(`${await this.posli(s.session, s.text, this.odkud)} Odpověď sama nepřijde, zjistíš ji přes session_stav.`);
   }
   // Quest a session smí čekat spolu, jen když vznikly naráz (mezitím nikdo nepromluvil) a člověk na ně odpovídá jednou větou.
   // Starší příprava padá: „ano“ tak nemůže omylem platit na něco, na co se teď nikdo neptal.

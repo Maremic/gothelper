@@ -20,6 +20,9 @@ const VYCHOZI = {
   retezy: false,            // smí si přečíst kontext řetězů session (cíl, hotovo, zbývá); jen když v místnosti není nikdo cizí
   jenPocitac: [],           // názvy projektů, o kterých se na Discord nic nepíše (třeba práce pro cizí firmu); v počítači zůstane všechno
   questy: false,            // smí po zopakování a „ano“ zapsat quest; jen když v místnosti není nikdo cizí
+  odskrtnout: false,        // smí po zopakování a „ano“ odškrtnout quest; jen když v místnosti není nikdo cizí
+  karty: false,             // smí po „ano“ dát do pultu kartu s návrhem práce na projektech z „prace“; spustí ji až kliknutí; jen když v místnosti není nikdo cizí
+  zpravy: false,            // smí po „ano“ poslat zprávu běžící session (potřebuje i „session“); jen když v místnosti není nikdo cizí
   psani: false,             // odpovídá na soukromé zprávy a @zmínky od povolených lidí; podklady a nástroje jen tam, kam nevidí nikdo jiný
   psaniMinut: 20,           // po kolika minutách ticha se psaný rozhovor zavře (další zpráva naváže na poslední zprávy v kanálu)
   youtube: false,           // smí na požádání pustit YouTube v připnutém okně (potřebuje v Abysse Plné ovládání); jen když v místnosti není nikdo cizí
