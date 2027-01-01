@@ -165,12 +165,15 @@ def supported(finding, tops, diff):
     return False
 
 
-def ask(cli, tops, prompt, folder, options):
-    """Jedno volání `claude -p`. Vrací (odpověď podle SCHEMA, celý výsledek), při chybě RuntimeError."""
+def ask(cli, tops, prompt, folder, options, schema=SCHEMA, tools="Read,Grep,Glob", listed="nalezy"):
+    """Jedno volání `claude -p`. Vrací (odpověď podle schema, celý výsledek), při chybě RuntimeError. listed = pole, které
+    v odpovědi musí být. Používá i jinak.py (tam s nástroji na web)."""
     # --safe-mode: bez hooků (skeptik se neukáže v pultu jako další session), bez MCP a bez osobních pravidel.
     command = [cli, "-p", "--safe-mode", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json",
-               "--tools", "Read,Grep,Glob", "--disallowedTools", "Read(**/.env*)", "Read(**/*.pem)", "Read(**/id_*)",
-               "--json-schema", json.dumps(SCHEMA)]
+               "--tools", tools, "--disallowedTools", "Read(**/.env*)", "Read(**/*.pem)", "Read(**/id_*)",
+               "--json-schema", json.dumps(schema)]
+    if "Web" in tools:   # web chce výslovné povolení; čtení ho dostat nesmí, platilo by i mimo složku repa
+        command += ["--allowedTools", tools]
     if options["model"]:
         command += ["--model", options["model"]]
     for top in tops[1:]:
@@ -192,7 +195,7 @@ def ask(cli, tops, prompt, folder, options):
     if not isinstance(result, dict):
         raise RuntimeError("Kontrola selhala: " + squeeze(run.stderr or run.stdout)[-300:])
     answer = result.get("structured_output")
-    if result.get("is_error") or not isinstance(answer, dict) or not isinstance(answer.get("nalezy"), list):
+    if result.get("is_error") or not isinstance(answer, dict) or not isinstance(answer.get(listed), list):
         raise RuntimeError("Kontrola selhala: " + squeeze(result.get("result") or result.get("subtype") or "bez odpovědi")[:300])
     return answer, result
 

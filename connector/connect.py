@@ -3453,6 +3453,33 @@ def skeptik_module():
     return skeptik
 
 
+def jinak_module():
+    if str(BASE) not in sys.path:
+        sys.path.insert(0, str(BASE))
+    import jinak
+    return jinak
+
+
+def jinak_run(root, args):
+    """Pohled zvenčí na větší úkol (connector/jinak.py, skill /jinak): `jinak SLOŽKA < popis`, `jinak-verdikt`, `jinak-prehled`.
+    Jede na účtu session, která ho pustila; má-li vyčerpaný limit, nezačne. Běží minuty, proto ho session pouští na pozadí."""
+    module = jinak_module()
+    try:
+        if args[0] == "jinak" and len(args) == 2:
+            folder = config_dir()
+            if account_exhausted(root, folder, time.time()):
+                raise RuntimeError("Účet téhle session má vyčerpaný limit, zkus to po obnovení.")
+            print(module.look(root, args[1], sys.stdin.read(), folder, claude_cli(), mask_secrets)[1])
+        elif args[0] == "jinak-verdikt" and len(args) == 4:
+            module.decide(*args[1:])
+        elif args == ["jinak-prehled"]:
+            print(module.summary())
+        else:
+            sys.exit("Použití: jinak SLOŽKA < popis | jinak-verdikt BĚH bereme|zkusit|zatim-ne|nesmysl DŮVOD | jinak-prehled")
+    except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(" ".join(str(error).split()))
+
+
 def update_module():
     """Samoaktualizace (aktualizace.py). Pomocné funkce odtud dostane jako c, ať se nepíšou dvakrát."""
     if str(BASE) not in sys.path:
@@ -9269,6 +9296,9 @@ def session_start(root):
     profile = "" if (root.parent / "profil-claude-off").exists() else profile_context(root)
     if profile:
         contexts.append(profile)
+    outside = jinak_module().start_note(root)   # u většího úkolu pustit pohled zvenčí (jinak.txt)
+    if outside:
+        contexts.append(outside)
     open_items = [] if (root.parent / "questy-claude-off").exists() else [item for item in quests(root) if not item[0]][-10:]
     # After /clear the conversation is gone on purpose (no handoff, unlike mcp__gothelper__continue). Say so in the terminal,
     # so an empty session reads as "waiting for the next task", not as a failed continuation.
@@ -11385,7 +11415,7 @@ def add_secret_rules(data):
 
 
 # Moduly vedle connect.py. Nový soubor přidej sem a do FIXED v tools/package_abyssa.py, jinak v instalaci nebo v ZIPu chybí.
-MODULES = ("observatory.py", "skeptik.py", "rano.py", "komunita.py", "hlidac_modelu.py", "samohlidani.py", "academy.py", "claims_check.py",
+MODULES = ("observatory.py", "skeptik.py", "jinak.py", "rano.py", "komunita.py", "hlidac_modelu.py", "samohlidani.py", "academy.py", "claims_check.py",
            "memory_check.py", "worker_store.py", "mirror.py", "messages.py", "aktualizace.py", "system.py",
            "pult.py", "pult_stav.py", "pult_akce.py")
 
@@ -12760,6 +12790,8 @@ if __name__ == "__main__":
         skeptik_module().mark(*sys.argv[2:])
     elif action == ["skeptik-prehled"] and len(sys.argv) == 2:
         print(skeptik_module().summary())
+    elif action and action[0] in ("jinak", "jinak-verdikt", "jinak-prehled"):
+        jinak_run(shared(), sys.argv[1:])
     elif action and action[0] in ("rano", "rano-volba", "rano-quest", "rano-whatsapp", "rano-casovac", "rano-prehled"):
         rano_run(shared(), sys.argv[1:])
     elif action == ["prekryv"]:
