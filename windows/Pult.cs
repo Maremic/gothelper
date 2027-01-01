@@ -79,7 +79,7 @@ partial class Abyssa {
         pultMenuItem=new Forms.ToolStripMenuItem("Pult – kdo na tebe čeká…",null,delegate { ShowPult(); });
         menu.Items.Add(pultMenuItem);
         menu.Opening+=delegate {
-            int waiting=PultItems().Count;
+            int waiting=PultItems().Count(i => !ItemDone(i));   // hotové nečekají (quest:335)
             string count=waiting>0?" ("+waiting+")":"";
             pultMenuItem.Text=pultHotkeyOk?T("Pult – kdo na tebe čeká{0}… ({1})",count,pultHotkey):T("Pult – kdo na tebe čeká{0}… ({1} – zkratka nejde, je obsazená)",count,pultHotkey);
         };
@@ -104,6 +104,9 @@ partial class Abyssa {
     }
 
     // ---- co čeká ----
+    // Hotová session je v pultu jen na vědomí, nic nechce: do počtu čekajících nepatří (quest:335). Prosba, kterou už znáš
+    // („pořád čeká“), se sice řadí až za nové otázky, ale čeká dál. Totéž pro Mac: connector/pult_stav.py urgency == 3.
+    static bool ItemDone(PultItem i) { return i.Order==3 && !(i.Session!=null && i.Session.BriefRepeat); }
     List<PultItem> PultItems() {
         var items=new List<PultItem>();
         var attached=new HashSet<string>();

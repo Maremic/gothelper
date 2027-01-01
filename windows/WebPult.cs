@@ -163,7 +163,7 @@ partial class Abyssa {
             {"badges",WebPultBadges(s)},
             {"later",s!=null && ask==null},   // „Na později“ jako v pultu (PultCompact.cs) – jen u session bez karty
             // Pro „Po jednom“ na mobilu (app.js drz()): akutní = povolení nebo otázka (Order 0) dostane ❗, čas jako ve frontě na PC.
-            {"urgent",i.Order==0},{"since",i.Since.ToLocalTime().ToString("HH:mm")},
+            {"urgent",i.Order==0},{"done",ItemDone(i)},{"since",i.Since.ToLocalTime().ToString("HH:mm")},
         };
     }
     Dictionary<string,object> WebPultSessionRow(SessionInfo s) {

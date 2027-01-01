@@ -343,7 +343,7 @@ def waiting_row(item, sessions):
             "options": [o for o in ask["options"] if not (permission and o == "Povolit vždy")] if ask else [],
             "ask": ask["key"] if ask else "", "session": s["key"] if s else "", "state": s["state"] if s else "",
             "shot": bool(ask) and not ask["options"], "mail": False, "mailDraft": None, "badges": {}, "later": False,
-            "urgent": item["urgent"], "since": clock(item["since"])}
+            "urgent": item["urgent"], "done": urgency(item) == 3, "since": clock(item["since"])}
 
 
 def session_row(s, sessions):

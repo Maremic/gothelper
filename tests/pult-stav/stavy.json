@@ -121,6 +121,7 @@
    "name": "Dotaz",
    "where": "a",
    "label": "ptá se · {-2400}",
+   "done": false,
    "tone": "stav-otazka",
    "kind": "question",
    "question": "Kterou barvu?",
@@ -151,12 +152,14 @@
   {
    "key": "pad",
    "label": "spadla · {-60}",
+   "done": false,
    "tone": "riziko-nebezpeci"
   },
   {
    "key": "porad",
    "name": "Pořád",
    "label": "pořád čeká · od {-18000}",
+   "done": false,
    "tone": "pult-tlumene",
    "kind": "question",
    "question": "Sloučit?",
@@ -166,6 +169,7 @@
   {
    "key": "hotova",
    "label": "hotovo · {-180}",
+   "done": true,
    "tone": "stav-hotovo",
    "kind": "done",
    "context": "Vše prošlo."

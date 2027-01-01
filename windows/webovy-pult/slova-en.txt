@@ -12,6 +12,7 @@ Nikdo na tebe nečeká.	Nobody is waiting for you.
 Pomocníci na pozadí	Background helpers
 Všechny session	All sessions
 Questy	Quests
+✓ Hotovo	✓ Finished
 Hotové (posledních 15)	Finished (last 15)
 ⚙ Nastavení pultu	⚙ Desk settings
 Poslední hlášky pultu	Latest desk notices

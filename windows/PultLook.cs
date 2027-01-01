@@ -182,17 +182,19 @@ partial class Abyssa {
     void PultMiniFrame(bool force=false) {
         bool mini=pultMini!=null && pultMini.IsVisible;
         if(!mini && !PultOpen && !force) return;
-        var items=PultItems();
-        int n=items.Count;
+        var all=PultItems();
+        var items=all.Where(i => !ItemDone(i)).ToList();
+        int n=items.Count,done=all.Count-n;
+        string finished=done>0?" · "+T("hotovo {0}",done):"";   // zvlášť, ať číslo čekajících neplaší (quest:335)
         // Za počtem v titulku pultu strážce tempa (U1, Lantern.cs ReadTempo): jen když tempo přešlo práh nebo šetří úsporný režim.
         ReadTempo();
         string tempo=tempoMode=="zapnuto"?" · "+T("úsporný režim"):tempoMode=="navrh"?" · "+T("tempo kreditů {0}",TempoText(tempoAll)):"";
-        if(pultTitleCount!=null) pultTitleCount.Text=(n>0?(n==1?T("· {0} čeká",n):n<5?T("· {0} čekají",n):T("· {0} čeká",n)):T("· klid"))+tempo;
+        if(pultTitleCount!=null) pultTitleCount.Text=(n>0?(n==1?T("· {0} čeká",n):n<5?T("· {0} čekají",n):T("· {0} čeká",n)):T("· klid"))+finished+tempo;
         if(pultMiniText==null || (!mini && !force)) return;
         var first=items.FirstOrDefault();
         string name=first==null?"":first.Session!=null?PlainName(first.Session):T("otázka");
         if(name.Length>34) name=name.Substring(0,33)+"…";
-        pultMiniText.Text=n==0?T("☾ pult · klid"):n==1?T("☾ pult · {0} čeká · {1}",n,name):n<5?T("☾ pult · {0} čekají · {1}",n,name):T("☾ pult · {0} čeká · {1}",n,name);
+        pultMiniText.Text=(n==0?T("☾ pult · klid"):n==1?T("☾ pult · {0} čeká · {1}",n,name):n<5?T("☾ pult · {0} čekají · {1}",n,name):T("☾ pult · {0} čeká · {1}",n,name))+finished;
         // Přibyl někdo, kdo čeká: lem zazáří barvou otázky, dokud pult neotevřeš.
         if(n>pultMiniLast && pultMiniLast>=0 && !force) pultMiniFrame.BorderBrush=Tone("stav-otazka");
         if(force || n==0) pultMiniFrame.BorderBrush=PultRim;

@@ -34,6 +34,8 @@ Vytvoří se samo, změny platí hned bez restartu.
 - **Štítky** jako v pultu: pečeť projektu, účet Clauda, 🔀 stejné soubory mění i jiná session, 📝 nezapsaný kontext (v rozbalené session i složka a tlačítko
   **Ať zapíše kontext**). **Změny a testy** (i přímo na kartě v „Čeká na tebe“): co session změnila v repu a jak dopadl její poslední běh testů (jako okno Změny na PC, diff nejvýš 300 řádků na soubor).
 - **Odložit** a **Na později** u řádků „Čeká na tebe“ – stejné jako v pultu (Na později zapíše quest).
+- **✓ Hotovo (N)**: hotové session nic nechtějí, proto mají vlastní sbalenou skupinu pod čekajícími a do počtu „čeká“
+  se nepočítají. Stejně počítá titulek pultu a nabídka Abyssy na PC.
 - **Akce svitku** v rozbalené session – stejný seznam a stejné metody jako svitek na ploše: Ukončit (s potvrzením),
   Uklidit svitek, Nový úkol (/clear), Převzít, Navázat, Předat. Co teď nejde (session pracuje, běží předávka), se neukáže.
   Pozor: u session v okně Windows Terminalu Ukončit / Nový úkol / Navázat ve stejném okně píšou do okna na PC – při

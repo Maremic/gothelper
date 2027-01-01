@@ -226,13 +226,14 @@ with tempfile.TemporaryDirectory() as tmp:
     (root.parent / "pult-haiku").write_text("haiku", encoding="utf-8")
     real_run = subprocess.run
 
-    def humanized(key, kind, question, asked=""):
-        given = kind + "\n\npůvodní text"
+    def humanized(key, kind, question, asked="", answer="x", stated=""):
+        """Co z karty session udělá odpověď Haiku. answer = odpověď Clauda, stated = otázka, kterou karta měla před shrnutím."""
+        given = kind + "\n" + stated + "\npůvodní text"
         (root / ("brief-" + key + ".txt")).write_text(given, encoding="utf-8")
-        (sources / (key + ".json")).write_text(json.dumps({"brief": given, "prompt": "", "answer": "x", "asked": asked,
+        (sources / (key + ".json")).write_text(json.dumps({"brief": given, "prompt": "", "answer": answer, "asked": asked,
                                                            "asked_at": int(time.time()) if asked else 0}), encoding="utf-8")
-        answer = "OTÁZKA: " + question + "\nSHRNUTÍ: Shrnutí od Haiku." + ("\nSTEJNÁ: ano" if asked else "")
-        connect.subprocess.run = lambda *args, **kw: subprocess.CompletedProcess(args, 0, answer, "")
+        reply = "OTÁZKA: " + question + "\nSHRNUTÍ: Shrnutí od Haiku." + ("\nSTEJNÁ: ano" if asked else "")
+        connect.subprocess.run = lambda *args, **kw: subprocess.CompletedProcess(args, 0, reply, "")
         try:
             connect.humanize(root, key)
         finally:
@@ -252,6 +253,37 @@ with tempfile.TemporaryDirectory() as tmp:
     check(humanized("a5", "agents", "-")[0] == "agents|ai", "z čekání na agenty udělal Haiku hotovo")
     check(humanized("a6", "continue", "Souhlasíš?")[0] == "question|ai", "otázka od Haiku se ztratila")
     check(humanized("a3", "done", "-")[0] == "done|ai", "hotovo se změnilo")
+    # Session, která nic nechce, nesmí svítit jako otázka (quest:335): Haiku místo pomlčky napsal celou větu a karta visela
+    # v „Čeká na tebe“ i přes „Stav: hotovo“. Uložená prosba (asked) by se navíc připomínala Claudovi.
+    asked_file = connect.ASKED_DIR / "a3.txt"
+
+    def silent(question, kind="done", expected="done|ai", **kw):
+        asked_file.unlink(missing_ok=True)
+        written = humanized("a3", kind, question, **kw)
+        check(written == [expected, "", "Shrnutí od Haiku."] and not asked_file.exists(),
+              "z „" + question + "“ (" + kind + ") je otázka: " + repr(written) + ", uloženo: " + str(asked_file.exists()))
+
+    finished = "Opraveno.\n\nStav: hotovo"
+    for question in ("Nic, na co bys musel odpovědět.", "Mám to nasadit?", "Potvrď prosím nasazení."):
+        silent(question, answer=finished)
+    silent("Mám to nasadit?", answer="Fixed.\n\nStatus: done")
+    for question in ("Nic, na co bys musel odpovědět.", "Nic", "„Nic.“", "Žádná otázka.", "Nemusíš nic dělat.", "Claude od tebe nic nepotřebuje.", "NIC – vše je hotové"):
+        silent(question)
+        silent(question, kind="question")   # řečnický otazník na konci odpovědi bez řádku „Stav:“
+        silent(question, kind="agents", expected="agents|ai")
+        silent(question, kind="continue-new", expected="continue-new|ai")
+    # Protipříklady: skutečná prosba zůstane, i když v ní je „nic“.
+    for question in ("Nic jsem neposlal, mám to poslat?", "Nic, na co bys musel odpovědět, jen potvrď push.", "Nic nehoří, ale potřebuje souhlas se sloučením.",
+                     "Nemáš nic proti sloučení?", "Není potřeba nic?", "Nemusíš nic dělat, jen restartuj Abyssu.", "Máš rozhodnout, co udělat."):
+        asked_file.unlink(missing_ok=True)
+        written = humanized("a3", "done", question)
+        check(written[:2] == ["question|ai", question] and asked_file.exists(), "skutečná otázka se ztratila: " + repr(written))
+    # Claude výslovně čeká a Haiku otázku nenašel: platí Claudova, jinak by čekající session vypadala hotově.
+    waits = "Větev je připravená.\n\nStav: čekám na tebe – souhlas s pushem"
+    for question in ("-", "Nic, na co bys musel odpovědět."):
+        for kind in ("question", "repeat:1765360000"):
+            written = humanized("a3", kind, question, answer=waits, stated="souhlas s pushem")
+            check(written == [kind + "|ai", "souhlas s pushem", "Shrnutí od Haiku."], "výslovné čekání zmizelo: " + repr(written))
     # Starší soubor bez „navazane“: volba se připíše jednou, zbytek zůstane; vypnutá se nepřepíše.
     path = root.parent / "zavirani.txt"
     path.write_text("# moje poznámka\nrezim = navrhnout\nklid_min = 45\n", encoding="utf-8")
