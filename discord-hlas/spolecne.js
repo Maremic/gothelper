@@ -20,6 +20,8 @@ const VYCHOZI = {
   retezy: false,            // smí si přečíst kontext řetězů session (cíl, hotovo, zbývá); jen když v místnosti není nikdo cizí
   jenPocitac: [],           // názvy projektů, o kterých se na Discord nic nepíše (třeba práce pro cizí firmu); v počítači zůstane všechno
   questy: false,            // smí po zopakování a „ano“ zapsat quest; jen když v místnosti není nikdo cizí
+  psani: false,             // odpovídá na soukromé zprávy a @zmínky od povolených lidí; podklady a nástroje jen tam, kam nevidí nikdo jiný
+  psaniMinut: 20,           // po kolika minutách ticha se psaný rozhovor zavře (další zpráva naváže na poslední zprávy v kanálu)
   youtube: false,           // smí na požádání pustit YouTube v připnutém okně (potřebuje v Abysse Plné ovládání); jen když v místnosti není nikdo cizí
   model: 'sonnet',          // který Claude přemýšlí
   hlas: 4,                  // pořadí hlasu v modelu: 0–4 = F1–F5, 5–9 = M1–M5
@@ -56,5 +58,11 @@ function minule(dir = path.join(SLOZKA, 'zapisky')) {
   return fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort().slice(-3)
     .map(f => `\n### Minulý hovor ${f.slice(0, -3)} (UTC)\n${fs.readFileSync(path.join(dir, f), 'utf8').split('\n## Přepis').map(x => x.trim()).reduce((souhrn, prepis) => souhrn || prepis.slice(-4000))}\n`).join('');
 }
+// Bez diakritiky a velkých písmen, ať se jméno projektu pozná v každém tvaru.
+const holy = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Pojistka za Claudem: řádek, kde je projekt jen pro počítač přesto jmenovaný, na Discord nejde celý.
+const naDiscord = (text, jen, strop = 1000) => text.split('\n').filter(r => !jen.some(n => holy(r).includes(holy(n)))).join('\n').trim().slice(0, strop);
+// Discord bere nejvýš 2000 znaků na zprávu.
+const kusy = text => text.match(/[\s\S]{1,1900}(?:\n|$)|[\s\S]{1,1900}/g) || [];
 const token = () => fs.readFileSync(path.join(SLOZKA, 'token'), 'utf8').trim();
-module.exports = { SLOZKA, nastaveni, token, podklady, minule, domu };
+module.exports = { SLOZKA, nastaveni, token, podklady, minule, domu, holy, naDiscord, kusy };
