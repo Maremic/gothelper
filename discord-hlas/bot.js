@@ -1,17 +1,19 @@
-// ABYSSA V HLASOVÉ MÍSTNOSTI (quest:304). Když povolený člověk vejde do místnosti, Abyssa přijde za ním, poslouchá, přemýšlí a odpovídá hlasem.
+// ABYSSA NA DISCORDU. Tady je hlas (quest:304), psaní je v psani.js, trvalé spouštění v sluzba.js.
+// Když povolený člověk vejde do místnosti, Abyssa přijde za ním, poslouchá, přemýšlí a odpovídá hlasem.
 // Když odejdou všichni povolení, napíše shrnutí do kanálu a odejde. Slyší jen povolené lidi, zvuk ostatních vůbec neodebírá. Nahrávky se neukládají.
 // Cesta: Discord → konec věty (Silero) → text (Parakeet) → Claude (mozek.js) → hlas F5 → Discord. Spuštění: node bot.js
 // Pod systemd nutně KillMode=mixed: jinak zastavení ukončí i Clauda a hovor zůstane bez shrnutí.
 require('./hodiny');   // první, jinak hlas přeskakuje
 const fs = require('node:fs'), path = require('node:path');
 const { Readable } = require('node:stream');
-const { Client, GatewayIntentBits, ChannelType } = require('discord.js');
+const { Client, GatewayIntentBits, ChannelType, Partials } = require('discord.js');
 const V = require('@discordjs/voice');
 const OpusScript = require('opusscript');
-const { SLOZKA, nastaveni, token, podklady, minule } = require('./spolecne');
+const { SLOZKA, nastaveni, token, podklady, minule, naDiscord, kusy } = require('./spolecne');
 const { nacti, usi, na16k, proDiscord } = require('./rec');
 const { Mozek } = require('./mozek');
 const { Dispecerka } = require('./dispecerka');
+const { Psani } = require('./psani');
 
 const cas = () => new Date().toLocaleTimeString('cs-CZ');
 const log = (...x) => console.log(cas(), ...x);
@@ -21,9 +23,6 @@ const jeCizi = (kanal, povoleni) => kanal.members.some(m => !m.user.bot && !povo
 // Na Discord jde jen krátká verze shrnutí: je to cizí server a hovory se týkají i práce pro jiné firmy. Celé shrnutí a přepis zůstávají v počítači.
 const pokynDiscord = jen => `[SHRNUTÍ NA DISCORD]\nTři až pět krátkých řádků, do 600 znaků: hlavní témata, rozhodnutí a co dál. Bez čísel a názvů PR, větví a úkolů, bez jmen lidí, chyb z produkce a čísel firem.${
   jen.length ? ` O těchto projektech nepiš vůbec nic, ani že se o nich mluvilo: ${jen.join(', ')}.` : ''} Nezbude-li nic, napiš jen „Nic pro Discord.“`;
-// Pojistka za Claudem: řádek, kde je projekt přesto jmenovaný, vypadne celý.
-const holy = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const naDiscord = (text, jen) => text.split('\n').filter(r => !jen.some(n => holy(r).includes(holy(n)))).join('\n').trim().slice(0, 1000);
 
 class Rozhovor {
   constructor(kanal, set, rec, povoleni) {
@@ -57,10 +56,10 @@ class Rozhovor {
     this.mozek = this.sPodklady ? new Mozek(this.set.model, this.text, this.set.cteni, this.set.net, mcp) : new Mozek(this.set.model);
     await V.entersState(this.spojeni, V.VoiceConnectionStatus.Ready, 20000); log('jsem v místnosti', this.kanal.name);
   }
-  // Dlouhý text do kanálu na zápisky; Discord bere nejvýš 2000 znaků na zprávu.
+  // Dlouhý text do kanálu na zápisky.
   async posli(text) {
     const kam = this.kanal.guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === this.set.zapisky);
-    if (text && kam) for (const cast of text.match(/[\s\S]{1,1900}(?:\n|$)|[\s\S]{1,1900}/g)) await kam.send({ content: cast, allowedMentions: { parse: [] } }).catch(e => log('zápisky:', e.message));
+    if (text && kam) for (const cast of kusy(text)) await kam.send({ content: cast, allowedMentions: { parse: [] } }).catch(e => log('zápisky:', e.message));
   }
   // Práce na pozadí doběhla: výsledek počká na pauzu, aby Abyssa nikomu neskočila do řeči.
   nalez(dotaz, text) {
@@ -154,7 +153,10 @@ class Rozhovor {
 
 async function main() {
   const set = nastaveni(); log('načítám řeč…'); const rec = await nacti();
-  const klient = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+  // Soukromá zpráva přijde jen s Partials.Channel: kanál s člověkem bot předem nezná.
+  const klient = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, ...(set.psani ? [GatewayIntentBits.GuildMessages, GatewayIntentBits.DirectMessages] : [])], partials: [Partials.Channel] });
+  const psani = set.psani && new Psani(klient, set, log);
+  if (psani) klient.on('messageCreate', m => psani.prijmi(m).catch(e => log('psaní:', e.message)));
   let rozhovor = null, odchod = null, meni = false, spi = false; // spi = rozloučila se; vrátí se, až člověk z místnosti odejde a zase přijde
   const zkontroluj = async guild => {
     const kanal = guild.channels.cache.find(c => c.type === ChannelType.GuildVoice && c.name === set.mistnost);
@@ -175,7 +177,7 @@ async function main() {
   klient.on('voiceStateUpdate', (a, b) => { if (b.guild.id === set.server) zkontroluj(b.guild).catch(e => log(e.message)); });
   klient.on('error', e => log('Discord:', e.message));
   klient.once('clientReady', async () => { log('připravena jako', klient.user.tag); zkontroluj(await klient.guilds.fetch(set.server)).catch(e => log(e.message)); });
-  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await rozhovor?.skonci(); await klient.destroy(); process.exit(0); });
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { psani && psani.zavri(); await rozhovor?.skonci(); await klient.destroy(); process.exit(0); });
   await klient.login(token());
 }
 if (require.main === module) main().catch(e => { console.error(e.message); process.exit(1); });
