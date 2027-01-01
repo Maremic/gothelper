@@ -12,6 +12,7 @@ Nastavení: %LOCALAPPDATA%\\Gothelper\\jinak.txt, záznam a zprávy: ~/.gothelpe
 """
 import json
 import re
+import subprocess
 import tempfile
 import time
 from pathlib import Path
@@ -129,10 +130,19 @@ def rows():
     return found
 
 
+def project(repo):
+    """Čím se pozná projekt: společná složka .git. Každá session má vlastní worktree, ale verdikty patří celému projektu."""
+    try:
+        found = subprocess.run(["git", "-C", repo, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True, timeout=10)
+        return found.stdout.strip() or repo
+    except (OSError, subprocess.SubprocessError):
+        return repo
+
+
 def past_verdicts(repo):
-    """Co už člověk u tohohle repa rozhodl (poslední verdikt každého běhu)."""
-    everything = rows()
-    runs = {r["beh"]: r for r in everything if r.get("druh") == "beh" and r["repo"] == repo}
+    """Co už člověk u tohohle projektu rozhodl (poslední verdikt každého běhu)."""
+    everything, home = rows(), project(repo)
+    runs = {r["beh"]: r for r in everything if r.get("druh") == "beh" and r["projekt"] == home}
     last = {r["beh"]: r for r in everything if r.get("druh") == "verdikt" and r["beh"] in runs}
     return ["- " + runs[i]["cesta"] + ": " + VERDICTS[r["verdikt"]] + " (" + time.strftime("%Y-%m-%d", time.localtime(r["cas"])) + ") – " + r["duvod"]
             for i, r in last.items()][-30:]
@@ -191,7 +201,7 @@ def look(root, repo, task, account, cli, mask):
         log({"druh": "chyba", "beh": ident, "duvod": str(error)})
         raise
     quotes = [q for q in answer["doklady"] if skeptik.supported(q, [repo], "")]
-    run = {"druh": "beh", "beh": ident, "repo": repo, "cesta": answer["cesta"], "navrh": answer["verdikt"], "vyrazeno": len(answer["doklady"]) - len(quotes),
+    run = {"druh": "beh", "beh": ident, "repo": repo, "projekt": project(repo), "cesta": answer["cesta"], "navrh": answer["verdikt"], "vyrazeno": len(answer["doklady"]) - len(quotes),
            "sekund": round(time.time() - begun), "tokeny": tokens(first) + tokens(second)}
     text = report(run, task, search, answer, quotes)
     (folder() / (ident + ".md")).write_text(text, encoding="utf-8")

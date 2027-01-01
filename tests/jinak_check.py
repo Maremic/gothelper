@@ -4,6 +4,7 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from contextlib import redirect_stdout
@@ -32,6 +33,8 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     root, repo = tmp / "data" / "most", tmp / "repo"
     root.mkdir(parents=True)
     repo.mkdir()
+    git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
+    subprocess.run([*git, "init", "-q"], check=True)
     os.environ["CLAUDE_CONFIG_DIR"] = str(tmp / ".claude-b")
     (repo / "a.py").write_text("def paruj(a, b):\n    return a == b\n")
 
@@ -90,6 +93,9 @@ with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_val
     run("", "jinak-verdikt", ident, "bereme", "první dojem")
     run("", "jinak-verdikt", ident, "zatim-ne", "stačí nám dnešní stav")
     check("bereme nebo zkusit: 0" in run("", "jinak-prehled")[0], "platí poslední verdikt")
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True)
+    subprocess.run([*git, "worktree", "add", "-q", str(tmp / "wt")], check=True, capture_output=True)
+    check("stačí nám dnešní stav" in str(jinak.past_verdicts(str(tmp / "wt"))), "verdikt nevidí jiná worktree téhož projektu")
     check(jinak.past_verdicts("/jine/repo") == [], "verdikty cizího repa")
 
     # 4. Co běh zastaví ještě před utracením tokenů.
