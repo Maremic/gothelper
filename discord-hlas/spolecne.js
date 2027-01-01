@@ -14,6 +14,11 @@ const VYCHOZI = {
   hledani: false,           // smí pustit delší hledání na webu na pozadí; jen když v místnosti není nikdo cizí
   prace: {},                // { "Název": "složka" }: nad čím smí po hlasovém „ano“ pustit session, která jen čte; výsledek řekne a zapíše na Discord
   chyby: false,             // smí říct, jaké chyby hlásí hlídač produkce v Abysse (jen číst); jen když v místnosti není nikdo cizí
+  prehled: false,           // smí si přečíst ranní přehled Abyssy; jen když v místnosti není nikdo cizí
+  hlidka: false,            // smí si přečíst, co našla hlídka komunit; jen když v místnosti není nikdo cizí
+  pr: false,                // smí se podívat na PR projektů z „prace“ na GitHubu (jen číst); jen když v místnosti není nikdo cizí
+  retezy: false,            // smí si přečíst kontext řetězů session (cíl, hotovo, zbývá); jen když v místnosti není nikdo cizí
+  jenPocitac: [],           // názvy projektů, o kterých se na Discord nic nepíše (třeba práce pro cizí firmu); v počítači zůstane všechno
   questy: false,            // smí po zopakování a „ano“ zapsat quest; jen když v místnosti není nikdo cizí
   youtube: false,           // smí na požádání pustit YouTube v připnutém okně (potřebuje v Abysse Plné ovládání); jen když v místnosti není nikdo cizí
   model: 'sonnet',          // který Claude přemýšlí
